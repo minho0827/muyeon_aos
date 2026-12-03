@@ -25,4 +25,6 @@ interface RegionRepository {
     fun saveAll(saved: com.muyeon.domain.model.region.SavedRegions)
     /** `GET /regions` — 시군구 전체. */
     suspend fun allRegions(): ApiResult<List<com.muyeon.domain.model.region.RegionEntry>>
+    /** ★ 2026-12-03 관심 지역을 서버에 올린다(로그인 때만, 실패는 조용히) — 새 레슨 요청 알림이 추가한 지역 모두를 보게. */
+    fun uploadInterest() {}
 }

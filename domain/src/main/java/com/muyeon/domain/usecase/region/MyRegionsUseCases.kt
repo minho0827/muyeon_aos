@@ -14,6 +14,9 @@ import com.muyeon.domain.repository.RegionRepository
 class MyRegionsUseCase(private val repo: RegionRepository) {
     fun saved(): SavedRegions = repo.saved()
 
+    /** ★ 2026-12-03 관심 지역을 서버에 한 번 올린다 — 전에 기기에만 넣어 둔 지역도 알림에 반영되게. */
+    fun uploadInterest() = repo.uploadInterest()
+
     fun add(item: ActiveRegion): RegionEditResult {
         val s = repo.saved()
         if (s.regions.any { it.code == item.code }) return RegionEditResult.ALREADY

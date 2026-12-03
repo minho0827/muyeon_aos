@@ -25,6 +25,8 @@ class MyRegionsViewModel(private val regions: MyRegionsUseCase) : ViewModel() {
     private val _state = MutableStateFlow(MyRegionsUiState(saved = regions.saved()))
     val state: StateFlow<MyRegionsUiState> = _state.asStateFlow()
 
+    init { regions.uploadInterest() }
+
     /** 지역 추가 화면에서 돌아올 때마다 다시 읽는다. */
     fun refresh() = _state.update { it.copy(saved = regions.saved()) }
 

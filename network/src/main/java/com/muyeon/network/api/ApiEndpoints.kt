@@ -196,6 +196,8 @@ object ApiEndpoints {
     object Regions {
         const val NEAREST = "$API/regions/nearest"           // GET lat·lng → Region | null
         const val LIST = "$API/regions"                      // (b4) GET → [{ code, sido, sigungu, name }] 시군구 전체
+        /** ★ 2026-12-03 관심 지역 서버 사본(quote-prefs.controller.ts) — PUT { regionCodes }. 새 레슨 요청 알림이 이 지역도 본다. */
+        const val INTEREST = "$API/me/interest-regions"
     }
 
     /** ★ 2026-11-08 (b4) alerts.controller.ts — 관심 조건 알림(웹 /alerts). */

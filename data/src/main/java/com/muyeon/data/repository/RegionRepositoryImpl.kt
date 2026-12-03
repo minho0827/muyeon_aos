@@ -14,9 +14,17 @@ import com.squareup.moshi.Moshi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 /** 대표 지역 — 웹 muyeonRegions 와 같은 모양 JSON 을 기기에 둔다(웹·앱이 같은 값). */
-class RegionRepositoryImpl(context: Context, private val api: RegionApi, private val moshi: Moshi) : RegionRepository {
+class RegionRepositoryImpl(
+    context: Context,
+    private val api: RegionApi,
+    private val moshi: Moshi,
+    /** 로그인했는지 — 비회원은 관심 지역을 서버에 올리지 않는다. */
+    private val isLoggedIn: () -> Boolean = { false },
+) : RegionRepository {
+    private val io = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
     private val prefs = context.applicationContext.getSharedPreferences("muyeon.region", Context.MODE_PRIVATE)
     private val adapter = moshi.adapter(WebRegionsDto::class.java)
     private val _active = MutableStateFlow(parse(prefs.getString(KEY, null)))
@@ -31,8 +39,10 @@ class RegionRepositoryImpl(context: Context, private val api: RegionApi, private
 
     override fun syncFromWeb(json: String?) {
         val r = parse(json) ?: return
+        val changed = prefs.getString(KEY, null) != json
         prefs.edit().putString(KEY, json).apply()
         if (r != _active.value) _active.value = r
+        if (changed) uploadInterest()
     }
 
     override fun webJson(): String? = prefs.getString(KEY, null)
@@ -47,6 +57,7 @@ class RegionRepositoryImpl(context: Context, private val api: RegionApi, private
         val json = adapter.toJson(WebRegionsDto(listOf(WebRegionDto(region.kind, region.code, region.name)), region.code))
         prefs.edit().putString(KEY, json).apply()
         _active.value = region
+        uploadInterest()
     }
 
     // ★ 2026-11-08 (b4) 관심 지역 관리(앱 화면) — 목록 전체.
@@ -60,12 +71,19 @@ class RegionRepositoryImpl(context: Context, private val api: RegionApi, private
     override fun saveAll(saved: com.muyeon.domain.model.region.SavedRegions) {
         val json = adapter.toJson(WebRegionsDto(saved.regions.map { WebRegionDto(it.kind, it.code, it.name) }, saved.repCode))
         prefs.edit().putString(KEY, json).apply()
+        uploadInterest()
         val rep = saved.representative
         if (rep != _active.value) _active.value = rep
     }
 
     override suspend fun allRegions(): ApiResult<List<com.muyeon.domain.model.region.RegionEntry>> =
         safeApiCall(moshi) { api.regions() }.map { l -> l.mapNotNull { it.toDomain() } }
+
+    override fun uploadInterest() {
+        if (!isLoggedIn()) return
+        val codes = saved().regions.map { it.code }
+        io.launch { runCatching { api.putInterest(mapOf("regionCodes" to codes)) } }
+    }
 
     private companion object { const val KEY = "muyeonRegions" }
 }
