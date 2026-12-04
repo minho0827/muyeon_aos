@@ -264,11 +264,23 @@ private fun AssistantLayer(activity: Activity) {
     // ★ 2026-11-04 비회원도 빠른 메뉴 버튼을 보인다(iOS 와 같게) — 목록은 서버가 로그인 없이 볼 수 있는 화면만 준다.
     // 예약금 결제 창 위에는 띄우지 않는다 — 결제 중 다른 화면으로 나가면 결제 창이 닫히지 않은 채 남는다(iOS 와 같다).
     val inPayment = activity is com.muyeon.app.ui.lesson.LessonPaymentActivity
+    // ★ 12-04 일반회원·학원원장은 레슨 요청(종이비행기), 나머지·비회원은 빠른 메뉴(돋보기). 유형을 바꾸면 바로 따라간다.
+    val activeType by com.muyeon.app.webview.ActiveRole.type.collectAsState()
+    val lessonMode = FloatingButtonKind.isLessonRequester(loggedIn, activeType, com.muyeon.app.webview.ActiveRole.heldTypes())
+    // 레슨 요청 위저드 위에서는 레슨 요청 버튼을 숨긴다 — 두 번 열리지 않게.
+    val inQuoteWizard = activity is com.muyeon.app.ui.quote.QuoteWizardActivity
     val show = !inPayment && !AssistantOverlay.hiddenThisRun && !AssistantOverlay.writeMenuOpen && !imeVisible && !open && AssistantOverlay.chatRooms == 0 &&
-        !(onWeb && (FloatingState.isAuthRoute || FloatingState.floatingHidden))
+        !(onWeb && (FloatingState.isAuthRoute || FloatingState.floatingHidden)) && !(lessonMode && inQuoteWizard)
 
     Box(Modifier.fillMaxSize()) {
-        if (show) AssistantFab(Modifier.align(Alignment.BottomEnd).then(if (onWeb && !tabShell) Modifier else Modifier.navigationBarsPadding()), onWeb = onWeb, onOpen = { open = true })
+        val fabModifier = Modifier.align(Alignment.BottomEnd).then(if (onWeb && !tabShell) Modifier else Modifier.navigationBarsPadding())
+        if (show && lessonMode) {
+            LessonRequestFab(fabModifier, onWeb = onWeb,
+                onLessonRequest = { com.muyeon.app.ui.quote.QuoteWizardActivity.start(activity, null, null) },
+                onQuickMenu = { open = true })
+        } else if (show) {
+            AssistantFab(fabModifier, onWeb = onWeb, onOpen = { open = true })
+        }
     }
     if (open) {
         // 지금 보고 있는 화면 — 웹 화면 위에서 열었을 때만(웹이 routeChanged 로 알려 준 경로, FloatingState.currentRoute).

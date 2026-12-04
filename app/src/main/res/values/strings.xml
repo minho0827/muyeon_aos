@@ -1314,4 +1314,9 @@
     <string name="chat_leave_confirm">나가기</string>
     <string name="chat_mute_failed">알림 설정을 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.</string>
     <string name="chat_typing">입력 중…</string>
+    <!-- 12-04 플로팅 레슨 요청(일반회원·학원원장) -->
+    <string name="floating_lesson_request">레슨 요청</string>
+    <string name="floating_lesson_request_hint">길게 눌러 빠른 메뉴</string>
+    <string name="floating_quick_menu">빠른 메뉴</string>
+    <string name="floating_hide_once">이번에는 숨기기</string>
 </resources>

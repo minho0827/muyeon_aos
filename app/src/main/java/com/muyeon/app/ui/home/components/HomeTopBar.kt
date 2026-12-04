@@ -43,7 +43,7 @@ fun HomeTopBar(
             if (unread > 0) Box(Modifier.align(Alignment.TopEnd).offset(x = (-4).dp, y = 4.dp).size(7.dp).background(AppColors.Danger, CircleShape))
         }
         if (onChat != null) Box(Modifier.size(36.dp).clickable(onClick = onChat), contentAlignment = Alignment.Center) {
-            Icon(painterResource(R.drawable.ic_paper_plane), stringResource(R.string.home_chat), tint = AppColors.TextHead, modifier = Modifier.size(23.dp))
+            Icon(painterResource(R.drawable.ic_chat_bubble), stringResource(R.string.home_chat), tint = AppColors.TextHead, modifier = Modifier.size(23.dp))
             // 안 읽은 채팅이 있으면 점(알림 종과 같은 모양) — 소켓으로 새 메시지가 오면 바로 켜진다.
             if (chatUnread > 0) Box(Modifier.align(Alignment.TopEnd).offset(x = (-3).dp, y = 4.dp).size(7.dp).background(AppColors.Danger, CircleShape))
         }

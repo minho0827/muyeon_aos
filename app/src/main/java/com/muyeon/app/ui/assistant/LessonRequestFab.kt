@@ -1,0 +1,120 @@
+package com.muyeon.app.ui.assistant
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import com.muyeon.app.R
+import com.muyeon.app.ui.resume.AcademyLessonRequest
+
+/**
+ * ★ 2026-12-04 플로팅 버튼 종류 — 일반회원·학원원장은 레슨 요청(종이비행기), 나머지·비회원은 빠른 메뉴(돋보기).
+ *  iOS FloatingButtonMode.kind 와 같은 규칙.
+ */
+object FloatingButtonKind {
+    fun isLessonRequester(loggedIn: Boolean, activeType: String?, held: List<String>?): Boolean {
+        if (!loggedIn) return false
+        val active = activeType?.uppercase().orEmpty()
+        if (active == "GENERAL" || active == "HOBBY") return true
+        return active == "ACADEMY" && AcademyLessonRequest.isAcademy(active, held)
+    }
+}
+
+/**
+ * 레슨 요청 플로팅(시안 A2 채운 종이비행기). 탭 = 레슨 요청 · 길게 = 빠른 메뉴 / 이번에는 숨기기.
+ *  돋보기 버튼(AssistantFab)과 따로 만든 컴포넌트 — 자리·끌기·빨간 점 규칙은 같다.
+ */
+@Composable
+internal fun LessonRequestFab(
+    modifier: Modifier,
+    onWeb: Boolean,
+    onLessonRequest: () -> Unit,
+    onQuickMenu: () -> Unit,
+) {
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    var menu by remember { mutableStateOf(false) }
+    // 연타 방지 — 위저드 화면이 뜨기 전 두 번 눌러도 한 번만 연다.
+    var lastTap by remember { mutableLongStateOf(0L) }
+    val screenDp = with(density) { context.resources.displayMetrics.heightPixels.toDp().value }
+    val label = stringResource(R.string.floating_lesson_request)
+    val hint = stringResource(R.string.floating_lesson_request_hint)
+    Box(
+        modifier
+            .padding(end = 16.dp)
+            .offset { IntOffset(0, -with(density) { AssistantOverlay.bottomFor(onWeb).dp.roundToPx() }) }
+            .size(52.dp),
+    ) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .shadow(6.dp, CircleShape)
+                .clip(CircleShape)
+                .background(Color.White)
+                .border(1.5.dp, com.muyeon.app.theme.AppColor.Primary, CircleShape)
+                .pointerInput(Unit) {
+                    detectVerticalDragGestures(
+                        onDragEnd = { AssistantOverlay.saveY(context, onWeb) },
+                        onVerticalDrag = { change, dy ->
+                            change.consume()
+                            AssistantOverlay.moveBy(with(density) { dy.toDp().value }, screenDp - 140f, onWeb)
+                        },
+                    )
+                }
+                .pointerInput(Unit) {
+                    detectTapGestures(
+                        onTap = {
+                            val now = System.currentTimeMillis()
+                            if (now - lastTap > 800) { lastTap = now; onLessonRequest() }
+                        },
+                        onLongPress = { menu = true },
+                    )
+                }
+                .semantics { contentDescription = "$label, $hint" }
+                .testTag("lessonRequest.floating"),
+            contentAlignment = Alignment.Center,
+        ) {
+            // 색이 있는 그림(흰 접힘선) — 틴트 없이 그대로.
+            Image(painterResource(R.drawable.ic_lesson_plane), contentDescription = null, modifier = Modifier.size(26.dp))
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.floating_quick_menu)) }, onClick = { menu = false; onQuickMenu() })
+                DropdownMenuItem(text = { Text(stringResource(R.string.floating_hide_once)) }, onClick = { menu = false; AssistantOverlay.hide() })
+            }
+        }
+        if (AssistantBadges.total > 0) {
+            Box(Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp).size(13.dp).clip(CircleShape)
+                .background(Color.White).padding(2.dp).clip(CircleShape).background(Color(0xFFFF3B30)).testTag("lessonRequest.floating.dot"))
+        }
+    }
+}
