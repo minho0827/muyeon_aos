@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.style.components
 
+import com.muyeon.app.ui.common.rememberMuyeonSheetState
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,7 +20,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,7 +44,7 @@ data class StyleMenuItem(val icon: ImageVector, val label: String, val danger: B
 fun StyleMenuSheet(groups: List<List<StyleMenuItem>>, onDismiss: () -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberMuyeonSheetState(skipPartiallyExpanded = true),
         containerColor = AppColors.SurfaceMuted,
     ) {
         Column(

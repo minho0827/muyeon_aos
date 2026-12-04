@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.chat.proposal
 
+import com.muyeon.app.ui.common.rememberMuyeonSheetState
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,7 +18,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,7 +46,7 @@ fun ProposalSheetScaffold(
 ) {
     ModalBottomSheet(
         onDismissRequest = onCancel,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberMuyeonSheetState(skipPartiallyExpanded = true),
         containerColor = MuyeonColors.surface,
         // 손잡이를 둔다 — 키가 큰 시트라 위로 끝까지 올라가면 손잡이 자리가 상태바(시계·배터리)와 겹치지 않게 해 준다.
         dragHandle = { BottomSheetDefaults.DragHandle(color = MuyeonColors.border) },

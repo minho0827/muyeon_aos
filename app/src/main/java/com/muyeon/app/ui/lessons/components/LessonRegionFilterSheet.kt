@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.lessons.components
 
+import com.muyeon.app.ui.common.rememberMuyeonSheetState
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,7 +15,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,7 +34,7 @@ import com.muyeon.app.ui.theme.Dimensions
 @Composable
 fun LessonRegionFilterSheet(options: List<String>, selected: String?, onSelect: (String?) -> Unit, onDismiss: () -> Unit) {
     val all = stringResource(R.string.common_all)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = AppColors.Surface, dragHandle = null) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberMuyeonSheetState(skipPartiallyExpanded = true), containerColor = AppColors.Surface, dragHandle = null) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = Dimensions.gutter), verticalArrangement = Arrangement.spacedBy(Dimensions.spacingL)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = Dimensions.gutter), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.lesson_filter), style = AppTypography.Title18, color = AppColors.TextHead, modifier = Modifier.weight(1f))

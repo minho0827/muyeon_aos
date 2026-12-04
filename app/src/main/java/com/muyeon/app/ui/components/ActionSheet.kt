@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.components
 
+import com.muyeon.app.ui.common.rememberMuyeonSheetState
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,7 +20,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,7 +43,7 @@ data class SheetAction(val text: String, val primary: Boolean, val onClick: () -
 fun ActionSheet(title: String, actions: List<SheetAction>, onDismiss: () -> Unit, description: String? = null) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberMuyeonSheetState(skipPartiallyExpanded = true),
         containerColor = AppColors.Surface,
         dragHandle = null,
     ) {

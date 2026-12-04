@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.imagepicker
 
+import com.muyeon.app.ui.common.rememberMuyeonSheetState
+
 import android.annotation.SuppressLint
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
@@ -45,7 +47,7 @@ fun ImagePickerBottomSheet(
     var showConfirmDialog by remember { mutableStateOf(false) }
     var selectedUri by remember { mutableStateOf<Uri?>(null) }
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberMuyeonSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
         onDismissRequest = onCancel,

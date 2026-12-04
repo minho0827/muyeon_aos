@@ -129,7 +129,16 @@ fun FormTextField(
     // ★ 12-05 가격 칸 — 보여 줄 때만 바꾸기(예: 천 단위 쉼표), 칸 안 오른쪽 끝에 늘 보이는 단위 글자(예: 원)
     visualTransformation: androidx.compose.ui.text.input.VisualTransformation = androidx.compose.ui.text.input.VisualTransformation.None,
     suffix: String? = null,
+    /** 마지막 칸이면 true — 키보드 버튼이 [완료]가 되고 누르면 키보드를 내린다. */
+    last: Boolean = false,
 ) {
+    // ★ 12-05 한 줄 칸에서 키보드 [다음]·엔터를 누르면 다음 입력칸으로. 다음 칸이 없으면 키보드를 내린다.
+    //   여러 줄 칸(minLines > 1)은 엔터가 줄바꿈이라 그대로 둔다.
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val single = minLines == 1
+    val goNext: () -> Unit = {
+        if (!focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Next)) focusManager.clearFocus()
+    }
     androidx.compose.foundation.layout.Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(FormInk100).padding(12.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
@@ -141,9 +150,13 @@ fun FormTextField(
                 onValueChange = { onValueChange(it.take(max)) },
                 textStyle = Body.copy(color = MuyeonColors.textHead),
                 cursorBrush = SolidColor(MuyeonColors.primary),
-                singleLine = minLines == 1,
+                singleLine = single,
                 minLines = minLines,
-                keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = keyboardType,
+                    imeAction = when { !single -> androidx.compose.ui.text.input.ImeAction.Default; last -> androidx.compose.ui.text.input.ImeAction.Done; else -> androidx.compose.ui.text.input.ImeAction.Next },
+                ),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onNext = { goNext() }, onDone = { if (last) focusManager.clearFocus() else goNext() }),
                 visualTransformation = visualTransformation,
                 modifier = Modifier.fillMaxWidth().let { m -> if (tag != null) m.testTag(tag) else m },
             )

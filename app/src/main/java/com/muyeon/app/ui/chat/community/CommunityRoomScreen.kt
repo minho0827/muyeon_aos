@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.chat.community
 
+import com.muyeon.app.ui.common.rememberMuyeonSheetState
+
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -44,7 +46,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -799,7 +800,7 @@ private fun CommunityMessageActionSheet(
 ) {
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheet = rememberMuyeonSheetState(skipPartiallyExpanded = true)
     val close: (() -> Unit) -> Unit = { then -> scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss(); then() } }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = MuyeonColors.surface) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp)) {
@@ -853,7 +854,7 @@ fun CommunityReportSheet(roomId: Int, message: CommunityMessage?, onDismiss: () 
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberMuyeonSheetState(skipPartiallyExpanded = true),
         containerColor = MuyeonColors.surface,
     ) {
         Column(

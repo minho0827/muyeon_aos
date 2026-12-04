@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.space.reserve
 
+import com.muyeon.app.ui.common.rememberMuyeonSheetState
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,7 +20,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,7 +67,7 @@ fun SpaceReserveSheet(
     /** 결제 완료 — 상위가 시트를 닫고 내 예약을 연다. */
     onPaid: () -> Unit = {},
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberMuyeonSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val today = remember { MarketDates.todayKst() }
     val options = space.hourlyOptions

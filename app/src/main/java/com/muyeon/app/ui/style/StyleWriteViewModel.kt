@@ -142,9 +142,10 @@ class StyleWriteViewModel(
     fun editTag(photoIndex: Int, tagIndex: Int) {
         val t = _state.value.images.getOrNull(photoIndex)?.tags?.getOrNull(tagIndex) ?: return
         _state.update {
-            // 목록에 있는 브랜드면(대소문자 무시) 고른 상태, 없으면 직접 입력 상태로 값 채우기.
+            // 목록에 있는 브랜드면(대소문자 무시) 그 이름으로. 목록에 없는 이름도 고르기 칸에 그대로 보인다
+            // (★ 12-05 직접 입력 칸을 따로 열지 않는다 — 목록을 못 받았을 때만 글자 칸).
             val hit = t.brand?.let { b -> it.brands.firstOrNull { x -> x.brand.equals(b.trim(), ignoreCase = true) } }
-            val custom = it.brands.isEmpty() || (hit == null && !t.brand.isNullOrBlank())
+            val custom = it.brands.isEmpty()
             it.copy(sheet = StyleTagSheetState(
                 photoIndex, tagIndex, t.x, t.y, hit?.brand ?: t.brand.orEmpty(), t.name.orEmpty(), t.url, t.id, t.bubbleSide,
                 brandCustom = custom, newLogo = t.newBrandLogo,

@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.lesson
 
+import com.muyeon.app.ui.common.rememberMuyeonSheetState
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,7 +26,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -514,7 +515,7 @@ private fun DepositSheet(
     onConfirm: () -> Unit,
 ) {
     // 금액·환불 안내가 압축되지 않게 항상 큰 시트로 연다(iOS .presentationDetents([.large])).
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberMuyeonSheetState(skipPartiallyExpanded = true)
     // 확정 게이트 — 규정 확인 + 금액을 아는 상태에서만. 금액을 모르면 결제 단계로 넘기지 않는다.
     val canConfirm = product != null && policyAgreed && !busy
     ModalBottomSheet(onDismissRequest = onBack, sheetState = sheetState, containerColor = Color.White, dragHandle = null) {
@@ -780,7 +781,7 @@ fun LessonCancelReasonSheet(onDismiss: () -> Unit, onConfirm: (LessonCancelReaso
 
     // ★ 2026-11-09 반쯤 열린 상태를 없애고(skipPartiallyExpanded) 사유·입력칸만 스크롤, [선택 완료]는 그 아래 고정 —
     //   '기타' 입력 중 키보드가 올라오면 입력칸과 버튼이 잘려 누를 수 없었다(iOS 같은 버그와 함께 고침).
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberMuyeonSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = Color.White) {
         Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
             Text(

@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.chat
 
+import com.muyeon.app.ui.common.rememberMuyeonSheetState
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.ui.graphics.Color
 import androidx.activity.result.PickVisualMediaRequest
@@ -19,7 +21,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -55,7 +56,7 @@ fun ChatAttachSheet(
     onDismiss: () -> Unit,
     onCameraDenied: () -> Unit = {},
 ) {
-    val sheetState = rememberModalBottomSheetState()
+    val sheetState = rememberMuyeonSheetState()
     val context = LocalContext.current
 
     // 사진 최대 10장 — iOS appMediaPicker(maxCount: 10) 와 같다.

@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.chat
 
+import com.muyeon.app.ui.common.rememberMuyeonSheetState
+
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -35,7 +37,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -319,7 +320,7 @@ fun ChatLinkBodyText(text: String, color: Color, style: TextStyle, linkColor: Co
 fun ChatExternalLinkSheet(url: String, onOpen: () -> Unit, onDismiss: () -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberMuyeonSheetState(skipPartiallyExpanded = true),
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         containerColor = MuyeonColors.surface,
     ) {

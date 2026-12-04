@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.chat
 
+import com.muyeon.app.ui.common.rememberMuyeonSheetState
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -13,7 +15,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,7 +69,7 @@ fun ChatReportSheet(
 ) {
     // ★ 2026-11-07 처음부터 끝까지 펼치고(반만 열려 맨 아래 '기타'가 하단 내비게이션 바에 가리던 것) 내비게이션 바만큼 띄운다
     //  — 같은 채팅의 메시지 행동 시트(ChatMessageActions)와 같은 방식.
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberMuyeonSheetState(skipPartiallyExpanded = true)
     var reason by remember { mutableStateOf("INAPPROPRIATE") }
     var detail by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }

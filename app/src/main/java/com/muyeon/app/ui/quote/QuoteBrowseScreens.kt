@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.quote
 
+import com.muyeon.app.ui.common.rememberMuyeonSheetState
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -52,7 +54,6 @@ import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.ui.res.stringResource
 import com.muyeon.app.R
 import com.muyeon.app.ui.components.EmptyView
@@ -402,7 +403,7 @@ private fun QuoteBrowseFilterSheet(
     onDismiss: () -> Unit,
     onApply: (String, String) -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberMuyeonSheetState(skipPartiallyExpanded = true)
     var draftCategory by remember { mutableStateOf(categoryId) }
     var draftRegion by remember { mutableStateOf(regionSido) }
 

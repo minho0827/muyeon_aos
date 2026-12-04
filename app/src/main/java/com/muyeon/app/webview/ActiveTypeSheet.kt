@@ -1,5 +1,7 @@
 package com.muyeon.app.webview
 
+import com.muyeon.app.ui.common.rememberMuyeonSheetState
+
 import android.app.Activity
 import android.view.ViewGroup
 import android.webkit.WebView
@@ -25,7 +27,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -97,7 +98,7 @@ object ActiveTypeSheet {
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     private fun Sheet(rows: List<Pair<String, String>>, current: String, newTypes: Set<String>, onPick: (String) -> Unit, onDismiss: () -> Unit) {
-        val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val state = rememberMuyeonSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = Color.White) {
             Column(
                 Modifier

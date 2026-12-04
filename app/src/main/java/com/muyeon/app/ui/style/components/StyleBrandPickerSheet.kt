@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.style.components
 
+import com.muyeon.app.ui.common.rememberMuyeonSheetState
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,7 +35,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -126,7 +127,7 @@ fun StyleBrandPickerSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberMuyeonSheetState(skipPartiallyExpanded = true),
         containerColor = AppColors.Surface,
         // 키보드가 목록을 가리지 않게 — 시트가 키보드 높이만큼 비킨다(태그 시트와 같은 방식).
         contentWindowInsets = { WindowInsets.ime.union(WindowInsets.navigationBars) },
@@ -172,16 +173,7 @@ fun StyleBrandPickerSheet(
                     items(shown, key = { it.brand.lowercase() }) { b ->
                         BrandRow(b, q, picked = pickedName?.equals(b.brand, ignoreCase = true) == true) { onPick(b) }
                     }
-                    // 5. 검색어가 없을 때 마지막 줄 — 기존 직접 입력 칸으로
-                    if (q.isEmpty()) {
-                        item(key = "custom") {
-                            Row(
-                                Modifier.fillMaxWidth().height(ROW_HEIGHT).clickable(onClick = onCustom).padding(horizontal = Dimensions.gutter)
-                                    .testTag("style.brandPicker.custom"),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) { Text(stringResource(R.string.style_brand_custom_input), style = AppTypography.Body15, color = AppColors.TextSub) }
-                        }
-                    }
+                    // ★ 12-05 "직접 입력하기" 줄은 뺐다 — 검색 칸에 쓰고 "새 브랜드로 넣기"가 같은 일을 한다(아래 칸이 새로 열려 화면이 밀리던 것).
                 }
             }
         }

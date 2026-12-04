@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.studio
 
+import com.muyeon.app.ui.common.rememberMuyeonSheetState
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,7 +21,6 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,7 +81,7 @@ private fun plusMonths(millis: Long, months: Int): Long =
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun IssuePassSheet(onSubmit: (JSONObject) -> Unit, onDismiss: () -> Unit) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberMuyeonSheetState(skipPartiallyExpanded = true)
 
     var productName by remember { mutableStateOf("") }
     var passType by remember { mutableStateOf("PERIOD") }   // PERIOD | COUNT
@@ -215,7 +216,7 @@ fun IssuePassSheet(onSubmit: (JSONObject) -> Unit, onDismiss: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StudioSettingsSheet(api: StudioApi, onDismiss: () -> Unit) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberMuyeonSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     var noshowConsumes by remember { mutableStateOf(false) }
     // 최초 로드 전 토글 변경은 저장하지 않는다(iOS loaded 가드) — 기본값 false 가
@@ -420,7 +421,7 @@ fun SaleEditSheet(
     onDelete: (() -> Unit)?,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberMuyeonSheetState(skipPartiallyExpanded = true)
     var category by remember { mutableStateOf(sale?.category ?: "PASS") }
     var title by remember { mutableStateOf(sale?.title.orEmpty()) }
     var amountText by remember { mutableStateOf(sale?.amount?.toString().orEmpty()) }

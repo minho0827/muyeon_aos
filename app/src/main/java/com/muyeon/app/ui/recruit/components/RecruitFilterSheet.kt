@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.recruit.components
 
+import com.muyeon.app.ui.common.rememberMuyeonSheetState
+
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,7 +19,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,7 +45,7 @@ data class FilterGroup(val key: String, val title: String, val options: List<Chi
 @Composable
 fun RecruitFilterSheet(groups: List<FilterGroup>, initial: Map<String, Set<String>>, onApply: (Map<String, Set<String>>) -> Unit, onDismiss: () -> Unit) {
     var picked by remember { mutableStateOf(initial) }
-    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = AppColors.Surface) {
+    ModalBottomSheet(onDismiss, sheetState = rememberMuyeonSheetState(skipPartiallyExpanded = true), containerColor = AppColors.Surface) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).navigationBarsPadding()) {
             Text(stringResource(R.string.recruit_filter), style = AppTypography.Title18, color = AppColors.TextHead, modifier = Modifier.padding(bottom = 8.dp))
             groups.forEach { g ->

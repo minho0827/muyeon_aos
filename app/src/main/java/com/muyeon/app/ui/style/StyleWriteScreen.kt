@@ -91,8 +91,9 @@ fun StyleWriteScreen(
             }
         }
     }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(maxItems = StyleLimits.PHOTOS_MAX)) { uris ->
-        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+    // ★ 12-05 여러 장 한 번에 고르기 — 고를 수 있는 수는 "남은 자리"(10 - 이미 넣은 수). 1장 남으면 한 장 고르기 화면.
+    val handlePicked: (List<android.net.Uri>) -> Unit = handle@{ uris ->
+        if (uris.isEmpty()) return@handle
         vm.onUploading(true)
         scope.launch {
             val api = com.muyeon.app.ui.jobposting.JobPostingApi(TokenManager.getAccessToken(context))
@@ -109,6 +110,9 @@ fun StyleWriteScreen(
             vm.onUploading(false)
         }
     }
+    val room = (StyleLimits.PHOTOS_MAX - s.images.size).coerceAtLeast(1)
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(maxItems = room.coerceAtLeast(2))) { handlePicked(it) }
+    val singlePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { u -> handlePicked(listOfNotNull(u)) }
     // ★ 12-05 브랜드 로고 1장 — 자르지 않고 바로 올린다(긴 변은 UploadImagePreparer 가 맞춘다).
     val logoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -150,7 +154,10 @@ fun StyleWriteScreen(
             FormFieldHeader(stringResource(R.string.style_photos_label), required = true, hint = stringResource(R.string.style_photo_count, s.images.size, StyleLimits.PHOTOS_MAX))
             PhotoRow(
                 s = s, frame = frame,
-                onAdd = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                onAdd = {
+                    val req = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    if (room <= 1) singlePicker.launch(req) else picker.launch(req)
+                },
                 onRemove = vm::removePhoto, onTags = vm::openEditor,
             )
             Text(stringResource(R.string.style_photos_note), style = AppTypography.Caption12, color = AppColors.TextSub)
