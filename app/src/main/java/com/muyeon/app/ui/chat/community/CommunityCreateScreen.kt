@@ -172,6 +172,11 @@ fun CommunityCreateScreen(
     onClose: () -> Unit,
     onDone: (CommunityRoomState) -> Unit,
 ) {
+    // AI 버튼 숨김 — 1:1 채팅방(ChatRoomScreen)과 같다. 보내기·캐릭터 고르기와 겹친다.
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        com.muyeon.app.ui.assistant.AssistantOverlay.chatRooms++
+        onDispose { com.muyeon.app.ui.assistant.AssistantOverlay.chatRooms = maxOf(0, com.muyeon.app.ui.assistant.AssistantOverlay.chatRooms - 1) }
+    }
     var showExit by rememberSaveable { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     val d = vm.draft
