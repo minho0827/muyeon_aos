@@ -3,6 +3,8 @@ package com.muyeon.app.chat.socket
 import com.muyeon.app.ui.chat.ChatMessage
 import com.muyeon.app.ui.chat.ChatRoomSummary
 import com.muyeon.app.ui.chat.ChatRoomUpdate
+import com.muyeon.app.ui.chat.community.CommunityMessage
+import com.muyeon.app.ui.chat.community.CommunityRoomUpdate
 
 /**
  * muyeon-backend `chat.gateway.ts` 가 실제로 emit 하는 이벤트만 sealed class 로.
@@ -99,4 +101,32 @@ sealed class ChatEvent {
      *  종전엔 재조회가 서버 3초 캐시의 읽기 전 값을 받아 '읽고 돌아와도 빨간 점'이 남았다(iOS 와 같은 수정).
      */
     data class Badges(val counts: Map<String, Int>, val total: Int) : ChatEvent()
+
+    // ───────── ★ 2026-12-04 무용 커뮤니티 오픈채팅 ─────────
+    //  같은 /chat 소켓·같은 이벤트 이름(new-message 등)을 쓰지만 보낸 사람이 방 안 모습(memberView)이라
+    //  1:1 ChatMessage 로 읽히지 않는다 → 커뮤니티 방(joinCommunityRoom 한 방)은 아래 이벤트로 따로 흘린다.
+
+    /** 커뮤니티 방 메시지 — changed=false 새 글(new-message), true 수정·삭제(message-updated·message-deleted). */
+    data class CommunityMessageEvent(val roomId: Int, val message: CommunityMessage, val changed: Boolean) : ChatEvent()
+
+    /** 방 공지 바뀜(room-notice {roomId, notice}) — notice 가 null 이면 내려감. */
+    data class CommunityNotice(val roomId: Int, val notice: CommunityMessage?) : ChatEvent()
+
+    /** 참여자 바뀜(들어옴·나감·내보냄) — community-members-changed {roomId}. */
+    data class CommunityMembersChanged(val roomId: Int) : ChatEvent()
+
+    /** 방 정보 바뀜(이름·인원 등) — community-room-info {roomId}. */
+    data class CommunityRoomInfo(val roomId: Int) : ChatEvent()
+
+    /** 나에게만 — 내보내짐·방 없어짐·다른 기기에서 나감(community-room-removed {roomId, reason: KICKED|CLOSED|LEFT}). */
+    data class CommunityRoomRemoved(val roomId: Int, val reason: String) : ChatEvent()
+
+    /** 나에게만 — 커뮤니티 칩 목록 줄 신호(community-room-updated). 1:1 목록(room-updated)과 따로 온다. */
+    data class CommunityRoomUpdated(val update: CommunityRoomUpdate) : ChatEvent()
+
+    /**
+     * 커뮤니티 방 join-room 응답 — ok=false 면 code(COMMUNITY_NOT_MEMBER 등). ok=true 는 (재)입장 완료 —
+     *  방 화면이 끊긴 동안 온 글을 채운다. ⚠️ 서버 이벤트가 아니라 클라이언트가 ack 로 만든다.
+     */
+    data class CommunityJoinResult(val roomId: Int, val ok: Boolean, val code: String?) : ChatEvent()
 }

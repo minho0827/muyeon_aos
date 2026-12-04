@@ -149,10 +149,37 @@ class ChatActivity : ResultActivity() {
             val supportState = remember { SupportChatState(api, token) }
             LaunchedEffect(Unit) { supportState.refreshAccess() }
             val scope = rememberCoroutineScope()
+            // ★ 2026-12-04 고른 칩(커뮤니티 등)은 프로세스가 죽어도 남긴다 — 되살아나면 그 칩으로.
+            var savedFilter by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+            val initialFilter = remember { savedFilter?.let { n -> ChatRoomFilter.entries.firstOrNull { it.name == n } } ?: filter }
             LaunchedEffect(Unit) {
-                listState.setFilterFrom(filter)
+                listState.setFilterFrom(initialFilter)
                 listState.start(scope)
                 listState.load()
+            }
+            LaunchedEffect(listState.filter) { savedFilter = listState.filter.name }
+
+            // ★ 2026-12-04 '커뮤니티' 칩 — [내 방]·[둘러보기] 상태는 NavHost 바깥(이 액티비티 수명, Koin).
+            //  칩 배지(안 읽은 수)는 칩을 열기 전에도 보이고, 방을 다녀와도 목록·스크롤이 그대로다.
+            //  방 → 목록 결과는 콜백으로만(CommunityRoomEvents) — 바뀐 줄만 고친다.
+            val communityMine: com.muyeon.app.ui.chat.community.CommunityMineViewModel = org.koin.androidx.compose.koinViewModel()
+            val communityBrowse: com.muyeon.app.ui.chat.community.CommunityBrowseViewModel = org.koin.androidx.compose.koinViewModel()
+            LaunchedEffect(Unit) { communityMine.start() }
+            val communityGuard = remember { com.muyeon.app.ui.chat.community.CommunityTapGuard() }
+            // 연타·중복 이동 막기 — 목록에서만, 0.6초 안의 두 번째 이동은 버린다.
+            val openCommunityRoom: (Int, String, Boolean) -> Unit = { rid, title, muted ->
+                if (nav.currentDestination?.route == "list" && communityGuard.pass()) {
+                    nav.navigate("community/$rid?title=${android.net.Uri.encode(title)}&muted=$muted")
+                }
+            }
+            val communityEvents = remember(communityMine, communityBrowse) {
+                com.muyeon.app.ui.chat.community.CommunityRoomEvents(
+                    onRead = { communityMine.markRead(it) },
+                    onLeft = { communityMine.remove(it); communityBrowse.markLeft(it) },
+                    onRemoved = { communityMine.remove(it); communityBrowse.remove(it) },
+                    onInfo = { communityMine.update(it); communityBrowse.update(it) },
+                    onMuted = { rid, m -> communityMine.setMuted(rid, m) },
+                )
             }
 
             // 화면이 다시 보일 때마다 조용히 재조회.
@@ -188,6 +215,52 @@ class ChatActivity : ResultActivity() {
                         onOpenBlocked = { nav.navigate("blocked") },
                         support = supportState,
                         onOpenWebPath = { path -> com.muyeon.app.webview.NativeWebRoute.openWebAndFinish(this@ChatActivity, path) },
+                        communityUnread = communityMine.unreadTotal,
+                        communityContent = {
+                            com.muyeon.app.ui.chat.community.CommunityChatSection(
+                                mine = communityMine,
+                                browse = communityBrowse,
+                                onOpenRoom = openCommunityRoom,
+                                onCreate = { if (nav.currentDestination?.route == "list") nav.navigate("communityCreate") },
+                            )
+                        },
+                    )
+                }
+                // ★ 2026-12-04 커뮤니티 방 — 1:1 ChatRoomScreen 과 따로(보낸 사람 모양·서랍·공지가 다르다).
+                composable(
+                    "community/{roomId}?title={title}&muted={muted}",
+                    arguments = listOf(
+                        androidx.navigation.navArgument("title") { defaultValue = "" },
+                        androidx.navigation.navArgument("muted") { defaultValue = "false" },
+                    ),
+                ) { entry ->
+                    val rid = entry.arguments?.getString("roomId")?.toIntOrNull() ?: 0
+                    val t = entry.arguments?.getString("title").orEmpty()
+                    val muted = entry.arguments?.getString("muted") == "true"
+                    // 화면(NavBackStackEntry)에 붙는다 — 방을 떠나면 onCleared → 소켓 방 나가기.
+                    val vm: com.muyeon.app.ui.chat.community.CommunityRoomViewModel =
+                        org.koin.androidx.compose.koinViewModel(key = "community-$rid") { org.koin.core.parameter.parametersOf(rid, t, muted) }
+                    // 보고 있는 방 — 목록 안 읽은 수를 늘리지 않는다.
+                    DisposableEffect(rid) {
+                        communityMine.activeRoomId = rid
+                        onDispose { if (communityMine.activeRoomId == rid) communityMine.activeRoomId = null }
+                    }
+                    com.muyeon.app.ui.chat.community.CommunityRoomScreen(
+                        vm = vm, events = communityEvents, onBack = { if (!nav.popBackStack()) finish() },
+                    )
+                }
+                // ★ 2026-12-04 커뮤니티 방 만들기 — 만들면 내 방 맨 위에 넣고 그 방으로(만들기 화면은 뒤로 쌓지 않는다).
+                composable("communityCreate") {
+                    val vm: com.muyeon.app.ui.chat.community.CommunityCreateViewModel = org.koin.androidx.compose.koinViewModel()
+                    com.muyeon.app.ui.chat.community.CommunityCreateScreen(
+                        vm = vm,
+                        onClose = { if (!nav.popBackStack()) finish() },
+                        onDone = { s ->
+                            communityMine.upsert(s)
+                            nav.navigate("community/${s.roomId}?title=${android.net.Uri.encode(s.name)}&muted=false") {
+                                popUpTo("communityCreate") { inclusive = true }
+                            }
+                        },
                     )
                 }
                 composable("blocked") { entry ->

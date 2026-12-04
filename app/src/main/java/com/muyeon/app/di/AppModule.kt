@@ -49,6 +49,9 @@ val appModule = module {
     // ★ 2026-11-27 기기·푸시 상태 서버 동기화(로그인·앞으로 나옴·알림 허용 결과·새 토큰).
     single<com.muyeon.app.auth.DeviceSyncStore> { com.muyeon.app.auth.PrefsDeviceSyncStore(androidContext()) }
     single { com.muyeon.app.auth.DeviceSync(androidContext(), get()) }
+    // ★ 2026-12-04 무용 커뮤니티 오픈채팅 — REST(토큰은 요청마다 TokenStore 에서) · 방 만들기 임시 저장(SharedPreferences).
+    single { com.muyeon.app.ui.chat.community.CommunityChatApi { get<TokenStore>().accessToken() } }
+    single { com.muyeon.app.ui.chat.community.CommunityDraftRepo(com.muyeon.app.ui.chat.community.PrefsCommunityDraftStore(androidContext())) }
     single<com.muyeon.domain.common.NetworkRetryPrompt> { com.muyeon.app.ui.main.NetworkRetryHost }
     single<ForceLogoutTrigger> {
         val ctx: Context = androidContext()
@@ -136,4 +139,15 @@ val viewModelModule = module {
         com.muyeon.app.ui.subwizard.SubWizardViewModel(get(), get(), get(), null, get(), p.get<Long>())
     }
     viewModel { p -> com.muyeon.app.ui.communitywrite.CommunityWriteViewModel(p.getOrNull(), get(), get()) }
+    // ★ 2026-12-04 무용 커뮤니티 오픈채팅(채팅 목록 '커뮤니티' 칩) — 목록 둘은 채팅 화면(ChatActivity) 수명, 나머지는 화면마다.
+    viewModel { com.muyeon.app.ui.chat.community.CommunityMineViewModel(get()) }
+    viewModel { com.muyeon.app.ui.chat.community.CommunityBrowseViewModel(get(), get()) }
+    // 인자: 미리 받은 방 카드
+    viewModel { p -> com.muyeon.app.ui.chat.community.CommunityCoverViewModel(p.get(), get()) }
+    // 인자: roomId, title, muted(자리로 읽는다)
+    viewModel { p -> com.muyeon.app.ui.chat.community.CommunityRoomViewModel(p[0], p[1], p[2], get()) }
+    // 인자: 고칠 방 상태 또는 없음(만들기)
+    viewModel { p -> com.muyeon.app.ui.chat.community.CommunityCreateViewModel(p.getOrNull(), get(), get()) }
+    // 인자: roomId
+    viewModel { p -> com.muyeon.app.ui.chat.community.CommunityMembersViewModel(p.get(), get()) }
 }

@@ -59,6 +59,9 @@ fun ChatListScreen(
     /** ★ 2026-11-07 '상담' 칩 — null 이거나 showChip=false 면 예전 그대로. */
     support: SupportChatState? = null,
     onOpenWebPath: (String) -> Unit = {},
+    /** ★ 2026-12-04 '커뮤니티' 칩 — 안 읽은 수(알림 끈 방 제외)와 칩 화면. null 이면 칩을 보이지 않는다. */
+    communityUnread: Int = 0,
+    communityContent: (@Composable () -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -80,15 +83,26 @@ fun ChatListScreen(
         LaunchedEffect(showSupport) {
             if (!showSupport && state.filter == ChatRoomFilter.SUPPORT) state.filter = ChatRoomFilter.ALL
         }
-        if (rooms.isNotEmpty() || showSupport) {
+        val showCommunity = communityContent != null
+        LaunchedEffect(showCommunity) {
+            if (!showCommunity && state.filter == ChatRoomFilter.COMMUNITY) state.filter = ChatRoomFilter.ALL
+        }
+        // ★ 2026-12-04 '커뮤니티' 칩이 늘 있어 1:1 방이 없어도 칩 줄을 보인다('전체' 바로 옆 — enum 순서).
+        if (rooms.isNotEmpty() || showSupport || showCommunity) {
+            val communityTitle = stringResource(R.string.community_chip)
             com.muyeon.app.ui.common.MuyeonPillTabs(
-                ChatRoomFilter.entries.filter { it != ChatRoomFilter.SUPPORT || showSupport }
-                    .map { com.muyeon.app.ui.common.MuyeonPillTab(it, it.title) },
+                ChatRoomFilter.entries
+                    .filter { (it != ChatRoomFilter.SUPPORT || showSupport) && (it != ChatRoomFilter.COMMUNITY || showCommunity) }
+                    .map {
+                        if (it == ChatRoomFilter.COMMUNITY) com.muyeon.app.ui.common.MuyeonPillTab(it, communityTitle, count = communityUnread.takeIf { n -> n > 0 })
+                        else com.muyeon.app.ui.common.MuyeonPillTab(it, it.title)
+                    },
                 state.filter, { state.filter = it }, tagPrefix = "chat.tab",
             )
         }
 
         when {
+            communityContent != null && state.filter == ChatRoomFilter.COMMUNITY -> communityContent()
             support != null && showSupport && state.filter == ChatRoomFilter.SUPPORT -> SupportChatList(support, onOpenWebPath)
             state.isLoading && rooms.isEmpty() -> ChatListSkeleton()
             state.loadFailed && rooms.isEmpty() -> LoadFailed { scope.launch { state.retry() } }

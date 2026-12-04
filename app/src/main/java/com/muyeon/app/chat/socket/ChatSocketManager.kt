@@ -55,6 +55,13 @@ object ChatSocketManager {
     private const val EV_CHAT_ROOM_REMOVED = "chat-room-removed"
     private const val EV_ROOM_REFRESH = "room-refresh"
 
+    // ★ 2026-12-04 무용 커뮤니티 오픈채팅(community-chat.service · chat.gateway · chat-fanout).
+    private const val EV_ROOM_NOTICE = "room-notice"
+    private const val EV_COMMUNITY_MEMBERS_CHANGED = "community-members-changed"
+    private const val EV_COMMUNITY_ROOM_INFO = "community-room-info"
+    private const val EV_COMMUNITY_ROOM_REMOVED = "community-room-removed"
+    private const val EV_COMMUNITY_ROOM_UPDATED = "community-room-updated"
+
     /** 클라 → 서버 (@SubscribeMessage). */
     /** 한 번이라도 연결된 적이 있는지 — 최초 연결과 재연결을 구분한다. */
     @Volatile
@@ -96,6 +103,12 @@ object ChatSocketManager {
 
     /** 함정 3 — room:{id} → 활성 화면 refcount. */
     private val roomJoinRefs = ConcurrentHashMap<Int, Int>()
+
+    /**
+     * ★ 2026-12-04 지금 화면이 들어가 있는 커뮤니티 방 — 이 방의 new-message 등은 [ChatEvent.CommunityMessageEvent] 로 흘린다
+     *  (보낸 사람 모양이 달라 1:1 ChatMessage 로 읽히지 않는다). join-room 도 ack 를 받아 비회원 거절을 알린다.
+     */
+    private val communityRoomIds: MutableSet<Int> = ConcurrentHashMap.newKeySet()
 
     // ============================================================
     // 연결 / 해제
@@ -147,9 +160,15 @@ object ChatSocketManager {
 
         // === 서버 이벤트 8종 ===
 
-        s.on(EV_NEW_MESSAGE) { args -> onMessageEvent(args) { r, m -> ChatEvent.NewMessage(r, m) } }
-        s.on(EV_MESSAGE_UPDATED) { args -> onMessageEvent(args) { r, m -> ChatEvent.MessageUpdated(r, m) } }
-        s.on(EV_MESSAGE_DELETED) { args -> onMessageEvent(args) { r, m -> ChatEvent.MessageDeleted(r, m) } }
+        s.on(EV_NEW_MESSAGE) { args ->
+            if (!onCommunityMessage(args, changed = false)) onMessageEvent(args) { r, m -> ChatEvent.NewMessage(r, m) }
+        }
+        s.on(EV_MESSAGE_UPDATED) { args ->
+            if (!onCommunityMessage(args, changed = true)) onMessageEvent(args) { r, m -> ChatEvent.MessageUpdated(r, m) }
+        }
+        s.on(EV_MESSAGE_DELETED) { args ->
+            if (!onCommunityMessage(args, changed = true)) onMessageEvent(args) { r, m -> ChatEvent.MessageDeleted(r, m) }
+        }
 
         s.on(EV_MESSAGES_READ) { args ->
             val json = asJson(args.firstOrNull()) ?: return@on
@@ -195,6 +214,32 @@ object ChatSocketManager {
             ChatEventBus.emit(ChatEvent.RoomRefresh(roomId))
         }
         s.on("notification") { ChatEventBus.emit(ChatEvent.ServerNotification) }
+
+        // ★ 2026-12-04 커뮤니티 오픈채팅 — 방 이벤트({roomId, ...})와 나에게만 오는 목록·퇴장 신호.
+        s.on(EV_ROOM_NOTICE) { args ->
+            val json = asJson(args.firstOrNull()) ?: return@on
+            val roomId = json.optInt("roomId", 0).takeIf { it > 0 } ?: return@on
+            val notice = json.optJSONObject("notice")?.let { com.muyeon.app.ui.chat.community.CommunityMessage.from(it) }
+            ChatEventBus.emit(ChatEvent.CommunityNotice(roomId, notice))
+        }
+        s.on(EV_COMMUNITY_MEMBERS_CHANGED) { args ->
+            val roomId = asJson(args.firstOrNull())?.optInt("roomId", 0)?.takeIf { it > 0 } ?: return@on
+            ChatEventBus.emit(ChatEvent.CommunityMembersChanged(roomId))
+        }
+        s.on(EV_COMMUNITY_ROOM_INFO) { args ->
+            val roomId = asJson(args.firstOrNull())?.optInt("roomId", 0)?.takeIf { it > 0 } ?: return@on
+            ChatEventBus.emit(ChatEvent.CommunityRoomInfo(roomId))
+        }
+        s.on(EV_COMMUNITY_ROOM_REMOVED) { args ->
+            val json = asJson(args.firstOrNull()) ?: return@on
+            val roomId = json.optInt("roomId", 0).takeIf { it > 0 } ?: return@on
+            ChatEventBus.emit(ChatEvent.CommunityRoomRemoved(roomId, json.optTextOrNull("reason") ?: "LEFT"))
+        }
+        s.on(EV_COMMUNITY_ROOM_UPDATED) { args ->
+            val json = asJson(args.firstOrNull()) ?: return@on
+            val update = com.muyeon.app.ui.chat.community.CommunityRoomUpdate.from(json) ?: return@on
+            ChatEventBus.emit(ChatEvent.CommunityRoomUpdated(update))
+        }
         // ★ 2026-10-30 강제 로그아웃 — 서버는 ack 를 받고 소켓을 끊는다(최대 2초). newSessionId 가 내 세션이면
         //  방금 이 기기에서 로그인하며 보낸 신호라 무시한다(iOS FloatingSocketManager·PACERA 와 같은 규칙).
         //  ⚠️ 서버는 로그인 응답 '전에' 보낸다 — 이 기기의 옛 소켓(만료 토큰)이 받으면 새 토큰이 아직 저장 전이다.
@@ -239,6 +284,16 @@ object ChatSocketManager {
         ChatEventBus.emit(build(roomId, msg))
     }
 
+    /** ★ 2026-12-04 커뮤니티 방이면 커뮤니티 이벤트로 흘리고 true(1:1 경로로 보내지 않는다). */
+    private fun onCommunityMessage(args: Array<Any?>, changed: Boolean): Boolean {
+        val json = asJson(args.firstOrNull()) ?: return false
+        val roomId = json.optInt("roomId", 0).takeIf { it > 0 } ?: return false
+        if (roomId !in communityRoomIds) return false
+        val msg = json.optJSONObject("message")?.let { com.muyeon.app.ui.chat.community.CommunityMessage.from(it) } ?: return true
+        ChatEventBus.emit(ChatEvent.CommunityMessageEvent(roomId, msg, changed))
+        return true
+    }
+
     /** 토큰(JWT) 본문의 세션 id(sid) — 서명 검증 없이 읽는다(내 신호인지 가리는 용도). */
     private fun sessionIdOf(jwt: String?): String? = runCatching {
         val part = jwt?.split(".")?.getOrNull(1) ?: return null
@@ -252,6 +307,7 @@ object ChatSocketManager {
         socket?.also { it.off(); it.disconnect() }
         socket = null
         roomJoinRefs.clear()
+        communityRoomIds.clear()
         Log.i(TAG, "/chat disconnect 완료")
     }
 
@@ -287,8 +343,46 @@ object ChatSocketManager {
     }
 
     private fun emitJoinRoom(roomId: Int) {
+        if (roomId in communityRoomIds) {
+            emitCommunityJoin(roomId)
+            return
+        }
         socket?.emit(EV_JOIN_ROOM, JSONObject().put("roomId", roomId))
         Log.i(TAG, "join-room emit room=$roomId")
+    }
+
+    /**
+     * ★ 2026-12-04 커뮤니티 방 입장 — ack 를 받아 결과를 [ChatEvent.CommunityJoinResult] 로 알린다.
+     *  서버는 나갔거나 내보내진 사람에게 {ok:false, code:'COMMUNITY_NOT_MEMBER'} 를 준다.
+     *  재연결마다 다시 불려(EVENT_CONNECT 재join) 방 화면이 끊긴 동안 온 글을 채우는 신호도 된다.
+     */
+    private fun emitCommunityJoin(roomId: Int) {
+        val s = socket ?: return
+        val ack = object : AckWithTimeout(JOIN_ACK_TIMEOUT_MS) {
+            override fun onSuccess(vararg args: Any?) {
+                val json = asJson(args.firstOrNull())
+                val ok = json?.optBoolean("ok", true) ?: true
+                ChatEventBus.emit(ChatEvent.CommunityJoinResult(roomId, ok, json?.optTextOrNull("code")))
+            }
+
+            override fun onTimeout() {
+                Log.w(TAG, "community join-room ack timeout room=$roomId")
+            }
+        }
+        s.emit(EV_JOIN_ROOM, arrayOf<Any>(JSONObject().put("roomId", roomId)), ack)
+        Log.i(TAG, "community join-room emit room=$roomId")
+    }
+
+    /** ★ 2026-12-04 커뮤니티 방 화면 입장(ref+1). 메시지는 [ChatEvent.CommunityMessageEvent] 로 온다. */
+    fun joinCommunityRoom(roomId: Int) {
+        communityRoomIds.add(roomId)
+        joinRoom(roomId)
+    }
+
+    /** ★ 2026-12-04 커뮤니티 방 화면 떠남(ref-1). 마지막 화면이 떠나면 커뮤니티 방 표시도 지운다. */
+    fun leaveCommunityRoom(roomId: Int) {
+        leaveRoom(roomId)
+        if (roomJoinRefs[roomId] == null) communityRoomIds.remove(roomId)
     }
 
     /** ref-1. ref==0 일 때만 실제 leave-room emit. */
@@ -311,6 +405,9 @@ object ChatSocketManager {
 
     /** 전송 응답(ack) 대기 한도. 서버 응답 p95 는 수백 ms 이며, 넘기면 실패로 표시하고 같은 id 로 재시도한다. */
     private const val SEND_ACK_TIMEOUT_MS = 15_000L
+
+    /** ★ 2026-12-04 커뮤니티 방 join-room 응답 대기 한도. */
+    private const val JOIN_ACK_TIMEOUT_MS = 10_000L
 
     /** send-message 결과. */
     sealed class SendResult {
@@ -391,6 +488,48 @@ object ChatSocketManager {
         }
         val msg = json.optJSONObject("message")?.let { runCatching { ChatMessage.from(it) }.getOrNull() }
         return SendResult.Sent(msg, json.optBoolean("duplicate", false))
+    }
+
+    /** ★ 2026-12-04 커뮤니티 방 보내기 결과 — 저장된 글은 방 안 모습(CommunityMessage)으로 읽는다. */
+    sealed class CommunitySendResult {
+        data class Sent(val message: com.muyeon.app.ui.chat.community.CommunityMessage?) : CommunitySendResult()
+        data class Rejected(val code: String) : CommunitySendResult()
+        data object TimedOut : CommunitySendResult()
+        data object NotConnected : CommunitySendResult()
+    }
+
+    /**
+     * ★ 2026-12-04 커뮤니티 방 글 보내기 — 같은 send-message {roomId, type:'TEXT', content, clientMsgId} + ack.
+     *  clientMsgId 는 다시 보내도 같은 값(서버가 중복 저장을 막는다).
+     */
+    suspend fun sendCommunityMessage(roomId: Int, content: String, clientMsgId: String): CommunitySendResult {
+        val s = socket
+        if (s?.connected() != true) return CommunitySendResult.NotConnected
+        val payload = JSONObject()
+            .put("roomId", roomId)
+            .put("type", "TEXT")
+            .put("content", content)
+            .put("clientMsgId", clientMsgId)
+        return suspendCancellableCoroutine { cont ->
+            val ack = object : AckWithTimeout(SEND_ACK_TIMEOUT_MS) {
+                override fun onSuccess(vararg args: Any?) {
+                    val json = asJson(args.firstOrNull())
+                    val result = when {
+                        json == null -> CommunitySendResult.Sent(null)
+                        json.optBoolean("ok", false) ->
+                            CommunitySendResult.Sent(json.optJSONObject("message")?.let { com.muyeon.app.ui.chat.community.CommunityMessage.from(it) })
+                        else -> CommunitySendResult.Rejected(json.optTextOrNull("code") ?: "SEND_FAILED")
+                    }
+                    if (cont.isActive) cont.resume(result)
+                }
+
+                override fun onTimeout() {
+                    if (cont.isActive) cont.resume(CommunitySendResult.TimedOut)
+                }
+            }
+            cont.invokeOnCancellation { ack.cancelTimer() }
+            s.emit(EV_SEND_MESSAGE, arrayOf<Any>(payload), ack)
+        }
     }
 
     fun markRead(roomId: Int) {

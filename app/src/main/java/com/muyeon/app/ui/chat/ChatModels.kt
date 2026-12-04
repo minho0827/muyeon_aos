@@ -173,6 +173,12 @@ data class ChatRoomUpdate(
 /** 채팅 리스트 세그먼트 필터 — iOS ChatRoomFilter. */
 enum class ChatRoomFilter(val title: String) {
     ALL("전체"),
+
+    /**
+     * ★ 2026-12-04 '커뮤니티' — 무용 커뮤니티 오픈채팅(1:1 목록과 따로 받는다, ui/chat/community). '전체' 바로 옆.
+     *  화면 제목은 문자열 리소스(community_chip) — 이 title 은 테스트 태그용.
+     */
+    COMMUNITY("커뮤니티"),
     REQUESTED("내 레슨 요청"),
     RESPONDED("보낸 제안"),
     INQUIRY("일반·문의"),
@@ -193,7 +199,7 @@ enum class ChatRoomFilter(val title: String) {
         RESPONDED -> (room.kind == "quote" && room.myQuoteRole == "pro") || (room.kind == "direct" && !room.isRecruit)
         INQUIRY -> room.kind != "quote" && !room.isRecruit
         RECRUIT -> room.isRecruit
-        SUPPORT -> false
+        SUPPORT, COMMUNITY -> false
     }
 
     companion object {
@@ -203,6 +209,7 @@ enum class ChatRoomFilter(val title: String) {
             "responded" -> RESPONDED
             "inquiry" -> INQUIRY
             "recruit" -> RECRUIT
+            "community" -> COMMUNITY
             else -> ALL
         }
     }
