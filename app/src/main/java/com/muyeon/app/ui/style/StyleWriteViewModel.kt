@@ -35,7 +35,23 @@ data class StyleTagSheetState(
     val id: Long? = null,
     val bubbleSide: String = StyleTag.SIDE_AUTO,
     val errorRes: Int? = null,
+    /** ★ 12-05 브랜드 직접 입력 중인가 — false 면 셀렉트 박스로 고른 값(또는 아직 안 고름). 목록이 비면 늘 true. */
+    val brandCustom: Boolean = true,
+    /** ★ 12-05 이번 시트에서 새로 고른 로고 업로드 주소. */
+    val newLogo: String? = null,
+    val logoUploading: Boolean = false,
+    /** ★ 12-05 상품 사진(선택)·가격(선택, 숫자 글자). */
+    val productImage: String? = null,
+    val productUploading: Boolean = false,
+    val price: String = "",
 )
+
+/**
+ * ★ 12-05 태그 시트의 로고 칸 모양 — 브랜드 이름으로 목록·같은 글의 다른 태그에서 찾는다.
+ *   [shown] 보여 줄 로고, [readOnly] 남이 넣은 로고(넣는 칸 없이 보여 주기만), [canChange] 내 로고(로고 바꾸기),
+ *   [canRemove] 이번에 고른 로고(X 로 빼기). shown 이 null 이고 브랜드가 있으면 "로고 넣기" 칸.
+ */
+data class StyleLogoSlot(val visible: Boolean, val shown: String?, val readOnly: Boolean, val canChange: Boolean, val canRemove: Boolean)
 
 data class StyleWriteUiState(
     val body: String = "",
@@ -48,6 +64,8 @@ data class StyleWriteUiState(
     /** 태그 편집 화면이 열린 사진 번호. */
     val editorIndex: Int? = null,
     val sheet: StyleTagSheetState? = null,
+    /** ★ 12-05 브랜드 고르기 목록(화면이 열릴 때 한 번). */
+    val brands: List<com.muyeon.domain.model.style.StyleBrand> = emptyList(),
 )
 
 sealed interface StyleWriteEvent {
@@ -72,6 +90,8 @@ class StyleWriteViewModel(
     val events: SharedFlow<StyleWriteEvent> = _events.asSharedFlow()
 
     init {
+        // ★ 12-05 브랜드 고르기 목록 — 실패하면 빈 목록(시트는 글자 칸만).
+        viewModelScope.launch { val list = write.pickableBrands(); _state.update { it.copy(brands = list) } }
         editId?.let { id ->
             viewModelScope.launch {
                 when (val r = posts.get(id)) {
@@ -100,13 +120,20 @@ class StyleWriteViewModel(
     fun tapAt(photoIndex: Int, x: Float, y: Float) {
         val img = _state.value.images.getOrNull(photoIndex) ?: return
         if (img.tags.size >= StyleLimits.TAGS_PER_PHOTO) { _events.tryEmit(StyleWriteEvent.ToastRes(R.string.style_tag_limit)); return }
-        _state.update { it.copy(sheet = StyleTagSheetState(photoIndex, null, x, y)) }
+        _state.update { it.copy(sheet = StyleTagSheetState(photoIndex, null, x, y, brandCustom = it.brands.isEmpty())) }
     }
 
     fun editTag(photoIndex: Int, tagIndex: Int) {
         val t = _state.value.images.getOrNull(photoIndex)?.tags?.getOrNull(tagIndex) ?: return
         _state.update {
-            it.copy(sheet = StyleTagSheetState(photoIndex, tagIndex, t.x, t.y, t.brand.orEmpty(), t.name.orEmpty(), t.url, t.id, t.bubbleSide))
+            // 목록에 있는 브랜드면(대소문자 무시) 고른 상태, 없으면 직접 입력 상태로 값 채우기.
+            val hit = t.brand?.let { b -> it.brands.firstOrNull { x -> x.brand.equals(b.trim(), ignoreCase = true) } }
+            val custom = it.brands.isEmpty() || (hit == null && !t.brand.isNullOrBlank())
+            it.copy(sheet = StyleTagSheetState(
+                photoIndex, tagIndex, t.x, t.y, hit?.brand ?: t.brand.orEmpty(), t.name.orEmpty(), t.url, t.id, t.bubbleSide,
+                brandCustom = custom, newLogo = t.newBrandLogo,
+                productImage = t.productImage, price = t.price?.toString().orEmpty(),
+            ))
         }
     }
 
@@ -130,15 +157,66 @@ class StyleWriteViewModel(
 
     fun dismissSheet() = _state.update { it.copy(sheet = null) }
 
+    // ── ★ 12-05 브랜드 고르기·로고 ──
+    /** 셀렉트 박스에서 고르기 — null 이면 "직접 입력"(빈 글자 칸). 브랜드가 바뀌면 이번에 고른 로고는 뺀다. */
+    fun pickBrand(b: com.muyeon.domain.model.style.StyleBrand?) = _state.update { s ->
+        s.copy(sheet = s.sheet?.copy(brand = b?.brand.orEmpty(), brandCustom = b == null, newLogo = null, errorRes = null))
+    }
+
+    fun onProductUploading(v: Boolean) = _state.update { s -> s.copy(sheet = s.sheet?.copy(productUploading = v)) }
+    fun setProductImage(url: String?) = _state.update { s -> s.copy(sheet = s.sheet?.copy(productImage = url, productUploading = false)) }
+    /** 가격 — 숫자만, 한도 안. */
+    fun onPrice(v: String) = _state.update { s ->
+        val digits = v.filter(Char::isDigit).trimStart('0').take(10)
+        val n = digits.toLongOrNull()
+        s.copy(sheet = s.sheet?.copy(price = if (n != null && n > StyleLimits.PRICE_MAX) StyleLimits.PRICE_MAX.toString() else digits))
+    }
+
+    fun onLogoUploading(v: Boolean) = _state.update { s -> s.copy(sheet = s.sheet?.copy(logoUploading = v)) }
+    fun setLogo(url: String?) = _state.update { s -> s.copy(sheet = s.sheet?.copy(newLogo = url, logoUploading = false)) }
+
+    /** 목록에서 이 브랜드 찾기(대소문자 무시). */
+    private fun brandOf(name: String) = name.trim().takeIf { it.isNotEmpty() }
+        ?.let { n -> _state.value.brands.firstOrNull { it.brand.equals(n, ignoreCase = true) } }
+
+    /** 같은 글의 다른 태그에서 이번에 고른 같은 브랜드 로고(저장 전). */
+    private fun pendingLogoOf(name: String, except: StyleTagSheetState): String? {
+        val n = name.trim().takeIf { it.isNotEmpty() } ?: return null
+        return _state.value.images.flatMapIndexed { pi, img ->
+            img.tags.filterIndexed { ti, _ -> !(pi == except.photoIndex && ti == except.tagIndex) }
+        }.firstOrNull { it.brand?.equals(n, ignoreCase = true) == true && it.newBrandLogo != null }?.newBrandLogo
+    }
+
+    fun logoSlot(sh: StyleTagSheetState): StyleLogoSlot {
+        if (sh.brand.isBlank()) return StyleLogoSlot(false, null, false, false, false)
+        val hit = brandOf(sh.brand)
+        val existing = hit?.logoUrl
+        val pending = pendingLogoOf(sh.brand, sh)
+        return when {
+            sh.newLogo != null -> StyleLogoSlot(true, sh.newLogo, false, false, true)
+            existing != null -> StyleLogoSlot(true, existing, readOnly = !hit.logoMine, canChange = hit.logoMine, canRemove = false)
+            pending != null -> StyleLogoSlot(true, pending, false, false, false)
+            else -> StyleLogoSlot(true, null, false, false, false)
+        }
+    }
+
     fun saveSheet() {
         val sh = _state.value.sheet ?: return
+        if (sh.logoUploading || sh.productUploading) return
         val err = when {
             sh.brand.isBlank() && sh.name.isBlank() -> R.string.style_tag_need_label
             !WriteStylePostUseCase.looksLikeUrl(sh.url) -> R.string.style_tag_bad_url
             else -> null
         }
         if (err != null) { _state.update { it.copy(sheet = sh.copy(errorRes = err)) }; return }
-        val tag = StyleTag(sh.id, sh.name.trim().ifEmpty { null }, sh.brand.trim().ifEmpty { null }, sh.url.trim(), sh.x, sh.y, sh.bubbleSide)
+        val brand = sh.brand.trim().ifEmpty { null }
+        // ★ 12-05 로고 — 화면에 보일 것은 목록 로고(또는 같은 글에서 고른 로고), 보낼 것은 이번에 고른 로고만.
+        val shownLogo = brand?.let { brandOf(it)?.logoUrl ?: pendingLogoOf(it, sh) }
+        val tag = StyleTag(
+            sh.id, sh.name.trim().ifEmpty { null }, brand, sh.url.trim(), sh.x, sh.y, sh.bubbleSide,
+            brandLogoUrl = shownLogo, newBrandLogo = sh.newLogo?.takeIf { brand != null },
+            productImage = sh.productImage, price = sh.price.toIntOrNull(),
+        )
         updateTags(sh.photoIndex) { tags -> if (sh.tagIndex == null) tags + tag else tags.mapIndexed { i, t -> if (i == sh.tagIndex) tag else t } }
         _state.update { it.copy(sheet = null) }
     }

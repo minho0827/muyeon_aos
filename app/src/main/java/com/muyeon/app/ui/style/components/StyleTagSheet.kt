@@ -11,8 +11,37 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import com.muyeon.app.R
@@ -20,7 +49,9 @@ import com.muyeon.app.ui.common.FormFieldHeader
 import com.muyeon.app.ui.common.FormTextField
 import com.muyeon.app.ui.components.SheetAction
 import com.muyeon.app.ui.components.SheetButton
+import com.muyeon.app.ui.style.StyleLogoSlot
 import com.muyeon.app.ui.style.StyleTagSheetState
+import com.muyeon.domain.model.style.StyleBrand
 import com.muyeon.app.ui.theme.AppColors
 import com.muyeon.app.ui.theme.AppTypography
 import com.muyeon.app.ui.theme.Dimensions
@@ -34,6 +65,14 @@ import com.muyeon.domain.model.style.StyleLimits
 @Composable
 fun StyleTagSheet(
     state: StyleTagSheetState,
+    brands: List<StyleBrand>,
+    logo: StyleLogoSlot,
+    onPickBrand: (StyleBrand?) -> Unit,
+    onPickLogo: () -> Unit,
+    onRemoveLogo: () -> Unit,
+    onPickProduct: () -> Unit,
+    onRemoveProduct: () -> Unit,
+    onPrice: (String) -> Unit,
     onBrand: (String) -> Unit,
     onName: (String) -> Unit,
     onUrl: (String) -> Unit,
@@ -48,15 +87,135 @@ fun StyleTagSheet(
         ) {
             Text(stringResource(R.string.style_tag_editor_title), style = AppTypography.Title18, color = AppColors.TextHead)
             FormFieldHeader(stringResource(R.string.style_tag_brand))
-            FormTextField(state.brand, onBrand, stringResource(R.string.style_tag_brand), max = StyleLimits.BRAND_MAX, tag = "style.tag.brand")
+            // ★ 12-05 브랜드 고르기(셀렉트 박스) + 직접 입력. 목록이 비면 글자 칸만(예전과 같다).
+            if (brands.isNotEmpty()) BrandPicker(state, brands, onPickBrand)
+            if (brands.isEmpty() || state.brandCustom) {
+                val focus = remember { FocusRequester() }
+                Box(Modifier.focusRequester(focus)) {
+                    FormTextField(state.brand, onBrand, stringResource(R.string.style_tag_brand), max = StyleLimits.BRAND_MAX, tag = "style.tag.brand")
+                }
+                // 셀렉트에서 "직접 입력"을 고른 바로 그때만 키보드를 올린다.
+                if (brands.isNotEmpty()) LaunchedEffect(Unit) { delay(150); runCatching { focus.requestFocus() } }
+            }
+            if (logo.visible) BrandLogoSlot(logo, state.logoUploading, onPickLogo, onRemoveLogo)
             FormFieldHeader(stringResource(R.string.style_tag_name))
             FormTextField(state.name, onName, stringResource(R.string.style_tag_name), max = StyleLimits.NAME_MAX, tag = "style.tag.name")
+            // ★ 12-05 상품 사진(선택)·가격(선택)
+            OptionalHeader(stringResource(R.string.style_product_image))
+            ImageSlot(state.productImage, state.productUploading, stringResource(R.string.style_product_image_add), onPickProduct, onRemoveProduct, "style.tag.product")
+            OptionalHeader(stringResource(R.string.style_price))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingS)) {
+                Box(Modifier.weight(1f)) {
+                    FormTextField(state.price, onPrice, stringResource(R.string.style_price_hint), max = 10, tag = "style.tag.price", keyboardType = KeyboardType.Number)
+                }
+                Text(stringResource(R.string.style_price_unit), style = AppTypography.Body15, color = AppColors.TextHead)
+            }
             FormFieldHeader(stringResource(R.string.style_tag_url), required = true)
             FormTextField(state.url, onUrl, "https://", max = StyleLimits.URL_MAX, tag = "style.tag.url", keyboardType = KeyboardType.Uri)
             state.errorRes?.let { Text(stringResource(it), style = AppTypography.Sub13, color = AppColors.Danger) }
             Row(horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingS), modifier = Modifier.padding(top = Dimensions.spacingS, bottom = Dimensions.spacingL)) {
                 if (state.tagIndex != null) SheetButton(SheetAction(stringResource(R.string.style_tag_delete), false, onDelete), Modifier.weight(1f))
                 SheetButton(SheetAction(stringResource(R.string.style_tag_save), true, onSave), Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** ★ 12-05 브랜드 셀렉트 박스 — 많이 쓰인 순 목록 + 맨 아래 "직접 입력"(이메일 도메인 칸과 같은 모양). */
+@Composable
+private fun BrandPicker(state: StyleTagSheetState, brands: List<StyleBrand>, onPick: (StyleBrand?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val label = when {
+        state.brandCustom -> stringResource(R.string.style_tag_brand_custom)
+        state.brand.isNotBlank() -> state.brand
+        else -> null
+    }
+    val picked = brands.firstOrNull { it.brand.equals(state.brand.trim(), ignoreCase = true) && !state.brandCustom }
+    Box {
+        Row(
+            Modifier.fillMaxWidth().background(AppColors.SurfaceMuted, RoundedCornerShape(10.dp)).clickable { open = true }.padding(12.dp).testTag("style.tag.brandPick"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            picked?.logoUrl?.let { StyleBrandLogo(it, 20.dp); Box(Modifier.width(8.dp)) }
+            Text(
+                label ?: stringResource(R.string.style_tag_brand_pick), style = AppTypography.Body15,
+                color = if (label == null) AppColors.TextSub else AppColors.TextHead,
+                modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Icon(Icons.Filled.KeyboardArrowDown, null, tint = AppColors.TextSub, modifier = Modifier.size(Dimensions.iconM))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            brands.forEach { b ->
+                DropdownMenuItem(
+                    text = { Text(b.brand, style = AppTypography.Body15, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    leadingIcon = b.logoUrl?.let { u -> { StyleBrandLogo(u, 20.dp) } },
+                    onClick = { open = false; onPick(b) },
+                )
+            }
+            DropdownMenuItem(text = { Text(stringResource(R.string.style_tag_brand_custom), style = AppTypography.Body15) }, onClick = { open = false; onPick(null) })
+        }
+    }
+}
+
+/**
+ * ★ 12-05 브랜드 로고 칸(선택). 로고가 이미 있는 브랜드면 넣는 칸 없이 보여 주기만(내 로고면 "로고 바꾸기").
+ *   없으면 "로고 넣기" 칸 + 안내. 이번에 고른 로고는 X 로 뺀다.
+ */
+@Composable
+private fun BrandLogoSlot(slot: StyleLogoSlot, uploading: Boolean, onPick: () -> Unit, onRemove: () -> Unit) {
+    val shown = slot.shown
+    if (shown != null && !slot.canRemove) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingS)) {
+            StyleBrandLogo(shown, 40.dp)
+            if (slot.canChange) {
+                Text(
+                    stringResource(R.string.style_logo_change), style = AppTypography.Sub13, color = AppColors.Primary,
+                    modifier = Modifier.clickable(enabled = !uploading, onClick = onPick).padding(vertical = 6.dp).testTag("style.tag.logoChange"),
+                )
+            }
+            if (uploading) CircularProgressIndicator(Modifier.size(18.dp), color = AppColors.Primary, strokeWidth = 2.dp)
+        }
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(Dimensions.spacingXS)) {
+        OptionalHeader(stringResource(R.string.style_logo_label))
+        ImageSlot(shown, uploading, stringResource(R.string.style_logo_add), onPick, onRemove, "style.tag.logo")
+        Text(stringResource(R.string.style_logo_hint), style = AppTypography.Caption12, color = AppColors.TextSub)
+    }
+}
+
+/** 라벨 + 회색 "선택". */
+@Composable
+private fun OptionalHeader(label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(label, style = AppTypography.Sub13, color = AppColors.TextHead)
+        Text(stringResource(R.string.style_logo_optional), style = AppTypography.Caption12, color = AppColors.TextHint)
+    }
+}
+
+/** 64dp 사진 칸 — 비었으면 [addLabel] 칸(누르면 고르기), 있으면 미리보기 + X. 로고·상품 사진이 같이 쓴다. */
+@Composable
+private fun ImageSlot(url: String?, uploading: Boolean, addLabel: String, onPick: () -> Unit, onRemove: () -> Unit, tag: String) {
+    Box(Modifier.size(64.dp)) {
+        if (url != null) {
+            StyleBrandLogo(url, 64.dp)
+            Box(
+                Modifier.align(Alignment.TopEnd).padding(2.dp).size(20.dp).background(AppColors.TextHead.copy(alpha = 0.7f), CircleShape)
+                    .clickable(onClick = onRemove).testTag("$tag.remove"),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Filled.Close, stringResource(R.string.common_delete), tint = AppColors.Surface, modifier = Modifier.size(14.dp)) }
+        } else {
+            Column(
+                Modifier.size(64.dp).clip(RoundedCornerShape(10.dp)).background(AppColors.SurfaceMuted)
+                    .border(1.dp, AppColors.DividerStrong, RoundedCornerShape(10.dp))
+                    .clickable(enabled = !uploading, onClick = onPick).testTag("$tag.add"),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+            ) {
+                if (uploading) CircularProgressIndicator(Modifier.size(20.dp), color = AppColors.Primary, strokeWidth = 2.dp)
+                else {
+                    Icon(Icons.Filled.AddPhotoAlternate, null, tint = AppColors.TextSub, modifier = Modifier.size(20.dp))
+                    Text(addLabel, style = AppTypography.Caption12, color = AppColors.TextSub)
+                }
             }
         }
     }

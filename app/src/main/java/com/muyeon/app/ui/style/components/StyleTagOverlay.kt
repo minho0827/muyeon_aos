@@ -17,6 +17,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocalOffer
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import com.muyeon.domain.model.style.formatStylePrice
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -81,6 +83,11 @@ internal fun toImageRatio(rect: ImageRect, px: Float, py: Float, boxW: Float, bo
 private val DotSize = 10.dp
 private val StemLength = 10.dp
 private val BubbleHeight = 40.dp
+// ★ 12-05 상품 사진·로고 네모가 있으면(참고: 무신사 스냅 말풍선) — 높이 56, 폭 사진의 52%(170~240).
+private val BubbleThumbHeight = 56.dp
+private val BubbleThumbMinWidth = 170.dp
+private val BubbleThumbMaxWidth = 240.dp
+private const val BUBBLE_THUMB_WIDTH_RATIO = 0.52f
 private val BubbleMinWidth = 120.dp
 private val BubbleMaxWidth = 180.dp
 private const val BUBBLE_WIDTH_RATIO = 0.4f
@@ -148,8 +155,10 @@ fun StyleTagOverlay(
                     ) { measurables, c ->
                         val dot = measurables[0].measure(Constraints())
                         val stem = measurables[1].measure(Constraints())
-                        val bw = (rect.width * BUBBLE_WIDTH_RATIO).coerceIn(BubbleMinWidth.toPx(), BubbleMaxWidth.toPx()).roundToInt()
-                        val bubble = measurables[2].measure(Constraints.fixed(bw, BubbleHeight.roundToPx()))
+                        val hasThumb = tag.thumb != null
+                        val bw = if (hasThumb) (rect.width * BUBBLE_THUMB_WIDTH_RATIO).coerceIn(BubbleThumbMinWidth.toPx(), BubbleThumbMaxWidth.toPx()).roundToInt()
+                            else (rect.width * BUBBLE_WIDTH_RATIO).coerceIn(BubbleMinWidth.toPx(), BubbleMaxWidth.toPx()).roundToInt()
+                        val bubble = measurables[2].measure(Constraints.fixed(bw, (if (hasThumb) BubbleThumbHeight else BubbleHeight).roundToPx()))
                         layout(c.maxWidth, c.maxHeight) {
                             val right = tag.bubbleOnRight
                             val half = dot.width / 2f
@@ -169,19 +178,41 @@ fun StyleTagOverlay(
     }
 }
 
-/** 말풍선 — 브랜드(굵게) 한 줄 + 상품 이름 한 줄. 둘 중 하나만 있으면 한 줄. */
+/**
+ * 말풍선 — ★ 12-05 참고 화면(무신사 스냅)처럼: 왼쪽 40 흰 네모(상품 사진 → 브랜드 로고 → 없음),
+ *   1줄 이름(name, 없으면 brand), 2줄 가격(굵게; 가격 없고 name·brand 둘 다면 brand 굵게), 오른쪽 끝 ›.
+ *   iOS·웹 같은 규칙(PLAN_STYLE_TAB.md "상품 사진·가격").
+ */
 @Composable
 fun StyleTagBubble(tag: StyleTag, modifier: Modifier = Modifier) {
-    Column(
-        modifier.clip(RoundedCornerShape(8.dp)).background(BubbleBg).padding(horizontal = 10.dp),
-        verticalArrangement = Arrangement.Center,
+    val thumb = tag.thumb
+    val line1 = tag.name ?: tag.brand
+    val line2Price = tag.price?.let { stringResource(R.string.style_price_format, formatStylePrice(it)) }
+    val line2 = line2Price ?: tag.brand.takeIf { tag.name != null }
+    androidx.compose.foundation.layout.Row(
+        modifier.clip(RoundedCornerShape(10.dp)).background(BubbleBg).padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        tag.brand?.let {
-            Text(it, color = Color.White, style = AppTypography.Caption12.copy(fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (thumb != null) {
+            StyleBrandLogo(thumb, 40.dp)
+            Box(Modifier.width(8.dp))
         }
-        tag.name?.let {
-            Text(it, color = Color.White.copy(alpha = 0.9f), style = AppTypography.Caption12.copy(fontWeight = FontWeight.Normal, fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+            line1?.let {
+                Text(it, color = Color.White, style = AppTypography.Caption12.copy(fontWeight = FontWeight.Normal, fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            line2?.let {
+                val isPrice = line2Price != null
+                Text(
+                    it, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = AppTypography.Caption12.copy(fontWeight = FontWeight.Bold, fontSize = if (isPrice) 14.sp else 12.sp),
+                )
+            }
         }
+        Icon(
+            Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Color.White.copy(alpha = 0.8f),
+            modifier = Modifier.size(16.dp),
+        )
     }
 }
 

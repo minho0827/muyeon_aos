@@ -69,6 +69,16 @@ class WriteStylePostUseCase(private val repo: StyleRepository) {
         else -> null
     }
 
+    /**
+     * ★ 12-05 브랜드 고르기 목록 — 최대 [BRAND_PICK_MAX]개, 대소문자만 다른 이름은 앞의 것 하나만.
+     *   실패하면 빈 목록(시트는 글자 칸만 보여 준다).
+     */
+    suspend fun pickableBrands(): List<com.muyeon.domain.model.style.StyleBrand> =
+        when (val r = repo.brands(BRAND_PICK_MAX)) {
+            is ApiResult.Success -> r.data.filter { it.brand.isNotBlank() }.distinctBy { it.brand.lowercase() }
+            is ApiResult.Error -> emptyList()
+        }
+
     suspend fun save(editId: Long?, draft: StyleDraft): ApiResult<StylePost> {
         val clean = draft.copy(body = draft.body.trim())
         return if (editId == null) repo.create(clean) else repo.update(editId, clean)
@@ -76,6 +86,8 @@ class WriteStylePostUseCase(private val repo: StyleRepository) {
 
     companion object {
         /** 태그 하나 검사 — 브랜드·상품 이름 중 하나 + 쇼핑몰 주소. */
+        const val BRAND_PICK_MAX = 30
+
         fun tagValid(brand: String, name: String, url: String): Boolean =
             (brand.isNotBlank() || name.isNotBlank()) && looksLikeUrl(url)
 

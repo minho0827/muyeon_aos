@@ -1459,6 +1459,20 @@
     <string name="style_tag_cta">사진을 눌러 상품 태그를 붙여 보세요</string>
     <string name="style_tag_move_hint">점을 끌어 옮기고, 태그를 눌러 고칠 수 있어요</string>
     <string name="style_tag_brand">브랜드</string>
+    <!-- ★ 12-05 브랜드 고르기·로고 (iOS Shell.strings 같은 문구) -->
+    <string name="style_tag_brand_pick">브랜드 고르기</string>
+    <string name="style_tag_brand_custom">직접 입력</string>
+    <string name="style_logo_label">브랜드 로고</string>
+    <string name="style_logo_optional">선택</string>
+    <string name="style_logo_add">로고 넣기</string>
+    <string name="style_logo_change">로고 바꾸기</string>
+    <string name="style_logo_hint">판매자라면 브랜드 로고를 넣어 보세요</string>
+    <string name="style_product_image">상품 사진</string>
+    <string name="style_product_image_add">사진 넣기</string>
+    <string name="style_price">가격</string>
+    <string name="style_price_hint">예) 39000</string>
+    <string name="style_price_unit">원</string>
+    <string name="style_price_format">%1$s원</string>
     <string name="style_tag_name">상품 이름</string>
     <string name="style_tag_url">쇼핑몰 주소</string>
     <string name="style_tag_save">붙이기</string>

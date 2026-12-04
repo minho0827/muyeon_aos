@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Favorite
@@ -369,18 +370,37 @@ private fun SectionTitle(text: String) {
     )
 }
 
-/** 상품 한 줄 — 브랜드(굵게) · 상품 이름 · 쇼핑몰 도메인 · ›. 누르면 칩과 같은 브라우저. */
+/**
+ * 상품 한 줄 — ★ 12-05 왼쪽 56 네모(상품 사진 → 로고 → 태그 아이콘), brand(굵게 회색) / 이름(2줄) / 가격(굵게) / 쇼핑몰 도메인, ›.
+ *   누르면 칩과 같은 앱 안 브라우저.
+ */
 @Composable
 private fun ProductRow(tag: StyleTag, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = Dimensions.gutter, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val thumb = tag.thumb
+        if (thumb != null) com.muyeon.app.ui.style.components.StyleBrandLogo(thumb, 56.dp)
+        else Box(
+            Modifier.size(56.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).background(AppColors.SurfaceMuted),
+            contentAlignment = Alignment.Center,
+        ) { Icon(androidx.compose.material.icons.Icons.Filled.LocalOffer, null, tint = AppColors.TextHint, modifier = Modifier.size(22.dp)) }
+        Box(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
+            if (tag.brand != null && tag.name != null) {
+                Text(tag.brand!!, style = AppTypography.Caption12.copy(fontWeight = FontWeight.Bold), color = AppColors.TextSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             Text(
-                buildTitle(tag.brand, tag.name) ?: androidx.compose.ui.text.AnnotatedString(domainOf(tag.url)), style = AppTypography.Body14, color = AppColors.TextHead,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                tag.name ?: tag.brand ?: domainOf(tag.url), style = AppTypography.Body14, color = AppColors.TextHead,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
+            tag.price?.let {
+                Text(
+                    stringResource(R.string.style_price_format, com.muyeon.domain.model.style.formatStylePrice(it)),
+                    style = AppTypography.Body15.copy(fontWeight = FontWeight.Bold), color = AppColors.TextHead,
+                )
+            }
             Text(domainOf(tag.url), style = AppTypography.Caption12, color = AppColors.TextHint, maxLines = 1)
         }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = AppColors.TextHint, modifier = Modifier.size(20.dp))

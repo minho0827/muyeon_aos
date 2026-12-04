@@ -109,6 +109,32 @@ fun StyleWriteScreen(
             vm.onUploading(false)
         }
     }
+    // ★ 12-05 브랜드 로고 1장 — 자르지 않고 바로 올린다(긴 변은 UploadImagePreparer 가 맞춘다).
+    val logoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        vm.onLogoUploading(true)
+        scope.launch {
+            val api = com.muyeon.app.ui.jobposting.JobPostingApi(TokenManager.getAccessToken(context))
+            val bytes = UploadImagePreparer.prepare(context, uri)
+            if (bytes == null) { vm.onLogoUploading(false); Toast.makeText(context, R.string.style_upload_failed, Toast.LENGTH_SHORT).show(); return@launch }
+            api.uploadImage(bytes)
+                .onSuccess { url -> vm.setLogo(url) }
+                .onFailure { vm.onLogoUploading(false); Toast.makeText(context, it.message ?: context.getString(R.string.style_upload_failed), Toast.LENGTH_SHORT).show() }
+        }
+    }
+    // ★ 12-05 상품 사진 1장 — 로고와 같이 자르지 않고 바로 올린다.
+    val productPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        vm.onProductUploading(true)
+        scope.launch {
+            val api = com.muyeon.app.ui.jobposting.JobPostingApi(TokenManager.getAccessToken(context))
+            val bytes = UploadImagePreparer.prepare(context, uri)
+            if (bytes == null) { vm.onProductUploading(false); Toast.makeText(context, R.string.style_upload_failed, Toast.LENGTH_SHORT).show(); return@launch }
+            api.uploadImage(bytes)
+                .onSuccess { url -> vm.setProductImage(url) }
+                .onFailure { vm.onProductUploading(false); Toast.makeText(context, it.message ?: context.getString(R.string.style_upload_failed), Toast.LENGTH_SHORT).show() }
+        }
+    }
     val frame = StyleFrame.pager(s.images.firstOrNull()?.photo)
 
     Column(Modifier.fillMaxSize().background(AppColors.Surface).imePadding()) {
@@ -161,6 +187,12 @@ fun StyleWriteScreen(
                 s.sheet?.let { sh ->
                     StyleTagSheet(
                         state = sh,
+                        brands = s.brands, logo = vm.logoSlot(sh),
+                        onPickBrand = vm::pickBrand,
+                        onPickLogo = { logoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                        onRemoveLogo = { vm.setLogo(null) },
+                        onPickProduct = { productPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                        onRemoveProduct = { vm.setProductImage(null) }, onPrice = vm::onPrice,
                         onBrand = { vm.onSheet(brand = it) }, onName = { vm.onSheet(name = it) }, onUrl = { vm.onSheet(url = it) },
                         onSave = vm::saveSheet, onDelete = vm::deleteSheetTag, onDismiss = vm::dismissSheet,
                     )

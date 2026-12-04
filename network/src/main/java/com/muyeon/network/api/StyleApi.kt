@@ -2,6 +2,7 @@ package com.muyeon.network.api
 
 import com.muyeon.network.dto.common.CursorPageDto
 import com.muyeon.network.dto.community.LikeResultDto
+import com.muyeon.network.dto.style.StyleBrandsDto
 import com.muyeon.network.dto.style.StyleCardDto
 import com.muyeon.network.dto.style.StyleCommentBody
 import com.muyeon.network.dto.style.StyleCommentDto
@@ -67,6 +68,9 @@ interface StyleApi {
 
     @POST(ApiEndpoints.Style.TAG_CLICK)
     suspend fun tagClick(@Path("tagId") tagId: Long): Response<ResponseBody>
+
+    @GET(ApiEndpoints.Style.BRANDS)
+    suspend fun brands(@Query("limit") limit: Int): Response<StyleBrandsDto>
 
     @GET(ApiEndpoints.Style.POST_INSIGHTS)
     suspend fun postInsights(@Path("id") id: Long): Response<StylePostInsightsDto>

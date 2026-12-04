@@ -13,6 +13,7 @@ import com.muyeon.domain.model.style.StylePost
 import com.muyeon.domain.model.style.StylePostInsights
 import com.muyeon.domain.model.style.StylePostStatRow
 import com.muyeon.domain.model.style.StyleStats
+import com.muyeon.domain.model.style.StyleLimits
 import com.muyeon.domain.model.style.StyleTag
 import com.muyeon.domain.model.style.StyleTagStat
 import com.muyeon.domain.model.style.StyleTotals
@@ -40,6 +41,9 @@ data class StyleTagDto(
     val x: Double? = null,
     val y: Double? = null,
     val bubbleSide: String? = null,
+    val brandLogoUrl: String? = null, // ★ 12-05 브랜드 로고
+    val productImage: String? = null, // ★ 12-05 상품 사진·가격
+    val price: Long? = null,
 ) {
     fun toDomain(): StyleTag? {
         val u = url?.takeIf { it.isNotBlank() } ?: return null
@@ -51,7 +55,23 @@ data class StyleTagDto(
             x = (x ?: 0.5).toFloat().coerceIn(0f, 1f),
             y = (y ?: 0.5).toFloat().coerceIn(0f, 1f),
             bubbleSide = bubbleSide ?: StyleTag.SIDE_AUTO,
+            brandLogoUrl = brandLogoUrl?.takeIf { it.isNotBlank() },
+            productImage = productImage?.takeIf { it.isNotBlank() },
+            price = price?.takeIf { it >= 0 }?.coerceAtMost(StyleLimits.PRICE_MAX.toLong())?.toInt(),
         )
+    }
+}
+
+/** ★ 12-05 GET /style/brands */
+@JsonClass(generateAdapter = true)
+data class StyleBrandDto(val brand: String? = null, val count: Int? = null, val logoUrl: String? = null, val logoMine: Boolean? = null)
+
+@JsonClass(generateAdapter = true)
+data class StyleBrandsDto(val items: List<StyleBrandDto>? = null) {
+    fun toDomain(): List<com.muyeon.domain.model.style.StyleBrand> = items.orEmpty().mapNotNull { b ->
+        b.brand?.trim()?.takeIf { it.isNotEmpty() }?.let {
+            com.muyeon.domain.model.style.StyleBrand(it, b.count ?: 0, b.logoUrl?.takeIf { u -> u.isNotBlank() }, b.logoMine == true)
+        }
     }
 }
 
@@ -176,6 +196,9 @@ data class StyleTagBody(
     val x: Double,
     val y: Double,
     val bubbleSide: String? = null,
+    val brandLogo: String? = null, // ★ 12-05 새로 고른 브랜드 로고(선택)
+    val productImage: String? = null, // ★ 12-05 상품 사진·가격(선택)
+    val price: Int? = null,
 )
 
 @JsonClass(generateAdapter = true)
@@ -203,6 +226,9 @@ data class StylePostBody(val body: String?, val images: List<StyleImageBody>) {
                             x = round4(t.x),
                             y = round4(t.y),
                             bubbleSide = t.bubbleSide,
+                            brandLogo = t.newBrandLogo?.takeIf { t.brand?.isNotBlank() == true },
+                            productImage = t.productImage,
+                            price = t.price,
                         )
                     },
                 )

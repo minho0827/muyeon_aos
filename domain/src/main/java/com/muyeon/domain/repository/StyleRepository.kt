@@ -4,6 +4,7 @@ import com.muyeon.domain.common.ApiResult
 import com.muyeon.domain.common.CursorPage
 import com.muyeon.domain.model.community.CommunityComment
 import com.muyeon.domain.model.community.LikeResult
+import com.muyeon.domain.model.style.StyleBrand
 import com.muyeon.domain.model.style.StyleCard
 import com.muyeon.domain.model.style.StyleDraft
 import com.muyeon.domain.model.style.StyleMyInsights
@@ -36,6 +37,8 @@ interface StyleRepository {
 
     /** 칩 클릭 기록 — 결과를 기다리지 않는다(실패 무시). */
     suspend fun tagClick(tagId: Long): ApiResult<Unit>
+    /** ★ 12-05 브랜드 고르기 목록. */
+    suspend fun brands(limit: Int): ApiResult<List<StyleBrand>>
 
     suspend fun postInsights(id: Long): ApiResult<StylePostInsights>
     suspend fun myInsights(): ApiResult<StyleMyInsights>

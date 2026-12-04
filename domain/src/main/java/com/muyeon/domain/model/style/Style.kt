@@ -21,7 +21,21 @@ data class StyleTag(
     val x: Float,
     val y: Float,
     val bubbleSide: String = SIDE_AUTO,
+    /** ★ 12-05 브랜드 로고(서버가 브랜드 이름으로 찾아 준다). 없으면 null. */
+    val brandLogoUrl: String? = null,
+    /** ★ 12-05 이번에 새로 고른 로고 업로드 주소 — 저장 때만 보낸다(brandLogo). */
+    val newBrandLogo: String? = null,
+    /** ★ 12-05 상품 사진(선택) 업로드 주소. */
+    val productImage: String? = null,
+    /** ★ 12-05 가격(선택, 원). */
+    val price: Int? = null,
 ) {
+    /** 말풍선·상품 줄 왼쪽 네모 — 상품 사진 → 브랜드 로고. */
+    val thumb: String? get() = productImage ?: shownLogo
+
+    /** 화면에 보일 로고 — 새로 고른 것이 먼저. */
+    val shownLogo: String? get() = newBrandLogo ?: brandLogoUrl
+
     /** 말풍선이 점 오른쪽인가 — auto 면 x<0.5 → 오른쪽(iOS·웹 같은 규칙). */
     val bubbleOnRight: Boolean get() = when (bubbleSide) {
         SIDE_RIGHT -> true
@@ -37,6 +51,12 @@ data class StyleTag(
 }
 
 data class StyleImage(val photo: StylePhoto, val tags: List<StyleTag>)
+
+/**
+ * ★ 12-05 브랜드 고르기 목록 한 줄 — GET /style/brands. 모든 사람이 쓴 브랜드, 많이 쓰인 순.
+ *   [logoMine] 은 로고를 처음 넣은 사람이 나인지(그때만 로고 바꾸기).
+ */
+data class StyleBrand(val brand: String, val count: Int, val logoUrl: String?, val logoMine: Boolean)
 
 /** 목록 카드. */
 data class StyleCard(
@@ -128,4 +148,9 @@ object StyleLimits {
     const val BRAND_MAX = 60
     const val NAME_MAX = 100
     const val URL_MAX = 1000
+    /** ★ 12-05 가격 한도(원) — 서버 @Max(1000000000). */
+    const val PRICE_MAX = 1_000_000_000
 }
+
+/** ★ 12-05 가격 표시 "2,599,000원" 의 숫자 부분. */
+fun formatStylePrice(price: Int): String = "%,d".format(java.util.Locale.KOREA, price)
