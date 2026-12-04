@@ -37,6 +37,10 @@ fun MemberMyHome(
     onShortcutCalendar: () -> Unit,
     onShortcutCasting: () -> Unit,
     onShortcutCommunity: () -> Unit,
+    /** ★ 2026-12-05 공간 대관 — 탭바 공간 칸이 스타일로 바뀌며 MY 메뉴로 옮겼다(누르면 예전 공간 탭 화면). */
+    onSpaceRent: () -> Unit,
+    /** ★ 2026-12-05 내 스타일(올린 스타일·관심·통계). */
+    onMyStyle: () -> Unit,
     regionName: String?,
     onRegion: () -> Unit,
     onSettings: () -> Unit,
@@ -65,6 +69,14 @@ fun MemberMyHome(
         MyShortcutsCard(listOf(middle, MyShortcut(stringResource(R.string.tab_community), MyIcons.of("filled-community"), onShortcutCommunity)))
         Column(Modifier.offset(y = (-60).dp)) {
             MyRegionRow(regionName, onRegion)
+            // ★ 2026-12-05 공간 대관 · 내 스타일(iOS 같은 이름·설명).
+            MyMenuList(
+                listOf(
+                    MyMenuRow(KEY_SPACE_RENT, stringResource(R.string.my_shortcut_space_rent), MyIcons.of("filled-building"), stringResource(R.string.my_space_rent_desc)),
+                    MyMenuRow(KEY_MY_STYLE, stringResource(R.string.my_my_style), MyIcons.of("camera"), stringResource(R.string.my_my_style_desc)),
+                ),
+                onClick = { r -> if (r.key == KEY_SPACE_RENT) onSpaceRent() else onMyStyle() },
+            )
             groups.forEachIndexed { gi, group ->
                 val rows = group.map { item ->
                     MyMenuRow(
@@ -76,7 +88,7 @@ fun MemberMyHome(
                             ((item.bridge == MyMenuBuilder.B_MY_QUOTES || item.bridge == MyMenuBuilder.B_LESSON_HUB) && quote > 0),
                     )
                 }
-                MyMenuList(rows, onClick = { r -> group.firstOrNull { (it.path ?: it.bridge ?: it.title) == r.key }?.let(onMenu) }, topPadding = gi == 0)
+                MyMenuList(rows, onClick = { r -> group.firstOrNull { (it.path ?: it.bridge ?: it.title) == r.key }?.let(onMenu) }, topPadding = false)
             }
             if (state.info?.castingMaterialAllowed == true) {
                 val items = listOf(
@@ -108,3 +120,6 @@ internal fun withEuro(name: String): String {
     val jong = code % 28
     return name + if (jong == 0 || jong == 8) "로" else "으로"
 }
+
+private const val KEY_SPACE_RENT = "spaceRent"
+private const val KEY_MY_STYLE = "myStyle"

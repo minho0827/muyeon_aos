@@ -18,10 +18,12 @@ fun TabSectionHeader(
     sections: List<MainTab>,
     selected: MainTab,
     onSelect: (MainTab) -> Unit,
+    /** ★ 2026-12-05 공간 화면은 MY 안 메뉴에서 열린다 — ← 로 MY 에 돌아간다. */
+    onBack: (() -> Unit)? = null,
     actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
 ) {
     Column {
-        MainTopBar(title = title, chat = true, actions = actions)
+        MainTopBar(title = title, chat = true, onBack = onBack, actions = actions)
         UnderlineTabs(
             options = sections.map { ChipOption(it.key, stringResource(it.labelRes)) },
             selected = selected.key,

@@ -1,0 +1,102 @@
+package com.muyeon.app.ui.style.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.LocalOffer
+import androidx.compose.material.icons.outlined.Collections
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.muyeon.app.R
+import com.muyeon.app.ui.components.Avatar
+import com.muyeon.app.ui.components.RemoteImage
+import com.muyeon.app.ui.theme.AppColors
+import com.muyeon.app.ui.theme.AppTypography
+import com.muyeon.domain.model.style.StyleCard
+
+/** 썸네일 주소 — 서버 약속대로 cover.url 뒤에 &variant=thumb(이미 붙어 있으면 그대로). */
+fun styleThumb(url: String?): String? {
+    if (url.isNullOrBlank()) return null
+    if (url.contains("variant=")) return url
+    return url + (if (url.contains('?')) "&" else "?") + "variant=thumb"
+}
+
+/**
+ * ★ 2026-12-05 스타일 격자 카드 — PACERA StyleCard 를 무용연 토큰으로.
+ *   표지(틀 비율 = StyleFrame) · 오른쪽 위 여러 장 · 왼쪽 위 태그 · 아래 작성자 사진·이름·좋아요 수.
+ *   [compact] 는 상세 아래 작은 격자(작성자 줄 없음).
+ */
+@Composable
+fun StyleCardView(card: StyleCard, onClick: () -> Unit, modifier: Modifier = Modifier, compact: Boolean = false) {
+    Column(modifier.clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(StyleFrame.card(card.cover))
+                .clip(RoundedCornerShape(if (compact) 8.dp else 14.dp)).background(AppColors.ImagePlaceholder),
+        ) {
+            RemoteImage(styleThumb(card.cover?.url), Modifier.fillMaxSize())
+            if (card.photoCount > 1) {
+                Icon(
+                    Icons.Outlined.Collections, stringResource(R.string.style_photos_many), tint = Color.White,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(if (compact) 16.dp else 20.dp),
+                )
+            }
+            if (card.tagCount > 0) {
+                Icon(
+                    Icons.Filled.LocalOffer, stringResource(R.string.style_has_tags), tint = Color.White,
+                    modifier = Modifier.align(Alignment.TopStart).padding(8.dp).size(if (compact) 14.dp else 18.dp),
+                )
+            }
+            if (card.status == "HIDDEN") {
+                Text(
+                    stringResource(R.string.style_hidden_badge), style = AppTypography.Pill11, color = Color.White,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).clip(RoundedCornerShape(4.dp))
+                        .background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+            }
+        }
+        if (!compact) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 2.dp)) {
+                Avatar(card.author.image, 22.dp)
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    card.author.name.orEmpty(), style = AppTypography.Sub13, color = AppColors.TextHead,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                )
+                Icon(
+                    if (card.likedByMe) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, null,
+                    tint = if (card.likedByMe) AppColors.Primary else AppColors.TextHint, modifier = Modifier.size(15.dp),
+                )
+                Spacer(Modifier.width(3.dp))
+                Text("${card.likeCount}", style = AppTypography.Caption12, color = AppColors.TextHint)
+            }
+            if (card.bodyPreview.isNotBlank()) {
+                Text(
+                    card.bodyPreview, style = AppTypography.Sub13, color = AppColors.TextBody, maxLines = 2,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 2.dp),
+                )
+            }
+        }
+    }
+}

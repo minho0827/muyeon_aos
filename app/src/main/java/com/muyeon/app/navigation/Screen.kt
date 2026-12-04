@@ -20,6 +20,8 @@ sealed class Screen(val route: String) {
     data object TabSubs : Screen("tab/subs")
     data object TabSpaces : Screen("tab/spaces")
     data object TabTransfers : Screen("tab/transfers")
+    /** ★ 2026-12-05 스타일 탭(공간 칸 자리). */
+    data object TabStyle : Screen("tab/style")
     // 캐스팅·무대 상세·목록 경로는 ui/castingstage/StageRoutes.SHELL("stage/…") 한 곳.
 
     // === 탭 위 상세(바깥 NavHost — 탭바가 없다) ===
@@ -175,5 +177,26 @@ sealed class Screen(val route: String) {
     data object CommunityWrite : Screen("community/write?edit={edit}") {
         const val ARG_EDIT = "edit"
         fun build(editId: Long? = null) = if (editId == null) "community/write" else "community/write?edit=$editId"
+    }
+
+    // ★ 2026-12-05 스타일 — 상세(웹 /style/post/:id)·글쓰기/고치기·통계·내 스타일·앱 안 브라우저.
+    data object StylePost : Screen("style/post/{id}") {
+        const val ARG_ID = "id"
+        fun build(id: Long) = "style/post/$id"
+    }
+    data object StyleWrite : Screen("style/write?edit={edit}") {
+        const val ARG_EDIT = "edit"
+        fun build(editId: Long? = null) = if (editId == null) "style/write" else "style/write?edit=$editId"
+    }
+    /** 통계 — id 가 비면 내 스타일 전체. */
+    data object StyleInsights : Screen("style/insights?id={id}") {
+        const val ARG_ID = "id"
+        fun build(id: Long?) = if (id == null) "style/insights" else "style/insights?id=$id"
+    }
+    data object MyStyle : Screen("style/me")
+    /** 앱 안 브라우저(바깥 쇼핑몰) — 브리지 없는 깨끗한 웹 화면. */
+    data object InAppBrowser : Screen("browser?url={url}") {
+        const val ARG_URL = "url"
+        fun build(url: String) = "browser?url=${android.net.Uri.encode(url)}"
     }
 }

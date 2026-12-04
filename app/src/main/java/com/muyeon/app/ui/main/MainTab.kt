@@ -9,7 +9,7 @@ import com.muyeon.app.ui.main.bar.BarMode
 /**
  * ★ 2026-11-08 앱 탭 — 모든 회원·비회원이 같은 탭을 쓴다(유형별 서버 탭 목록은 쓰지 않는다).
  *   탭바 칸([barItem])과 탭바 모드([mode])는 탭에서 정해진다:
- *     홈 · 공연 · 공간(대관·양도양수) · MY      → MAIN
+ *     홈 · 공연 · 스타일 · MY                  → MAIN  (★ 2026-12-05 공간(대관·양도양수)은 MY 안 메뉴 — 칸은 MY)
  *     채용(구인·구직) · 대타공고                 → JOBS (채용 2계층) · 캐스팅은 공연 칸 안(2026-11-09)
  *   LESSONS(예전 강사 목록)는 탭바에 없다 — 홈 '강사' 쪽이 대신한다. 웹 /lessons 링크는 이 화면으로 온다.
  */
@@ -23,9 +23,11 @@ enum class MainTab(
 ) {
     HOME("home", "/home", R.string.tab_home, Screen.TabHome.route, BarItem.HOME, BarMode.MAIN),
     PERFORMANCE("performance", "/performance", R.string.tab_performance, Screen.TabPerformance.route, BarItem.PERFORMANCE, BarMode.MAIN),
-    // 공간 탭 안 위쪽 탭(대관·양도양수) — 탭바 칸은 공간.
-    SPACES("spaces", "/spaces", R.string.tab_space_rent, Screen.TabSpaces.route, BarItem.SPACE, BarMode.MAIN),
-    TRANSFERS("transfers", "/studio-transfers", R.string.tab_transfer, Screen.TabTransfers.route, BarItem.SPACE, BarMode.MAIN),
+    // ★ 2026-12-05 스타일 탭 — 공간 칸 자리(사용자 결정). 웹 /style 도 이 탭.
+    STYLE("style", "/style", R.string.tab_style, Screen.TabStyle.route, BarItem.STYLE, BarMode.MAIN),
+    // 공간 화면(대관·양도양수) — ★ 2026-12-05 탭바 칸에서 빠져 MY 안 메뉴(공간 대관)로 연다. 보는 동안 MY 칸이 켜진다.
+    SPACES("spaces", "/spaces", R.string.tab_space_rent, Screen.TabSpaces.route, BarItem.MY, BarMode.MAIN),
+    TRANSFERS("transfers", "/studio-transfers", R.string.tab_transfer, Screen.TabTransfers.route, BarItem.MY, BarMode.MAIN),
     // 채용 2계층 — 채용(안에 구인·구직 위쪽 탭) · 대타공고 · 캐스팅.
     JOBS("jobs", "/jobs", R.string.tab_jobs_hire, Screen.TabJobs.route, BarItem.JOBS, BarMode.JOBS),
     SEEK("seek", "/jobs?tab=seek", R.string.tab_jobs_seek, Screen.TabSeek.route, BarItem.JOBS, BarMode.JOBS),
@@ -52,7 +54,7 @@ enum class MainTab(
         fun forBarItem(item: BarItem): MainTab? = when (item) {
             BarItem.HOME -> HOME
             BarItem.PERFORMANCE -> PERFORMANCE
-            BarItem.SPACE -> SPACES
+            BarItem.STYLE -> STYLE
             BarItem.JOBS -> JOBS
             BarItem.SUBS -> SUBS
             BarItem.MY -> MY

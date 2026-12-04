@@ -41,6 +41,8 @@ fun MyScreen(
     onOpenTab: (MainTab) -> Unit,
     /** 커뮤니티(탭이 아니라 MY 안 섹션 — 탭 위 화면으로 연다). */
     onOpenCommunity: () -> Unit,
+    /** ★ 2026-12-05 내 스타일(탭 위 화면). */
+    onOpenMyStyle: () -> Unit,
     onLoggedOut: () -> Unit,
     /** 지금 유형(탭 셸) — 바뀌면(MY 두 번 누르기·유형 시트) 머리글·메뉴를 바로 다시 읽는다. */
     activeType: String = "",
@@ -65,7 +67,7 @@ fun MyScreen(
     Column(Modifier.fillMaxSize().background(AppColors.Surface)) {
         MainTopBar(title = stringResource(R.string.tab_my), chat = true)
         if (!isLoggedIn) {
-            GuestMyHome(onLogin = { onOpenWeb(WebPaths.login(MainTab.MY.webPath)) }, onOpenPath = onOpenWeb, onOpenCommunity = onOpenCommunity,
+            GuestMyHome(onLogin = { onOpenWeb(WebPaths.login(MainTab.MY.webPath)) }, onOpenPath = onOpenWeb, onOpenCommunity = onOpenCommunity, onOpenSpace = { onOpenTab(MainTab.SPACES) },
                 regionName = region?.name, onRegion = { onOpenWeb(WebPaths.MY_REGIONS) })
         } else {
             // ★ 2026-11-08 유형을 바꾸면 MY 가 카드 넘기듯 바뀐다(견적 모아보기 DeckPager 와 같은 느낌 — 사용자 요청):
@@ -100,6 +102,8 @@ fun MyScreen(
                 onShortcutCalendar = { onNativeAction("openLessonCalendar", emptyMap()) },
                 onShortcutCasting = onOpenCasting,
                 onShortcutCommunity = onOpenCommunity,
+                onSpaceRent = { onOpenTab(MainTab.SPACES) },
+                onMyStyle = onOpenMyStyle,
                 regionName = region?.name,
                 onRegion = { onOpenWeb(WebPaths.MY_REGIONS) },
                 onSettings = { onOpenWeb(WebPaths.SETTINGS) },

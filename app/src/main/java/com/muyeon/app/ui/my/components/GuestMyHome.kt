@@ -25,10 +25,12 @@ import com.muyeon.app.ui.theme.Dimensions
  * @param onOpenPath 메뉴의 웹 화면
  */
 @Composable
-fun GuestMyHome(onLogin: () -> Unit, onOpenPath: (String) -> Unit, onOpenCommunity: () -> Unit, regionName: String?, onRegion: () -> Unit, modifier: Modifier = Modifier) {
+fun GuestMyHome(onLogin: () -> Unit, onOpenPath: (String) -> Unit, onOpenCommunity: () -> Unit, onOpenSpace: () -> Unit, regionName: String?, onRegion: () -> Unit, modifier: Modifier = Modifier) {
     // 비회원은 위 바로가기 카드가 없어 커뮤니티를 메뉴 첫 줄로 둔다(회원은 바로가기 카드에 있다).
     val rows = listOf(
         MyMenuRow(COMMUNITY_KEY, stringResource(R.string.tab_community), R.drawable.ic_menu_community_filled),
+        // ★ 2026-12-05 공간 대관(탭바에서 MY 안으로 옮김).
+        MyMenuRow(SPACE_KEY, stringResource(R.string.my_shortcut_space_rent), R.drawable.ic_menu_building_filled, stringResource(R.string.my_space_rent_desc)),
         MyMenuRow("/notice", stringResource(R.string.my_menu_notice), R.drawable.ic_menu_notice),
         MyMenuRow("/faq", stringResource(R.string.my_menu_faq), R.drawable.ic_menu_faq),
         MyMenuRow("/policy?doc=terms", stringResource(R.string.my_menu_terms), R.drawable.ic_menu_myinfo),
@@ -43,10 +45,17 @@ fun GuestMyHome(onLogin: () -> Unit, onOpenPath: (String) -> Unit, onOpenCommuni
         )
         PrimaryBottomButton(stringResource(R.string.my_guest_login), onClick = onLogin, modifier = Modifier.padding(top = Dimensions.spacingS), atScreenBottom = false)
         MyRegionRow(regionName, onRegion, Modifier.padding(top = Dimensions.spacingL))
-        MyMenuList(rows, onClick = { if (it.key == COMMUNITY_KEY) onOpenCommunity() else onOpenPath(it.key) })
+        MyMenuList(rows, onClick = {
+            when (it.key) {
+                COMMUNITY_KEY -> onOpenCommunity()
+                SPACE_KEY -> onOpenSpace()
+                else -> onOpenPath(it.key)
+            }
+        })
         MySubMenu(listOf(MySubMenuItem("/setting", stringResource(R.string.my_app_settings), R.drawable.ic_web_gear)), onClick = { onOpenPath(it.key) })
         androidx.compose.foundation.layout.Spacer(Modifier.padding(bottom = Dimensions.spacing3XL))
     }
 }
 
 private const val COMMUNITY_KEY = "community"
+private const val SPACE_KEY = "spaceRent"

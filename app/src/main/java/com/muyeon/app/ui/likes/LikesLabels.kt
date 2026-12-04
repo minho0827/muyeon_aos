@@ -39,6 +39,8 @@ object LikesLabels {
         "DANCER" -> "/dancers/${item.targetId}"
         "CASTING" -> "/casting/${item.targetId}"
         "POST" -> "/community/post/${item.targetId}"
+        // ★ 2026-12-05 스타일 관심 — 앱 스타일 상세(NativeRoutes).
+        "STYLE" -> "/style/post/${item.targetId}"
         else -> null
     }
 }

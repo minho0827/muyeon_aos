@@ -1,0 +1,289 @@
+package com.muyeon.network.dto.style
+
+import com.muyeon.domain.model.community.CommunityAuthor
+import com.muyeon.domain.model.community.CommunityComment
+import com.muyeon.domain.model.style.StyleAuthor
+import com.muyeon.domain.model.style.StyleCard
+import com.muyeon.domain.model.style.StyleDaily
+import com.muyeon.domain.model.style.StyleDraft
+import com.muyeon.domain.model.style.StyleImage
+import com.muyeon.domain.model.style.StyleMyInsights
+import com.muyeon.domain.model.style.StylePhoto
+import com.muyeon.domain.model.style.StylePost
+import com.muyeon.domain.model.style.StylePostInsights
+import com.muyeon.domain.model.style.StylePostStatRow
+import com.muyeon.domain.model.style.StyleStats
+import com.muyeon.domain.model.style.StyleTag
+import com.muyeon.domain.model.style.StyleTagStat
+import com.muyeon.domain.model.style.StyleTotals
+import com.squareup.moshi.JsonClass
+
+/**
+ * ★ 2026-12-05 스타일 — style.service.ts(cards·detail·commentsPage·postInsights·myInsights). ⚠️ 서버 null 칸은 전부 `?`.
+ */
+@JsonClass(generateAdapter = true)
+data class StyleAuthorDto(val id: Long? = null, val name: String? = null, val image: String? = null, val memberTypes: List<String>? = null) {
+    fun toDomain() = StyleAuthor(id, name?.takeIf { it.isNotBlank() }, image?.takeIf { it.isNotBlank() })
+}
+
+@JsonClass(generateAdapter = true)
+data class StylePhotoDto(val url: String? = null, val width: Int? = null, val height: Int? = null) {
+    fun toDomain(): StylePhoto? = url?.takeIf { it.isNotBlank() }?.let { StylePhoto(it, width ?: 0, height ?: 0) }
+}
+
+@JsonClass(generateAdapter = true)
+data class StyleTagDto(
+    val id: Long? = null,
+    val name: String? = null,
+    val brand: String? = null,
+    val url: String? = null,
+    val x: Double? = null,
+    val y: Double? = null,
+    val bubbleSide: String? = null,
+) {
+    fun toDomain(): StyleTag? {
+        val u = url?.takeIf { it.isNotBlank() } ?: return null
+        return StyleTag(
+            id = id,
+            name = name?.takeIf { it.isNotBlank() },
+            brand = brand?.takeIf { it.isNotBlank() },
+            url = u,
+            x = (x ?: 0.5).toFloat().coerceIn(0f, 1f),
+            y = (y ?: 0.5).toFloat().coerceIn(0f, 1f),
+            bubbleSide = bubbleSide ?: StyleTag.SIDE_AUTO,
+        )
+    }
+}
+
+@JsonClass(generateAdapter = true)
+data class StyleImageDto(val url: String? = null, val width: Int? = null, val height: Int? = null, val tags: List<StyleTagDto>? = null) {
+    fun toDomain(): StyleImage? {
+        val p = StylePhotoDto(url, width, height).toDomain() ?: return null
+        return StyleImage(p, tags.orEmpty().mapNotNull { it.toDomain() })
+    }
+}
+
+@JsonClass(generateAdapter = true)
+data class StyleCardDto(
+    val id: Long? = null,
+    val cover: StylePhotoDto? = null,
+    val photoCount: Int? = null,
+    val tagCount: Int? = null,
+    val bodyPreview: String? = null,
+    val likeCount: Int? = null,
+    val commentCount: Int? = null,
+    val likedByMe: Boolean? = null,
+    val status: String? = null,
+    val author: StyleAuthorDto? = null,
+    val createdAt: String? = null,
+) {
+    fun toDomain(): StyleCard? {
+        val pid = id ?: return null
+        return StyleCard(
+            id = pid,
+            cover = cover?.toDomain(),
+            photoCount = photoCount ?: 0,
+            tagCount = tagCount ?: 0,
+            bodyPreview = bodyPreview.orEmpty(),
+            likeCount = likeCount ?: 0,
+            commentCount = commentCount ?: 0,
+            likedByMe = likedByMe == true,
+            status = status,
+            author = author?.toDomain() ?: StyleAuthor(null, null, null),
+            createdAt = createdAt,
+        )
+    }
+}
+
+@JsonClass(generateAdapter = true)
+data class StyleStatsDto(val viewCount: Int? = null, val clickCount: Int? = null)
+
+@JsonClass(generateAdapter = true)
+data class StylePostDto(
+    val id: Long? = null,
+    val body: String? = null,
+    val images: List<StyleImageDto>? = null,
+    val likeCount: Int? = null,
+    val commentCount: Int? = null,
+    val likedByMe: Boolean? = null,
+    val scrappedByMe: Boolean? = null,
+    val isMine: Boolean? = null,
+    val status: String? = null,
+    val author: StyleAuthorDto? = null,
+    val createdAt: String? = null,
+    val updatedAt: String? = null,
+    val stats: StyleStatsDto? = null,
+) {
+    fun toDomain(): StylePost? {
+        val pid = id ?: return null
+        return StylePost(
+            id = pid,
+            body = body.orEmpty(),
+            images = images.orEmpty().mapNotNull { it.toDomain() },
+            likeCount = likeCount ?: 0,
+            commentCount = commentCount ?: 0,
+            likedByMe = likedByMe == true,
+            scrappedByMe = scrappedByMe == true,
+            isMine = isMine == true,
+            status = status,
+            author = author?.toDomain() ?: StyleAuthor(null, null, null),
+            createdAt = createdAt,
+            stats = stats?.let { StyleStats(it.viewCount ?: 0, it.clickCount ?: 0) },
+        )
+    }
+}
+
+/** 댓글 — 커뮤니티 댓글 모델로 바꿔 화면 부품을 함께 쓴다. 지운·숨긴 댓글은 author 가 null. */
+@JsonClass(generateAdapter = true)
+data class StyleCommentDto(
+    val id: Long? = null,
+    val parentId: Long? = null,
+    val author: StyleAuthorDto? = null,
+    val body: String? = null,
+    val likeCount: Int? = null,
+    val likedByMe: Boolean? = null,
+    val isMine: Boolean? = null,
+    val deleted: Boolean? = null,
+    val createdAt: String? = null,
+    val replyCount: Int? = null,
+) {
+    fun toDomain(): CommunityComment? {
+        val cid = id ?: return null
+        return CommunityComment(
+            id = cid,
+            parentId = parentId,
+            author = CommunityAuthor(author?.id, author?.name?.takeIf { it.isNotBlank() }, author?.image?.takeIf { it.isNotBlank() }, false),
+            body = body.orEmpty(),
+            likeCount = likeCount ?: 0,
+            likedByMe = likedByMe == true,
+            deleted = deleted == true,
+            createdAt = createdAt,
+            replyCount = replyCount ?: 0,
+            isAnonymous = false,
+            isMine = isMine == true,
+        )
+    }
+}
+
+// ── 보내는 본문 ──
+
+@JsonClass(generateAdapter = true)
+data class StyleTagBody(
+    val id: Long? = null,
+    val name: String? = null,
+    val brand: String? = null,
+    val url: String,
+    val x: Double,
+    val y: Double,
+    val bubbleSide: String? = null,
+)
+
+@JsonClass(generateAdapter = true)
+data class StyleImageBody(val url: String, val width: Int, val height: Int, val tags: List<StyleTagBody>)
+
+@JsonClass(generateAdapter = true)
+data class StylePostBody(val body: String?, val images: List<StyleImageBody>) {
+    companion object {
+        /** 좌표는 소수 넷째 자리까지(iOS·웹 같음). */
+        fun round4(v: Float): Double = Math.round(v.coerceIn(0f, 1f).toDouble() * 10000.0) / 10000.0
+
+        fun of(d: StyleDraft) = StylePostBody(
+            body = d.body,
+            images = d.images.map { img ->
+                StyleImageBody(
+                    url = img.photo.url,
+                    width = img.photo.width.coerceAtLeast(1),
+                    height = img.photo.height.coerceAtLeast(1),
+                    tags = img.tags.map { t ->
+                        StyleTagBody(
+                            id = t.id,
+                            name = t.name?.trim()?.takeIf { it.isNotEmpty() },
+                            brand = t.brand?.trim()?.takeIf { it.isNotEmpty() },
+                            url = t.url.trim(),
+                            x = round4(t.x),
+                            y = round4(t.y),
+                            bubbleSide = t.bubbleSide,
+                        )
+                    },
+                )
+            },
+        )
+    }
+}
+
+@JsonClass(generateAdapter = true)
+data class StyleCommentBody(val body: String, val parentId: Long? = null)
+
+@JsonClass(generateAdapter = true)
+data class StyleCommentEditBody(val body: String)
+
+// ── 통계 ──
+
+@JsonClass(generateAdapter = true)
+data class StyleTotalsDto(
+    val postCount: Int? = null,
+    val viewCount: Int? = null,
+    val clickCount: Int? = null,
+    val likeCount: Int? = null,
+    val commentCount: Int? = null,
+    val scrapCount: Int? = null,
+) {
+    fun toDomain() = StyleTotals(postCount ?: 0, viewCount ?: 0, clickCount ?: 0, likeCount ?: 0, commentCount ?: 0, scrapCount ?: 0)
+}
+
+@JsonClass(generateAdapter = true)
+data class StyleDailyDto(val date: String? = null, val views: Int? = null, val clicks: Int? = null)
+
+@JsonClass(generateAdapter = true)
+data class StyleTagStatDto(
+    val id: Long? = null,
+    val name: String? = null,
+    val brand: String? = null,
+    val url: String? = null,
+    val imageIndex: Int? = null,
+    val clickCount: Int? = null,
+    val removed: Boolean? = null,
+)
+
+@JsonClass(generateAdapter = true)
+data class StylePostInsightsDto(
+    val postId: Long? = null,
+    val totals: StyleTotalsDto? = null,
+    val daily: List<StyleDailyDto>? = null,
+    val tags: List<StyleTagStatDto>? = null,
+) {
+    fun toDomain(fallbackId: Long) = StylePostInsights(
+        postId = postId ?: fallbackId,
+        totals = totals?.toDomain() ?: StyleTotals(),
+        daily = daily.orEmpty().mapNotNull { d -> d.date?.let { StyleDaily(it, d.views ?: 0, d.clicks ?: 0) } },
+        tags = tags.orEmpty().mapNotNull { t ->
+            t.id?.let { StyleTagStat(it, t.name, t.brand, t.url, t.imageIndex ?: 0, t.clickCount ?: 0, t.removed == true) }
+        },
+    )
+}
+
+@JsonClass(generateAdapter = true)
+data class StylePostStatRowDto(
+    val id: Long? = null,
+    val cover: StylePhotoDto? = null,
+    val status: String? = null,
+    val viewCount: Int? = null,
+    val clickCount: Int? = null,
+    val likeCount: Int? = null,
+    val commentCount: Int? = null,
+    val scrapCount: Int? = null,
+    val createdAt: String? = null,
+)
+
+@JsonClass(generateAdapter = true)
+data class StyleMyInsightsDto(val totals: StyleTotalsDto? = null, val posts: List<StylePostStatRowDto>? = null) {
+    fun toDomain() = StyleMyInsights(
+        totals = totals?.toDomain() ?: StyleTotals(),
+        posts = posts.orEmpty().mapNotNull { p ->
+            p.id?.let {
+                StylePostStatRow(it, p.cover?.toDomain(), p.status, p.viewCount ?: 0, p.clickCount ?: 0, p.likeCount ?: 0,
+                    p.commentCount ?: 0, p.scrapCount ?: 0, p.createdAt)
+            }
+        },
+    )
+}

@@ -1,0 +1,191 @@
+package com.muyeon.app.ui.browser
+
+import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.muyeon.app.R
+import com.muyeon.app.ui.theme.AppColors
+import com.muyeon.app.ui.theme.AppTypography
+
+/**
+ * ★ 2026-12-05 앱 안 브라우저(바깥 쇼핑몰 주소) — 인스타처럼 내비게이션으로 밀려 들어오는 화면. Custom Tabs 를 쓰지 않는다(사용자 결정).
+ *   ⚠️ 무용연 웹 본문 창(webview/WebViewActivity — 브리지·토큰)과 다른 **깨끗한 WebView**: 브리지·토큰 주입·무용연 쿠키 없음.
+ *   위 바: [✕] 제목·도메인 [⋮ 새로고침·주소 복사·공유·기본 브라우저로 열기] · 진행 막대 · 아래 웹 뒤로·앞으로.
+ *   시스템 뒤로: 웹 기록이 있으면 웹 뒤로, 없으면 화면 닫기. http(s) 아닌 주소(intent:·앱 스킴)는 밖으로 넘기고, 받을 앱이 없으면 무시.
+ */
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+fun InAppBrowserScreen(url: String, onClose: () -> Unit) {
+    val context = LocalContext.current
+    var title by remember { mutableStateOf("") }
+    var current by remember { mutableStateOf(url) }
+    var progress by remember { mutableFloatStateOf(0f) }
+    var loading by remember { mutableStateOf(true) }
+    var canBack by remember { mutableStateOf(false) }
+    var canForward by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    val copied = stringResource(R.string.browser_copied)
+
+    val web = remember {
+        WebView(context).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.loadWithOverviewMode = true
+            settings.useWideViewPort = true
+            settings.setSupportMultipleWindows(false)
+            fun sync(v: WebView) { canBack = v.canGoBack(); canForward = v.canGoForward() }
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    val u = request.url
+                    val scheme = u.scheme?.lowercase()
+                    if (scheme == "http" || scheme == "https") return false
+                    openOutside(context, u.toString())
+                    return true
+                }
+                override fun onPageStarted(view: WebView, u: String?, favicon: Bitmap?) {
+                    loading = true
+                    u?.let { current = it }
+                    sync(view)
+                }
+                override fun onPageFinished(view: WebView, u: String?) {
+                    loading = false
+                    u?.let { current = it }
+                    view.title?.takeIf { it.isNotBlank() }?.let { title = it }
+                    sync(view)
+                }
+                override fun doUpdateVisitedHistory(view: WebView, u: String?, isReload: Boolean) {
+                    u?.let { current = it }
+                    sync(view)
+                }
+            }
+            webChromeClient = object : WebChromeClient() {
+                override fun onProgressChanged(view: WebView, newProgress: Int) { progress = newProgress / 100f }
+                override fun onReceivedTitle(view: WebView, t: String?) { t?.takeIf { it.isNotBlank() }?.let { title = it } }
+            }
+            loadUrl(url)
+        }
+    }
+    DisposableEffect(web) {
+        onDispose {
+            web.stopLoading()
+            web.destroy()
+        }
+    }
+    BackHandler { if (web.canGoBack()) web.goBack() else onClose() }
+
+    Column(Modifier.fillMaxSize().background(AppColors.Surface)) {
+        Row(
+            Modifier.fillMaxWidth().background(AppColors.Surface).statusBarsPadding().height(56.dp).padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BarIcon(Icons.Filled.Close, stringResource(R.string.browser_close), onClick = onClose)
+            Column(Modifier.weight(1f).padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(title.ifBlank { hostOf(current) }, style = AppTypography.Body14SemiBold, color = AppColors.TextHead, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(hostOf(current), style = AppTypography.Caption12, color = AppColors.TextHint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Box {
+                BarIcon(Icons.Filled.MoreVert, stringResource(R.string.browser_more)) { menu = true }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.browser_reload)) }, onClick = { menu = false; web.reload() })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.browser_copy)) }, onClick = {
+                        menu = false
+                        (context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)?.setPrimaryClip(ClipData.newPlainText("url", current))
+                        Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
+                    })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.browser_share)) }, onClick = {
+                        menu = false
+                        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, current)
+                        runCatching { context.startActivity(Intent.createChooser(send, null)) }
+                    })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.browser_open_external)) }, onClick = {
+                        menu = false
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(current)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    })
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(2.dp)) {
+            if (loading) LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(2.dp), color = AppColors.Primary, trackColor = AppColors.Divider)
+        }
+        AndroidView(factory = { web }, modifier = Modifier.weight(1f).fillMaxWidth())
+        HorizontalDivider(color = AppColors.Divider)
+        Row(
+            Modifier.fillMaxWidth().background(AppColors.Surface).navigationBarsPadding().height(48.dp).padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BarIcon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.browser_back), enabled = canBack) { web.goBack() }
+            Spacer(Modifier.width(16.dp))
+            BarIcon(Icons.AutoMirrored.Filled.ArrowForward, stringResource(R.string.browser_forward), enabled = canForward) { web.goForward() }
+        }
+    }
+}
+
+@Composable
+private fun BarIcon(icon: ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) {
+    Box(Modifier.size(44.dp).clickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(icon, label, tint = if (enabled) AppColors.TextHead else AppColors.TextDisabled, modifier = Modifier.size(24.dp))
+    }
+}
+
+private fun hostOf(u: String): String = runCatching { Uri.parse(u).host?.removePrefix("www.") }.getOrNull().orEmpty()
+
+/** http(s) 아닌 주소 — intent: 는 그 앱으로, 그 밖 스킴은 ACTION_VIEW. 받을 앱이 없으면 아무것도 하지 않는다. */
+private fun openOutside(context: Context, raw: String) {
+    runCatching {
+        val i = if (raw.startsWith("intent:", ignoreCase = true)) Intent.parseUri(raw, Intent.URI_INTENT_SCHEME).apply {
+            addCategory(Intent.CATEGORY_BROWSABLE); component = null; selector = null
+        } else Intent(Intent.ACTION_VIEW, Uri.parse(raw))
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(i)
+    }
+}

@@ -475,6 +475,8 @@ fun AppNavHost(
         }
         // ★ 2026-11-08 묶음 3 — 대타공고 수정 · 커뮤니티 글쓰기/수정(AppNavGraphB3).
         b3Graph(navController)
+        // ★ 2026-12-05 스타일 상세·글쓰기·통계·내 스타일·앱 안 브라우저.
+        styleGraph(navController, isLoggedIn = { mainViewModel.state.value.isLoggedIn }, onLogin = { path -> onOpenWeb(WebPaths.login(path)) })
     }
 }
 

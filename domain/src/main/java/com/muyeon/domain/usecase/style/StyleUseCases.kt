@@ -1,0 +1,97 @@
+package com.muyeon.domain.usecase.style
+
+import com.muyeon.domain.common.ApiResult
+import com.muyeon.domain.common.CursorPage
+import com.muyeon.domain.common.CursorPaging
+import com.muyeon.domain.model.community.CommunityComment
+import com.muyeon.domain.model.community.LikeResult
+import com.muyeon.domain.model.style.StyleCard
+import com.muyeon.domain.model.style.StyleDraft
+import com.muyeon.domain.model.style.StyleLimits
+import com.muyeon.domain.model.style.StylePost
+import com.muyeon.domain.model.style.StyleQuery
+
+import com.muyeon.domain.repository.StyleRepository
+
+/** ★ 2026-12-05 스타일 목록 — 탭(정렬)·작성자의 다른 스타일·내 스타일·내 관심. */
+class GetStyleFeedUseCase(private val repo: StyleRepository) {
+    suspend fun feed(sort: String, cursor: String?): ApiResult<CursorPage<StyleCard>> =
+        repo.posts(sort, cursor, CursorPaging.DEFAULT_LIMIT)
+
+    /** 상세 아래 "{이름}님의 다른 스타일" — 6개. */
+    suspend fun byAuthor(authorId: Long, excludeId: Long?, limit: Int = OTHER_LIMIT): ApiResult<CursorPage<StyleCard>> =
+        repo.posts(StyleQuery.SORT_RECENT, null, limit, authorId = authorId, excludeId = excludeId)
+
+    suspend fun mine(authorId: Long, cursor: String?): ApiResult<CursorPage<StyleCard>> =
+        repo.posts(StyleQuery.SORT_RECENT, cursor, CursorPaging.DEFAULT_LIMIT, authorId = authorId)
+
+    suspend fun scrapped(cursor: String?): ApiResult<CursorPage<StyleCard>> =
+        repo.posts(StyleQuery.SORT_RECENT, cursor, CursorPaging.DEFAULT_LIMIT, scope = StyleQuery.SCOPE_SCRAPPED)
+
+    companion object { const val OTHER_LIMIT = 6 }
+}
+
+/** 상세·좋아요·지우기·칩 클릭. */
+class StylePostUseCase(private val repo: StyleRepository) {
+    suspend fun get(id: Long): ApiResult<StylePost> = repo.post(id)
+    suspend fun like(id: Long): ApiResult<LikeResult> = repo.like(id)
+    suspend fun delete(id: Long): ApiResult<Unit> = repo.delete(id)
+    suspend fun tagClick(tagId: Long): ApiResult<Unit> = repo.tagClick(tagId)
+}
+
+/** 댓글·답글 — 빈 글은 보내지 않는다(커뮤니티와 같다). */
+class StyleCommentUseCase(private val repo: StyleRepository) {
+    suspend fun list(postId: Long, parentId: Long?, cursor: String?): ApiResult<CursorPage<CommunityComment>> =
+        repo.comments(postId, parentId, cursor)
+
+    suspend fun add(postId: Long, body: String, parentId: Long?): ApiResult<Unit>? =
+        body.trim().takeIf { it.isNotEmpty() }?.let { repo.addComment(postId, it, parentId) }
+
+    suspend fun update(commentId: Long, body: String): ApiResult<Unit>? =
+        body.trim().takeIf { it.isNotEmpty() }?.let { repo.updateComment(commentId, it) }
+
+    suspend fun delete(commentId: Long): ApiResult<Unit> = repo.deleteComment(commentId)
+    suspend fun like(commentId: Long): ApiResult<LikeResult> = repo.likeComment(commentId)
+}
+
+/** 글쓰기·고치기 — 검사는 여기서 한 번 더(서버와 같은 한도). */
+class WriteStylePostUseCase(private val repo: StyleRepository) {
+    sealed interface Invalid {
+        data object NoPhoto : Invalid
+        data object TooManyTags : Invalid
+        data object BodyTooLong : Invalid
+    }
+
+    fun validate(draft: StyleDraft): Invalid? = when {
+        draft.images.isEmpty() -> Invalid.NoPhoto
+        draft.images.any { it.tags.size > StyleLimits.TAGS_PER_PHOTO } -> Invalid.TooManyTags
+        draft.body.length > StyleLimits.BODY_MAX -> Invalid.BodyTooLong
+        else -> null
+    }
+
+    suspend fun save(editId: Long?, draft: StyleDraft): ApiResult<StylePost> {
+        val clean = draft.copy(body = draft.body.trim())
+        return if (editId == null) repo.create(clean) else repo.update(editId, clean)
+    }
+
+    companion object {
+        /** 태그 하나 검사 — 브랜드·상품 이름 중 하나 + 쇼핑몰 주소. */
+        fun tagValid(brand: String, name: String, url: String): Boolean =
+            (brand.isNotBlank() || name.isNotBlank()) && looksLikeUrl(url)
+
+        /** 서버가 www.a.com → https://www.a.com/ 로 정리한다. 앱은 점 있는 주소인지만 본다(http(s) 아닌 스킴은 막는다). */
+        fun looksLikeUrl(url: String): Boolean {
+            val u = url.trim()
+            if (u.isEmpty() || u.contains(' ')) return false
+            val scheme = Regex("^([a-zA-Z][a-zA-Z0-9+.-]*):").find(u)?.groupValues?.get(1)?.lowercase()
+            if (scheme != null && scheme != "http" && scheme != "https") return false
+            val host = u.substringAfter("://").substringBefore('/').substringBefore('?')
+            return host.contains('.') && !host.startsWith('.') && !host.endsWith('.')
+        }
+    }
+}
+
+class StyleInsightsUseCase(private val repo: StyleRepository) {
+    suspend fun post(id: Long) = repo.postInsights(id)
+    suspend fun mine() = repo.myInsights()
+}

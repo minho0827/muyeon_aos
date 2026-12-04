@@ -1,0 +1,76 @@
+package com.muyeon.network.api
+
+import com.muyeon.network.dto.common.CursorPageDto
+import com.muyeon.network.dto.community.LikeResultDto
+import com.muyeon.network.dto.style.StyleCardDto
+import com.muyeon.network.dto.style.StyleCommentBody
+import com.muyeon.network.dto.style.StyleCommentDto
+import com.muyeon.network.dto.style.StyleCommentEditBody
+import com.muyeon.network.dto.style.StyleMyInsightsDto
+import com.muyeon.network.dto.style.StylePostBody
+import com.muyeon.network.dto.style.StylePostDto
+import com.muyeon.network.dto.style.StylePostInsightsDto
+import okhttp3.ResponseBody
+import retrofit2.Response
+import retrofit2.http.Body
+import retrofit2.http.DELETE
+import retrofit2.http.GET
+import retrofit2.http.PATCH
+import retrofit2.http.POST
+import retrofit2.http.Path
+import retrofit2.http.Query
+
+/** ★ 2026-12-05 출처: style.controller.ts. 관심(스크랩)은 ScrapApi(segment = style/posts). */
+interface StyleApi {
+    @GET(ApiEndpoints.Style.POSTS)
+    suspend fun posts(
+        @Query("sort") sort: String?,
+        @Query("cursor") cursor: String?,
+        @Query("limit") limit: Int,
+        @Query("authorId") authorId: Long?,
+        @Query("excludeId") excludeId: Long?,
+        @Query("scope") scope: String?,
+    ): Response<CursorPageDto<StyleCardDto>>
+
+    @GET(ApiEndpoints.Style.POST)
+    suspend fun post(@Path("id") id: Long): Response<StylePostDto>
+
+    @POST(ApiEndpoints.Style.POSTS)
+    suspend fun create(@Body body: StylePostBody): Response<StylePostDto>
+
+    @PATCH(ApiEndpoints.Style.POST)
+    suspend fun update(@Path("id") id: Long, @Body body: StylePostBody): Response<StylePostDto>
+
+    @DELETE(ApiEndpoints.Style.POST)
+    suspend fun delete(@Path("id") id: Long): Response<ResponseBody>
+
+    @POST(ApiEndpoints.Style.POST_LIKE)
+    suspend fun like(@Path("id") id: Long): Response<LikeResultDto>
+
+    @GET(ApiEndpoints.Style.COMMENTS)
+    suspend fun comments(@Path("id") postId: Long, @Query("cursor") cursor: String?, @Query("limit") limit: Int): Response<CursorPageDto<StyleCommentDto>>
+
+    @GET(ApiEndpoints.Style.REPLIES)
+    suspend fun replies(@Path("id") postId: Long, @Path("parentId") parentId: Long, @Query("cursor") cursor: String?): Response<CursorPageDto<StyleCommentDto>>
+
+    @POST(ApiEndpoints.Style.COMMENTS)
+    suspend fun addComment(@Path("id") postId: Long, @Body body: StyleCommentBody): Response<ResponseBody>
+
+    @PATCH(ApiEndpoints.Style.COMMENT)
+    suspend fun updateComment(@Path("commentId") commentId: Long, @Body body: StyleCommentEditBody): Response<ResponseBody>
+
+    @DELETE(ApiEndpoints.Style.COMMENT)
+    suspend fun deleteComment(@Path("commentId") commentId: Long): Response<ResponseBody>
+
+    @POST(ApiEndpoints.Style.COMMENT_LIKE)
+    suspend fun likeComment(@Path("commentId") commentId: Long): Response<LikeResultDto>
+
+    @POST(ApiEndpoints.Style.TAG_CLICK)
+    suspend fun tagClick(@Path("tagId") tagId: Long): Response<ResponseBody>
+
+    @GET(ApiEndpoints.Style.POST_INSIGHTS)
+    suspend fun postInsights(@Path("id") id: Long): Response<StylePostInsightsDto>
+
+    @GET(ApiEndpoints.Style.MY_INSIGHTS)
+    suspend fun myInsights(): Response<StyleMyInsightsDto>
+}
