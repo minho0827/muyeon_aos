@@ -155,13 +155,20 @@ fun StyleTagOverlay(
                     ) { measurables, c ->
                         val dot = measurables[0].measure(Constraints())
                         val stem = measurables[1].measure(Constraints())
-                        val hasThumb = tag.thumb != null
-                        val bw = if (hasThumb) (rect.width * BUBBLE_THUMB_WIDTH_RATIO).coerceIn(BubbleThumbMinWidth.toPx(), BubbleThumbMaxWidth.toPx()).roundToInt()
-                            else (rect.width * BUBBLE_WIDTH_RATIO).coerceIn(BubbleMinWidth.toPx(), BubbleMaxWidth.toPx()).roundToInt()
-                        val bubble = measurables[2].measure(Constraints.fixed(bw, (if (hasThumb) BubbleThumbHeight else BubbleHeight).roundToPx()))
+                        // ★ 12-05 사진·가격이 없어도 말풍선 크기는 늘 같다(자리 고정)
+                        val bw0 = (rect.width * BUBBLE_THUMB_WIDTH_RATIO).coerceIn(BubbleThumbMinWidth.toPx(), BubbleThumbMaxWidth.toPx())
+                        val half = dot.width / 2f
+                        // 점 오른쪽·왼쪽에 들어갈 수 있는 폭 — 고른 쪽에 다 안 들어가면 더 넓은 쪽으로, 그래도 좁으면 말풍선을 그만큼 줄인다(점을 덮지 않게)
+                        val roomRight = c.maxWidth - (px + half + stem.width)
+                        val roomLeft = px - half - stem.width
+                        val right = when {
+                            tag.bubbleOnRight && roomRight >= bw0 -> true
+                            !tag.bubbleOnRight && roomLeft >= bw0 -> false
+                            else -> roomRight >= roomLeft
+                        }
+                        val bw = minOf(bw0, maxOf(if (right) roomRight else roomLeft, BubbleMinWidth.toPx())).roundToInt()
+                        val bubble = measurables[2].measure(Constraints.fixed(bw, BubbleThumbHeight.roundToPx()))
                         layout(c.maxWidth, c.maxHeight) {
-                            val right = tag.bubbleOnRight
-                            val half = dot.width / 2f
                             dot.place((px - half).roundToInt(), (py - dot.height / 2f).roundToInt())
                             val stemX = if (right) px + half else px - half - stem.width
                             stem.place(stemX.roundToInt(), py.roundToInt())
@@ -193,21 +200,19 @@ fun StyleTagBubble(tag: StyleTag, modifier: Modifier = Modifier) {
         modifier.clip(RoundedCornerShape(10.dp)).background(BubbleBg).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (thumb != null) {
-            StyleBrandLogo(thumb, 40.dp)
-            Box(Modifier.width(8.dp))
+        // 네모 자리는 늘 있다 — 사진이 없으면 태그 아이콘
+        if (thumb != null) StyleBrandLogo(thumb, 40.dp)
+        else Box(Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.LocalOffer, null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(18.dp))
         }
+        Box(Modifier.width(8.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-            line1?.let {
-                Text(it, color = Color.White, style = AppTypography.Caption12.copy(fontWeight = FontWeight.Normal, fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            line2?.let {
-                val isPrice = line2Price != null
-                Text(
-                    it, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = AppTypography.Caption12.copy(fontWeight = FontWeight.Bold, fontSize = if (isPrice) 14.sp else 12.sp),
-                )
-            }
+            // 두 줄 자리는 늘 잡는다(값이 없으면 빈 줄)
+            Text(line1.orEmpty(), color = Color.White, style = AppTypography.Caption12.copy(fontWeight = FontWeight.Normal, fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                line2.orEmpty(), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = AppTypography.Caption12.copy(fontWeight = FontWeight.Bold, fontSize = 14.sp),
+            )
         }
         Icon(
             Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Color.White.copy(alpha = 0.8f),

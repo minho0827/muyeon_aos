@@ -1470,6 +1470,7 @@
     <string name="style_product_image">상품 사진</string>
     <string name="style_product_image_add">사진 넣기</string>
     <string name="style_price">가격</string>
+    <string name="style_post_title">게시물</string>
     <string name="style_price_hint">예) 39000</string>
     <string name="style_price_unit">원</string>
     <string name="style_price_format">%1$s원</string>
@@ -1512,6 +1513,15 @@
     <string name="style_menu_edit">고치기</string>
     <string name="style_menu_delete">지우기</string>
     <string name="style_menu_stats">통계</string>
+    <string name="style_menu_save">관심</string>
+    <string name="style_menu_unsave">관심 해제</string>
+    <string name="style_menu_share">공유</string>
+    <string name="style_menu_archive">보관</string>
+    <string name="style_menu_modify">수정</string>
+    <string name="style_menu_insights">통계 보기</string>
+    <string name="style_menu_remove">삭제</string>
+    <string name="style_menu_block">차단</string>
+    <string name="style_menu_report">신고</string>
     <string name="style_delete_q">이 스타일을 지울까요?</string>
     <string name="style_deleted">지웠어요</string>
     <string name="style_hidden_badge">숨김</string>
