@@ -262,7 +262,7 @@ object ApiEndpoints {
         const val COMMENT = "$API/style/comments/{commentId}"                      // PATCH { body } · DELETE
         const val COMMENT_LIKE = "$API/style/comments/{commentId}/like"            // POST → { liked, likeCount }
         const val TAG_CLICK = "$API/style/tags/{tagId}/click"                      // POST → { ok, counted, url }
-        const val BRANDS = "$API/style/brands"                                     // GET q·limit → { items: [{ brand, count, logoUrl, logoMine }] } (12-05)
+        const val BRANDS = "$API/style/brands"                                     // GET q(이름 부분 일치, 없으면 전체)·limit(최대 50) → { items: [{ brand, count, logoUrl, logoMine }] } (12-05)
         const val POST_INSIGHTS = "$API/style/posts/{id}/insights"                 // GET 작성자만
         const val MY_INSIGHTS = "$API/style/me/insights"                           // GET
     }

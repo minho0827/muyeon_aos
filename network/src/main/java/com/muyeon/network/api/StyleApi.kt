@@ -82,7 +82,7 @@ interface StyleApi {
     suspend fun tagClick(@Path("tagId") tagId: Long): Response<ResponseBody>
 
     @GET(ApiEndpoints.Style.BRANDS)
-    suspend fun brands(@Query("limit") limit: Int): Response<StyleBrandsDto>
+    suspend fun brands(@Query("q") q: String?, @Query("limit") limit: Int): Response<StyleBrandsDto>
 
     @GET(ApiEndpoints.Style.POST_INSIGHTS)
     suspend fun postInsights(@Path("id") id: Long): Response<StylePostInsightsDto>

@@ -34,8 +34,6 @@ import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -78,6 +76,11 @@ fun StyleTagSheet(
     brands: List<StyleBrand>,
     logo: StyleLogoSlot,
     onPickBrand: (StyleBrand?) -> Unit,
+    /** ★ 12-05 팝업 "새 브랜드로 넣기" */
+    onNewBrand: (String) -> Unit,
+    onClearBrand: () -> Unit,
+    /** ★ 12-05 팝업 검색(q) — 실패면 null */
+    searchBrands: suspend (String) -> List<StyleBrand>?,
     onPickLogo: () -> Unit,
     onRemoveLogo: () -> Unit,
     onPickProduct: () -> Unit,
@@ -102,8 +105,8 @@ fun StyleTagSheet(
         ) {
             Text(stringResource(R.string.style_tag_editor_title), style = AppTypography.Title18, color = AppColors.TextHead)
             FormFieldHeader(stringResource(R.string.style_tag_brand))
-            // ★ 12-05 브랜드 고르기(셀렉트 박스) + 직접 입력. 목록이 비면 글자 칸만(예전과 같다).
-            if (brands.isNotEmpty()) BrandPicker(state, brands, onPickBrand)
+            // ★ 12-05 브랜드 고르기(누르면 검색 팝업) + 직접 입력. 목록이 비면 글자 칸만(예전과 같다).
+            if (brands.isNotEmpty()) BrandPicker(state, brands, onPickBrand, onNewBrand, onClearBrand, searchBrands)
             if (brands.isEmpty() || state.brandCustom) {
                 val focus = remember { FocusRequester() }
                 Box(Modifier.focusRequester(focus)) {
@@ -184,9 +187,19 @@ private fun SaveButton(saving: Boolean, enabled: Boolean, onClick: () -> Unit, m
     }
 }
 
-/** ★ 12-05 브랜드 셀렉트 박스 — 많이 쓰인 순 목록 + 맨 아래 "직접 입력"(이메일 도메인 칸과 같은 모양). */
+/**
+ * ★ 12-05 브랜드 고르기 칸 — 모양은 예전 셀렉트 박스 그대로, 누르면 검색 팝업([StyleBrandPickerSheet]).
+ *   고른 상태면 오른쪽 작은 x 로 비운다.
+ */
 @Composable
-private fun BrandPicker(state: StyleTagSheetState, brands: List<StyleBrand>, onPick: (StyleBrand?) -> Unit) {
+private fun BrandPicker(
+    state: StyleTagSheetState,
+    brands: List<StyleBrand>,
+    onPick: (StyleBrand?) -> Unit,
+    onNewBrand: (String) -> Unit,
+    onClear: () -> Unit,
+    search: suspend (String) -> List<StyleBrand>?,
+) {
     var open by remember { mutableStateOf(false) }
     val label = when {
         state.brandCustom -> stringResource(R.string.style_tag_brand_custom)
@@ -194,29 +207,36 @@ private fun BrandPicker(state: StyleTagSheetState, brands: List<StyleBrand>, onP
         else -> null
     }
     val picked = brands.firstOrNull { it.brand.equals(state.brand.trim(), ignoreCase = true) && !state.brandCustom }
-    Box {
-        Row(
-            Modifier.fillMaxWidth().background(AppColors.SurfaceMuted, RoundedCornerShape(10.dp)).clickable { open = true }.padding(12.dp).testTag("style.tag.brandPick"),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            picked?.logoUrl?.let { StyleBrandLogo(it, 20.dp); Box(Modifier.width(8.dp)) }
-            Text(
-                label ?: stringResource(R.string.style_tag_brand_pick), style = AppTypography.Body15,
-                color = if (label == null) AppColors.TextSub else AppColors.TextHead,
-                modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            Icon(Icons.Filled.KeyboardArrowDown, null, tint = AppColors.TextSub, modifier = Modifier.size(Dimensions.iconM))
+    Row(
+        Modifier.fillMaxWidth().background(AppColors.SurfaceMuted, RoundedCornerShape(10.dp)).clickable { open = true }.padding(12.dp).testTag("style.tag.brandPick"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        picked?.logoUrl?.let { StyleBrandLogo(it, 20.dp); Box(Modifier.width(8.dp)) }
+        Text(
+            label ?: stringResource(R.string.style_tag_brand_pick), style = AppTypography.Body15,
+            color = if (label == null) AppColors.TextSub else AppColors.TextHead,
+            modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        if (label != null) {
+            // 칸 높이는 그대로 두고(아이콘 자리 안에서) 작은 x
+            Box(
+                Modifier.size(Dimensions.iconM).clip(CircleShape).clickable(onClick = onClear).testTag("style.tag.brandClear"),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Filled.Close, stringResource(R.string.style_brand_clear), tint = AppColors.TextSub, modifier = Modifier.size(16.dp)) }
+            Box(Modifier.width(4.dp))
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            brands.forEach { b ->
-                DropdownMenuItem(
-                    text = { Text(b.brand, style = AppTypography.Body15, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    leadingIcon = b.logoUrl?.let { u -> { StyleBrandLogo(u, 20.dp) } },
-                    onClick = { open = false; onPick(b) },
-                )
-            }
-            DropdownMenuItem(text = { Text(stringResource(R.string.style_tag_brand_custom), style = AppTypography.Body15) }, onClick = { open = false; onPick(null) })
-        }
+        Icon(Icons.Filled.KeyboardArrowDown, null, tint = AppColors.TextSub, modifier = Modifier.size(Dimensions.iconM))
+    }
+    if (open) {
+        StyleBrandPickerSheet(
+            initial = brands,
+            pickedName = if (state.brandCustom) null else state.brand.trim().takeIf { it.isNotEmpty() },
+            search = search,
+            onPick = { open = false; onPick(it) },
+            onNew = { open = false; onNewBrand(it) },
+            onCustom = { open = false; onPick(null) },
+            onDismiss = { open = false },
+        )
     }
 }
 

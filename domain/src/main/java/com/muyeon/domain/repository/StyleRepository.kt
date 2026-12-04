@@ -42,8 +42,8 @@ interface StyleRepository {
 
     /** 칩 클릭 기록 — 결과를 기다리지 않는다(실패 무시). */
     suspend fun tagClick(tagId: Long): ApiResult<Unit>
-    /** ★ 12-05 브랜드 고르기 목록. */
-    suspend fun brands(limit: Int): ApiResult<List<StyleBrand>>
+    /** ★ 12-05 브랜드 고르기 목록 — [q] 가 있으면 이름 부분 일치로 찾기(null 이면 많이 쓰인 순 전체). */
+    suspend fun brands(q: String?, limit: Int): ApiResult<List<StyleBrand>>
 
     suspend fun postInsights(id: Long): ApiResult<StylePostInsights>
     suspend fun myInsights(): ApiResult<StyleMyInsights>

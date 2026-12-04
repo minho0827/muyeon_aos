@@ -188,7 +188,8 @@ fun StyleWriteScreen(
                     StyleTagSheet(
                         state = sh,
                         brands = s.brands, logo = vm.logoSlot(sh),
-                        onPickBrand = vm::pickBrand,
+                        onPickBrand = vm::pickBrand, onNewBrand = vm::newBrand, onClearBrand = vm::clearBrand,
+                        searchBrands = vm::searchBrands,
                         onPickLogo = { logoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                         onRemoveLogo = { vm.setLogo(null) },
                         onPickProduct = { productPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },

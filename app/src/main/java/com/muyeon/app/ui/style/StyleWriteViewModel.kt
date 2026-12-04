@@ -224,8 +224,24 @@ class StyleWriteViewModel(
     // ── ★ 12-05 브랜드 고르기·로고 ──
     /** 셀렉트 박스에서 고르기 — null 이면 "직접 입력"(빈 글자 칸). 브랜드가 바뀌면 이번에 고른 로고는 뺀다. */
     fun pickBrand(b: com.muyeon.domain.model.style.StyleBrand?) = _state.update { s ->
-        s.copy(sheet = s.sheet?.copy(brand = b?.brand.orEmpty(), brandCustom = b == null, newLogo = null, errorRes = null))
+        // ★ 12-05 팝업 검색으로 찾은 브랜드는 처음 목록에 없을 수 있다 — 목록에 붙여 둬야 로고 규칙(logoSlot)이 그대로 맞는다.
+        val list = if (b != null && s.brands.none { it.brand.equals(b.brand, ignoreCase = true) }) s.brands + b else s.brands
+        s.copy(brands = list, sheet = s.sheet?.copy(brand = b?.brand.orEmpty(), brandCustom = b == null, newLogo = null, errorRes = null))
     }
+
+    /** ★ 12-05 팝업의 "새 브랜드로 넣기" — 글자를 그대로 브랜드로(직접 입력 칸은 다시 열지 않는다). 로고 칸은 기존 규칙 그대로. */
+    fun newBrand(name: String) = _state.update { s ->
+        val n = name.trim().take(StyleLimits.BRAND_MAX)
+        if (n.isEmpty()) s else s.copy(sheet = s.sheet?.copy(brand = n, brandCustom = false, newLogo = null, errorRes = null))
+    }
+
+    /** ★ 12-05 브랜드 칸 오른쪽 x — 고른 브랜드 비우기(직접 입력 상태도 푼다). */
+    fun clearBrand() = _state.update { s ->
+        s.copy(sheet = s.sheet?.copy(brand = "", brandCustom = false, newLogo = null, errorRes = null))
+    }
+
+    /** ★ 12-05 팝업 검색 — 실패면 null. */
+    suspend fun searchBrands(q: String): List<com.muyeon.domain.model.style.StyleBrand>? = write.searchBrands(q)
 
     fun onProductUploading(v: Boolean) = _state.update { s -> s.copy(sheet = s.sheet?.copy(productUploading = v)) }
     fun setProductImage(url: String?) = _state.update { s -> s.copy(sheet = s.sheet?.copy(productImage = url, productUploading = false)) }

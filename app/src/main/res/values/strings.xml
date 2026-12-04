@@ -1462,6 +1462,17 @@
     <!-- ★ 12-05 브랜드 고르기·로고 (iOS Shell.strings 같은 문구) -->
     <string name="style_tag_brand_pick">브랜드 고르기</string>
     <string name="style_tag_brand_custom">직접 입력</string>
+    <!-- ★ 12-05 브랜드 고르기 팝업(검색·스크롤) -->
+    <string name="style_brand_popup_title">브랜드 고르기</string>
+    <string name="style_brand_search_hint">브랜드 이름으로 찾아보세요</string>
+    <string name="style_brand_new">+ \'%1$s\' 새 브랜드로 넣기</string>
+    <string name="style_brand_empty">찾는 브랜드가 없어요</string>
+    <string name="style_brand_custom_input">직접 입력하기</string>
+    <string name="style_brand_count">스타일 %1$d</string>
+    <string name="style_brand_close">닫기</string>
+    <string name="style_brand_search_clear">검색어 지우기</string>
+    <string name="style_brand_clear">브랜드 지우기</string>
+    <string name="style_brand_picked">고른 브랜드</string>
     <string name="style_logo_label">브랜드 로고</string>
     <string name="style_logo_optional">선택</string>
     <string name="style_logo_add">로고 넣기</string>

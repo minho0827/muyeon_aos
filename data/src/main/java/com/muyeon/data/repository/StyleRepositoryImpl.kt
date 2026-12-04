@@ -73,8 +73,8 @@ class StyleRepositoryImpl(
 
     override suspend fun tagClick(tagId: Long): ApiResult<Unit> = safeUnitCall(moshi) { api.tagClick(tagId) }
 
-    override suspend fun brands(limit: Int): ApiResult<List<com.muyeon.domain.model.style.StyleBrand>> =
-        safeApiCall(moshi) { api.brands(limit) }.map { it.toDomain() }
+    override suspend fun brands(q: String?, limit: Int): ApiResult<List<com.muyeon.domain.model.style.StyleBrand>> =
+        safeApiCall(moshi) { api.brands(q?.trim()?.takeIf { it.isNotEmpty() }, limit) }.map { it.toDomain() }
 
     override suspend fun postInsights(id: Long): ApiResult<StylePostInsights> = safeApiCall(moshi) { api.postInsights(id) }.map { it.toDomain(id) }
 
