@@ -66,6 +66,16 @@ fun MainScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val tabNav = rememberNavController()
 
+    // ★ 2026-12-04 로그인 뒤 첫 화면에서 알림 허용을 아직 묻지 않았으면 한 번 묻는다.
+    //  견적 요청 완료·강사 유형 추가 때만 묻다 보니 강사 절반 이상이 '안 물어봄'으로 새 요청 푸시를 못 받았다.
+    //  PushPrimer 가 '한 번만'을 지킨다(이미 물었거나 허용이면 아무것도 안 함).
+    LaunchedEffect(state.isLoggedIn) {
+        if (!state.isLoggedIn || !com.muyeon.app.utils.PushPrimer.shouldAsk(context)) return@LaunchedEffect
+        com.muyeon.app.utils.PushPrimer.markAsked(context)
+        kotlinx.coroutines.delay(800)
+        com.muyeon.app.ui.onboarding.OnboardingActivity.startNotificationConsent(context)
+    }
+
     // 선택 탭 → 안쪽 NavHost 이동(탭 상태 저장·복원).
     LaunchedEffect(state.selectedKey) {
         val route = MainTab.fromKey(state.selectedKey)?.route ?: return@LaunchedEffect
