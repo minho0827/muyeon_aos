@@ -234,7 +234,8 @@ object AssistantOverlay {
         val path = com.muyeon.app.ui.floating.FloatingState.currentRoute.substringBefore('?').trimEnd('/')
         return if (path in WRITE_MENU_ROUTES) maxOf(b, 172f) else b
     }
-    private val WRITE_MENU_ROUTES = setOf("/jobs", "/subs", "/casting", "/spaces", "/studio-transfers")
+    //   ★ 12-05 스타일 탭도 오른쪽 아래 [+]가 있다(실기기에서 검색 버튼이 [+]를 덮던 것).
+    private val WRITE_MENU_ROUTES = setOf("/jobs", "/subs", "/casting", "/spaces", "/studio-transfers", "/style")
 }
 
 @Composable
