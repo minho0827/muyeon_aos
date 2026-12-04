@@ -64,8 +64,11 @@ class MyStyleViewModel(
     }
 
     override suspend fun page(filter: String, cursor: String?) =
-        if (filter == StyleQuery.SCOPE_SCRAPPED) feed.scrapped(cursor)
-        else feed.mine(tokens.myUserId() ?: 0L, cursor)
+        when (filter) {
+            StyleQuery.SCOPE_SCRAPPED -> feed.scrapped(cursor)
+            StyleQuery.SCOPE_ARCHIVED -> feed.archived(cursor) // ★ 12-05 보관함
+            else -> feed.mine(tokens.myUserId() ?: 0L, cursor)
+        }
 
     companion object { const val MINE = "mine" }
 }

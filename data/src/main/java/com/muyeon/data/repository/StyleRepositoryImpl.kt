@@ -12,6 +12,7 @@ import com.muyeon.domain.model.community.CommunityComment
 import com.muyeon.domain.model.community.LikeResult
 import com.muyeon.domain.model.style.StyleCard
 import com.muyeon.domain.model.style.StyleDraft
+import com.muyeon.domain.model.style.StyleLinkCheck
 import com.muyeon.domain.model.style.StyleMyInsights
 import com.muyeon.domain.model.style.StylePost
 import com.muyeon.domain.model.style.StylePostInsights
@@ -19,6 +20,7 @@ import com.muyeon.domain.repository.StyleRepository
 import com.muyeon.network.api.StyleApi
 import com.muyeon.network.dto.style.StyleCommentBody
 import com.muyeon.network.dto.style.StyleCommentEditBody
+import com.muyeon.network.dto.style.StyleLinkCheckBody
 import com.muyeon.network.dto.style.StylePostBody
 import com.muyeon.network.dto.style.StylePostDto
 import com.squareup.moshi.Moshi
@@ -47,6 +49,12 @@ class StyleRepositoryImpl(
 
     override suspend fun delete(id: Long): ApiResult<Unit> = safeUnitCall(moshi) { api.delete(id) }
     override suspend fun like(id: Long): ApiResult<LikeResult> = safeApiCall(moshi) { api.like(id) }.map { it.toDomain() }
+
+    override suspend fun setArchived(id: Long, archived: Boolean): ApiResult<Boolean> =
+        safeApiCall(moshi) { if (archived) api.archive(id) else api.unarchive(id) }.map { it.archived ?: archived }
+
+    override suspend fun linkCheck(url: String): ApiResult<StyleLinkCheck> =
+        safeApiCall(moshi) { api.linkCheck(StyleLinkCheckBody(url)) }.map { it.toDomain() }
 
     override suspend fun comments(postId: Long, parentId: Long?, cursor: String?): ApiResult<CursorPage<CommunityComment>> =
         safeApiCall(moshi) {

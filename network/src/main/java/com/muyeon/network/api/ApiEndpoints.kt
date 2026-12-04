@@ -255,6 +255,8 @@ object ApiEndpoints {
         const val POSTS = "$API/style/posts"                                       // GET sort·cursor·limit·authorId·excludeId·scope · POST 글쓰기
         const val POST = "$API/style/posts/{id}"                                   // GET 상세(조회 기록) · PATCH · DELETE
         const val POST_LIKE = "$API/style/posts/{id}/like"                         // POST → { liked, likeCount }
+        const val POST_ARCHIVE = "$API/style/posts/{id}/archive"                   // POST 보관 · DELETE 해제 → { ok, archived } (12-05)
+        const val LINK_CHECK = "$API/style/link-check"                             // POST { url } → { status: ok|broken|unknown, message? } (12-05)
         const val COMMENTS = "$API/style/posts/{id}/comments"                      // GET cursor·limit · POST { body, parentId? }
         const val REPLIES = "$API/style/posts/{id}/comments/{parentId}/replies"    // GET cursor
         const val COMMENT = "$API/style/comments/{commentId}"                      // PATCH { body } · DELETE

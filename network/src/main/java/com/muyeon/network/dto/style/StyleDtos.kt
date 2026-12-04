@@ -14,6 +14,8 @@ import com.muyeon.domain.model.style.StylePostInsights
 import com.muyeon.domain.model.style.StylePostStatRow
 import com.muyeon.domain.model.style.StyleStats
 import com.muyeon.domain.model.style.StyleLimits
+import com.muyeon.domain.model.style.StyleLinkCheck
+import com.muyeon.domain.model.style.StyleLinkStatus
 import com.muyeon.domain.model.style.StyleTag
 import com.muyeon.domain.model.style.StyleTagStat
 import com.muyeon.domain.model.style.StyleTotals
@@ -96,6 +98,7 @@ data class StyleCardDto(
     val status: String? = null,
     val author: StyleAuthorDto? = null,
     val createdAt: String? = null,
+    val archived: Boolean? = null, // ★ 12-05 보관(없으면 false)
 ) {
     fun toDomain(): StyleCard? {
         val pid = id ?: return null
@@ -111,6 +114,7 @@ data class StyleCardDto(
             status = status,
             author = author?.toDomain() ?: StyleAuthor(null, null, null),
             createdAt = createdAt,
+            archived = archived == true,
         )
     }
 }
@@ -133,6 +137,7 @@ data class StylePostDto(
     val createdAt: String? = null,
     val updatedAt: String? = null,
     val stats: StyleStatsDto? = null,
+    val archived: Boolean? = null, // ★ 12-05 보관(없으면 false)
 ) {
     fun toDomain(): StylePost? {
         val pid = id ?: return null
@@ -149,6 +154,7 @@ data class StylePostDto(
             author = author?.toDomain() ?: StyleAuthor(null, null, null),
             createdAt = createdAt,
             stats = stats?.let { StyleStats(it.viewCount ?: 0, it.clickCount ?: 0) },
+            archived = archived == true,
         )
     }
 }
@@ -183,6 +189,27 @@ data class StyleCommentDto(
             isMine = isMine == true,
         )
     }
+}
+
+// ── ★ 12-05 보관·쇼핑몰 주소 확인 ──
+
+@JsonClass(generateAdapter = true)
+data class StyleArchiveResultDto(val ok: Boolean? = null, val archived: Boolean? = null)
+
+@JsonClass(generateAdapter = true)
+data class StyleLinkCheckBody(val url: String)
+
+/** title·image·httpStatus·finalUrl 도 오지만 지금은 쓰지 않는다. 모르는 status 는 unknown(통과). */
+@JsonClass(generateAdapter = true)
+data class StyleLinkCheckDto(val status: String? = null, val message: String? = null) {
+    fun toDomain() = StyleLinkCheck(
+        status = when (status?.lowercase()) {
+            "ok" -> StyleLinkStatus.OK
+            "broken" -> StyleLinkStatus.BROKEN
+            else -> StyleLinkStatus.UNKNOWN
+        },
+        message = message?.trim()?.takeIf { it.isNotEmpty() },
+    )
 }
 
 // ── 보내는 본문 ──
@@ -299,6 +326,7 @@ data class StylePostStatRowDto(
     val commentCount: Int? = null,
     val scrapCount: Int? = null,
     val createdAt: String? = null,
+    val archived: Boolean? = null, // ★ 12-05
 )
 
 @JsonClass(generateAdapter = true)
@@ -308,7 +336,7 @@ data class StyleMyInsightsDto(val totals: StyleTotalsDto? = null, val posts: Lis
         posts = posts.orEmpty().mapNotNull { p ->
             p.id?.let {
                 StylePostStatRow(it, p.cover?.toDomain(), p.status, p.viewCount ?: 0, p.clickCount ?: 0, p.likeCount ?: 0,
-                    p.commentCount ?: 0, p.scrapCount ?: 0, p.createdAt)
+                    p.commentCount ?: 0, p.scrapCount ?: 0, p.createdAt, p.archived == true)
             }
         },
     )

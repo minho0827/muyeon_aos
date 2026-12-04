@@ -71,6 +71,8 @@ data class StyleCard(
     val status: String?,
     val author: StyleAuthor,
     val createdAt: String?,
+    /** ★ 12-05 보관한 글(나만 보기) — 보관함 목록에서만 true. */
+    val archived: Boolean = false,
 )
 
 /** 작성자에게만 오는 숫자. */
@@ -89,6 +91,8 @@ data class StylePost(
     val author: StyleAuthor,
     val createdAt: String?,
     val stats: StyleStats?,
+    /** ★ 12-05 보관한 글 — 작성자만 상세를 본다(남에게는 404). */
+    val archived: Boolean = false,
 ) {
     val allTags: List<StyleTag> get() = images.flatMap { it.tags }
 }
@@ -129,6 +133,7 @@ data class StylePostStatRow(
     val commentCount: Int,
     val scrapCount: Int,
     val createdAt: String?,
+    val archived: Boolean = false,
 )
 
 data class StyleMyInsights(val totals: StyleTotals, val posts: List<StylePostStatRow>)
@@ -138,6 +143,21 @@ object StyleQuery {
     const val SORT_RECENT = "recent"
     const val SORT_POPULAR = "popular"
     const val SCOPE_SCRAPPED = "scrapped"
+    /** ★ 12-05 보관함(로그인 필요, authorId 무시). */
+    const val SCOPE_ARCHIVED = "archived"
+}
+
+/**
+ * ★ 12-05 쇼핑몰 주소 확인 결과 — POST /style/link-check.
+ *   BROKEN 만 [붙이기]를 막는다. UNKNOWN 은 통과(서버가 판단을 못 함·네트워크 실패). [message] 는 서버 문구 그대로.
+ */
+enum class StyleLinkStatus { OK, BROKEN, UNKNOWN }
+
+data class StyleLinkCheck(val status: StyleLinkStatus, val message: String?) {
+    companion object {
+        /** 네트워크 실패·서버 오류 — 메시지 없이 통과. */
+        val PASS = StyleLinkCheck(StyleLinkStatus.UNKNOWN, null)
+    }
 }
 
 /** 글쓰기 한도 — 서버 CreateStylePostDto 와 같다. */

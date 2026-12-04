@@ -54,4 +54,25 @@ class StyleDtoTest {
         assertEquals("https://a.com", t.url)
         assertEquals("left", t.bubbleSide)
     }
+
+    @Test fun `12-05 보관 — 없으면 false, 있으면 그대로`() {
+        val a = moshi.adapter(StylePostDto::class.java).fromJson("""{"id":1,"archived":true}""")!!.toDomain()!!
+        val b = moshi.adapter(StylePostDto::class.java).fromJson("""{"id":2}""")!!.toDomain()!!
+        assertTrue(a.archived)
+        assertFalse(b.archived)
+        val c = moshi.adapter(com.muyeon.network.dto.style.StyleCardDto::class.java).fromJson("""{"id":3,"archived":true}""")!!.toDomain()!!
+        assertTrue(c.archived)
+    }
+
+    @Test fun `12-05 쇼핑몰 주소 확인 — 모르는 status 는 unknown, 빈 문구는 null`() {
+        val ad = moshi.adapter(com.muyeon.network.dto.style.StyleLinkCheckDto::class.java)
+        val broken = ad.fromJson("""{"status":"broken","message":"열리지 않는 주소예요. 주소를 다시 확인해 주세요."}""")!!.toDomain()
+        assertEquals(com.muyeon.domain.model.style.StyleLinkStatus.BROKEN, broken.status)
+        assertEquals("열리지 않는 주소예요. 주소를 다시 확인해 주세요.", broken.message)
+        val ok = ad.fromJson("""{"status":"ok","httpStatus":200,"title":"x","image":null}""")!!.toDomain()
+        assertEquals(com.muyeon.domain.model.style.StyleLinkStatus.OK, ok.status)
+        val odd = ad.fromJson("""{"status":"weird","message":" "}""")!!.toDomain()
+        assertEquals(com.muyeon.domain.model.style.StyleLinkStatus.UNKNOWN, odd.status)
+        assertNull(odd.message)
+    }
 }

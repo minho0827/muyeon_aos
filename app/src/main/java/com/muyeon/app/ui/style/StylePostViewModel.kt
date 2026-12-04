@@ -298,6 +298,30 @@ class StylePostViewModel(
     fun editPost() { _state.update { it.copy(postSheet = false) }; _events.tryEmit(StylePostEvent.Edit(postId)) }
     fun openInsights() { _state.update { it.copy(postSheet = false) }; _events.tryEmit(StylePostEvent.Insights(postId)) }
 
+    /**
+     * ★ 12-05 보관·보관 해제 — 확인창 없이 바로. 상세는 그대로 두고(작성자는 계속 본다) 메뉴 글자·보관 띠만 바뀐다.
+     *   목록 갱신 신호는 삭제와 같은 RESULT_STYLE — 스타일 탭·내 스타일·보관함이 다시 받아 그 글을 빼거나 넣는다.
+     */
+    fun toggleArchive() = requireLogin {
+        val p = _state.value.post ?: return@requireLogin
+        if (_state.value.busy || !p.isMine) return@requireLogin
+        val target = !p.archived
+        _state.update { it.copy(busy = true, postSheet = false) }
+        viewModelScope.launch {
+            when (val r = posts.setArchived(postId, target)) {
+                is ApiResult.Success -> {
+                    _state.update { s -> s.copy(busy = false, post = s.post?.copy(archived = r.data)) }
+                    AppResults.publish(setOf(StyleGridViewModel.RESULT_STYLE))
+                    _events.tryEmit(StylePostEvent.ToastRes(if (r.data) R.string.style_archived_done else R.string.style_unarchived_done))
+                }
+                is ApiResult.Error -> {
+                    _state.update { it.copy(busy = false) }
+                    _events.tryEmit(StylePostEvent.Toast(r.message))
+                }
+            }
+        }
+    }
+
     fun deletePost() = requireLogin {
         _state.update { it.copy(confirmDeletePost = false) }
         viewModelScope.launch {

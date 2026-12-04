@@ -1,6 +1,11 @@
 package com.muyeon.app.ui.style.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.focus.onFocusChanged
+import com.muyeon.domain.model.style.StyleLinkStatus
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -81,6 +86,7 @@ fun StyleTagSheet(
     onBrand: (String) -> Unit,
     onName: (String) -> Unit,
     onUrl: (String) -> Unit,
+    onUrlBlur: () -> Unit,
     onSave: () -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
@@ -121,13 +127,60 @@ fun StyleTagSheet(
                 suffix = stringResource(R.string.style_price_unit),
             )
             FormFieldHeader(stringResource(R.string.style_tag_url), required = true)
-            FormTextField(state.url, onUrl, "https://", max = StyleLimits.URL_MAX, tag = "style.tag.url", keyboardType = KeyboardType.Uri)
+            // ★ 12-05 쇼핑몰 주소 확인 — 포커스가 빠지면 확인, 열리지 않는 주소면 빨간 테두리. 공용 입력칸은 그대로 두고 바깥에서 감싼다.
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                var hadFocus by remember { mutableStateOf(false) }
+                Box(
+                    Modifier
+                        .onFocusChanged { f ->
+                            if (hadFocus && !f.hasFocus) onUrlBlur()
+                            hadFocus = f.hasFocus
+                        }
+                        .let { m -> if (state.linkBroken) m.border(1.dp, AppColors.Danger, RoundedCornerShape(10.dp)) else m },
+                ) {
+                    FormTextField(state.url, onUrl, "https://", max = StyleLimits.URL_MAX, tag = "style.tag.url", keyboardType = KeyboardType.Uri)
+                }
+                LinkCheckLine(state)
+            }
             state.errorRes?.let { Text(stringResource(it), style = AppTypography.Sub13, color = AppColors.Danger) }
             Row(horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingS), modifier = Modifier.padding(top = Dimensions.spacingS, bottom = Dimensions.spacingL)) {
                 if (state.tagIndex != null) SheetButton(SheetAction(stringResource(R.string.style_tag_delete), false, onDelete), Modifier.weight(1f))
-                SheetButton(SheetAction(stringResource(R.string.style_tag_save), true, onSave), Modifier.weight(1f))
+                SaveButton(saving = state.saving, enabled = !state.linkBroken && !state.saving, onClick = onSave, modifier = Modifier.weight(1f))
             }
         }
+    }
+}
+
+/**
+ * ★ 12-05 주소 칸 아래 안내 줄 — 확인 중(회색)·broken(빨강, 서버 문구)·unknown(회색, 서버 문구)·ok(초록 "열리는 주소예요").
+ *   결과가 없어도 한 줄 높이는 늘 잡아 둔다(레이아웃이 흔들리지 않게).
+ */
+@Composable
+private fun LinkCheckLine(state: StyleTagSheetState) {
+    val link = state.link
+    val (text, color) = when {
+        state.linkChecking -> stringResource(R.string.style_link_checking) to AppColors.TextHint
+        link == null -> null to AppColors.TextHint
+        link.status == StyleLinkStatus.BROKEN -> (link.message ?: stringResource(R.string.style_link_broken)) to AppColors.Danger
+        link.status == StyleLinkStatus.OK -> stringResource(R.string.style_link_ok) to AppColors.Positive
+        else -> link.message to AppColors.TextHint
+    }
+    // 빈 글자도 한 줄 높이를 차지한다(글자 크기 배율을 따라감) — 그래서 결과가 없어도 자리가 그대로다.
+    Text(
+        text.orEmpty(), style = AppTypography.Caption12, color = color,
+        modifier = Modifier.fillMaxWidth().padding(start = 4.dp).testTag("style.tag.urlCheck"),
+    )
+}
+
+/** [붙이기] — 확인을 기다리는 동안 버튼 안 로딩(SheetButton 주 버튼과 같은 모양). */
+@Composable
+private fun SaveButton(saving: Boolean, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Button(
+        onClick = onClick, enabled = enabled, shape = RoundedCornerShape(Dimensions.spacingS), modifier = modifier.height(48.dp).testTag("style.tag.save"),
+        colors = ButtonDefaults.buttonColors(containerColor = AppColors.Primary, contentColor = AppColors.TextOnPrimary),
+    ) {
+        if (saving) CircularProgressIndicator(Modifier.size(20.dp), color = AppColors.TextOnPrimary, strokeWidth = 2.dp)
+        else Text(stringResource(R.string.style_tag_save), style = AppTypography.CardTitle16)
     }
 }
 

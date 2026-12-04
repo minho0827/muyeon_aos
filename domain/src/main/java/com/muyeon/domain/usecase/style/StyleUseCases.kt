@@ -8,6 +8,7 @@ import com.muyeon.domain.model.community.LikeResult
 import com.muyeon.domain.model.style.StyleCard
 import com.muyeon.domain.model.style.StyleDraft
 import com.muyeon.domain.model.style.StyleLimits
+import com.muyeon.domain.model.style.StyleLinkCheck
 import com.muyeon.domain.model.style.StylePost
 import com.muyeon.domain.model.style.StyleQuery
 
@@ -28,6 +29,10 @@ class GetStyleFeedUseCase(private val repo: StyleRepository) {
     suspend fun scrapped(cursor: String?): ApiResult<CursorPage<StyleCard>> =
         repo.posts(StyleQuery.SORT_RECENT, cursor, CursorPaging.DEFAULT_LIMIT, scope = StyleQuery.SCOPE_SCRAPPED)
 
+    /** ★ 12-05 보관함. */
+    suspend fun archived(cursor: String?): ApiResult<CursorPage<StyleCard>> =
+        repo.posts(StyleQuery.SORT_RECENT, cursor, CursorPaging.DEFAULT_LIMIT, scope = StyleQuery.SCOPE_ARCHIVED)
+
     companion object { const val OTHER_LIMIT = 6 }
 }
 
@@ -37,6 +42,8 @@ class StylePostUseCase(private val repo: StyleRepository) {
     suspend fun like(id: Long): ApiResult<LikeResult> = repo.like(id)
     suspend fun delete(id: Long): ApiResult<Unit> = repo.delete(id)
     suspend fun tagClick(tagId: Long): ApiResult<Unit> = repo.tagClick(tagId)
+    /** ★ 12-05 보관·보관 해제(확인창 없이 바로). */
+    suspend fun setArchived(id: Long, archived: Boolean): ApiResult<Boolean> = repo.setArchived(id, archived)
 }
 
 /** 댓글·답글 — 빈 글은 보내지 않는다(커뮤니티와 같다). */
@@ -78,6 +85,15 @@ class WriteStylePostUseCase(private val repo: StyleRepository) {
             is ApiResult.Success -> r.data.filter { it.brand.isNotBlank() }.distinctBy { it.brand.lowercase() }
             is ApiResult.Error -> emptyList()
         }
+
+    /**
+     * ★ 12-05 쇼핑몰 주소 확인 — 앱 쪽 형식 검사([looksLikeUrl])를 지난 주소만 부른다.
+     *   네트워크 실패·서버 오류는 막지 않고 메시지 없이 통과([StyleLinkCheck.PASS]).
+     */
+    suspend fun checkLink(url: String): StyleLinkCheck = when (val r = repo.linkCheck(url.trim())) {
+        is ApiResult.Success -> r.data
+        is ApiResult.Error -> StyleLinkCheck.PASS
+    }
 
     suspend fun save(editId: Long?, draft: StyleDraft): ApiResult<StylePost> {
         val clean = draft.copy(body = draft.body.trim())

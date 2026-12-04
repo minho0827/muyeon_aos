@@ -32,7 +32,7 @@ import com.muyeon.domain.model.style.StyleQuery
 import org.koin.androidx.compose.koinViewModel
 
 /**
- * ★ 2026-12-05 내 스타일 — 위 전체 합계(누르면 전체 통계) · 칩 [내가 올린 스타일][관심] · 2열 격자.
+ * ★ 2026-12-05 내 스타일 — 위 전체 합계(누르면 전체 통계) · 칩 [내가 올린 스타일][관심][보관함] · 2열 격자.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -71,6 +71,7 @@ fun MyStyleScreen(
                             tabs = listOf(
                                 MuyeonPillTab(MyStyleViewModel.MINE, stringResource(R.string.style_my_chip_mine)),
                                 MuyeonPillTab(StyleQuery.SCOPE_SCRAPPED, stringResource(R.string.style_my_chip_scrapped)),
+                                MuyeonPillTab(StyleQuery.SCOPE_ARCHIVED, stringResource(R.string.style_my_chip_archived)),
                             ),
                             selected = state.filter, onSelect = vm::select, tagPrefix = "style.my", showDivider = false, compact = true,
                         )
@@ -86,6 +87,7 @@ fun MyStyleScreen(
                             title = stringResource(R.string.style_my_empty),
                             buttonText = stringResource(R.string.style_first_post), onButton = onWrite,
                         )
+                        state.filter == StyleQuery.SCOPE_ARCHIVED -> EmptyView(title = stringResource(R.string.style_archived_empty))
                         else -> EmptyView(title = stringResource(R.string.style_scrapped_empty))
                     }
                 },

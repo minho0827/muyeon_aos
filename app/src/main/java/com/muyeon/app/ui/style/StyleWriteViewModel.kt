@@ -9,10 +9,14 @@ import com.muyeon.domain.common.ErrorKind
 import com.muyeon.domain.model.style.StyleDraft
 import com.muyeon.domain.model.style.StyleImage
 import com.muyeon.domain.model.style.StyleLimits
+import com.muyeon.domain.model.style.StyleLinkCheck
+import com.muyeon.domain.model.style.StyleLinkStatus
 import com.muyeon.domain.model.style.StylePhoto
 import com.muyeon.domain.model.style.StyleTag
 import com.muyeon.domain.usecase.style.StylePostUseCase
 import com.muyeon.domain.usecase.style.WriteStylePostUseCase
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -44,7 +48,16 @@ data class StyleTagSheetState(
     val productImage: String? = null,
     val productUploading: Boolean = false,
     val price: String = "",
-)
+    /** ★ 12-05 쇼핑몰 주소 확인 — [link] 는 [checkedUrl] 에 대한 마지막 결과. 주소를 고치면 둘 다 지운다. */
+    val linkChecking: Boolean = false,
+    val link: StyleLinkCheck? = null,
+    val checkedUrl: String? = null,
+    /** [붙이기]를 눌러 확인을 기다리는 중(버튼 로딩, 끝나면 이어서 저장). */
+    val saving: Boolean = false,
+) {
+    /** 열리지 않는 주소 — [붙이기]를 막는다(주소를 고치면 풀림). */
+    val linkBroken: Boolean get() = link?.status == StyleLinkStatus.BROKEN
+}
 
 /**
  * ★ 12-05 태그 시트의 로고 칸 모양 — 브랜드 이름으로 목록·같은 글의 다른 태그에서 찾는다.
@@ -114,7 +127,10 @@ class StyleWriteViewModel(
 
     // ── 태그 편집 ──
     fun openEditor(i: Int) = _state.update { it.copy(editorIndex = i) }
-    fun closeEditor() = _state.update { it.copy(editorIndex = null, sheet = null) }
+    fun closeEditor() {
+        cancelLinkCheck()
+        _state.update { it.copy(editorIndex = null, sheet = null) }
+    }
 
     /** 사진을 누른 자리 — 한도(5) 안이면 입력 시트. */
     fun tapAt(photoIndex: Int, x: Float, y: Float) {
@@ -146,16 +162,64 @@ class StyleWriteViewModel(
         tags.mapIndexed { i, t -> if (i == tagIndex) t.copy(bubbleSide = if (isRight) StyleTag.SIDE_RIGHT else StyleTag.SIDE_LEFT) else t }
     }
 
-    fun onSheet(brand: String? = null, name: String? = null, url: String? = null) = _state.update { s ->
-        s.copy(sheet = s.sheet?.copy(
-            brand = brand?.take(StyleLimits.BRAND_MAX) ?: s.sheet.brand,
-            name = name?.take(StyleLimits.NAME_MAX) ?: s.sheet.name,
-            url = url?.take(StyleLimits.URL_MAX) ?: s.sheet.url,
-            errorRes = null,
-        ))
+    fun onSheet(brand: String? = null, name: String? = null, url: String? = null) {
+        val before = _state.value.sheet ?: return
+        val newUrl = url?.take(StyleLimits.URL_MAX) ?: before.url
+        // ★ 12-05 주소를 고치면 확인 결과·진행 중인 확인을 지운다(막힘도 풀린다).
+        val urlChanged = newUrl != before.url
+        if (urlChanged) cancelLinkCheck()
+        _state.update { s ->
+            val sh = s.sheet ?: return@update s
+            s.copy(sheet = sh.copy(
+                brand = brand?.take(StyleLimits.BRAND_MAX) ?: sh.brand,
+                name = name?.take(StyleLimits.NAME_MAX) ?: sh.name,
+                url = newUrl,
+                errorRes = null,
+            ).let { if (urlChanged) it.copy(link = null, checkedUrl = null, linkChecking = false, saving = false) else it })
+        }
     }
 
-    fun dismissSheet() = _state.update { it.copy(sheet = null) }
+    fun dismissSheet() {
+        cancelLinkCheck()
+        _state.update { it.copy(sheet = null) }
+    }
+
+    // ── ★ 12-05 쇼핑몰 주소 확인(POST /style/link-check) ──
+    /** 지금 확인 중인 주소와 그 결과. 같은 주소로 다시 부르면 이것을 기다린다. */
+    private var linkJob: Pair<String, Deferred<StyleLinkCheck>>? = null
+
+    private fun cancelLinkCheck() {
+        linkJob?.second?.cancel()
+        linkJob = null
+    }
+
+    /** 주소 칸에서 포커스가 빠질 때 — 형식이 틀리면 부르지 않는다(붙이기 때 로컬 검사로 끝). 마지막 확인과 같은 주소면 다시 안 부른다. */
+    fun onUrlBlur() {
+        val sh = _state.value.sheet ?: return
+        val url = sh.url.trim()
+        if (!WriteStylePostUseCase.looksLikeUrl(url) || sh.checkedUrl == url) return
+        startLinkCheck(url)
+    }
+
+    private fun startLinkCheck(url: String): Deferred<StyleLinkCheck> {
+        linkJob?.takeIf { it.first == url && !it.second.isCancelled }?.let { return it.second }
+        cancelLinkCheck()
+        _state.update { s -> s.copy(sheet = s.sheet?.copy(linkChecking = true)) }
+        val d = viewModelScope.async { write.checkLink(url) }
+        linkJob = url to d
+        viewModelScope.launch {
+            val r = runCatching { d.await() }.getOrNull() ?: return@launch
+            applyLinkResult(url, r)
+        }
+        return d
+    }
+
+    /** 결과는 지금 칸의 주소가 그대로일 때만 쓴다(그사이 고쳤으면 버린다). */
+    private fun applyLinkResult(url: String, r: StyleLinkCheck) = _state.update { s ->
+        val sh = s.sheet
+        if (sh == null || sh.url.trim() != url) s
+        else s.copy(sheet = sh.copy(linkChecking = false, link = r, checkedUrl = url))
+    }
 
     // ── ★ 12-05 브랜드 고르기·로고 ──
     /** 셀렉트 박스에서 고르기 — null 이면 "직접 입력"(빈 글자 칸). 브랜드가 바뀌면 이번에 고른 로고는 뺀다. */
@@ -200,15 +264,42 @@ class StyleWriteViewModel(
         }
     }
 
+    private fun localError(sh: StyleTagSheetState): Int? = when {
+        sh.brand.isBlank() && sh.name.isBlank() -> R.string.style_tag_need_label
+        !WriteStylePostUseCase.looksLikeUrl(sh.url) -> R.string.style_tag_bad_url
+        else -> null
+    }
+
+    /**
+     * [붙이기] — 로컬 검사 → 쇼핑몰 주소 확인(마지막 확인이 같은 주소면 그 결과, 아니면 불러서 기다린 뒤 이어서 저장).
+     *   broken 이면 막고, ok·unknown·네트워크 실패면 붙인다.
+     */
     fun saveSheet() {
         val sh = _state.value.sheet ?: return
-        if (sh.logoUploading || sh.productUploading) return
-        val err = when {
-            sh.brand.isBlank() && sh.name.isBlank() -> R.string.style_tag_need_label
-            !WriteStylePostUseCase.looksLikeUrl(sh.url) -> R.string.style_tag_bad_url
-            else -> null
-        }
+        if (sh.logoUploading || sh.productUploading || sh.saving || sh.linkBroken) return
+        val err = localError(sh)
         if (err != null) { _state.update { it.copy(sheet = sh.copy(errorRes = err)) }; return }
+        val url = sh.url.trim()
+        if (sh.checkedUrl == url && sh.link != null) { commitSheet(sh); return }
+        _state.update { s -> s.copy(sheet = s.sheet?.copy(saving = true)) }
+        val d = startLinkCheck(url)
+        viewModelScope.launch {
+            val r = runCatching { d.await() }.getOrNull()
+            // 기다리는 사이 주소를 고쳤거나 시트를 닫았으면 저장하지 않는다(onSheet 가 saving 을 이미 풀었다).
+            val cur = _state.value.sheet ?: return@launch
+            if (r == null || cur.url.trim() != url) { _state.update { s -> s.copy(sheet = s.sheet?.copy(saving = false)) }; return@launch }
+            applyLinkResult(url, r)
+            val now = _state.value.sheet ?: return@launch
+            if (r.status == StyleLinkStatus.BROKEN) { _state.update { s -> s.copy(sheet = s.sheet?.copy(saving = false)) }; return@launch }
+            val e = localError(now)
+            if (e != null) { _state.update { s -> s.copy(sheet = s.sheet?.copy(saving = false, errorRes = e)) }; return@launch }
+            if (now.logoUploading || now.productUploading) { _state.update { s -> s.copy(sheet = s.sheet?.copy(saving = false)) }; return@launch }
+            commitSheet(now)
+        }
+    }
+
+    private fun commitSheet(sh: StyleTagSheetState) {
+        cancelLinkCheck()
         val brand = sh.brand.trim().ifEmpty { null }
         // ★ 12-05 로고 — 화면에 보일 것은 목록 로고(또는 같은 글에서 고른 로고), 보낼 것은 이번에 고른 로고만.
         val shownLogo = brand?.let { brandOf(it)?.logoUrl ?: pendingLogoOf(it, sh) }
@@ -224,6 +315,7 @@ class StyleWriteViewModel(
     fun deleteSheetTag() {
         val sh = _state.value.sheet ?: return
         val ti = sh.tagIndex ?: return
+        cancelLinkCheck()
         updateTags(sh.photoIndex) { tags -> tags.filterIndexed { i, _ -> i != ti } }
         _state.update { it.copy(sheet = null) }
     }

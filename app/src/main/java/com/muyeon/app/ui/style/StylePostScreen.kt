@@ -27,6 +27,7 @@ import androidx.compose.foundation.border
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Flag
 import com.muyeon.app.ui.style.components.StyleMenuItem
@@ -147,6 +148,8 @@ fun StylePostScreen(
         // ★ 12-05 참고 화면(크림 게시물) — 동그라미 ← · 가운데 "게시물" · 오른쪽 ⋯ (팔로우 버튼은 팔로우 기능과 함께 이 자리에)
         PostTopBar(onBack = onBack, onMore = state.post?.let { { viewModel.openPostSheet(true) } })
         val post = state.post
+        // ★ 12-05 보관 글에만 — 위 바 아래·사진 위 회색 한 줄 띠(목록 밖에 고정해 댓글 자리 계산은 그대로)
+        if (post?.archived == true) ArchivedBanner()
         when {
             post == null && state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AppColors.Primary) }
             post == null -> EmptyView(
@@ -260,6 +263,12 @@ fun StylePostScreen(
         val groups = if (post.isMine) listOf(
             listOf(save, share),
             listOf(
+                // ★ 12-05 보관(인스타식) — 둘째 묶음 맨 위, 보관 글이면 같은 자리에 "보관 해제"
+                StyleMenuItem(
+                    Icons.Outlined.History,
+                    stringResource(if (post.archived) R.string.style_menu_unarchive else R.string.style_menu_archive),
+                    onClick = viewModel::toggleArchive,
+                ),
                 StyleMenuItem(Icons.Outlined.Edit, stringResource(R.string.style_menu_modify), onClick = viewModel::editPost),
                 StyleMenuItem(
                     Icons.Outlined.BarChart, stringResource(R.string.style_menu_insights),
@@ -349,6 +358,16 @@ private fun PostTopBar(onBack: () -> Unit, onMore: (() -> Unit)?) {
             modifier = Modifier.align(Alignment.CenterEnd).size(44.dp).clip(CircleShape).clickable(onClick = onMore).padding(10.dp),
         )
     }
+}
+
+/** ★ 12-05 보관 띠 — "보관한 게시물이에요. 나만 볼 수 있어요". */
+@Composable
+private fun ArchivedBanner() {
+    Text(
+        stringResource(R.string.style_archived_banner), style = AppTypography.Sub13, color = AppColors.TextSub,
+        maxLines = 1, overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.fillMaxWidth().background(AppColors.SurfaceMuted).padding(horizontal = Dimensions.gutter, vertical = 10.dp),
+    )
 }
 
 @Composable

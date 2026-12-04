@@ -193,7 +193,7 @@ fun StyleWriteScreen(
                         onRemoveLogo = { vm.setLogo(null) },
                         onPickProduct = { productPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                         onRemoveProduct = { vm.setProductImage(null) }, onPrice = vm::onPrice,
-                        onBrand = { vm.onSheet(brand = it) }, onName = { vm.onSheet(name = it) }, onUrl = { vm.onSheet(url = it) },
+                        onBrand = { vm.onSheet(brand = it) }, onName = { vm.onSheet(name = it) }, onUrl = { vm.onSheet(url = it) }, onUrlBlur = vm::onUrlBlur,
                         onSave = vm::saveSheet, onDelete = vm::deleteSheetTag, onDismiss = vm::dismissSheet,
                     )
                 }

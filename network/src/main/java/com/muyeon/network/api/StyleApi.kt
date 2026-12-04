@@ -2,7 +2,10 @@ package com.muyeon.network.api
 
 import com.muyeon.network.dto.common.CursorPageDto
 import com.muyeon.network.dto.community.LikeResultDto
+import com.muyeon.network.dto.style.StyleArchiveResultDto
 import com.muyeon.network.dto.style.StyleBrandsDto
+import com.muyeon.network.dto.style.StyleLinkCheckBody
+import com.muyeon.network.dto.style.StyleLinkCheckDto
 import com.muyeon.network.dto.style.StyleCardDto
 import com.muyeon.network.dto.style.StyleCommentBody
 import com.muyeon.network.dto.style.StyleCommentDto
@@ -47,6 +50,15 @@ interface StyleApi {
 
     @POST(ApiEndpoints.Style.POST_LIKE)
     suspend fun like(@Path("id") id: Long): Response<LikeResultDto>
+
+    @POST(ApiEndpoints.Style.POST_ARCHIVE)
+    suspend fun archive(@Path("id") id: Long): Response<StyleArchiveResultDto>
+
+    @DELETE(ApiEndpoints.Style.POST_ARCHIVE)
+    suspend fun unarchive(@Path("id") id: Long): Response<StyleArchiveResultDto>
+
+    @POST(ApiEndpoints.Style.LINK_CHECK)
+    suspend fun linkCheck(@Body body: StyleLinkCheckBody): Response<StyleLinkCheckDto>
 
     @GET(ApiEndpoints.Style.COMMENTS)
     suspend fun comments(@Path("id") postId: Long, @Query("cursor") cursor: String?, @Query("limit") limit: Int): Response<CursorPageDto<StyleCommentDto>>

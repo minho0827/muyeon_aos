@@ -7,6 +7,7 @@ import com.muyeon.domain.model.community.LikeResult
 import com.muyeon.domain.model.style.StyleBrand
 import com.muyeon.domain.model.style.StyleCard
 import com.muyeon.domain.model.style.StyleDraft
+import com.muyeon.domain.model.style.StyleLinkCheck
 import com.muyeon.domain.model.style.StyleMyInsights
 import com.muyeon.domain.model.style.StylePost
 import com.muyeon.domain.model.style.StylePostInsights
@@ -27,6 +28,10 @@ interface StyleRepository {
     suspend fun update(id: Long, draft: StyleDraft): ApiResult<StylePost>
     suspend fun delete(id: Long): ApiResult<Unit>
     suspend fun like(id: Long): ApiResult<LikeResult>
+    /** ★ 12-05 보관(true)·보관 해제(false) — 내 글만. 결과는 지금 보관 상태. */
+    suspend fun setArchived(id: Long, archived: Boolean): ApiResult<Boolean>
+    /** ★ 12-05 쇼핑몰 주소 확인. */
+    suspend fun linkCheck(url: String): ApiResult<StyleLinkCheck>
 
     /** @param parentId null = 최상위 댓글, 있으면 그 댓글의 답글. */
     suspend fun comments(postId: Long, parentId: Long?, cursor: String?): ApiResult<CursorPage<CommunityComment>>
