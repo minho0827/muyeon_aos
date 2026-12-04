@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -140,7 +141,8 @@ fun ChatMenuRow(
 
 /**
  * 머리글 부제 — 입력 중이면 "입력 중…", 아니면 [presence] · [responseLabel] 중 있는 것만 " · " 로 한 줄(넘치면 말줄임).
- *  둘 다 없으면 아무것도 그리지 않는다.
+ * ★ 2026-12-04 둘째 줄은 늘 자리를 차지한다 — 접속 상태·응답 시간이 서버에서 늦게 와도 이름 줄이 위로 튀지 않게
+ *  (둘 다 없으면 같은 높이의 빈 줄을 투명하게).
  */
 @Composable
 fun ChatRoomHeaderSubtitle(typing: Boolean, presence: String?, responseLabel: String?) {
@@ -152,7 +154,11 @@ fun ChatRoomHeaderSubtitle(typing: Boolean, presence: String?, responseLabel: St
         )
         return
     }
-    val line = chatHeaderSubtitleLine(presence, responseLabel, stringResource(R.string.chat_header_subtitle_sep)) ?: return
+    val line = chatHeaderSubtitleLine(presence, responseLabel, stringResource(R.string.chat_header_subtitle_sep))
+    if (line == null) {
+        Text(" ", fontFamily = customFontFamily, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 1, modifier = Modifier.alpha(0f).clearAndSetSemantics {})
+        return
+    }
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (presence == ChatRoomViewModel.PRESENCE_ONLINE) {
             Box(Modifier.size(6.dp).clip(RoundedCornerShape(50)).background(MuyeonColors.green))

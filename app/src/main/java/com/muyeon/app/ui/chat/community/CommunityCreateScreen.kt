@@ -5,6 +5,8 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +28,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -240,11 +243,24 @@ fun CommunityCreateScreen(
             }
         }
         Box(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+            // 저장 중에도 버튼 모양은 그대로(회색으로 바뀌지 않게) — 누름은 위 덮개가 막는다.
             CommunityPrimaryButton(
                 stringResource(if (vm.isEdit) R.string.community_save else R.string.community_create_done),
-                enabled = vm.canSubmit, busy = vm.busy, tag = "community.create.submit",
+                enabled = vm.canSubmit || vm.busy, busy = false, tag = "community.create.submit",
                 onClick = { focus.clearFocus(); vm.submit(onDone) },
             )
+        }
+    }
+    // 저장 중 — 폼은 그대로 두고 흐린 덮개 + 가운데 스피너(누름 막음).
+    if (vm.busy) {
+        BackHandler {}
+        Box(
+            Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.6f))
+                .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false).consume() } }
+                .testTag("community.create.saving"),
+            contentAlignment = Alignment.Center,
+        ) {
+            CircularProgressIndicator(Modifier.size(30.dp), color = MuyeonColors.primary, strokeWidth = 2.5.dp)
         }
     }
 

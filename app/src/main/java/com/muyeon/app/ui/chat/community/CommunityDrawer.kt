@@ -3,8 +3,7 @@ package com.muyeon.app.ui.chat.community
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
@@ -62,7 +61,7 @@ import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 /**
- * ★ 2026-12-04 방 서랍(오른쪽에서 86%) — iOS `CommunityDrawer.swift`.
+ * ★ 2026-12-04 방 정보 화면(오른쪽에서 전체 폭) — iOS `CommunityDrawer.swift`.
  *  방 정보 · 참여자(커서 페이징, 방장 먼저, 방장·나 꼬리표, 방장은 사람마다 [내보내기]) · 알림 끄기/켜기 · 방 신고 ·
  *  (방장) 방 정보 수정·방 없애기 · 나가기.
  */
@@ -138,6 +137,10 @@ sealed interface CommunityDrawerAction {
     data class Kick(val member: CommunityMember, val onDone: () -> Unit) : CommunityDrawerAction
 }
 
+/**
+ * ★ 2026-12-04 방 정보 화면 — 화면 일부 서랍 대신 전체 폭 화면이 오른쪽에서 0.3초에 밀려 들어온다(어둡게 깔지 않음).
+ *  뒤 화면의 30% 따라 밀림은 방 화면(CommunityRoomScreen)이 같은 0.3초로 맞춘다.
+ */
 @Composable
 fun CommunityDrawerOverlay(
     visible: Boolean,
@@ -146,27 +149,18 @@ fun CommunityDrawerOverlay(
     onAction: (CommunityDrawerAction) -> Unit,
 ) {
     BackHandler(enabled = visible, onBack = onClose)
-    AnimatedVisibility(visible, enter = fadeIn(), exit = fadeOut()) {
-        Box(
-            Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f))
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)
-                .testTag("community.drawer.scrim"),
-        )
-    }
     AnimatedVisibility(
         visible,
-        enter = slideInHorizontally { it },
-        exit = slideOutHorizontally { it },
+        enter = slideInHorizontally(tween(300)) { it },
+        exit = slideOutHorizontally(tween(300)) { it },
         modifier = Modifier.fillMaxSize(),
     ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
-            CommunityDrawerPanel(vm, onAction, Modifier.fillMaxWidth(0.86f).fillMaxHeight())
-        }
+        CommunityDrawerPanel(vm, onAction, onClose, Modifier.fillMaxSize())
     }
 }
 
 @Composable
-private fun CommunityDrawerPanel(vm: CommunityRoomViewModel, onAction: (CommunityDrawerAction) -> Unit, modifier: Modifier) {
+private fun CommunityDrawerPanel(vm: CommunityRoomViewModel, onAction: (CommunityDrawerAction) -> Unit, onClose: () -> Unit, modifier: Modifier) {
     val members: CommunityMembersViewModel = koinViewModel(key = "communityMembers-${vm.roomId}") { parametersOf(vm.roomId) }
     // 열 때 · 참여자가 바뀌면(들어옴·나감·내보냄) 목록을 다시.
     LaunchedEffect(vm.room?.memberCount) { members.refresh() }
@@ -177,6 +171,14 @@ private fun CommunityDrawerPanel(vm: CommunityRoomViewModel, onAction: (Communit
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
             .testTag("community.drawer"),
     ) {
+        // 위 줄(52) — 처음부터 같은 자리에 그린다.
+        Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(44.dp).clickable(onClick = onClose).testTag("community.drawer.back"), Alignment.Center) { CommunityBackIcon() }
+            Text(
+                stringResource(R.string.community_menu), fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 17.sp,
+                color = MuyeonColors.textHead, maxLines = 1,
+            )
+        }
         vm.room?.let { r ->
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -253,7 +255,10 @@ private fun CommunityMemberList(vm: CommunityMembersViewModel, amOwner: Boolean,
                 }
                 LazyColumn(Modifier.fillMaxSize().testTag("community.members"), state = list) {
                     items(vm.members, key = { it.memberId }) { m ->
-                        CommunityMemberRow(m, canKick = amOwner && !m.isOwner && !m.isMe) { onKick(m) }
+                        // 내보내서 줄이 빠지면 아래 줄이 0.25초 미끄러져 올라온다.
+                        Box(Modifier.animateItem(fadeInSpec = null, placementSpec = tween(250), fadeOutSpec = null)) {
+                            CommunityMemberRow(m, canKick = amOwner && !m.isOwner && !m.isMe) { onKick(m) }
+                        }
                     }
                     if (vm.loadingMore || vm.pageFailed) item(key = "footer") { CommunityPageFooter(vm.loadingMore, vm::loadMore) }
                 }
@@ -265,11 +270,12 @@ private fun CommunityMemberList(vm: CommunityMembersViewModel, amOwner: Boolean,
 @Composable
 fun CommunityMemberRow(member: CommunityMember, canKick: Boolean, onKick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        // 참여자 줄 46 고정 · 얼굴 34.
+        Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        CommunityAvatar(member, 36.dp, stringResource(R.string.community_unknown_member))
+        CommunityAvatar(member, 34.dp, stringResource(R.string.community_unknown_member))
         Text(
             member.name.ifBlank { stringResource(R.string.community_unknown_member) }, fontFamily = customFontFamily,
             fontWeight = FontWeight.Medium, fontSize = 14.sp, color = MuyeonColors.textHead, maxLines = 1, overflow = TextOverflow.Ellipsis,

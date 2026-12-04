@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.horizontalScroll
@@ -321,15 +322,19 @@ fun ChatRoomScreen(
 
     // 키보드가 열리면(adjustResize 로 목록 높이가 줄어듦) 하단으로 — iOS 와 같다.
     //  답장 배너·칩 정도의 작은 변화는 무시하도록 일정 높이 이상 줄었을 때만 반응한다.
+    // ★ 2026-12-04 그보다 작은 변화(위 거래 바·카드가 늦게 붙거나 빠짐, 답장 배너)는 아래 기준을 지킨다 —
+    //  목록 칸이 줄거나 는 만큼 스크롤해서 화면 아래쪽 말풍선이 제자리에 있게(위에서 붙은 바가 메시지를 밀어 내리지 않게).
     val keyboardThresholdPx = with(androidx.compose.ui.platform.LocalDensity.current) { 120.dp.roundToPx() }
     LaunchedEffect(listState) {
         var prevHeight = 0
         snapshotFlow { listState.layoutInfo.viewportSize.height }
             .collect { h ->
-                val shrunk = prevHeight > 0 && prevHeight - h >= keyboardThresholdPx
+                val delta = if (prevHeight > 0) prevHeight - h else 0
+                val shrunk = delta >= keyboardThresholdPx
                 prevHeight = h
                 val total = listState.layoutInfo.totalItemsCount
                 if (shrunk && total > 0) listState.animateScrollToItem(total - 1)
+                else if (delta != 0 && total > 0) listState.scrollBy(delta.toFloat())
             }
     }
 
@@ -436,7 +441,12 @@ fun ChatRoomScreen(
                     }
                 },
         ) {
-            if (vm.isLoading && vm.messages.isEmpty()) {
+            // ★ 2026-12-04 첫 로드 전에는 가운데 스피너만 — 방 정보(위 거래 바)가 먼저 자리 잡은 뒤 메시지를 그린다.
+            //  첫 로드가 실패하면 예전처럼 빈 목록(스피너가 남지 않게).
+            var firstLoadStarted by remember { mutableStateOf(false) }
+            if (vm.isLoading) firstLoadStarted = true
+            val waitingFirst = !vm.initialLoaded && !firstLoadStarted
+            if ((vm.isLoading || waitingFirst) && vm.messages.isEmpty() && vm.pending.isEmpty()) {
                 CircularProgressIndicator(
                     color = MuyeonColors.primary,
                     modifier = Modifier.align(Alignment.Center),
@@ -524,13 +534,67 @@ fun ChatRoomScreen(
                 }
             }
 
-            if (vm.isUploadingMedia) {
-                Text(
-                    "사진 보내는 중…",
-                    fontFamily = customFontFamily, fontSize = 12.sp, lineHeight = 14.sp,
-                    color = MuyeonColors.textSub,
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 4.dp),
-                )
+            // ★ 2026-12-04 입력바 위에 붙는 것(사진 보내는 중 · AI 추천 칩 · 빠른 답변 칩 · 설문 안내)은 목록 위에 뜨는 판 —
+            //  서버 응답으로 늦게 붙거나 빠져도 목록 높이·스크롤이 바뀌지 않는다(예전엔 목록과 입력바 사이에 끼어 메시지를 밀었다).
+            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+                if (vm.isUploadingMedia) {
+                    Text(
+                        "사진 보내는 중…",
+                        fontFamily = customFontFamily, fontSize = 12.sp, lineHeight = 14.sp,
+                        color = MuyeonColors.textSub,
+                        modifier = Modifier.align(Alignment.End).padding(end = 16.dp, bottom = 4.dp),
+                    )
+                }
+                val chipBg = Modifier.fillMaxWidth().background(Color(0xFFF7F7F8).copy(alpha = 0.94f))
+                if (vm.aiReplies.isNotEmpty() && vm.input.isEmpty() && vm.editingMessage == null) {
+                    Row(
+                        chipBg.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("AI 추천", fontFamily = customFontFamily, fontSize = 12.sp, color = MuyeonColors.textSub)
+                        vm.aiReplies.forEach { t ->
+                            Text(
+                                t, fontFamily = customFontFamily, fontSize = 13.sp, lineHeight = 16.sp, color = MuyeonColors.textHead, maxLines = 1,
+                                modifier = Modifier.clip(RoundedCornerShape(50)).border(1.dp, MuyeonColors.border, RoundedCornerShape(50))
+                                    .clickable { vm.pickAiReply(t) }.padding(horizontal = 12.dp, vertical = 7.dp)
+                                    .testTag("chat.aiReply"),
+                            )
+                        }
+                    }
+                }
+
+                // 빠른 답변 칩 — 상대(강사)가 등록해둔 질문을 탭 한 번으로 전송.
+                //  내 첫 메시지 전·입력창 비어 있음·답장/수정 중 아님일 때만(iOS 와 같은 조건).
+                if (!vm.locked && vm.quickReplies.isNotEmpty() && !vm.hasMyMessage && vm.input.isEmpty() &&
+                    vm.editingMessage == null && vm.replyingTo == null
+                ) {
+                    Row(
+                        chipBg
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        vm.quickReplies.forEach { q ->
+                            Text(
+                                q.text,
+                                fontFamily = customFontFamily, fontSize = 13.sp, lineHeight = 16.sp,
+                                color = MuyeonColors.primary,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(MuyeonColors.primary.copy(alpha = 0.08f))
+                                    .clickable { vm.sendQuick(q.text) }
+                                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                            )
+                        }
+                    }
+                }
+                if (showSurveyHint && !vm.locked && vm.editingMessage == null) {
+                    ChatSurveyHintBubble(
+                        onOpen = { showSurveyHint = false; showSurveyPicker = true },
+                        onClose = { showSurveyHint = false },
+                    )
+                }
             }
 
             // 안내 문구(복사·신고·전송 거절 사유 등) — 견적 화면과 같은 하단 캡슐 토스트.
@@ -554,50 +618,6 @@ fun ChatRoomScreen(
             vm.aiReplyIntent = r.json?.optString("intent")?.takeIf { it.isNotEmpty() && it != "null" }
             vm.aiReplies = (0 until (arr?.length() ?: 0)).mapNotNull { arr!!.optJSONObject(it)?.optString("text")?.takeIf { t -> t.isNotBlank() } }
         }
-        if (vm.aiReplies.isNotEmpty() && vm.input.isEmpty() && vm.editingMessage == null) {
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("AI 추천", fontFamily = customFontFamily, fontSize = 12.sp, color = MuyeonColors.textSub)
-                vm.aiReplies.forEach { t ->
-                    Text(
-                        t, fontFamily = customFontFamily, fontSize = 13.sp, lineHeight = 16.sp, color = MuyeonColors.textHead, maxLines = 1,
-                        modifier = Modifier.clip(RoundedCornerShape(50)).border(1.dp, MuyeonColors.border, RoundedCornerShape(50))
-                            .clickable { vm.pickAiReply(t) }.padding(horizontal = 12.dp, vertical = 7.dp)
-                            .testTag("chat.aiReply"),
-                    )
-                }
-            }
-        }
-
-        // 빠른 답변 칩 — 상대(강사)가 등록해둔 질문을 탭 한 번으로 전송.
-        //  내 첫 메시지 전·입력창 비어 있음·답장/수정 중 아님일 때만(iOS 와 같은 조건).
-        if (!vm.locked && vm.quickReplies.isNotEmpty() && !vm.hasMyMessage && vm.input.isEmpty() &&
-            vm.editingMessage == null && vm.replyingTo == null
-        ) {
-            Row(
-                Modifier
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                vm.quickReplies.forEach { q ->
-                    Text(
-                        q.text,
-                        fontFamily = customFontFamily, fontSize = 13.sp, lineHeight = 16.sp,
-                        color = MuyeonColors.primary,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(MuyeonColors.primary.copy(alpha = 0.08f))
-                            .clickable { vm.sendQuick(q.text) }
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
-                    )
-                }
-            }
-        }
-
         // 수정 중이면 입력바 대신 수정 카드(iOS MessageEditCard), 아니면 답장 배너 + 입력바.
         val editing = vm.editingMessage
         if (vm.locked) {
@@ -624,12 +644,6 @@ fun ChatRoomScreen(
             )
         } else {
             ReplyBanner(vm)
-            if (showSurveyHint) {
-                ChatSurveyHintBubble(
-                    onOpen = { showSurveyHint = false; showSurveyPicker = true },
-                    onClose = { showSurveyHint = false },
-                )
-            }
             ChatInputBar(vm, onAttach = { showSurveyHint = false; showAttach = true })
         }
     }
@@ -1009,7 +1023,10 @@ private fun RoomNavBar(
         }
         Row(Modifier.align(Alignment.CenterEnd).padding(end = 4.dp)) {
             // ★ 2026-11-14 연락처가 공개된 방(채택·일정 확정)만 전화 버튼
-            vm.contact.phone?.let { com.muyeon.app.ui.chat.dealbar.ChatHeaderCallButton(it) }
+            //  ★ 2026-12-04 자리는 늘 차지한다(방 정보가 늦게 와도 ⋯ 옆이 바뀌지 않게) — 번호가 없으면 빈 칸(누름 없음).
+            Box(Modifier.size(44.dp)) {
+                vm.contact.phone?.let { com.muyeon.app.ui.chat.dealbar.ChatHeaderCallButton(it) }
+            }
             // ★ 2026-11-26 ⋯ 하나 → 시트(차단·신고·알림끄기·나가기). 예전 종 토글·드롭다운 대체.
             //  App Store Guideline 1.2 는 UGC·채팅 앱에 신고와 차단을 **둘 다** 요구한다 — 시트에 둘 다 있다.
             Box(

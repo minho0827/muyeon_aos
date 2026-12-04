@@ -1,6 +1,9 @@
 package com.muyeon.app.ui.chat.community
 
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -182,8 +185,11 @@ fun CommunityMineList(
                     )
                 }
                 items(vm.rooms, key = { it.roomId }) { room ->
-                    CommunityMineRow(room) { onOpen(room) }
-                    HorizontalDivider(Modifier.padding(start = 78.dp), color = MuyeonColors.border)
+                    // 나가서 줄이 빠지면 아래 줄이 0.25초 미끄러져 올라온다.
+                    Column(Modifier.animateItem(fadeInSpec = null, placementSpec = tween(250), fadeOutSpec = null)) {
+                        CommunityMineRow(room) { onOpen(room) }
+                        HorizontalDivider(Modifier.padding(start = 78.dp), color = MuyeonColors.border)
+                    }
                 }
             }
         }
@@ -207,9 +213,11 @@ fun CommunityMineRow(room: CommunityRoomCard, onClick: () -> Unit) {
                     modifier = Modifier.weight(1f, fill = false),
                 )
                 Text("${room.memberCount}", fontFamily = customFontFamily, fontSize = 13.sp, color = MuyeonColors.textSub)
-                if (room.muted) {
-                    Icon(painterResource(R.drawable.ic_chat_bell_off), null, tint = MuyeonColors.textSub, modifier = Modifier.size(12.dp))
-                }
+                // 알림 끔 아이콘 자리는 늘 차지한다(켜고 꺼도 옆이 밀리지 않게 — 투명도만).
+                Icon(
+                    painterResource(R.drawable.ic_chat_bell_off), null, tint = MuyeonColors.textSub,
+                    modifier = Modifier.size(12.dp).alpha(if (room.muted) 1f else 0f),
+                )
                 Spacer(Modifier.weight(1f))
                 Text(chatListTime(room.lastMessageAt), fontFamily = customFontFamily, fontSize = 12.sp, color = MuyeonColors.textSub, maxLines = 1)
             }
@@ -219,15 +227,17 @@ fun CommunityMineRow(room: CommunityRoomCard, onClick: () -> Unit) {
                     fontFamily = customFontFamily, fontSize = 14.sp, color = MuyeonColors.textSub,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                 )
-                if (room.unreadCount > 0) {
-                    Text(
-                        if (room.unreadCount > 999) "999+" else "${room.unreadCount}",
-                        fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = Color.White,
-                        modifier = Modifier.padding(start = 6.dp).defaultMinSize(minWidth = 20.dp).clip(CircleShape)
-                            .background(if (room.muted) MuyeonList.ink300 else MuyeonColors.primary)
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                    )
-                }
+                // 안 읽음 배지 자리는 늘 차지한다(0 이면 투명) — 소켓으로 숫자가 붙고 빠져도 미리보기 글 폭이 그대로.
+                val unread = room.unreadCount > 0
+                Text(
+                    if (room.unreadCount > 999) "999+" else "${room.unreadCount}",
+                    fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = Color.White,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.padding(start = 6.dp).alpha(if (unread) 1f else 0f).defaultMinSize(minWidth = 20.dp).clip(CircleShape)
+                        .background(if (room.muted) MuyeonList.ink300 else MuyeonColors.primary)
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .then(if (unread) Modifier else Modifier.clearAndSetSemantics {}),
+                )
             }
         }
     }
@@ -258,8 +268,10 @@ fun CommunityBrowseList(vm: CommunityBrowseViewModel, listState: LazyListState, 
                         EmptyView(stringResource(R.string.community_browse_empty), content = stringResource(R.string.community_browse_empty_desc))
                     }
                     items(vm.rooms, key = { it.roomId }) { room ->
-                        CommunityBrowseRow(room) { onOpen(room) }
-                        HorizontalDivider(Modifier.padding(start = 84.dp), color = MuyeonColors.border)
+                        Column(Modifier.animateItem(fadeInSpec = null, placementSpec = tween(250), fadeOutSpec = null)) {
+                            CommunityBrowseRow(room) { onOpen(room) }
+                            HorizontalDivider(Modifier.padding(start = 84.dp), color = MuyeonColors.border)
+                        }
                     }
                     if (vm.loadingMore || vm.pageFailed) item(key = "footer") {
                         CommunityPageFooter(vm.loadingMore, vm::loadMore)

@@ -296,3 +296,72 @@ class CommunityTapGuard(private val intervalMs: Long = 600L, private val now: ()
         return true
     }
 }
+
+/**
+ * ★ 2026-12-04 말풍선 자리 규칙 — 카톡 오픈채팅 녹화 분석(docs/community-chat-ux-spec 2-3·5절).
+ *  간격: 같은 사람 이어짐 5 · 사람 바뀜(시스템 포함) 14. 시각: 묶음(같은 사람 · 같은 분)의 마지막 말풍선에만.
+ *  시각 칸은 말풍선 옆 고정 자리라 보이든 말든 줄 높이·말풍선 폭이 바뀌지 않는다(화면은 투명도만 바꾼다).
+ */
+object CommunityBubbleLayout {
+    const val GAP_SAME_DP = 5
+    const val GAP_CHANGE_DP = 14
+
+    /** 같은 분(분 단위)에 쓴 글인가 — 시각을 모르면 다른 분으로 본다. */
+    fun sameMinute(a: String?, b: String?): Boolean {
+        val ta = com.muyeon.app.ui.quote.QuoteUi.parseDate(a) ?: return false
+        val tb = com.muyeon.app.ui.quote.QuoteUi.parseDate(b) ?: return false
+        return Math.floorDiv(ta, 60_000L) == Math.floorDiv(tb, 60_000L)
+    }
+
+    /** 시각을 보일 말풍선인가 — 다음 글이 없거나 · 시스템이거나 · 다른 사람이거나 · 다른 분이면 묶음의 마지막. */
+    fun showsTime(m: CommunityMessage, next: CommunityMessage?): Boolean {
+        if (m.isSystem) return false
+        if (next == null || next.isSystem) return true
+        if (next.sender?.memberId != m.sender?.memberId) return true
+        return !sameMinute(m.createdAt, next.createdAt)
+    }
+
+    /** 말풍선 위 간격(dp) — 맨 위 0, 같은 사람 이어짐 5, 그 밖 14. */
+    fun gapAbove(prev: CommunityMessage?, m: CommunityMessage): Int = when {
+        prev == null -> 0
+        prev.isSystem || m.isSystem -> GAP_CHANGE_DP
+        CommunityMessageMerge.showsHead(prev, m) -> GAP_CHANGE_DP
+        else -> GAP_SAME_DP
+    }
+
+    /**
+     * 목록 key — 보내는 중 말풍선이 저장본으로 바뀌어도(id 가 바뀜) 같은 자리로 남게 clientMsgId 를 먼저 쓴다.
+     *  같은 clientMsgId 가 둘 이상이면(서버 중복 저장) 두 번째부터 id 로 — LazyColumn key 중복은 앱을 죽인다.
+     */
+    fun itemKeys(messages: List<CommunityMessage>): List<String> {
+        val used = HashSet<String>()
+        return messages.map { m ->
+            val byCid = m.clientMsgId?.takeIf { it.isNotBlank() }?.let { "c:$it" }
+            if (byCid != null && used.add(byCid)) byCid else "i:${m.id}".also { used.add(it) }
+        }
+    }
+}
+
+/**
+ * ★ 2026-12-04 방 목록 스크롤 규칙(아래에서 위로 쌓는 목록 — 0번이 맨 아래).
+ *  맨 아래로 버튼은 바닥에서 한 화면 이상 올라갔을 때만 보인다. 새 글은 내 글이거나 바닥 근처면 따라 내려가고,
+ *  위를 읽는 중이면 같은 자리에 새 메시지 알림만 띄운다(목록을 움직이지 않는다).
+ */
+object CommunityScrollRules {
+    /**
+     * 바닥에서 떨어진 거리(px) 추정 — 0번이 보이면 그 칸이 바닥에서 밀려난 만큼, 아니면 보이는 칸의 평균 높이로 앞 칸들을 어림한다.
+     * @param firstIndex 맨 아래 보이는 칸 번호(reverseLayout 의 firstVisibleItemIndex)
+     * @param firstOffset 그 칸이 아래로 가려진 px
+     */
+    fun distanceFromBottom(firstIndex: Int, firstOffset: Int, visibleSizes: List<Int>): Float {
+        if (firstIndex <= 0) return firstOffset.toFloat().coerceAtLeast(0f)
+        val avg = visibleSizes.filter { it > 0 }.takeIf { it.isNotEmpty() }?.average()?.toFloat() ?: 0f
+        return firstIndex * avg + firstOffset
+    }
+
+    fun showsJumpDown(firstIndex: Int, firstOffset: Int, visibleSizes: List<Int>, viewportPx: Int): Boolean =
+        viewportPx > 0 && distanceFromBottom(firstIndex, firstOffset, visibleSizes) >= viewportPx
+
+    /** 새 글이 붙었을 때 바닥으로 따라갈지 — 내 글이면 늘, 남의 글은 한 화면 안쪽(맨 아래로 버튼이 안 보일 때)만. */
+    fun followsNew(mine: Boolean, awayFromBottom: Boolean): Boolean = mine || !awayFromBottom
+}

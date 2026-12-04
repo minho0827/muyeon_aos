@@ -120,6 +120,7 @@
     <string name="community_menu">Room menu</string>
     <string name="community_input_hint">Message</string>
     <string name="community_send">Send</string>
+    <string name="community_jump_down">Scroll to bottom</string>
     <string name="community_copy">Copy</string>
     <string name="community_set_notice">Pin as notice</string>
     <string name="community_report_message">Report message</string>

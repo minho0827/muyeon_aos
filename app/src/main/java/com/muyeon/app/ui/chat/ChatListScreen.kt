@@ -144,9 +144,12 @@ fun ChatListScreen(
                             color = MuyeonColors.border,
                         )
                     }
+                    // ★ 2026-12-04 줄이 빠지면(나가기) 아래 줄이 0.25초 미끄러져 올라온다(즉시 점프 대신).
                     itemsIndexed(sections.open, key = { _, r -> r.roomId }) { idx, room ->
-                        roomRow(room)
-                        if (idx != sections.open.lastIndex) divider()
+                        Column(Modifier.animateItem(fadeInSpec = null, placementSpec = androidx.compose.animation.core.tween(250), fadeOutSpec = null)) {
+                            roomRow(room)
+                            if (idx != sections.open.lastIndex) divider()
+                        }
                     }
                     if (sections.closed.isNotEmpty()) {
                         item(key = "closedHeader") {
@@ -161,8 +164,10 @@ fun ChatListScreen(
                         }
                         if (closedExpanded) {
                             itemsIndexed(sections.closed, key = { _, r -> r.roomId }) { idx, room ->
-                                roomRow(room)
-                                if (idx != sections.closed.lastIndex) divider()
+                                Column(Modifier.animateItem(fadeInSpec = null, placementSpec = androidx.compose.animation.core.tween(250), fadeOutSpec = null)) {
+                                    roomRow(room)
+                                    if (idx != sections.closed.lastIndex) divider()
+                                }
                             }
                         }
                     }
@@ -312,13 +317,12 @@ fun ChatRoomRow(room: ChatRoomSummary, onClick: () -> Unit) {
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
-        // 안읽음 점 — 음소거 방은 회색(카톡식)
-        if (room.unreadCount > 0) {
-            Box(
-                Modifier.size(8.dp).clip(CircleShape)
-                    .background(if (room.muted == true) Color.Gray else Color(0xFF007AFF)),
-            )
-        }
+        // 안읽음 점 — 음소거 방은 회색(카톡식).
+        //  ★ 2026-12-04 자리는 늘 차지한다(0 이면 투명) — 소켓으로 점이 붙고 빠져도 미리보기·시간이 옆으로 밀리지 않게.
+        Box(
+            Modifier.size(8.dp).alpha(if (room.unreadCount > 0) 1f else 0f).clip(CircleShape)
+                .background(if (room.muted == true) Color.Gray else Color(0xFF007AFF)),
+        )
     }
 }
 
