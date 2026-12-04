@@ -1431,4 +1431,5 @@
     <string name="community_report_submit">신고하기</string>
     <string name="community_report_done">신고 접수됨</string>
     <string name="community_report_done_desc">운영팀 확인 후 조치</string>
+    <string name="job_location_title">위치</string>
 </resources>

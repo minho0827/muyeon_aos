@@ -160,4 +160,5 @@
     <string name="community_report_submit">Report</string>
     <string name="community_report_done">Report received</string>
     <string name="community_report_done_desc">Our team will review it</string>
+    <string name="job_location_title">Location</string>
 </resources>

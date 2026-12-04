@@ -120,6 +120,8 @@ fun PostingViewScreen(
                     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         HorizontalDivider(Modifier.padding(vertical = 6.dp), color = AppColors.Divider)
                         if (kind == "SUB") SubBody(d) else JobPostingDetailContent(JobForm.from(d), showPlaceholders = false)
+                        // ★ 2026-12-04 하단 학원 지도 — 서버 location{name,address,lat,lng}. 공간·양도와 같은 지도 카드(탭 → 길찾기 앱).
+                        if (kind != "SUB") JobLocationSection(d)
                     }
                 }
                 val open = d.optString("status").let { it.isEmpty() || it == "OPEN" }
@@ -289,4 +291,18 @@ internal fun SubCancelDialog(api: JobPostingApi, applicationId: Int, onDismiss: 
             }
         }
     }
+}
+
+
+/** 채용공고 하단 '위치' — 좌표가 있으면 미니 지도, 없으면 주소 카드(탭하면 지도 앱 검색). 주소가 없으면 안 그린다. */
+@Composable
+private fun JobLocationSection(d: org.json.JSONObject) {
+    val loc = d.optJSONObject("location") ?: return
+    val address = loc.optString("address").takeIf { it.isNotBlank() && it != "null" } ?: return
+    val name = loc.optString("name").takeIf { it.isNotBlank() && it != "null" } ?: address
+    val lat = if (loc.isNull("lat")) null else loc.optDouble("lat").takeIf { !it.isNaN() }
+    val lng = if (loc.isNull("lng")) null else loc.optDouble("lng").takeIf { !it.isNaN() }
+    HorizontalDivider(Modifier.padding(vertical = 6.dp), color = AppColors.Divider)
+    PostingHead(stringResource(R.string.job_location_title))
+    com.muyeon.app.ui.common.market.MarketMapCard(name, address, lat, lng)
 }
