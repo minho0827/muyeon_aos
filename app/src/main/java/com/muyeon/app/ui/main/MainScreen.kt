@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MeetingRoom
+import androidx.compose.material.icons.rounded.Checkroom
 import androidx.compose.material.icons.rounded.RecentActors
 import androidx.compose.material.icons.filled.Apartment
 import com.muyeon.app.ui.components.WriteMenu
@@ -174,15 +175,28 @@ fun MainScreen(
                 composable(Screen.TabJobs.route) { androidx.compose.runtime.key(state.typeEpoch) { com.muyeon.app.ui.recruit.HireScreen(recruitActions) } }
                 composable(Screen.TabSeek.route) { androidx.compose.runtime.key(state.typeEpoch) { com.muyeon.app.ui.recruit.SeekScreen(recruitActions) } }
                 composable(Screen.TabSubs.route) { androidx.compose.runtime.key(state.typeEpoch) { com.muyeon.app.ui.recruit.SubsScreen(recruitActions) } }
+                // ★ 2026-12-05 스타일 탭(공간 칸 자리). 보기는 비회원도 — 쓰기·내 스타일은 로그인부터.
+                composable(Screen.TabStyle.route) {
+                    androidx.compose.runtime.key(com.muyeon.app.auth.accountEpoch()) {
+                        com.muyeon.app.ui.style.StyleFeedScreen(
+                            onOpenPost = { id -> onOpenDetail(Screen.StylePost.build(id)) },
+                            onWrite = { if (state.isLoggedIn) onOpenDetail(Screen.StyleWrite.build()) else onOpenWeb(WebPaths.login(WebPaths.STYLE_WRITE)) },
+                            onMyStyle = { if (state.isLoggedIn) onOpenDetail(Screen.MyStyle.route) else onOpenWeb(WebPaths.login(WebPaths.STYLE_ME)) },
+                        )
+                    }
+                }
                 // ★ 2026-11-09 공간·양도 탭은 화면 안(remember)에 찜·내 번호를 쥔다 — 계정·유형이 바뀌면 통째로 새로 그린다.
+                // ★ 2026-12-05 탭바 칸에서 빠지고 MY 안 '공간 대관'으로 연다 — 위 바 ← · 시스템 뒤로는 MY 로 돌아간다.
                 composable(Screen.TabSpaces.route) {
+                    androidx.activity.compose.BackHandler { viewModel.selectTab(MainTab.MY) }
                     androidx.compose.runtime.key(com.muyeon.app.auth.accountEpoch(), state.typeEpoch) {
-                        SpaceRentTab(header = { actions -> TabSectionHeader(spaceTitle(), SPACE_SECTIONS, MainTab.SPACES, viewModel::selectTab, actions) })
+                        SpaceRentTab(header = { actions -> TabSectionHeader(spaceTitle(), SPACE_SECTIONS, MainTab.SPACES, viewModel::selectTab, onBack = { viewModel.selectTab(MainTab.MY) }, actions = actions) })
                     }
                 }
                 composable(Screen.TabTransfers.route) {
+                    androidx.activity.compose.BackHandler { viewModel.selectTab(MainTab.MY) }
                     androidx.compose.runtime.key(com.muyeon.app.auth.accountEpoch(), state.typeEpoch) {
-                        TransferTab(header = { actions -> TabSectionHeader(spaceTitle(), SPACE_SECTIONS, MainTab.TRANSFERS, viewModel::selectTab, actions) })
+                        TransferTab(header = { actions -> TabSectionHeader(spaceTitle(), SPACE_SECTIONS, MainTab.TRANSFERS, viewModel::selectTab, onBack = { viewModel.selectTab(MainTab.MY) }, actions = actions) })
                     }
                 }
                 composable(Screen.TabMy.route) {
@@ -194,6 +208,7 @@ fun MainScreen(
                         onRoleManage = { viewModel.onTypePicked(MainViewModel.TYPE_MANAGE) },
                         onOpenCasting = { viewModel.selectTab(MainTab.CASTING) },
                         onOpenCommunity = { onOpenDetail(Screen.CommunityList.route) },
+                        onOpenMyStyle = { onOpenDetail(Screen.MyStyle.route) },
                         onOpenTab = viewModel::selectTab,
                         onLoggedOut = viewModel::onLoggedOut,
                     )
@@ -326,7 +341,7 @@ private fun barLabel(item: BarItem, mode: BarMode, loggedIn: Boolean, activeType
         when (item) {
             BarItem.HOME -> R.string.tab_home
             BarItem.PERFORMANCE -> R.string.tab_performance
-            BarItem.SPACE -> R.string.tab_space
+            BarItem.STYLE -> R.string.tab_style
             BarItem.JOBS -> R.string.tab_recruit
             BarItem.SUBS -> R.string.tab_subs
             else -> R.string.tab_back
@@ -334,12 +349,12 @@ private fun barLabel(item: BarItem, mode: BarMode, loggedIn: Boolean, activeType
     )
 }
 
-/** 칸 그림 — 웹에서 옮긴 탭 아이콘(ic_tab_*), 없는 것(공간·캐스팅)은 머티리얼 둥근 아이콘. */
+/** 칸 그림 — 웹에서 옮긴 탭 아이콘(ic_tab_*), 없는 것(스타일·캐스팅)은 머티리얼 둥근 아이콘. */
 @Composable
 private fun barIcon(item: BarItem): Painter = when (item) {
     BarItem.HOME, BarItem.BACK -> painterResource(R.drawable.ic_tab_home)
     BarItem.PERFORMANCE -> painterResource(R.drawable.ic_tab_star)
-    BarItem.SPACE -> rememberVectorPainter(Icons.Rounded.MeetingRoom)
+    BarItem.STYLE -> rememberVectorPainter(Icons.Rounded.Checkroom)
     BarItem.JOBS -> painterResource(R.drawable.ic_tab_note)
     BarItem.SUBS -> painterResource(R.drawable.ic_tab_paper)
     BarItem.MY -> painterResource(R.drawable.ic_tab_my)

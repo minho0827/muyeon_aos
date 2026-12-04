@@ -44,4 +44,6 @@ enum class ScrapTarget(val serverType: String, val pathSegment: String) {
     SPACE("SPACE", "spaces"),
     /** 커뮤니티 글 — 경로 `/community/posts/:id/scrap`(가운데 '/' 는 Retrofit encoded 경로로 넣는다). */
     POST("POST", "community/posts"),
+    /** ★ 2026-12-05 스타일 글(관심) — 경로 `/style/posts/:id/scrap`. */
+    STYLE("STYLE", "style/posts"),
 }

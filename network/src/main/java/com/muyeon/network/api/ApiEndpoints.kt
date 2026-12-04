@@ -246,4 +246,21 @@ object ApiEndpoints {
         const val PUBLIC_HOME = "$API/public/quotes/home"           // GET → HOME 과 같은 칸 배열
         const val PUBLIC_HOME_PAGE = "$API/public/quotes/home/page" // GET categoryId·cursor·limit → HOME_PAGE 와 같은 { items, hasMore, nextCursor }
     }
+
+    /**
+     * ★ 2026-12-05 스타일 탭 — style.controller.ts(관심 토글은 scraps.controller.ts 의 style/posts/:id/scrap → [Scraps.TOGGLE]).
+     *   목록·상세·칩 클릭은 로그인 선택, 나머지는 로그인.
+     */
+    object Style {
+        const val POSTS = "$API/style/posts"                                       // GET sort·cursor·limit·authorId·excludeId·scope · POST 글쓰기
+        const val POST = "$API/style/posts/{id}"                                   // GET 상세(조회 기록) · PATCH · DELETE
+        const val POST_LIKE = "$API/style/posts/{id}/like"                         // POST → { liked, likeCount }
+        const val COMMENTS = "$API/style/posts/{id}/comments"                      // GET cursor·limit · POST { body, parentId? }
+        const val REPLIES = "$API/style/posts/{id}/comments/{parentId}/replies"    // GET cursor
+        const val COMMENT = "$API/style/comments/{commentId}"                      // PATCH { body } · DELETE
+        const val COMMENT_LIKE = "$API/style/comments/{commentId}/like"            // POST → { liked, likeCount }
+        const val TAG_CLICK = "$API/style/tags/{tagId}/click"                      // POST → { ok, counted, url }
+        const val POST_INSIGHTS = "$API/style/posts/{id}/insights"                 // GET 작성자만
+        const val MY_INSIGHTS = "$API/style/me/insights"                           // GET
+    }
 }

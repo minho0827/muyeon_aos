@@ -152,6 +152,8 @@ object NativeRoutes {
         NativeRoutesB0.resolve(p.trimEnd('/'), query, clean.contains('?'))?.let { return it }
         // ★ 2026-11-08 묶음 3 — 대타공고 수정 · 커뮤니티 글쓰기/수정(NativeRoutesB3).
         NativeRoutesB3.resolve(p.trimEnd('/'), query)?.let { return it }
+        // ★ 2026-12-05 스타일 — 상세·글쓰기·고치기·내 스타일·통계(NativeRoutesStyle).
+        NativeRoutesStyle.resolve(p.trimEnd('/'), query)?.let { return it }
         COMMUNITY_POST.find(p)?.let { return Target.Route(Screen.CommunityPost.build(it.groupValues[1].toLong())) }
         if (p.trimEnd('/') == "/community" && !clean.contains('?')) return Target.Route(Screen.CommunityList.route)
         // 대타공고 등록 — 설문식 앱 화면(레슨 요청 [네, 강사 구해요]에서 온 ?prefill= 도).

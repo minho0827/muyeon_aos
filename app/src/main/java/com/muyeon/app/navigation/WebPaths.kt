@@ -7,6 +7,9 @@ import android.net.Uri
  */
 object WebPaths {
     const val COMMUNITY_WRITE = "/community/write"
+    /** ★ 2026-12-05 스타일 글쓰기·내 스타일 — 앱 화면(NativeRoutes). 비회원 로그인 뒤 돌아올 주소로 쓴다. */
+    const val STYLE_WRITE = "/style/write"
+    const val STYLE_ME = "/style/me"
     const val SETTINGS = "/setting"
     /** 대표 지역 고르기(MY 대표 지역 줄). */
     const val MY_REGIONS = "/myRegions"

@@ -1,0 +1,76 @@
+package com.muyeon.data.repository
+
+import com.muyeon.data.common.safeApiCall
+import com.muyeon.data.common.safeUnitCall
+import com.muyeon.domain.common.ApiResult
+import com.muyeon.domain.common.CursorPage
+import com.muyeon.domain.common.CursorPaging
+import com.muyeon.domain.common.ErrorKind
+import com.muyeon.domain.common.TokenStore
+import com.muyeon.domain.common.UserFacingError
+import com.muyeon.domain.model.community.CommunityComment
+import com.muyeon.domain.model.community.LikeResult
+import com.muyeon.domain.model.style.StyleCard
+import com.muyeon.domain.model.style.StyleDraft
+import com.muyeon.domain.model.style.StyleMyInsights
+import com.muyeon.domain.model.style.StylePost
+import com.muyeon.domain.model.style.StylePostInsights
+import com.muyeon.domain.repository.StyleRepository
+import com.muyeon.network.api.StyleApi
+import com.muyeon.network.dto.style.StyleCommentBody
+import com.muyeon.network.dto.style.StyleCommentEditBody
+import com.muyeon.network.dto.style.StylePostBody
+import com.muyeon.network.dto.style.StylePostDto
+import com.squareup.moshi.Moshi
+import retrofit2.Response
+
+/** ★ 2026-12-05 스타일 저장소 — CommunityRepositoryImpl 과 같은 모양(safeApiCall). */
+class StyleRepositoryImpl(
+    private val api: StyleApi,
+    private val moshi: Moshi,
+    @Suppress("unused") private val tokens: TokenStore,
+) : StyleRepository {
+    override suspend fun posts(sort: String?, cursor: String?, limit: Int, authorId: Long?, excludeId: Long?, scope: String?): ApiResult<CursorPage<StyleCard>> =
+        safeApiCall(moshi) { api.posts(sort, cursor, limit, authorId, excludeId, scope) }
+            .map { CursorPage(it.items.orEmpty().mapNotNull { d -> d.toDomain() }, it.next) }
+
+    override suspend fun post(id: Long): ApiResult<StylePost> = detail { api.post(id) }
+    override suspend fun create(draft: StyleDraft): ApiResult<StylePost> = detail { api.create(StylePostBody.of(draft)) }
+    override suspend fun update(id: Long, draft: StyleDraft): ApiResult<StylePost> = detail { api.update(id, StylePostBody.of(draft)) }
+
+    private suspend fun detail(call: suspend () -> Response<StylePostDto>): ApiResult<StylePost> =
+        when (val r = safeApiCall(moshi, call)) {
+            is ApiResult.Error -> r
+            is ApiResult.Success -> r.data.toDomain()?.let { ApiResult.Success(it) }
+                ?: ApiResult.Error(IllegalStateException("no id"), UserFacingError.server, kind = ErrorKind.SERVER)
+        }
+
+    override suspend fun delete(id: Long): ApiResult<Unit> = safeUnitCall(moshi) { api.delete(id) }
+    override suspend fun like(id: Long): ApiResult<LikeResult> = safeApiCall(moshi) { api.like(id) }.map { it.toDomain() }
+
+    override suspend fun comments(postId: Long, parentId: Long?, cursor: String?): ApiResult<CursorPage<CommunityComment>> =
+        safeApiCall(moshi) {
+            if (parentId == null) api.comments(postId, cursor, COMMENT_LIMIT) else api.replies(postId, parentId, cursor)
+        }.map { CursorPage(it.items.orEmpty().mapNotNull { d -> d.toDomain() }, it.next) }
+
+    override suspend fun addComment(postId: Long, body: String, parentId: Long?): ApiResult<Unit> =
+        safeUnitCall(moshi) { api.addComment(postId, StyleCommentBody(body, parentId)) }
+
+    override suspend fun updateComment(commentId: Long, body: String): ApiResult<Unit> =
+        safeUnitCall(moshi) { api.updateComment(commentId, StyleCommentEditBody(body)) }
+
+    override suspend fun deleteComment(commentId: Long): ApiResult<Unit> = safeUnitCall(moshi) { api.deleteComment(commentId) }
+
+    override suspend fun likeComment(commentId: Long): ApiResult<LikeResult> = safeApiCall(moshi) { api.likeComment(commentId) }.map { it.toDomain() }
+
+    override suspend fun tagClick(tagId: Long): ApiResult<Unit> = safeUnitCall(moshi) { api.tagClick(tagId) }
+
+    override suspend fun postInsights(id: Long): ApiResult<StylePostInsights> = safeApiCall(moshi) { api.postInsights(id) }.map { it.toDomain(id) }
+
+    override suspend fun myInsights(): ApiResult<StyleMyInsights> = safeApiCall(moshi) { api.myInsights() }.map { it.toDomain() }
+
+    private companion object {
+        /** 댓글 한 번에 20개(iOS·웹 같음). 목록은 30, 작성자의 다른 스타일은 6. */
+        const val COMMENT_LIMIT = 20
+    }
+}

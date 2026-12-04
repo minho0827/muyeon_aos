@@ -1,0 +1,200 @@
+package com.muyeon.app.ui.style.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LocalOffer
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.muyeon.app.R
+import com.muyeon.app.ui.theme.AppTypography
+import com.muyeon.domain.model.style.StyleTag
+import kotlin.math.roundToInt
+
+/*
+ * ★ 2026-12-05 사진 위 상품 칩 — PACERA ShoeTagComponents(ShoeTagOverlay·imageRect) 를 무용연 토큰으로 옮겼다.
+ *   iOS StyleTagViews 와 같은 규칙:
+ *   - 태그 x·y 는 **원본 사진 안의 비율 0~1**. 오버레이는 사진과 같은 Box 를 채우고, 사진이 그 안에서 실제로
+ *     차지한 사각형을 imageAspect + contentScale 로 계산해 그 위에 점을 놓는다(Crop 으로 잘린 곳의 칩은 그리지 않는다).
+ *   - 말풍선: 점(10) + 선(10) + 어두운 칸(검정 72% · 모서리 8 · 높이 40). 폭 = 사진 폭의 40%(120~180dp).
+ *     브랜드 굵게 + 상품 이름. bubbleSide auto 면 x<0.5 → 오른쪽, 아니면 왼쪽. 칸이 사진 밖으로 나가면 사진 안으로 민다.
+ *   - 편집기: 끌기를 시작하면 지금 보이는 쪽으로 left/right 를 고정한다(끄는 동안 좌우가 튀지 않게 — iOS 같음).
+ */
+
+/** 틀 안에서 사진이 실제로 그려진 사각형(px). */
+internal data class ImageRect(val left: Float, val top: Float, val width: Float, val height: Float)
+
+internal fun imageRect(boxW: Float, boxH: Float, imageAspect: Float?, contentScale: ContentScale): ImageRect {
+    if (imageAspect == null || imageAspect <= 0f || boxW <= 0f || boxH <= 0f) return ImageRect(0f, 0f, boxW, boxH)
+    val boxAspect = boxW / boxH
+    val fitWidth = when (contentScale) {
+        ContentScale.Crop -> imageAspect < boxAspect   // 크롭: 좁은 쪽을 틀에 맞춘다
+        else -> imageAspect >= boxAspect               // 핏: 넓은 쪽을 틀에 맞춘다
+    }
+    val w = if (fitWidth) boxW else boxH * imageAspect
+    val h = if (fitWidth) boxW / imageAspect else boxH
+    return ImageRect((boxW - w) / 2f, (boxH - h) / 2f, w, h)
+}
+
+/** 화면 좌표(px) → 사진 비율(0~1). 사진 밖이면 null(편집기에서 누른 자리 → 새 태그). */
+internal fun toImageRatio(rect: ImageRect, px: Float, py: Float, boxW: Float, boxH: Float): Pair<Float, Float>? {
+    if (px !in 0f..boxW || py !in 0f..boxH || rect.width <= 0f || rect.height <= 0f) return null
+    val x = (px - rect.left) / rect.width
+    val y = (py - rect.top) / rect.height
+    if (x !in 0f..1f || y !in 0f..1f) return null
+    return x to y
+}
+
+private val DotSize = 10.dp
+private val StemLength = 10.dp
+private val BubbleHeight = 40.dp
+private val BubbleMinWidth = 120.dp
+private val BubbleMaxWidth = 180.dp
+private const val BUBBLE_WIDTH_RATIO = 0.4f
+private val BubbleBg = Color.Black.copy(alpha = 0.72f)
+private val ControlBg = Color.Black.copy(alpha = 0.55f)
+
+/** 편집기 전용 — 끌기·누르기. [index] 는 그 사진 안 태그 순서. */
+class StyleTagEditHooks(
+    val onDrag: (index: Int, x: Float, y: Float) -> Unit,
+    val onTap: (index: Int) -> Unit,
+    /** 끌기 시작 — 지금 말풍선이 오른쪽인가(편집기가 left/right 로 고정한다). */
+    val onLift: (index: Int, isRight: Boolean) -> Unit = { _, _ -> },
+)
+
+/**
+ * 사진 위 칩 전체.
+ * @param onTagClick 상세 — 말풍선을 누르면(앱 안 브라우저). null 이면 눌리지 않는다.
+ * @param edit 편집기 — 점·말풍선을 바로 끌어 옮기고, 누르면 고치기 시트.
+ */
+@Composable
+fun StyleTagOverlay(
+    tags: List<StyleTag>,
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+    imageAspect: Float? = null,
+    contentScale: ContentScale = ContentScale.Crop,
+    onTagClick: ((StyleTag) -> Unit)? = null,
+    edit: StyleTagEditHooks? = null,
+) {
+    if (!visible || tags.isEmpty()) return
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val boxW = constraints.maxWidth.toFloat()
+        val boxH = constraints.maxHeight.toFloat()
+        val rect = imageRect(boxW, boxH, imageAspect, contentScale)
+        tags.forEachIndexed { index, tag ->
+            key(index) {
+                val latest by rememberUpdatedState(tag)
+                val px = rect.left + tag.x * rect.width
+                val py = rect.top + tag.y * rect.height
+                if (px in 0f..boxW && py in 0f..boxH) {
+                    val dragMod = if (edit != null) Modifier.pointerInput(index, rect) {
+                        var x = 0f
+                        var y = 0f
+                        detectDragGestures(onDragStart = { x = latest.x; y = latest.y; edit.onLift(index, latest.bubbleOnRight) }) { change, drag ->
+                            change.consume()
+                            if (rect.width > 0f && rect.height > 0f) {
+                                x = (x + drag.x / rect.width).coerceIn(0f, 1f)
+                                y = (y + drag.y / rect.height).coerceIn(0f, 1f)
+                                edit.onDrag(index, x, y)
+                            }
+                        }
+                    } else Modifier
+                    val tapMod = when {
+                        edit != null -> Modifier.clickable { edit.onTap(index) }
+                        onTagClick != null -> Modifier.clickable { onTagClick(latest) }
+                        else -> Modifier
+                    }
+                    Layout(
+                        content = {
+                            Box(Modifier.size(DotSize).shadow(2.dp, CircleShape).clip(CircleShape).background(Color.White).then(dragMod))
+                            Box(Modifier.width(StemLength).height(1.dp).background(Color.White.copy(alpha = 0.9f)))
+                            StyleTagBubble(tag, Modifier.then(dragMod).then(tapMod))
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    ) { measurables, c ->
+                        val dot = measurables[0].measure(Constraints())
+                        val stem = measurables[1].measure(Constraints())
+                        val bw = (rect.width * BUBBLE_WIDTH_RATIO).coerceIn(BubbleMinWidth.toPx(), BubbleMaxWidth.toPx()).roundToInt()
+                        val bubble = measurables[2].measure(Constraints.fixed(bw, BubbleHeight.roundToPx()))
+                        layout(c.maxWidth, c.maxHeight) {
+                            val right = tag.bubbleOnRight
+                            val half = dot.width / 2f
+                            dot.place((px - half).roundToInt(), (py - dot.height / 2f).roundToInt())
+                            val stemX = if (right) px + half else px - half - stem.width
+                            stem.place(stemX.roundToInt(), py.roundToInt())
+                            var bx = if (right) px + half + stem.width else px - half - stem.width - bubble.width
+                            var by = py - bubble.height / 2f
+                            bx = bx.coerceIn(0f, (c.maxWidth - bubble.width).toFloat().coerceAtLeast(0f))
+                            by = by.coerceIn(0f, (c.maxHeight - bubble.height).toFloat().coerceAtLeast(0f))
+                            bubble.place(bx.roundToInt(), by.roundToInt())
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 말풍선 — 브랜드(굵게) 한 줄 + 상품 이름 한 줄. 둘 중 하나만 있으면 한 줄. */
+@Composable
+fun StyleTagBubble(tag: StyleTag, modifier: Modifier = Modifier) {
+    Column(
+        modifier.clip(RoundedCornerShape(8.dp)).background(BubbleBg).padding(horizontal = 10.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        tag.brand?.let {
+            Text(it, color = Color.White, style = AppTypography.Caption12.copy(fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        tag.name?.let {
+            Text(it, color = Color.White.copy(alpha = 0.9f), style = AppTypography.Caption12.copy(fontWeight = FontWeight.Normal, fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** 칩이 있는 사진 왼쪽 아래 작은 태그 표시 — 칩이 있다는 것만 알린다(누르기는 사진 전체가 받는다). */
+@Composable
+fun StyleTagIndicator(on: Boolean, modifier: Modifier = Modifier) {
+    val label = stringResource(if (on) R.string.style_tag_a11y_hide else R.string.style_tag_a11y_show)
+    Box(
+        modifier.padding(10.dp).size(28.dp).clip(CircleShape).background(ControlBg)
+            .then(if (on) Modifier.border(1.dp, Color.White, CircleShape) else Modifier)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Filled.LocalOffer, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+    }
+}
