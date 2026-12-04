@@ -313,7 +313,18 @@ private suspend fun searchPlaces(ctx: Context, q: String, page: Int): Pair<List<
     }
 
 /** 네이버지도 — 앱(nmap 스킴) 우선, 없으면 웹 폴백. iOS openNaverMap 과 동일. */
-fun openLessonNaverMap(ctx: Context, name: String, lat: Double?, lng: Double?) {
+fun openLessonNaverMap(ctx: Context, name: String, lat: Double?, lng: Double?, address: String? = null) {
+    // ★ 2026-12-04 주소가 있으면 주소로 찾는다 — 학원 이름으로 찾으면 비슷한 이름의 다른 곳이 나왔다(사용자 지적).
+    val addr = address?.trim()?.takeIf { it.isNotEmpty() }
+    if (addr != null) {
+        val a = java.net.URLEncoder.encode(addr, "UTF-8")
+        val app = android.content.Intent(android.content.Intent.ACTION_VIEW,
+            android.net.Uri.parse("nmap://search?query=$a&appname=com.muyeon.app"))
+        val web = android.content.Intent(android.content.Intent.ACTION_VIEW,
+            android.net.Uri.parse("https://map.naver.com/v5/search/$a"))
+        runCatching { ctx.startActivity(app) }.onFailure { runCatching { ctx.startActivity(web) } }
+        return
+    }
     val q = java.net.URLEncoder.encode(name, "UTF-8")
     val web = android.content.Intent(
         android.content.Intent.ACTION_VIEW,

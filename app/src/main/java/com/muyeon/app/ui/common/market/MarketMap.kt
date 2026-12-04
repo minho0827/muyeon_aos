@@ -99,9 +99,9 @@ fun MarketMapCard(name: String, address: String?, lat: Double?, lng: Double?, ap
         MuyeonDialog(
             title = "길찾기 앱 선택",
             actions = listOf(
-                MuyeonDialogAction("카카오맵", MuyeonDialogKind.CANCEL) { openDirections(ctx, "kakao", name, lat, lng) },
-                MuyeonDialogAction("네이버지도", MuyeonDialogKind.CANCEL) { openDirections(ctx, "naver", name, lat, lng) },
-                MuyeonDialogAction("구글 지도", MuyeonDialogKind.CANCEL) { openDirections(ctx, "google", name, lat, lng) },
+                MuyeonDialogAction("카카오맵", MuyeonDialogKind.CANCEL) { openDirections(ctx, "kakao", name, lat, lng, address) },
+                MuyeonDialogAction("네이버지도", MuyeonDialogKind.CANCEL) { openDirections(ctx, "naver", name, lat, lng, address) },
+                MuyeonDialogAction("구글 지도", MuyeonDialogKind.CANCEL) { openDirections(ctx, "google", name, lat, lng, address) },
                 MuyeonDialogAction("취소", MuyeonDialogKind.CANCEL),
             ),
             onDismiss = { choose = false },
@@ -110,15 +110,16 @@ fun MarketMapCard(name: String, address: String?, lat: Double?, lng: Double?, ap
 }
 
 /** 길찾기 — 앱이 없으면 웹 지도로. */
-fun openDirections(ctx: Context, app: String, name: String, lat: Double?, lng: Double?) {
-    val q = Uri.encode(name)
+fun openDirections(ctx: Context, app: String, name: String, lat: Double?, lng: Double?, address: String? = null) {
+    // ★ 12-04 좌표가 없을 때의 검색어는 이름 대신 주소(있으면) — 비슷한 이름의 다른 곳이 나오지 않게.
+    val q = Uri.encode(address?.trim()?.takeIf { it.isNotEmpty() } ?: name)
     fun open(uri: String): Boolean = runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri))) }.isSuccess
     when (app) {
         "kakao" -> {
             val ok = lat != null && lng != null && open("kakaomap://look?p=$lat,$lng")
             if (!ok) open(if (lat != null && lng != null) "https://map.kakao.com/link/map/$q,$lat,$lng" else "https://map.kakao.com/link/search/$q")
         }
-        "naver" -> openLessonNaverMap(ctx, name, lat, lng)
+        "naver" -> openLessonNaverMap(ctx, name, lat, lng, address)
         else -> {
             val ok = open(if (lat != null && lng != null) "geo:$lat,$lng?q=$lat,$lng($q)" else "geo:0,0?q=$q")
             if (!ok) open("https://www.google.com/maps/search/?api=1&query=" + (if (lat != null && lng != null) "$lat,$lng" else q))
