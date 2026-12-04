@@ -51,7 +51,9 @@ import org.koin.androidx.compose.koinViewModel
 @Composable
 fun SeekScreen(actions: RecruitActions, vm: SeekViewModel = koinViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
-    LifecycleResumeEffect(Unit) { vm.onResume(); onPauseOrDispose { } }
+    // ★ 12-04 상세에서 돌아올 때는 다시 받지 않는다(위치 유지) — 탭을 옮겨 올 때·앱이 다시 켜질 때만.
+    com.muyeon.app.ui.main.TabSelectedEffect(com.muyeon.app.ui.main.MainTab.SEEK) { vm.refresh() }
+    com.muyeon.app.ui.common.lifecycle.ForegroundEffect { vm.onResume() }
     // ★ 2026-11-16 유형이 바뀌면 필터 칸·목록을 새 유형으로(처음 한 번만 읽던 잔상 제거).
     val activeType = com.muyeon.app.ui.common.rememberActiveType()
     LaunchedEffect(activeType) { vm.onTypeChanged(activeType) }

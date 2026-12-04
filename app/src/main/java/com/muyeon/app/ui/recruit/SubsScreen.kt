@@ -46,7 +46,9 @@ import org.koin.androidx.compose.koinViewModel
 @Composable
 fun SubsScreen(actions: RecruitActions, vm: SubsViewModel = koinViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
-    LifecycleResumeEffect(Unit) { vm.onResume(); onPauseOrDispose { } }
+    // ★ 12-04 상세에서 돌아올 때는 다시 받지 않는다(위치 유지) — 탭을 옮겨 올 때·앱이 다시 켜질 때만.
+    com.muyeon.app.ui.main.TabSelectedEffect(com.muyeon.app.ui.main.MainTab.SUBS) { vm.refresh() }
+    com.muyeon.app.ui.common.lifecycle.ForegroundEffect { vm.onResume() }
     val list = rememberLazyListState()
     TabReselectEffect(MainTab.SUBS) { list.animateScrollToItem(0) }
     var sheet by remember { mutableStateOf(false) }

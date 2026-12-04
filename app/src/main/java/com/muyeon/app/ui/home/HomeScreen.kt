@@ -76,6 +76,7 @@ fun HomeScreen(isLoggedIn: Boolean, actions: HomeActions, viewModel: HomeViewMod
     val context = LocalContext.current
     LaunchedEffect(isLoggedIn) { viewModel.onSession(isLoggedIn) }
     LifecycleResumeEffect(Unit) { viewModel.onSession(isLoggedIn); onPauseOrDispose { } }
+    com.muyeon.app.ui.main.TabSelectedEffect(com.muyeon.app.ui.main.MainTab.HOME) { viewModel.onTabSelected() }
     LaunchedEffect(viewModel) {
         viewModel.events.collect { e ->
             when (e) {

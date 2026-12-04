@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -92,7 +93,7 @@ fun MainScreen(
 
     Box(Modifier.fillMaxSize().background(AppColors.Surface)) {
         Box(Modifier.fillMaxSize()) {
-        CompositionLocalProvider(LocalTabReselect provides viewModel.reselect) {
+        CompositionLocalProvider(LocalTabReselect provides viewModel.reselect, LocalTabSelection provides TabSelection(state.selectedKey, state.selectEpoch)) {
             NavHost(
                 tabNav, startDestination = Screen.TabHome.route,
                 enterTransition = com.muyeon.app.ui.common.nav.MuyeonNav.tabEnter, exitTransition = com.muyeon.app.ui.common.nav.MuyeonNav.tabExit,
@@ -102,6 +103,9 @@ fun MainScreen(
                 //   상세·목록은 바깥 NavHost(탭 위 화면, StageRoutes.SHELL)로 밀려 들어온다.
                 composable(Screen.TabCasting.route) {
                     val r = com.muyeon.app.ui.castingstage.StageRoutes.SHELL
+                    // ★ 12-04 다른 탭에서 캐스팅 칸으로 옮겨 오면 다시 받는다(상세에서 돌아올 때는 그대로).
+                    var tabReload by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+                    TabSelectedEffect(MainTab.CASTING) { tabReload++ }
                     // 계정·유형이 바뀌면 새로 그린다(찜·공연팀 여부가 계정·유형마다 다르다).
                     androidx.compose.runtime.key(com.muyeon.app.auth.accountEpoch(), state.typeEpoch) {
                     com.muyeon.app.ui.castingstage.CastingHomeScreen(
@@ -117,7 +121,7 @@ fun MainScreen(
                         onNewsList = { no, code -> onOpenDetail(r.newsList(no, code)) },
                         onIssues = { onOpenDetail(r.issues) },
                         onOpenIssue = { no -> onOpenDetail(r.issue(no)) },
-                        reloadKey = com.muyeon.app.ui.castingstage.CastingStageSession.reloadKey,
+                        reloadKey = com.muyeon.app.ui.castingstage.CastingStageSession.reloadKey * 1000 + tabReload,
                     )
                     }
                 }

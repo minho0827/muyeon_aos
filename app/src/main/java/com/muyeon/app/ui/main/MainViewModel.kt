@@ -34,6 +34,8 @@ data class MainUiState(
     val typeImages: Map<String, String> = emptyMap(),
     /** 서버 유형 저장이 끝날 때마다 +1 — MY 가 머리글·메뉴를 다시 읽는 신호. */
     val typeEpoch: Int = 0,
+    /** ★ 12-04 탭을 옮길 때마다 +1 — 옮겨 온 탭이 데이터를 다시 받는 신호(TabSelectedEffect). 상세 복귀에는 그대로. */
+    val selectEpoch: Int = 0,
     /** MY 탭 빨간 점(웹 useTypeBadges mine>0). MY 탭 이식 때 채운다. */
     val myDot: Boolean = false,
     /** ★ 2026-11-09 공연 칸 빨간 점 — 마지막으로 본 뒤 공연·캐스팅·무대 소식이 새로 올라왔다. */
@@ -202,7 +204,7 @@ class MainViewModel(
             _state.update { it.copy(perfDot = false) }
         }
         _state.update {
-            it.copy(selectedKey = tab.key, lastMainKey = if (tab.mode == com.muyeon.app.ui.main.bar.BarMode.MAIN && tab != MainTab.LESSONS) tab.key else it.lastMainKey)
+            it.copy(selectedKey = tab.key, selectEpoch = if (it.selectedKey != tab.key) it.selectEpoch + 1 else it.selectEpoch, lastMainKey = if (tab.mode == com.muyeon.app.ui.main.bar.BarMode.MAIN && tab != MainTab.LESSONS) tab.key else it.lastMainKey)
         }
     }
 

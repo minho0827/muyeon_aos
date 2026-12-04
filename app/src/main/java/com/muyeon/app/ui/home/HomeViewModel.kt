@@ -166,6 +166,12 @@ class HomeViewModel(
         _state.update { it.copy(mode = mode) }
     }
 
+    /** ★ 12-04 다른 탭에서 옮겨 왔다 — 돌림 표시 없이 지금 보는 목록을 다시 받는다(위치 유지). */
+    fun onTabSelected() {
+        if (_state.value.mode == HomeMode.TEACHERS) refreshArtists() else { loadLessonHome(); loadQuoteFeed() }
+        refreshUnread()
+    }
+
     fun pullRefresh() {
         _state.update { it.copy(isRefreshing = true) }
         if (_state.value.mode == HomeMode.TEACHERS) refreshArtists(pull = true)

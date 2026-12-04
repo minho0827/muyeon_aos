@@ -37,6 +37,8 @@ fun SpaceRentTab(header: @Composable (actions: @Composable androidx.compose.foun
     var reloadTick by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
     // 공간 화면(등록 위저드·상세)이 SPACE 를 들고 닫히면 목록·찜을 다시 읽는다(MainActivity → AppResults).
     LaunchedEffect(Unit) { collectAppResults(ResultKeys.SPACE) { reloadTick++ } }
+    // ★ 12-04 다른 탭에서 공간 칸으로 옮겨 오면 다시 읽는다(상세에서 돌아올 때는 그대로).
+    TabSelectedEffect(MainTab.SPACES) { reloadTick++ }
     SpaceListScreen(
         api = api, canCreate = false, onBack = null,
         onOpen = { id, date -> SpaceActivity.start(context, id, date, false) },
@@ -59,6 +61,9 @@ fun TransferTab(header: @Composable (actions: @Composable androidx.compose.found
     var message by remember { mutableStateOf<String?>(null) }
     // 양도 글을 올리거나 고치고 돌아오면 처음부터 다시 읽는다.
     LaunchedEffect(Unit) { collectAppResults(TransferActivity.RESULT_TRANSFERS) { launch { listState.load(api, reset = true) } } }
+    // ★ 12-04 다른 탭에서 양도 칸으로 옮겨 오면 다시 읽는다(상세에서 돌아올 때는 그대로).
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    TabSelectedEffect(MainTab.TRANSFERS) { scope.launch { listState.load(api, reset = true) } }
     TransferListScreen(
         api = api, state = listState, canCreate = false, myUserId = myId, onBack = null,
         onOpen = { TransferActivity.startDetail(context, it) },

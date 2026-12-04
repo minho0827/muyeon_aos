@@ -57,7 +57,10 @@ import org.koin.androidx.compose.koinViewModel
 fun HireScreen(actions: RecruitActions, vm: HireViewModel = koinViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     RecruitEventsEffect(vm.events, actions)
-    LifecycleResumeEffect(Unit) { vm.onResume(); onPauseOrDispose { } }
+    // ★ 12-04 상세에서 돌아올 때는 목록을 다시 받지 않는다(위치 유지) — 탭을 옮겨 올 때·앱이 다시 켜질 때만.
+    LifecycleResumeEffect(Unit) { vm.onReturn(); onPauseOrDispose { } }
+    com.muyeon.app.ui.main.TabSelectedEffect(MainTab.JOBS) { vm.onTabSelected() }
+    com.muyeon.app.ui.common.lifecycle.ForegroundEffect { vm.onResume() }
     val grid = rememberLazyGridState()
     // ★ 2026-11-16 채용 칸 다시 누르기 — 내려가 있으면 맨 위로, 맨 위면 구직으로(PACERA 챌린지 탭·iOS 와 같은 규칙).
     TabReselectEffect(MainTab.JOBS) { if (grid.isAtTop()) actions.selectTab(MainTab.SEEK) else grid.animateScrollToItem(0) }

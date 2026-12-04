@@ -96,6 +96,9 @@ class PerformanceListViewModel(
     }
 
     /** 화면 복귀 — 로그인 상태가 바뀌었으면(웹 로그인 창에서 돌아옴) 찜을 다시 읽는다. */
+    /** ★ 12-04 다른 탭에서 옮겨 왔다 — 목록·찜을 다시(위치 유지, 상세 복귀에는 부르지 않는다). */
+    fun onTabSelected() { refresh(); loadLikes() }
+
     fun onResume() {
         if (tokens.isLoggedIn != wasLoggedIn) {
             wasLoggedIn = tokens.isLoggedIn

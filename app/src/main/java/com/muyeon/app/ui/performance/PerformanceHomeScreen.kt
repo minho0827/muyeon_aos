@@ -44,6 +44,7 @@ fun PerformanceHomeScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val allLabel = stringResource(R.string.common_all)
+    com.muyeon.app.ui.main.TabSelectedEffect(com.muyeon.app.ui.main.MainTab.PERFORMANCE) { viewModel.onTabSelected() }
     PerformanceListEffects(viewModel, listState, canLoadMore = state.cursor.canAutoLoad && !state.isLoadingMore, onLogin = onLogin)
     // 장르·세부 칩을 바꾸면 새 목록 맨 위부터(11-10). 다른 화면에서 돌아올 때는 보던 자리 그대로.
     com.muyeon.app.ui.common.OnValueChanged(state.genre to state.detail.key) { listState.scrollToItem(0) }

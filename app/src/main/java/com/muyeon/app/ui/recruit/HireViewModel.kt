@@ -78,6 +78,11 @@ class HireViewModel(
      *  ★ 2026-11-14 목록을 받은 지 30초가 지났으면 목록도 다시 받는다 — 종전엔 처음 한 번만 받아,
      *   다른 사람이 새로 올린 공고가 당겨서 새로고침해야 보였다. 받는 동안 보던 목록은 그대로 둔다(깜빡임 없음).
      */
+    /** ★ 12-04 다른 탭에서 옮겨 왔다 — 목록(1쪽부터)과 지원·조회·찜 표시를 다시. */
+    fun onTabSelected() { refresh(); loadSide() }
+    /** 상세에서 돌아왔다 — 목록은 그대로(위치 유지), 지원·조회·찜 표시만. */
+    fun onReturn() = loadSide()
+
     fun onResume() {
         val at = loadedAt
         if (at != null && System.currentTimeMillis() - at > STALE_AFTER_MS) refresh() else loadSide()
