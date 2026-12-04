@@ -49,7 +49,14 @@ fun styleThumb(url: String?): String? {
  *   [compact] 는 상세 아래 작은 격자(작성자 줄 없음).
  */
 @Composable
-fun StyleCardView(card: StyleCard, onClick: () -> Unit, modifier: Modifier = Modifier, compact: Boolean = false) {
+fun StyleCardView(
+    card: StyleCard,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    /** ★ 12-05 작성자(사진·이름)를 누르면 상대 스타일 페이지 — null 이면 카드 전체가 상세(예전 그대로). */
+    onAuthor: ((Long) -> Unit)? = null,
+) {
     Column(modifier.clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(StyleFrame.card(card.cover))
@@ -78,12 +85,20 @@ fun StyleCardView(card: StyleCard, onClick: () -> Unit, modifier: Modifier = Mod
         }
         if (!compact) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 2.dp)) {
-                Avatar(card.author.image, 22.dp)
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    card.author.name.orEmpty(), style = AppTypography.Sub13, color = AppColors.TextHead,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
-                )
+                // ★ 12-05 사진은 상세, 작성자 줄(아바타·이름)은 상대 스타일 페이지 — 안쪽 clickable 이 먼저 받는다.
+                val authorId = card.author.id
+                val toAuthor = if (onAuthor != null && authorId != null) Modifier.clickable { onAuthor(authorId) } else Modifier
+                Row(Modifier.weight(1f)) {
+                    // 누르는 자리는 사진·이름 폭만큼(빈 곳은 카드 = 상세)
+                    Row(toAuthor, verticalAlignment = Alignment.CenterVertically) {
+                        Avatar(card.author.image, 22.dp)
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            card.author.name.orEmpty(), style = AppTypography.Sub13, color = AppColors.TextHead,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                        )
+                    }
+                }
                 Icon(
                     if (card.likedByMe) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, null,
                     tint = if (card.likedByMe) AppColors.Primary else AppColors.TextHint, modifier = Modifier.size(15.dp),

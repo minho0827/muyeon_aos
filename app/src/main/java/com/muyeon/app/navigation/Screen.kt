@@ -194,6 +194,14 @@ sealed class Screen(val route: String) {
         fun build(id: Long?) = if (id == null) "style/insights" else "style/insights?id=$id"
     }
     data object MyStyle : Screen("style/me")
+    /** ★ 12-05 상대 스타일 페이지(웹 /style/u/:id) — 내 것도 같은 화면(isMe). 열 때는 [openStyleUser](같은 사람이 쌓여 있으면 그 자리로). */
+    data object StyleUser : Screen("style/u/{id}") {
+        const val ARG_ID = "id"
+        private val PATTERN = Regex("^style/u/(\\d+)$")
+        fun build(id: Long) = "style/u/$id"
+        /** 채워진 경로(style/u/7) → 7. 아니면 null. */
+        fun parse(route: String): Long? = PATTERN.find(route)?.groupValues?.get(1)?.toLongOrNull()
+    }
     /** 앱 안 브라우저(바깥 쇼핑몰) — 브리지 없는 깨끗한 웹 화면. */
     data object InAppBrowser : Screen("browser?url={url}") {
         const val ARG_URL = "url"

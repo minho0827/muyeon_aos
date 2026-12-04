@@ -33,6 +33,8 @@ class CommentCallbacks(
     val onSendReply: (Long) -> Unit,
     val onToggleReplies: (Long) -> Unit,
     val onMoreReplies: (Long) -> Unit,
+    /** ★ 12-05 스타일 댓글 — 강사가 아니어도 작성자 사진·이름을 눌러 [onAuthor](상대 스타일 페이지). 커뮤니티는 false(강사만). */
+    val authorTappable: Boolean = false,
 )
 
 /**
@@ -56,6 +58,7 @@ fun CommunityCommentThread(
             comment = c, isReply = isReply, editing = editId == c.id, editText = editText, busy = busy,
             onEditText = cb.onEditText, onSaveEdit = { cb.onSaveEdit(c) }, onCancelEdit = cb.onCancelEdit,
             onMore = { cb.onMore(c) }, onLike = { cb.onLike(c) }, onReply = { cb.onReply(c, isReply) }, onAuthor = { cb.onAuthor(c) },
+            authorTappable = cb.authorTappable,
         )
         if (replyTo == c.id) {
             InputWithButton(

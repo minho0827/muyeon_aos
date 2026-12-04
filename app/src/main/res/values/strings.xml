@@ -1569,6 +1569,19 @@
     <string name="style_scrapped_empty">아직 관심에 담은 스타일이 없어요</string>
     <string name="style_tag_a11y_show">상품 태그 보기</string>
     <string name="style_tag_a11y_hide">상품 태그 숨기기</string>
+    <!-- ★ 2026-12-05 상대 스타일 페이지 · 링크 공유 -->
+    <string name="style_profile_share">프로필 공유</string>
+    <string name="style_user_posts">게시물</string>
+    <string name="style_user_products">태그 상품</string>
+    <string name="style_user_posts_empty">아직 올린 스타일이 없어요</string>
+    <string name="style_user_products_empty">아직 태그한 상품이 없어요</string>
+    <string name="style_user_blocked">차단한 사용자예요</string>
+    <string name="style_user_unblock">차단 해제</string>
+    <string name="style_user_unavailable">볼 수 없는 페이지예요</string>
+    <string name="style_user_back">뒤로</string>
+    <string name="style_user_share_title">%1$s님의 스타일</string>
+    <string name="style_user_follow">팔로우</string>
+    <string name="style_user_open_post">이 상품이 태그된 스타일 보기</string>
     <string name="browser_more">더보기</string>
     <string name="browser_reload">새로고침</string>
     <string name="browser_copy">주소 복사</string>

@@ -126,4 +126,5 @@ val domainModule = module {
     factory { com.muyeon.domain.usecase.style.StyleCommentUseCase(get()) }
     factory { com.muyeon.domain.usecase.style.WriteStylePostUseCase(get()) }
     factory { com.muyeon.domain.usecase.style.StyleInsightsUseCase(get()) }
+    factory { com.muyeon.domain.usecase.style.StyleUserPageUseCase(get()) }
 }

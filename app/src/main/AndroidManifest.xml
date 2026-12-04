@@ -164,6 +164,8 @@
                 <data android:pathPrefix="/classes/" />
                 <data android:pathPrefix="/performance/" />
                 <data android:pathPrefix="/community/post/" />
+                <!-- ★ 2026-12-05 스타일 공유 링크(/style/post/:id 상세 · /style/u/:id 상대 스타일 페이지) — NativeRoutesStyle -->
+                <data android:pathPrefix="/style/" />
                 <data android:pathPrefix="/chat/" />
                 <data android:path="/myQuotes" />
                 <data android:pathPrefix="/myQuotes/" />

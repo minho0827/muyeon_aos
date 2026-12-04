@@ -252,7 +252,7 @@ object ApiEndpoints {
      *   목록·상세·칩 클릭은 로그인 선택, 나머지는 로그인.
      */
     object Style {
-        const val POSTS = "$API/style/posts"                                       // GET sort·cursor·limit·authorId·excludeId·scope · POST 글쓰기
+        const val POSTS = "$API/style/posts"                                       // GET sort·cursor·limit·authorId·excludeId·scope·brand·keyword(12-05) · POST 글쓰기
         const val POST = "$API/style/posts/{id}"                                   // GET 상세(조회 기록) · PATCH · DELETE
         const val POST_LIKE = "$API/style/posts/{id}/like"                         // POST → { liked, likeCount }
         const val POST_ARCHIVE = "$API/style/posts/{id}/archive"                   // POST 보관 · DELETE 해제 → { ok, archived } (12-05)
@@ -265,5 +265,8 @@ object ApiEndpoints {
         const val BRANDS = "$API/style/brands"                                     // GET q(이름 부분 일치, 없으면 전체)·limit(최대 50) → { items: [{ brand, count, logoUrl, logoMine }] } (12-05)
         const val POST_INSIGHTS = "$API/style/posts/{id}/insights"                 // GET 작성자만
         const val MY_INSIGHTS = "$API/style/me/insights"                           // GET
+        const val CHIPS = "$API/style/chips"                                       // GET → { items: [{ chipKey, label, kind, value }], defaultKey } (12-05, 로그인 불필요)
+        const val USER = "$API/style/users/{id}"                                   // GET → { user: { id, name, profileImage }, postCount, productCount, isMe, blockedByMe } · 404 = 볼 수 없음 (12-05)
+        const val USER_PRODUCTS = "$API/style/users/{id}/products"                 // GET cursor·limit → { items: [{ tagId, postId, brand, brandLogo, name, url, productImage, price, cover }], nextCursor } (12-05)
     }
 }

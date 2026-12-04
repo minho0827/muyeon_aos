@@ -46,14 +46,18 @@ fun CommunityCommentItem(
     onReply: () -> Unit,
     onAuthor: () -> Unit,
     modifier: Modifier = Modifier,
+    /** ★ 12-05 스타일 댓글 — 작성자(사진·이름)를 늘 누를 수 있다. */
+    authorTappable: Boolean = false,
 ) {
     val c = comment
     Column(modifier.fillMaxWidth().testTag("comment_${c.id}"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (!c.deleted) Avatar(c.author.image, if (isReply) 24.dp else 28.dp, onClick = if (c.author.isTeacher) onAuthor else null)
+            val tapAuthor = !c.deleted && (c.author.isTeacher || (authorTappable && c.author.id != null))
+            if (!c.deleted) Avatar(c.author.image, if (isReply) 24.dp else 28.dp, onClick = if (tapAuthor) onAuthor else null)
             Text(
                 if (c.deleted) stringResource(R.string.community_comment_deleted_name) else c.author.name ?: stringResource(R.string.community_anonymous),
                 style = AppTypography.Body14SemiBold, color = AppColors.TextHead,
+                modifier = if (tapAuthor && authorTappable) Modifier.clickable(onClick = onAuthor) else Modifier,
             )
             if (!c.deleted) Text(timeAgo(c.createdAt), style = AppTypography.Caption12, color = AppColors.TextHint)
             Spacer(Modifier.weight(1f))

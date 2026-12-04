@@ -180,6 +180,7 @@ fun MainScreen(
                     androidx.compose.runtime.key(com.muyeon.app.auth.accountEpoch()) {
                         com.muyeon.app.ui.style.StyleFeedScreen(
                             onOpenPost = { id -> onOpenDetail(Screen.StylePost.build(id)) },
+                            onOpenUser = { uid -> onOpenDetail(Screen.StyleUser.build(uid)) }, // ★ 12-05 카드 작성자 → 상대 스타일 페이지
                             onWrite = { if (state.isLoggedIn) onOpenDetail(Screen.StyleWrite.build()) else onOpenWeb(WebPaths.login(WebPaths.STYLE_WRITE)) },
                             onMyStyle = { if (state.isLoggedIn) onOpenDetail(Screen.MyStyle.route) else onOpenWeb(WebPaths.login(WebPaths.STYLE_ME)) },
                         )

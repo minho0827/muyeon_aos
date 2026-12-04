@@ -32,6 +32,9 @@ import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Flag
 import com.muyeon.app.ui.style.components.StyleMenuItem
 import com.muyeon.app.ui.style.components.StyleMenuSheet
+import com.muyeon.app.ui.style.components.StyleCircleBackButton
+import com.muyeon.app.ui.style.components.StyleProductRow
+import com.muyeon.app.ui.style.components.StyleShare
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.shape.CircleShape
@@ -105,6 +108,7 @@ fun StylePostScreen(
     onInsights: (Long) -> Unit,
     onOpenUrl: (String) -> Unit,
     onOpenPost: (Long) -> Unit,
+    onOpenUser: (Long) -> Unit,
     viewModel: StylePostViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -137,11 +141,12 @@ fun StylePostScreen(
         onMore = { viewModel.openCommentSheet(it) },
         onLike = viewModel::likeComment,
         onReply = viewModel::openReply,
-        onAuthor = {},
+        onAuthor = { c -> c.author.id?.let(onOpenUser) }, // ★ 12-05 댓글 작성자 → 상대 스타일 페이지
         onReplyText = viewModel::onReplyText,
         onSendReply = viewModel::addReply,
         onToggleReplies = viewModel::toggleReplies,
         onMoreReplies = { viewModel.loadReplies(it) },
+        authorTappable = true,
     )
 
     Column(Modifier.fillMaxSize().background(AppColors.Surface).imePadding()) {
@@ -172,7 +177,7 @@ fun StylePostScreen(
                                 modifier = Modifier.padding(vertical = 12.dp),
                             ) {
                                 items(tags.size, key = { tags[it].id ?: it.toLong() }) { i ->
-                                    ProductRow(tags[i], Modifier.width(cardW)) { viewModel.openTag(tags[i]) }
+                                    StyleProductRow(tags[i], Modifier.width(cardW)) { viewModel.openTag(tags[i]) }
                                 }
                             }
                         }
@@ -187,7 +192,7 @@ fun StylePostScreen(
                             onShare = { sharePost(context, post.id) },
                         )
                     }
-                    item(key = "author") { AuthorRow(post) }
+                    item(key = "author") { AuthorRow(post, onAuthor = onOpenUser) }
                     // ★ 12-05 조회·상품 클릭 줄은 화면에서 빼고 ⋯ 메뉴의 "통계 보기" 줄로 옮겼다
                     if (post.body.isNotBlank()) item(key = "body") {
                         Text(post.body, style = AppTypography.Body15, color = AppColors.TextBody,
@@ -335,23 +340,14 @@ fun StylePostScreen(
 private fun commentsIndex(p: StylePost): Int =
     3 + (if (p.allTags.isNotEmpty()) 1 else 0) + (if (p.body.isNotBlank()) 1 else 0)
 
-private fun sharePost(context: android.content.Context, id: Long) {
-    val url = BuildConfig.API_BASE_URL.trimEnd('/') + "/style/post/$id"
-    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url)
-    runCatching { context.startActivity(Intent.createChooser(send, null)) }
-}
+/** ★ 12-05 공유 주소 https://muyeon.co.kr/style/post/{id} — 앱 링크로 다시 상세가 열린다. */
+private fun sharePost(context: android.content.Context, id: Long) = StyleShare.send(context, StyleShare.postUrl(id))
 
 /** 위 바 — ★ 12-05 참고 화면: 왼쪽 흰 동그라미 ←(옅은 테두리), 가운데 "게시물", 오른쪽 ⋯. */
 @Composable
 private fun PostTopBar(onBack: () -> Unit, onMore: (() -> Unit)?) {
     Box(Modifier.fillMaxWidth().statusBarsPadding().height(60.dp).padding(horizontal = 12.dp)) {
-        Box(
-            Modifier.align(Alignment.CenterStart).size(44.dp).shadow(2.dp, CircleShape).clip(CircleShape).background(AppColors.Surface)
-                .clickable(onClick = onBack),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back), tint = AppColors.TextHead, modifier = Modifier.size(24.dp))
-        }
+        StyleCircleBackButton(onBack, Modifier.align(Alignment.CenterStart))
         Text(stringResource(R.string.style_post_title), style = AppTypography.Section16.copy(fontSize = 17.sp), color = AppColors.TextHead, modifier = Modifier.align(Alignment.Center))
         if (onMore != null) Icon(
             Icons.Filled.MoreHoriz, stringResource(R.string.common_more_menu), tint = AppColors.TextHead,
@@ -370,15 +366,22 @@ private fun ArchivedBanner() {
     )
 }
 
+/** 작성자 줄 — ★ 12-05 사진·이름을 누르면 상대 스타일 페이지. */
 @Composable
-private fun AuthorRow(post: StylePost) {
+private fun AuthorRow(post: StylePost, onAuthor: (Long) -> Unit) {
+    val authorId = post.author.id
     Row(
         Modifier.fillMaxWidth().padding(horizontal = Dimensions.gutter).padding(bottom = Dimensions.spacingM),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Avatar(post.author.image, 32.dp)
-        Spacer(Modifier.width(10.dp))
-        Text(post.author.name.orEmpty(), style = AppTypography.Body14SemiBold, color = AppColors.TextHead, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        Row(
+            Modifier.weight(1f, fill = false).then(if (authorId != null) Modifier.clickable { onAuthor(authorId) } else Modifier),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Avatar(post.author.image, 32.dp)
+            Spacer(Modifier.width(10.dp))
+            Text(post.author.name.orEmpty(), style = AppTypography.Body14SemiBold, color = AppColors.TextHead, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        }
         Spacer(Modifier.width(8.dp))
         Text(timeAgo(post.createdAt), style = AppTypography.Caption12, color = AppColors.TextHint)
     }
@@ -439,36 +442,6 @@ private fun SectionTitle(text: String) {
         text, style = AppTypography.Section16, color = AppColors.TextHead,
         modifier = Modifier.padding(start = Dimensions.gutter, end = Dimensions.gutter, top = Dimensions.spacingL, bottom = Dimensions.spacingS),
     )
-}
-
-/**
- * 상품 한 칸 — ★ 12-05 참고 화면(크림): 테두리 없이 왼쪽 72 네모(상품 사진 → 로고 → 태그 아이콘),
- *   이름 1줄(넘치면 …) / 가격 굵게 / 브랜드·쇼핑몰(회색). 누르면 칩과 같은 앱 안 브라우저.
- */
-@Composable
-private fun ProductRow(tag: StyleTag, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Row(modifier.height(72.dp).clickable(onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
-        val thumb = tag.thumb
-        if (thumb != null) com.muyeon.app.ui.style.components.StyleBrandLogo(thumb, 72.dp)
-        else Box(
-            Modifier.size(72.dp).clip(RoundedCornerShape(8.dp)).background(AppColors.SurfaceMuted),
-            contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Filled.LocalOffer, null, tint = AppColors.TextHint, modifier = Modifier.size(24.dp)) }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            // ★ 12-05 세 줄 자리는 늘 같다 — 가격 등이 없어도 빈 줄로 높이를 지킨다
-            Text(
-                tag.name ?: tag.brand ?: domainOf(tag.url), style = AppTypography.Body15, color = AppColors.TextBody,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                tag.price?.let { stringResource(R.string.style_price_format, com.muyeon.domain.model.style.formatStylePrice(it)) }.orEmpty(),
-                style = AppTypography.Body15.copy(fontWeight = FontWeight.Bold, fontSize = 17.sp), color = AppColors.TextHead, maxLines = 1,
-            )
-            val sub = listOfNotNull(tag.brand.takeIf { tag.name != null }, domainOf(tag.url)).joinToString(" · ")
-            Text(sub, style = AppTypography.Sub13, color = AppColors.TextHint, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
 }
 
 private fun buildTitle(brand: String?, name: String?): androidx.compose.ui.text.AnnotatedString? {

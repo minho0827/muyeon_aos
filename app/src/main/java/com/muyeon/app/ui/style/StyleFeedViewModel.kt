@@ -10,7 +10,8 @@ import com.muyeon.domain.common.CursorState
 import com.muyeon.domain.common.fetchCursorPages
 import com.muyeon.domain.common.mergeCursorPage
 import com.muyeon.domain.model.style.StyleCard
-import com.muyeon.domain.model.style.StyleQuery
+import com.muyeon.domain.model.style.StyleChip
+import com.muyeon.domain.model.style.StyleChips
 import com.muyeon.domain.usecase.style.GetStyleFeedUseCase
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -45,16 +46,19 @@ abstract class StyleGridViewModel(initialFilter: String) : ViewModel() {
     private val _scrollTop = MutableSharedFlow<Unit>(extraBufferCapacity = 2)
     val scrollTop: SharedFlow<Unit> = _scrollTop.asSharedFlow()
 
-    private var loadJob: Job? = null
+    protected var loadJob: Job? = null
 
     protected abstract suspend fun page(filter: String, cursor: String?): ApiResult<CursorPage<StyleCard>>
 
     protected fun start() {
         refresh()
         // 글을 쓰고·고치고·지우고 돌아오면 다시 받는다.
-        viewModelScope.collectAppResults(RESULT_STYLE) { refresh(silent = true) }
-        onAccountChanged { refresh(silent = true) }
+        viewModelScope.collectAppResults(RESULT_STYLE) { onDataChanged() }
+        onAccountChanged { onDataChanged() }
     }
+
+    /** 글을 쓰고·고치고·지웠거나 계정이 바뀌었다 — 지금 목록을 조용히 다시 받는다(칩 기억은 하위에서 비운다). */
+    protected open fun onDataChanged() = refresh(silent = true)
 
     open fun select(filter: String) {
         if (filter == _state.value.filter) return
@@ -72,6 +76,7 @@ abstract class StyleGridViewModel(initialFilter: String) : ViewModel() {
         loadJob = viewModelScope.launch {
             val fetch = fetchCursorPages(null, emptySet<Long>(), { it.id }) { cur -> page(filter, cur) }
             _state.update {
+                if (it.filter != filter) return@update it // ★ 12-05 그새 칩을 바꿨다 — 남의 칩 목록을 덮지 않는다
                 it.copy(
                     items = if (fetch.pages > 0) mergeCursorPage(it.items, fetch.items, replace = true) { p -> p.id } else it.items,
                     cursor = CursorState.Initial.applied(fetch),
@@ -90,6 +95,7 @@ abstract class StyleGridViewModel(initialFilter: String) : ViewModel() {
         viewModelScope.launch {
             val fetch = fetchCursorPages(s.cursor.nextCursor, s.items.mapTo(HashSet()) { it.id }, { it.id }) { cur -> page(s.filter, cur) }
             _state.update {
+                if (it.filter != s.filter) return@update it // ★ 12-05 그새 칩을 바꿨다
                 it.copy(
                     items = mergeCursorPage(it.items, fetch.items, replace = false) { p -> p.id },
                     cursor = it.cursor.applied(fetch),
@@ -106,18 +112,95 @@ abstract class StyleGridViewModel(initialFilter: String) : ViewModel() {
     }
 }
 
-/** ★ 2026-12-05 스타일 탭 — 정렬 칩(최신·인기) + 2열 격자. 비로그인도 본다. */
-class StyleFeedViewModel(private val feed: GetStyleFeedUseCase) : StyleGridViewModel(StyleQuery.SORT_RECENT) {
-    val sorts = listOf(StyleQuery.SORT_RECENT, StyleQuery.SORT_POPULAR)
+/**
+ * ★ 2026-12-05 스타일 탭 — 칩 줄 + 2열 격자. 비로그인도 본다.
+ *   ★ 12-05 칩은 GET /style/chips(관리자가 이름·순서·기본 칩을 바꾼다). 못 받으면 최신·인기 두 칩.
+ *   [StyleGridUiState.filter] = 고른 칩 key. 칩마다 목록·스크롤 자리를 기억해 다시 고르면 그 자리로 돌아온다.
+ */
+class StyleFeedViewModel(private val feed: GetStyleFeedUseCase) : StyleGridViewModel(StyleChips.FALLBACK.defaultKey) {
+    private val _chips = MutableStateFlow(StyleChips.FALLBACK)
+    val chips: StateFlow<StyleChips> = _chips.asStateFlow()
 
-    init { start() }
+    /** 칩마다 받은 목록. */
+    private val cache = HashMap<String, StyleGridUiState>()
+    /** 칩마다 스크롤 자리(첫 칸 index, 그 칸 안 offset) — 화면이 칩을 바꾸기 전에 [rememberScroll] 로 맡긴다. */
+    private val scrolls = HashMap<String, Pair<Int, Int>>()
+    /** 칩을 바꾼 뒤 돌아갈 스크롤 자리(없던 칩이면 0,0 = 맨 위). */
+    private val _restoreScroll = MutableSharedFlow<Pair<Int, Int>>(extraBufferCapacity = 2)
+    val restoreScroll: SharedFlow<Pair<Int, Int>> = _restoreScroll.asSharedFlow()
 
-    override suspend fun page(filter: String, cursor: String?) = feed.feed(filter, cursor)
+    /** 사람이 칩을 한 번이라도 골랐나 — 칩이 늦게 와도 그 선택을 기본 칩으로 덮지 않는다. */
+    private var userPicked = false
 
-    /** 탭 다시 누르기 — 다음 정렬 + 맨 위로(다른 탭과 같은 규칙). */
+    init {
+        start()
+        loadChips()
+    }
+
+    private fun loadChips() {
+        viewModelScope.launch {
+            val c = feed.chips()
+            _chips.value = c
+            val cur = _state.value.filter
+            val target = when {
+                c.items.none { it.key == cur } -> c.defaultKey // 지금 칩이 없어졌다
+                !userPicked && cur != c.defaultKey -> c.defaultKey // 첫 진입 = 기본 칩
+                else -> null
+            }
+            if (target != null) {
+                cache.clear()
+                scrolls.clear()
+                switchTo(target, keepOld = false)
+            }
+        }
+    }
+
+    private fun chipOf(key: String): StyleChip =
+        _chips.value.items.firstOrNull { it.key == key }
+            ?: StyleChips.FALLBACK.items.firstOrNull { it.key == key }
+            ?: StyleChips.FALLBACK.items.first()
+
+    override suspend fun page(filter: String, cursor: String?) = feed.feed(chipOf(filter), cursor)
+
+    fun rememberScroll(index: Int, offset: Int) { scrolls[_state.value.filter] = index to offset }
+
+    override fun select(filter: String) {
+        userPicked = true
+        switchTo(filter, keepOld = true)
+    }
+
+    private fun switchTo(key: String, keepOld: Boolean) {
+        val cur = _state.value
+        if (key == cur.filter) return
+        loadJob?.cancel()
+        if (keepOld && cur.items.isNotEmpty() && cur.errorMessage == null) {
+            cache[cur.filter] = cur.copy(isRefreshing = false, isLoadingMore = false, isInitialLoading = false, moreError = null)
+        }
+        val saved = cache[key]
+        if (saved != null) {
+            _state.value = saved
+            _restoreScroll.tryEmit(scrolls[key] ?: (0 to 0))
+        } else {
+            _state.update { StyleGridUiState(filter = key) }
+            refresh()
+            _restoreScroll.tryEmit(0 to 0)
+        }
+    }
+
+    override fun onDataChanged() {
+        cache.clear()
+        scrolls.clear()
+        super.onDataChanged()
+    }
+
+    /** 탭 다시 누르기 — 다음 칩 + 맨 위로(다른 탭과 같은 규칙). */
     fun onTabReselect() {
-        val i = sorts.indexOf(_state.value.filter)
-        select(sorts[(i + 1) % sorts.size])
+        val keys = _chips.value.items.map { it.key }
+        if (keys.isEmpty()) return
+        val i = keys.indexOf(_state.value.filter)
+        val next = keys[(i + 1) % keys.size]
+        scrolls.remove(next) // 다시 누르기는 늘 맨 위로(기억한 자리로 가지 않는다)
+        select(next)
         scrollToTop()
     }
 }

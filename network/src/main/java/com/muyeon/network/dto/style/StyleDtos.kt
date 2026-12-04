@@ -4,6 +4,11 @@ import com.muyeon.domain.model.community.CommunityAuthor
 import com.muyeon.domain.model.community.CommunityComment
 import com.muyeon.domain.model.style.StyleAuthor
 import com.muyeon.domain.model.style.StyleCard
+import com.muyeon.domain.model.style.StyleChip
+import com.muyeon.domain.model.style.StyleChipKind
+import com.muyeon.domain.model.style.StyleChips
+import com.muyeon.domain.model.style.StyleUserPage
+import com.muyeon.domain.model.style.StyleUserProduct
 import com.muyeon.domain.model.style.StyleDaily
 import com.muyeon.domain.model.style.StyleDraft
 import com.muyeon.domain.model.style.StyleImage
@@ -340,4 +345,76 @@ data class StyleMyInsightsDto(val totals: StyleTotalsDto? = null, val posts: Lis
             }
         },
     )
+}
+
+// ── ★ 12-05 칩 · 상대 스타일 페이지 (PLAN_STYLE_PHASE2 "12-05 결정·진행") ──
+
+@JsonClass(generateAdapter = true)
+data class StyleChipDto(val chipKey: String? = null, val label: String? = null, val kind: String? = null, val value: String? = null) {
+    /** 모르는 종류·key·이름이 없는 칩은 버린다(앱이 요청을 만들 수 없다). BRAND·KEYWORD 인데 값이 없어도 버린다. */
+    fun toDomain(): StyleChip? {
+        val key = chipKey?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val name = label?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val k = runCatching { StyleChipKind.valueOf(kind?.trim()?.uppercase().orEmpty()) }.getOrNull() ?: return null
+        val v = value?.trim()?.takeIf { it.isNotEmpty() }
+        if ((k == StyleChipKind.BRAND || k == StyleChipKind.KEYWORD) && v == null) return null
+        return StyleChip(key, name, k, v)
+    }
+}
+
+@JsonClass(generateAdapter = true)
+data class StyleChipsDto(val items: List<StyleChipDto>? = null, val defaultKey: String? = null) {
+    fun toDomain() = StyleChips(items.orEmpty().mapNotNull { it.toDomain() }, defaultKey?.trim().orEmpty())
+}
+
+@JsonClass(generateAdapter = true)
+data class StyleUserBriefDto(val id: Long? = null, val name: String? = null, val profileImage: String? = null)
+
+@JsonClass(generateAdapter = true)
+data class StyleUserPageDto(
+    val user: StyleUserBriefDto? = null,
+    val postCount: Int? = null,
+    val productCount: Int? = null,
+    val isMe: Boolean? = null,
+    val blockedByMe: Boolean? = null,
+) {
+    /** [fallbackId] = 주소의 id(user.id 가 비어 와도 화면이 그 사람으로 남게). */
+    fun toDomain(fallbackId: Long) = StyleUserPage(
+        user = StyleAuthor(user?.id ?: fallbackId, user?.name?.takeIf { it.isNotBlank() }, user?.profileImage?.takeIf { it.isNotBlank() }),
+        postCount = (postCount ?: 0).coerceAtLeast(0),
+        productCount = (productCount ?: 0).coerceAtLeast(0),
+        isMe = isMe == true,
+        blockedByMe = blockedByMe == true,
+    )
+}
+
+@JsonClass(generateAdapter = true)
+data class StyleUserProductDto(
+    val tagId: Long? = null,
+    val postId: Long? = null,
+    val brand: String? = null,
+    val brandLogo: String? = null,
+    val name: String? = null,
+    val url: String? = null,
+    val productImage: String? = null,
+    val price: Long? = null,
+    val cover: String? = null,
+) {
+    /** 태그 id·글 id·주소가 없으면 버린다(누를 곳이 없다). */
+    fun toDomain(): StyleUserProduct? {
+        val tid = tagId ?: return null
+        val pid = postId ?: return null
+        val u = url?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return StyleUserProduct(
+            tagId = tid,
+            postId = pid,
+            brand = brand?.takeIf { it.isNotBlank() },
+            brandLogo = brandLogo?.takeIf { it.isNotBlank() },
+            name = name?.takeIf { it.isNotBlank() },
+            url = u,
+            productImage = productImage?.takeIf { it.isNotBlank() },
+            price = price?.takeIf { it >= 0 }?.coerceAtMost(StyleLimits.PRICE_MAX.toLong())?.toInt(),
+            cover = cover?.takeIf { it.isNotBlank() },
+        )
+    }
 }

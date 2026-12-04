@@ -39,7 +39,7 @@ fun AppNavHost(
             val topRoute = top?.destination?.route?.let { pattern ->
                 top.arguments?.keySet()?.fold(pattern) { acc, k -> acc.replace("{$k}", top.arguments?.get(k)?.toString().orEmpty()) } ?: pattern
             }
-            if (topRoute != route) navController.navigate(route)
+            if (topRoute != route) navController.navigateRoute(route) // ★ 12-05 상대 스타일 페이지는 같은 사람이 쌓여 있으면 그 자리로
         }
     }
     // 플로팅(채팅 버튼) 표시는 웹 주소 기준 — 탭 위 상세에 들어가면 상세 주소를 알려 숨기고, 탭으로 돌아오면 탭 주소.
@@ -66,7 +66,7 @@ fun AppNavHost(
         composable(Screen.Main.route) {
             MainScreen(
                 viewModel = mainViewModel,
-                onOpenDetail = { route -> navController.navigate(route) },
+                onOpenDetail = { route -> navController.navigateRoute(route) },
                 onMyLongPress = onMyLongPress,
                 onOpenWeb = onOpenWeb,
                 onOpenPath = onOpenPath,

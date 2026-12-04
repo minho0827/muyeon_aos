@@ -7,6 +7,9 @@ import com.muyeon.network.dto.style.StyleBrandsDto
 import com.muyeon.network.dto.style.StyleLinkCheckBody
 import com.muyeon.network.dto.style.StyleLinkCheckDto
 import com.muyeon.network.dto.style.StyleCardDto
+import com.muyeon.network.dto.style.StyleChipsDto
+import com.muyeon.network.dto.style.StyleUserPageDto
+import com.muyeon.network.dto.style.StyleUserProductDto
 import com.muyeon.network.dto.style.StyleCommentBody
 import com.muyeon.network.dto.style.StyleCommentDto
 import com.muyeon.network.dto.style.StyleCommentEditBody
@@ -34,6 +37,8 @@ interface StyleApi {
         @Query("authorId") authorId: Long?,
         @Query("excludeId") excludeId: Long?,
         @Query("scope") scope: String?,
+        @Query("brand") brand: String? = null, // ★ 12-05 BRAND 칩
+        @Query("keyword") keyword: String? = null, // ★ 12-05 KEYWORD 칩
     ): Response<CursorPageDto<StyleCardDto>>
 
     @GET(ApiEndpoints.Style.POST)
@@ -89,4 +94,14 @@ interface StyleApi {
 
     @GET(ApiEndpoints.Style.MY_INSIGHTS)
     suspend fun myInsights(): Response<StyleMyInsightsDto>
+
+    // ── ★ 12-05 칩 · 상대 스타일 페이지 ──
+    @GET(ApiEndpoints.Style.CHIPS)
+    suspend fun chips(): Response<StyleChipsDto>
+
+    @GET(ApiEndpoints.Style.USER)
+    suspend fun user(@Path("id") userId: Long): Response<StyleUserPageDto>
+
+    @GET(ApiEndpoints.Style.USER_PRODUCTS)
+    suspend fun userProducts(@Path("id") userId: Long, @Query("cursor") cursor: String?, @Query("limit") limit: Int): Response<CursorPageDto<StyleUserProductDto>>
 }

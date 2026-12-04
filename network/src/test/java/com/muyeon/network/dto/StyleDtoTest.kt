@@ -75,4 +75,32 @@ class StyleDtoTest {
         assertEquals(com.muyeon.domain.model.style.StyleLinkStatus.UNKNOWN, odd.status)
         assertNull(odd.message)
     }
+
+    // ── ★ 12-05 칩 · 상대 스타일 페이지 ──
+
+    @Test fun `칩 줄 — 모르는 종류·값 없는 BRAND 는 버린다`() {
+        val json = """{"items":[{"chipKey":"latest","label":"최신","kind":"LATEST","value":null},
+            {"chipKey":"b1","label":"레페토","kind":"BRAND","value":"Repetto"},
+            {"chipKey":"b2","label":"빈","kind":"BRAND","value":" "},
+            {"chipKey":"x","label":"이상","kind":"WHAT"}],"defaultKey":"b1"}"""
+        val c = moshi.adapter(com.muyeon.network.dto.style.StyleChipsDto::class.java).fromJson(json)!!.toDomain()
+        assertEquals(listOf("latest", "b1"), c.items.map { it.key })
+        assertEquals("b1", c.defaultKey)
+        assertEquals("Repetto", c.items[1].brand)
+    }
+
+    @Test fun `상대 스타일 페이지 머리`() {
+        val json = """{"user":{"id":5,"name":"무연","profileImage":""},"postCount":3,"productCount":7,"isMe":false,"blockedByMe":true}"""
+        val p = moshi.adapter(com.muyeon.network.dto.style.StyleUserPageDto::class.java).fromJson(json)!!.toDomain(5)
+        assertEquals(5L, p.user.id); assertNull(p.user.image); assertEquals(7, p.productCount)
+        assertTrue(p.blockedByMe); assertFalse(p.isMe)
+    }
+
+    @Test fun `태그 상품 — 주소 없는 줄은 버린다`() {
+        val ok = """{"tagId":1,"postId":2,"brand":"레페토","brandLogo":null,"name":"랩스커트","url":"https://a.com/","productImage":null,"price":39000,"cover":"/api/uploads/view?key=c.jpg"}"""
+        val a = moshi.adapter(com.muyeon.network.dto.style.StyleUserProductDto::class.java)
+        val p = a.fromJson(ok)!!.toDomain()!!
+        assertEquals(39000, p.price); assertEquals(1L, p.asTag().id)
+        assertNull(a.fromJson("""{"tagId":1,"postId":2,"url":""}""")!!.toDomain())
+    }
 }

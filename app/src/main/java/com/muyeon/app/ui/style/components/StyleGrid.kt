@@ -36,6 +36,10 @@ fun StyleGrid(
     bottomPadding: Dp,
     modifier: Modifier = Modifier,
     header: (@Composable () -> Unit)? = null,
+    /** ★ 12-05 카드 작성자 줄 누름 → 상대 스타일 페이지(null 이면 카드 전체가 상세). */
+    onAuthor: ((Long) -> Unit)? = null,
+    /** 맨 위 여백(칩 줄이 격자 밖에 있을 때). */
+    topPadding: Dp = 0.dp,
     empty: @Composable () -> Unit,
 ) {
     StaggeredLoadMoreEffect(gridState, canLoad = state.cursor.canAutoLoad && !state.isLoadingMore, onLoadMore = onLoadMore)
@@ -43,7 +47,7 @@ fun StyleGrid(
         columns = StaggeredGridCells.Fixed(2),
         state = gridState,
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = bottomPadding),
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = topPadding, bottom = bottomPadding),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalItemSpacing = 18.dp,
     ) {
@@ -51,7 +55,7 @@ fun StyleGrid(
         when {
             state.items.isEmpty() && state.isInitialLoading -> Unit
             state.items.isEmpty() -> item(key = "empty", span = StaggeredGridItemSpan.FullLine) { empty() }
-            else -> items(state.items, key = { "s${it.id}" }) { card -> StyleCardView(card, onClick = { onOpen(card) }) }
+            else -> items(state.items, key = { "s${it.id}" }) { card -> StyleCardView(card, onClick = { onOpen(card) }, onAuthor = onAuthor) }
         }
         item(key = "footer", span = StaggeredGridItemSpan.FullLine) {
             CursorListFooter(

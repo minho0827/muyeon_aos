@@ -6,6 +6,10 @@ import com.muyeon.domain.common.CursorPaging
 import com.muyeon.domain.model.community.CommunityComment
 import com.muyeon.domain.model.community.LikeResult
 import com.muyeon.domain.model.style.StyleCard
+import com.muyeon.domain.model.style.StyleChip
+import com.muyeon.domain.model.style.StyleChips
+import com.muyeon.domain.model.style.StyleUserPage
+import com.muyeon.domain.model.style.StyleUserProduct
 import com.muyeon.domain.model.style.StyleDraft
 import com.muyeon.domain.model.style.StyleLimits
 import com.muyeon.domain.model.style.StyleLinkCheck
@@ -16,8 +20,21 @@ import com.muyeon.domain.repository.StyleRepository
 
 /** ★ 2026-12-05 스타일 목록 — 탭(정렬)·작성자의 다른 스타일·내 스타일·내 관심. */
 class GetStyleFeedUseCase(private val repo: StyleRepository) {
-    suspend fun feed(sort: String, cursor: String?): ApiResult<CursorPage<StyleCard>> =
-        repo.posts(sort, cursor, CursorPaging.DEFAULT_LIMIT)
+    /** ★ 12-05 칩 → 목록 요청(칩 종류별 sort·brand·keyword). */
+    suspend fun feed(chip: StyleChip, cursor: String?): ApiResult<CursorPage<StyleCard>> =
+        repo.posts(chip.sort, cursor, CursorPaging.DEFAULT_LIMIT, brand = chip.brand, keyword = chip.keyword)
+
+    /**
+     * ★ 12-05 칩 줄 — 못 받거나 비면 최신·인기 두 칩([StyleChips.FALLBACK]).
+     *   기본 칩이 목록에 없으면 첫 칩, 같은 key 가 둘이면 앞의 것만.
+     */
+    suspend fun chips(): StyleChips {
+        val r = repo.chips() as? ApiResult.Success ?: return StyleChips.FALLBACK
+        val items = r.data.items.distinctBy { it.key }
+        if (items.isEmpty()) return StyleChips.FALLBACK
+        val def = r.data.defaultKey.takeIf { k -> items.any { it.key == k } } ?: items.first().key
+        return StyleChips(items, def)
+    }
 
     /** 상세 아래 "{이름}님의 다른 스타일" — 6개. */
     suspend fun byAuthor(authorId: Long, excludeId: Long?, limit: Int = OTHER_LIMIT): ApiResult<CursorPage<StyleCard>> =
@@ -44,6 +61,23 @@ class StylePostUseCase(private val repo: StyleRepository) {
     suspend fun tagClick(tagId: Long): ApiResult<Unit> = repo.tagClick(tagId)
     /** ★ 12-05 보관·보관 해제(확인창 없이 바로). */
     suspend fun setArchived(id: Long, archived: Boolean): ApiResult<Boolean> = repo.setArchived(id, archived)
+}
+
+/**
+ * ★ 12-05 상대 스타일 페이지 — 머리(숫자·차단 여부) · 게시물(작성자 글, 최신순) · 태그 상품.
+ *   보기는 비회원도 된다(서버가 로그인 없이 돌려준다). 차단·신고·차단 해제는 화면에서 로그인 확인.
+ */
+class StyleUserPageUseCase(private val repo: StyleRepository) {
+    suspend fun page(userId: Long): ApiResult<StyleUserPage> = repo.userPage(userId)
+
+    suspend fun posts(userId: Long, cursor: String?): ApiResult<CursorPage<StyleCard>> =
+        repo.posts(StyleQuery.SORT_LATEST, cursor, CursorPaging.DEFAULT_LIMIT, authorId = userId)
+
+    suspend fun products(userId: Long, cursor: String?): ApiResult<CursorPage<StyleUserProduct>> =
+        repo.userProducts(userId, cursor, CursorPaging.DEFAULT_LIMIT)
+
+    /** 상품 줄 누름 기록 — 기다리지 않는다(실패 무시). */
+    suspend fun tagClick(tagId: Long): ApiResult<Unit> = repo.tagClick(tagId)
 }
 
 /** 댓글·답글 — 빈 글은 보내지 않는다(커뮤니티와 같다). */

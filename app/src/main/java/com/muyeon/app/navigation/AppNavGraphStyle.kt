@@ -23,6 +23,16 @@ internal fun NavGraphBuilder.styleGraph(
             onInsights = { id -> navController.navigate(Screen.StyleInsights.build(id)) },
             onOpenUrl = { url -> navController.navigate(Screen.InAppBrowser.build(url)) },
             onOpenPost = { id -> navController.navigate(Screen.StylePost.build(id)) },
+            onOpenUser = { uid -> navController.openStyleUser(uid) },
+        )
+    }
+    // ★ 12-05 상대 스타일 페이지 — 작성자 줄·카드 작성자·댓글 작성자·공유 링크 /style/u/:id.
+    composable(Screen.StyleUser.route, arguments = listOf(navArgument(Screen.StyleUser.ARG_ID) { type = NavType.StringType })) {
+        com.muyeon.app.ui.style.StyleUserScreen(
+            onBack = { navController.popBackStack() },
+            onLogin = { uid -> onLogin("/style/u/$uid") },
+            onOpenPost = { id -> navController.navigate(Screen.StylePost.build(id)) },
+            onOpenUrl = { url -> navController.navigate(Screen.InAppBrowser.build(url)) },
         )
     }
     composable(
@@ -63,4 +73,25 @@ internal fun NavGraphBuilder.styleGraph(
         val url = e.arguments?.getString(Screen.InAppBrowser.ARG_URL).orEmpty()
         com.muyeon.app.ui.browser.InAppBrowserScreen(url = url, onClose = { navController.popBackStack() })
     }
+}
+
+/**
+ * ★ 12-05 상대 스타일 페이지 열기 — PACERA iOS 이동 규칙:
+ *   같은 사람 페이지가 이미 쌓여 있으면 새로 쌓지 않고 그 자리까지 뒤로 간다(A 페이지 → 상세 → A 이름 → 처음 A).
+ *   빠르게 두 번 눌러도 첫 번째에서 이미 맨 위가 그 페이지라 두 번째는 아무 일도 하지 않는다.
+ */
+internal fun NavHostController.openStyleUser(userId: Long) {
+    val route = Screen.StyleUser.build(userId)
+    // getBackStackEntry·popBackStack(채워진 경로)은 navigation 2.7 부터 인자까지 맞춰 찾는다 — 같은 경로의 다른 사람은 건너뛴다.
+    val stacked = runCatching { getBackStackEntry(route) }.isSuccess
+    if (!stacked) { navigate(route); return }
+    if (currentBackStackEntry?.arguments?.getString(Screen.StyleUser.ARG_ID) == userId.toString() &&
+        currentBackStackEntry?.destination?.route == Screen.StyleUser.route) return // 이미 맨 위(연타)
+    popBackStack(route, inclusive = false)
+}
+
+/** 앱 안 이동 공용 — 상대 스타일 페이지 경로면 [openStyleUser], 아니면 그대로 navigate. */
+internal fun NavHostController.navigateRoute(route: String) {
+    Screen.StyleUser.parse(route)?.let { openStyleUser(it); return }
+    navigate(route)
 }

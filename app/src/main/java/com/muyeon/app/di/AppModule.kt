@@ -145,6 +145,7 @@ val viewModelModule = module {
     viewModel { p -> com.muyeon.app.ui.style.StyleWriteViewModel(p.getOrNull(), get(), get()) }
     viewModel { p -> com.muyeon.app.ui.style.StyleInsightsViewModel(p.getOrNull(), get()) }
     viewModel { com.muyeon.app.ui.style.MyStyleViewModel(get(), get(), get()) }
+    viewModel { com.muyeon.app.ui.style.StyleUserViewModel(get(), get(), get(), get(), get(), get()) } // ★ 12-05 상대 스타일 페이지
     // ★ 2026-12-04 무용 커뮤니티 오픈채팅(채팅 목록 '커뮤니티' 칩) — 목록 둘은 채팅 화면(ChatActivity) 수명, 나머지는 화면마다.
     viewModel { com.muyeon.app.ui.chat.community.CommunityMineViewModel(get()) }
     viewModel { com.muyeon.app.ui.chat.community.CommunityBrowseViewModel(get(), get()) }

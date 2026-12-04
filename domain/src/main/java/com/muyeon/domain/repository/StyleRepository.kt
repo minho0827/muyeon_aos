@@ -21,6 +21,10 @@ interface StyleRepository {
         authorId: Long? = null,
         excludeId: Long? = null,
         scope: String? = null,
+        /** ★ 12-05 BRAND 칩 — 대소문자 무시 정확히 같은 브랜드. */
+        brand: String? = null,
+        /** ★ 12-05 KEYWORD 칩 — 본문에 그 단어(1~30자). */
+        keyword: String? = null,
     ): ApiResult<CursorPage<StyleCard>>
 
     suspend fun post(id: Long): ApiResult<StylePost>
@@ -44,6 +48,13 @@ interface StyleRepository {
     suspend fun tagClick(tagId: Long): ApiResult<Unit>
     /** ★ 12-05 브랜드 고르기 목록 — [q] 가 있으면 이름 부분 일치로 찾기(null 이면 많이 쓰인 순 전체). */
     suspend fun brands(q: String?, limit: Int): ApiResult<List<StyleBrand>>
+
+    /** ★ 12-05 스타일 탭 칩 줄(로그인 불필요). */
+    suspend fun chips(): ApiResult<com.muyeon.domain.model.style.StyleChips>
+    /** ★ 12-05 상대 스타일 페이지 머리 — 404 = 나를 차단·탈퇴·없음. */
+    suspend fun userPage(userId: Long): ApiResult<com.muyeon.domain.model.style.StyleUserPage>
+    /** ★ 12-05 상대 스타일 페이지 태그 상품(최신 태그 순). */
+    suspend fun userProducts(userId: Long, cursor: String?, limit: Int): ApiResult<CursorPage<com.muyeon.domain.model.style.StyleUserProduct>>
 
     suspend fun postInsights(id: Long): ApiResult<StylePostInsights>
     suspend fun myInsights(): ApiResult<StyleMyInsights>

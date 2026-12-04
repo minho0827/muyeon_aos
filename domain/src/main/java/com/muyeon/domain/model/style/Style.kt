@@ -141,6 +141,8 @@ data class StyleMyInsights(val totals: StyleTotals, val posts: List<StylePostSta
 /** 정렬·범위 값(서버 쿼리 그대로). */
 object StyleQuery {
     const val SORT_RECENT = "recent"
+    /** ★ 12-05 칩 약속의 최신순 값(서버는 popular 가 아니면 모두 최신순으로 본다 — recent 와 같다). */
+    const val SORT_LATEST = "latest"
     const val SORT_POPULAR = "popular"
     const val SCOPE_SCRAPPED = "scrapped"
     /** ★ 12-05 보관함(로그인 필요, authorId 무시). */
@@ -174,3 +176,70 @@ object StyleLimits {
 
 /** ★ 12-05 가격 표시 "2,599,000원" 의 숫자 부분. */
 fun formatStylePrice(price: Int): String = "%,d".format(java.util.Locale.KOREA, price)
+
+// ── ★ 12-05 스타일 탭 칩 · 상대 스타일 페이지 (PLAN_STYLE_PHASE2 "12-05 결정·진행") ──
+
+/** 칩 종류 — 서버 style_chips.kind. */
+enum class StyleChipKind { LATEST, POPULAR, BRAND, KEYWORD }
+
+/**
+ * 스타일 탭 위 칩 하나 — GET /style/chips 의 items 한 줄.
+ *   목록 요청: LATEST → sort=latest / POPULAR → sort=popular / BRAND → sort=latest&brand=value / KEYWORD → sort=latest&keyword=value.
+ */
+data class StyleChip(val key: String, val label: String, val kind: StyleChipKind, val value: String? = null) {
+    val sort: String get() = if (kind == StyleChipKind.POPULAR) StyleQuery.SORT_POPULAR else StyleQuery.SORT_LATEST
+    val brand: String? get() = value?.trim()?.takeIf { kind == StyleChipKind.BRAND && it.isNotEmpty() }
+    /** 서버 검사(1~30자)에 맞춰 넘치면 자른다. */
+    val keyword: String? get() = value?.trim()?.takeIf { kind == StyleChipKind.KEYWORD && it.isNotEmpty() }?.take(KEYWORD_MAX)
+
+    companion object {
+        const val KEY_LATEST = "latest"
+        const val KEY_POPULAR = "popular"
+        const val KEYWORD_MAX = 30
+    }
+}
+
+/** 칩 줄 — 처음 고를 칩은 [defaultKey]. */
+data class StyleChips(val items: List<StyleChip>, val defaultKey: String) {
+    companion object {
+        /** 칩을 못 받았을 때 — 최신·인기 두 칩(서버 처음 두 줄과 같다). */
+        val FALLBACK = StyleChips(
+            listOf(
+                StyleChip(StyleChip.KEY_LATEST, "최신", StyleChipKind.LATEST),
+                StyleChip(StyleChip.KEY_POPULAR, "인기", StyleChipKind.POPULAR),
+            ),
+            StyleChip.KEY_LATEST,
+        )
+    }
+}
+
+/**
+ * 상대 스타일 페이지 머리 — GET /style/users/:id.
+ *   [blockedByMe] 면 사진·이름만 오고 숫자는 0(화면은 숫자·목록 없이 [차단 해제]만).
+ */
+data class StyleUserPage(
+    val user: StyleAuthor,
+    val postCount: Int,
+    val productCount: Int,
+    val isMe: Boolean,
+    val blockedByMe: Boolean,
+)
+
+/** 상대 스타일 페이지 [태그 상품] 한 줄 — GET /style/users/:id/products. [cover] 는 그 글 표지 사진 주소. */
+data class StyleUserProduct(
+    val tagId: Long,
+    val postId: Long,
+    val brand: String?,
+    val brandLogo: String?,
+    val name: String?,
+    val url: String,
+    val productImage: String?,
+    val price: Int?,
+    val cover: String?,
+) {
+    /** 상세 상품 줄 부품을 그대로 쓰려고 태그 모양으로 바꾼다(좌표는 쓰지 않는다). */
+    fun asTag(): StyleTag = StyleTag(
+        id = tagId, name = name, brand = brand, url = url, x = 0.5f, y = 0.5f,
+        brandLogoUrl = brandLogo, productImage = productImage, price = price,
+    )
+}
