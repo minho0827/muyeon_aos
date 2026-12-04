@@ -126,19 +126,59 @@ fun FormTextField(
     tag: String? = null,
     keyboardType: KeyboardType = KeyboardType.Text,
     minLines: Int = 1,
+    // ★ 12-05 가격 칸 — 보여 줄 때만 바꾸기(예: 천 단위 쉼표), 칸 안 오른쪽 끝에 늘 보이는 단위 글자(예: 원)
+    visualTransformation: androidx.compose.ui.text.input.VisualTransformation = androidx.compose.ui.text.input.VisualTransformation.None,
+    suffix: String? = null,
 ) {
-    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(FormInk100).padding(12.dp)) {
-        if (value.isEmpty()) Text(placeholder, style = Body, color = MuyeonColors.textSub)
-        BasicTextField(
-            value = value,
-            onValueChange = { onValueChange(it.take(max)) },
-            textStyle = Body.copy(color = MuyeonColors.textHead),
-            cursorBrush = SolidColor(MuyeonColors.primary),
-            singleLine = minLines == 1,
-            minLines = minLines,
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-            modifier = Modifier.fillMaxWidth().let { m -> if (tag != null) m.testTag(tag) else m },
-        )
+    androidx.compose.foundation.layout.Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(FormInk100).padding(12.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        Box(Modifier.weight(1f)) {
+            if (value.isEmpty()) Text(placeholder, style = Body, color = MuyeonColors.textSub)
+            BasicTextField(
+                value = value,
+                onValueChange = { onValueChange(it.take(max)) },
+                textStyle = Body.copy(color = MuyeonColors.textHead),
+                cursorBrush = SolidColor(MuyeonColors.primary),
+                singleLine = minLines == 1,
+                minLines = minLines,
+                keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+                visualTransformation = visualTransformation,
+                modifier = Modifier.fillMaxWidth().let { m -> if (tag != null) m.testTag(tag) else m },
+            )
+        }
+        if (suffix != null) Text(suffix, style = Body, color = MuyeonColors.textHead, modifier = Modifier.padding(start = 8.dp))
+    }
+}
+
+/**
+ * ★ 12-05 숫자만 든 값을 칸에서 천 단위 쉼표로 보여 준다(값 자체는 숫자만 — 저장·검사는 그대로).
+ *   커서 위치는 쉼표 수만큼 옮겨 맞춘다.
+ */
+object ThousandsCommaTransformation : androidx.compose.ui.text.input.VisualTransformation {
+    override fun filter(text: androidx.compose.ui.text.AnnotatedString): androidx.compose.ui.text.input.TransformedText {
+        val raw = text.text
+        val out = StringBuilder()
+        raw.forEachIndexed { i, c ->
+            if (i > 0 && (raw.length - i) % 3 == 0) out.append(',')
+            out.append(c)
+        }
+        val n = raw.length
+        // 커서가 원래 o 자리일 때 그 앞에 들어간 쉼표 수 — 쉼표는 원래 j번째 글자 앞(0<j<n, (n-j)%3==0)에 붙는다
+        fun commasBefore(o: Int): Int = (1..minOf(o, n - 1)).count { (n - it) % 3 == 0 }
+        val map = object : androidx.compose.ui.text.input.OffsetMapping {
+            override fun originalToTransformed(offset: Int): Int {
+                val o = offset.coerceIn(0, n)
+                return o + commasBefore(o)
+            }
+            override fun transformedToOriginal(offset: Int): Int {
+                var commas = 0
+                for (k in 0 until offset.coerceAtMost(out.length)) if (out[k] == ',') commas++
+                return (offset - commas).coerceIn(0, n)
+            }
+        }
+        return androidx.compose.ui.text.input.TransformedText(androidx.compose.ui.text.AnnotatedString(out.toString()), map)
     }
 }
 

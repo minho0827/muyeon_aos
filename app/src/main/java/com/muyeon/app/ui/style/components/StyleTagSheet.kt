@@ -5,6 +5,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -80,9 +85,13 @@ fun StyleTagSheet(
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = AppColors.Surface) {
+    // ★ 12-05 키보드가 가격·주소 칸을 가리지 않게 — 시트가 키보드 높이만큼 비키고, 안은 스크롤
+    ModalBottomSheet(
+        onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = AppColors.Surface,
+        contentWindowInsets = { WindowInsets.ime.union(WindowInsets.navigationBars) },
+    ) {
         Column(
-            Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = Dimensions.gutter, vertical = Dimensions.spacingS),
+            Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = Dimensions.gutter, vertical = Dimensions.spacingS),
             verticalArrangement = Arrangement.spacedBy(Dimensions.spacingM),
         ) {
             Text(stringResource(R.string.style_tag_editor_title), style = AppTypography.Title18, color = AppColors.TextHead)
@@ -104,12 +113,13 @@ fun StyleTagSheet(
             OptionalHeader(stringResource(R.string.style_product_image))
             ImageSlot(state.productImage, state.productUploading, stringResource(R.string.style_product_image_add), onPickProduct, onRemoveProduct, "style.tag.product")
             OptionalHeader(stringResource(R.string.style_price))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingS)) {
-                Box(Modifier.weight(1f)) {
-                    FormTextField(state.price, onPrice, stringResource(R.string.style_price_hint), max = 10, tag = "style.tag.price", keyboardType = KeyboardType.Number)
-                }
-                Text(stringResource(R.string.style_price_unit), style = AppTypography.Body15, color = AppColors.TextHead)
-            }
+            // ★ 12-05 입력하는 동안 쉼표 자동(2,599,000), "원"은 칸 안 오른쪽에 늘 고정
+            FormTextField(
+                state.price, onPrice, stringResource(R.string.style_price_hint), max = 10, tag = "style.tag.price",
+                keyboardType = KeyboardType.Number,
+                visualTransformation = com.muyeon.app.ui.common.ThousandsCommaTransformation,
+                suffix = stringResource(R.string.style_price_unit),
+            )
             FormFieldHeader(stringResource(R.string.style_tag_url), required = true)
             FormTextField(state.url, onUrl, "https://", max = StyleLimits.URL_MAX, tag = "style.tag.url", keyboardType = KeyboardType.Uri)
             state.errorRes?.let { Text(stringResource(it), style = AppTypography.Sub13, color = AppColors.Danger) }
