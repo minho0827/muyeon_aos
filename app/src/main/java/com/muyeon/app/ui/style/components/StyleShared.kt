@@ -35,6 +35,9 @@ import com.muyeon.app.ui.theme.AppColors
 import com.muyeon.app.ui.theme.AppTypography
 import com.muyeon.domain.model.style.StyleTag
 import com.muyeon.domain.model.style.formatStylePrice
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.platform.testTag
 
 /**
  * ★ 12-05 스타일 공유 주소 — 글 https://muyeon.co.kr/style/post/{id}, 페이지 https://muyeon.co.kr/style/u/{userId}.
@@ -95,11 +98,30 @@ fun StyleProductRow(
                 style = AppTypography.Body15.copy(fontWeight = FontWeight.Bold, fontSize = 17.sp), color = AppColors.TextHead, maxLines = 1,
             )
             val sub = listOfNotNull(tag.brand.takeIf { tag.name != null }, domainOf(tag.url)).joinToString(" · ")
-            Text(sub, style = AppTypography.Sub13, color = AppColors.TextHint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (tag.sponsored) {
+                    StyleSponsoredLabel()
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(sub, style = AppTypography.Sub13, color = AppColors.TextHint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
         if (trailing != null) {
             Spacer(Modifier.width(12.dp))
             trailing()
         }
     }
+}
+
+/** ★ 12-05 제휴 링크 표시 — 서버가 sponsored 로 준 상품(수수료를 받는 링크)만. 공정위 추천·보증 심사지침. iOS StyleSponsoredLabel 과 같은 모양. */
+@Composable
+fun StyleSponsoredLabel(modifier: Modifier = Modifier) {
+    Text(
+        stringResource(R.string.style_sponsored),
+        style = AppTypography.Caption12.copy(fontWeight = FontWeight.Normal), color = AppColors.TextHint, maxLines = 1,
+        modifier = modifier
+            .border(0.5.dp, AppColors.TextHint.copy(alpha = 0.5f), RoundedCornerShape(3.dp))
+            .padding(horizontal = 4.dp)
+            .testTag("style.sponsored"),
+    )
 }

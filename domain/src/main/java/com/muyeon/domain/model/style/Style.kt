@@ -31,7 +31,13 @@ data class StyleTag(
     val price: Int? = null,
     /** ★ 12-05 3차 무용복 종류 코드(LEOTARD…ACC) — 없으면 null(서버 null 허용). */
     val category: String? = null,
+    /** ★ 12-05 나가기 주소(서버가 이름표 붙여 쇼핑몰로 보냄)·제휴 링크인가. 옛 서버면 null·false → 원래 주소. */
+    val goUrl: String? = null,
+    val sponsored: Boolean = false,
 ) {
+    /** 누르면 열 주소 — StyleOutlink.openUrl. */
+    val openUrl: String? get() = StyleOutlink.openUrl(goUrl, url)
+
     /** 말풍선·상품 줄 왼쪽 네모 — 상품 사진 → 브랜드 로고. */
     val thumb: String? get() = productImage ?: shownLogo
 
@@ -317,7 +323,13 @@ data class StyleUserProduct(
     /** ★ 12-05 착용샷 위 태그 위치(0~1). null 이면 점을 그리지 않는다. */
     val x: Float? = null,
     val y: Float? = null,
+    /** ★ 12-05 나가기 주소·제휴(StyleTag 와 같다). */
+    val goUrl: String? = null,
+    val sponsored: Boolean = false,
 ) {
+    /** 누르면 열 주소 — StyleOutlink.openUrl. */
+    val openUrl: String? get() = StyleOutlink.openUrl(goUrl, url)
+
     /** 미리보기 칸·길게 눌러 미리보기 사진 — 착용샷, 없으면(옛 서버) 글 표지. */
     val previewImage: String? get() = wearImage ?: cover
 

@@ -78,6 +78,9 @@ import com.muyeon.domain.model.style.StyleCategory
 import com.muyeon.domain.model.style.StyleUserProduct
 import com.muyeon.domain.model.style.formatStylePrice
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import com.muyeon.app.ui.style.components.StyleSponsoredLabel
 
 /*
  * ★ 2026-12-05 상대 스타일 페이지 [태그 상품] — KREAM [태그 상품] 화면 모양.
@@ -344,10 +347,16 @@ private fun ProductCell(
             }
         }
         Spacer(Modifier.height(8.dp))
-        Text(
-            item.brand.orEmpty(), style = AppTypography.Caption12.copy(fontWeight = FontWeight.Normal), color = AppColors.TextSub,
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                item.brand.orEmpty(), style = AppTypography.Caption12.copy(fontWeight = FontWeight.Normal), color = AppColors.TextSub,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+            )
+            if (item.sponsored) {
+                Spacer(Modifier.width(6.dp))
+                StyleSponsoredLabel() // ★ 12-05 제휴 링크
+            }
+        }
         Spacer(Modifier.height(2.dp))
         Text(
             item.name ?: domainOf(item.url), style = AppTypography.Body14, color = AppColors.TextHead,
