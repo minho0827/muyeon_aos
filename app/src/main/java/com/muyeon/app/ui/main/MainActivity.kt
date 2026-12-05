@@ -157,6 +157,8 @@ class MainActivity : ComponentActivity(), ResultHost {
             }
         })
 
+        // ★ 2026-12-06 디버그 빌드 실기기 확인용 — `--ez shopFake true` 면 쇼핑 화면을 가짜 데이터로(운영 서버에 쇼핑 API 가 아직 없을 때).
+        com.muyeon.app.ui.shop.ShopDataSwitch.applyFromIntent(com.muyeon.app.BuildConfig.DEBUG, intent?.getBooleanExtra(com.muyeon.app.ui.shop.ShopDataSwitch.EXTRA_FAKE, false) == true)
         if (savedInstanceState == null) handleEntry(intent)
     }
 

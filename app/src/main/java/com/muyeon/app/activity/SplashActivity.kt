@@ -40,6 +40,8 @@ class SplashActivity : ComponentActivity() {
     private lateinit var permissionManager: PermissionManager
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // ★ 2026-12-06 디버그 빌드 실기기 확인용 — 런처로 `--ez shopFake true` 를 주면 쇼핑 화면을 가짜 데이터로(릴리스는 무시).
+        com.muyeon.app.ui.shop.ShopDataSwitch.applyFromIntent(com.muyeon.app.BuildConfig.DEBUG, intent?.getBooleanExtra(com.muyeon.app.ui.shop.ShopDataSwitch.EXTRA_FAKE, false) == true)
         showDeepLinkParamsIfPresent()
 
         navigator = SplashRouterImpl(this)
