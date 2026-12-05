@@ -20,6 +20,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
+import com.muyeon.app.ui.chat.community.communitySubScreens
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.muyeon.app.chat.socket.ChatSocketLifecycleObserver
@@ -52,6 +53,7 @@ class ChatActivity : ResultActivity() {
         private const val EXTRA_FILTER = "filter"
         private const val EXTRA_DISPATCH_ID = "dispatchId"   // 설문 응답 푸시 — 대상 설문 카드
         private const val EXTRA_PROPOSAL_ID = "proposalId"   // 약속 제안 푸시·웹 — 대상 제안 카드
+        private const val EXTRA_COMMUNITY_ID = "communityRoomId" // ★ 12-05 커뮤니티 방 링크 — 소개(입장) 시트 또는 방
 
         /** 목록부터. filter 는 웹 openChatList 의 세그먼트 문자열(requested|responded|inquiry). */
         fun listIntent(context: Context, filter: String? = null): Intent =
@@ -77,6 +79,15 @@ class ChatActivity : ResultActivity() {
                     proposalId?.takeIf { it > 0 }?.let { putExtra(EXTRA_PROPOSAL_ID, it) }
                 }
 
+        /**
+         * ★ 2026-12-05 커뮤니티 방 링크(https://muyeon.co.kr/chat/community/{id}) — 커뮤니티 칩 목록 위에
+         *  참여 중이면 그 방, 아니면 소개(입장) 시트. 떠 있는 채팅 화면이 있으면 그 화면이 onNewIntent 로 받는다.
+         */
+        fun startCommunity(context: Context, roomId: Int) = context.launchScreen(
+            listIntent(context, "community").putExtra(EXTRA_COMMUNITY_ID, roomId)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        )
+
         fun startList(context: Context, filter: String? = null) =
             context.launchScreen(listIntent(context, filter))
 
@@ -100,10 +111,22 @@ class ChatActivity : ResultActivity() {
     private var deepDispatchId by mutableStateOf<Int?>(null)
     private var deepProposalId by mutableStateOf<Int?>(null)
     private var navController: NavHostController? = null
+    /** ★ 12-05 링크로 연 커뮤니티 방(소개 시트·방 열기 후 비운다). */
+    private var deepCommunityId by mutableStateOf<Int?>(null)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        intent.getIntExtra(EXTRA_COMMUNITY_ID, 0).takeIf { it > 0 }?.let { cid ->
+            // 커뮤니티 방 링크 — 목록(커뮤니티 칩)으로 돌아가 그 위에 소개 시트·방을 연다.
+            deepCommunityId = cid
+            navController?.let { nav ->
+                val hasList = runCatching { nav.getBackStackEntry("list") }.isSuccess
+                if (hasList) nav.popBackStack("list", inclusive = false)
+                else nav.navigate("list") { popUpTo(nav.graph.id) { inclusive = true } }
+            }
+            return
+        }
         val rid = intent.getIntExtra(EXTRA_ROOM_ID, 0)
         if (rid <= 0) return
         deepRoomId = rid
@@ -126,6 +149,7 @@ class ChatActivity : ResultActivity() {
         super.onCreate(savedInstanceState)
         deepRoomId = intent.getIntExtra(EXTRA_ROOM_ID, 0)
         val startRoomId = deepRoomId
+        deepCommunityId = intent.getIntExtra(EXTRA_COMMUNITY_ID, 0).takeIf { it > 0 }
         val deepTitle = intent.getStringExtra(EXTRA_TITLE).orEmpty()
         deepDispatchId = intent.getIntExtra(EXTRA_DISPATCH_ID, 0).takeIf { it > 0 }
         deepProposalId = intent.getIntExtra(EXTRA_PROPOSAL_ID, 0).takeIf { it > 0 }
@@ -158,6 +182,8 @@ class ChatActivity : ResultActivity() {
                 listState.load()
             }
             LaunchedEffect(listState.filter) { savedFilter = listState.filter.name }
+            // 커뮤니티 방 링크로 들어오면 커뮤니티 칩으로.
+            LaunchedEffect(deepCommunityId) { if (deepCommunityId != null) listState.filter = ChatRoomFilter.COMMUNITY }
 
             // ★ 2026-12-04 '커뮤니티' 칩 — [내 방]·[둘러보기] 상태는 NavHost 바깥(이 액티비티 수명, Koin).
             //  칩 배지(안 읽은 수)는 칩을 열기 전에도 보이고, 방을 다녀와도 목록·스크롤이 그대로다.
@@ -223,6 +249,8 @@ class ChatActivity : ResultActivity() {
                                 browse = communityBrowse,
                                 onOpenRoom = openCommunityRoom,
                                 onCreate = { if (nav.currentDestination?.route == "list") nav.navigate("communityCreate") },
+                                linkRoomId = deepCommunityId,
+                                onLinkConsumed = { deepCommunityId = null },
                             )
                         },
                     )
@@ -246,10 +274,15 @@ class ChatActivity : ResultActivity() {
                         communityMine.activeRoomId = rid
                         onDispose { if (communityMine.activeRoomId == rid) communityMine.activeRoomId = null }
                     }
+                    // ★ 12-05 투표 상세에서 돌아온 내 표 → 카드 ✓.
+                    com.muyeon.app.ui.chat.community.CommunityPollResultEffect(entry) { pid, mine -> vm.applyMyVotes(pid, mine) }
+                    val roomNav = remember(rid) { com.muyeon.app.ui.chat.community.communityRoomNav(nav, rid, com.muyeon.app.ui.chat.community.CommunityTapGuard()) }
                     com.muyeon.app.ui.chat.community.CommunityRoomScreen(
-                        vm = vm, events = communityEvents, onBack = { if (!nav.popBackStack()) finish() },
+                        vm = vm, events = communityEvents, onBack = { if (!nav.popBackStack()) finish() }, nav = roomNav,
                     )
                 }
+                // ★ 12-05 커뮤니티 방 하위 화면(사진·링크·참여자·투표).
+                communitySubScreens(nav, onClose = { finish() })
                 // ★ 2026-12-04 커뮤니티 방 만들기 — 만들면 내 방 맨 위에 넣고 그 방으로(만들기 화면은 뒤로 쌓지 않는다).
                 composable("communityCreate") {
                     val vm: com.muyeon.app.ui.chat.community.CommunityCreateViewModel = org.koin.androidx.compose.koinViewModel()

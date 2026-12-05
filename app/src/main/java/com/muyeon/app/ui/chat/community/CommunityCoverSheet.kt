@@ -129,10 +129,15 @@ fun CommunityCoverSheet(
     preview: CommunityRoomCard,
     onDismiss: () -> Unit,
     onJoined: (CommunityRoomState) -> Unit,
+    /** ★ 12-05 링크로 연 시트 — 읽어 보니 이미 참여 중이면 시트 대신 방으로(null 이면 그대로 시트). */
+    onAlreadyJoined: ((CommunityRoomCard) -> Unit)? = null,
     vm: CommunityCoverViewModel = koinViewModel(key = "communityCover-${preview.roomId}") { parametersOf(preview) },
 ) {
     var joinStep by rememberSaveable(preview.roomId) { mutableStateOf(false) }
     LaunchedEffect(preview.roomId) { vm.load() }
+    LaunchedEffect(vm.loading, vm.card.joined) {
+        if (!vm.loading && vm.card.joined) onAlreadyJoined?.invoke(vm.card)
+    }
     val focus = LocalFocusManager.current
 
     ModalBottomSheet(
