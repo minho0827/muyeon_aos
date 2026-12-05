@@ -17,6 +17,11 @@ object ShopDataSwitch {
     var fake: ShopRepository? = null
         private set
 
+    /** 내 브랜드 상품 관리(/shop/manage) 가짜 — [fake] 와 함께 켜진다. */
+    @Volatile
+    var fakeManage: com.muyeon.domain.repository.ShopManageRepository? = null
+        private set
+
     /**
      * 쇼핑 화면의 로그인 여부. 가짜 데이터가 켜져 있으면(디버그 기기 확인 전용) 로그인한 것으로 본다 —
      *   관심 저장·알림을 계정 로그인 없이 확인하려는 것(가짜 저장소는 메모리에만 저장하고 서버를 부르지 않는다).
@@ -25,7 +30,26 @@ object ShopDataSwitch {
 
     /** MainActivity 가 시작 인텐트로 부른다 — 디버그 빌드 + 인텐트 값이 있을 때만. */
     fun applyFromIntent(isDebug: Boolean, wantsFake: Boolean) {
-        if (isDebug && wantsFake && fake == null) fake = ShopDebugData.create()
+        if (isDebug && wantsFake && fake == null) {
+            fake = ShopDebugData.create()
+            fakeManage = ShopDebugData.createManage()
+        }
+    }
+
+    /** 관리 저장소 — 가짜가 켜졌으면 가짜(메모리), 아니면 서버. */
+    class SwitchingManage(private val real: com.muyeon.domain.repository.ShopManageRepository) : com.muyeon.domain.repository.ShopManageRepository {
+        private val r get() = fakeManage ?: real
+        override suspend fun brands() = r.brands()
+        override suspend fun products(brandId: Long?, status: com.muyeon.domain.model.shop.ShopManageStatus?, q: String?, cursor: String?, limit: Int) = r.products(brandId, status, q, cursor, limit)
+        override suspend fun product(id: Long) = r.product(id)
+        override suspend fun save(p: com.muyeon.domain.model.shop.ShopManageProduct) = r.save(p)
+        override suspend fun setStatus(id: Long, status: com.muyeon.domain.model.shop.ShopManageStatus) = r.setStatus(id, status)
+    }
+
+    /** 사진 올리기 — 가짜가 켜졌으면 서버에 올리지 않고 고른 사진 주소를 그대로 쓴다(운영 서버에 쓰지 않게). */
+    class SwitchingUploader(private val real: com.muyeon.app.ui.shop.manage.ShopImageUploader) : com.muyeon.app.ui.shop.manage.ShopImageUploader {
+        override suspend fun upload(localUri: String): Result<String> =
+            if (fakeManage != null) { kotlinx.coroutines.delay(600); Result.success(localUri) } else real.upload(localUri)
     }
 
     /** 부를 때마다 가짜가 켜졌는지 본다(앱 시작 뒤 켜도 다음 요청부터). */

@@ -215,6 +215,7 @@ fun MainScreen(
                         onOpenCasting = { viewModel.selectTab(MainTab.CASTING) },
                         onOpenCommunity = { onOpenDetail(Screen.CommunityList.route) },
                         onOpenMyStyle = { onOpenDetail(Screen.MyStyle.route) },
+                        onOpenShopManage = { onOpenDetail(Screen.ShopManageList.build()) },
                         onOpenTab = viewModel::selectTab,
                         onLoggedOut = viewModel::onLoggedOut,
                     )

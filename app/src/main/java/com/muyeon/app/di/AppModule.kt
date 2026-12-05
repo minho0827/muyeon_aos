@@ -161,6 +161,17 @@ val viewModelModule = module {
     viewModel { com.muyeon.app.ui.shop.ShopProductListViewModel(get(), get(), get()) }
     viewModel { com.muyeon.app.ui.shop.ShopBrandDetailViewModel(get(), get(), get()) }
     viewModel { com.muyeon.app.ui.shop.ShopProductDetailViewModel(get(), get(), get()) }
+    // ★ 12-06 내 브랜드 상품 관리 — 디버그 가짜 스위치(ShopDataSwitch)를 함께 탄다.
+    single<com.muyeon.domain.repository.ShopManageRepository> {
+        com.muyeon.app.ui.shop.ShopDataSwitch.SwitchingManage(com.muyeon.data.repository.ShopManageRepositoryImpl(get(), get()))
+    }
+    single { com.muyeon.app.ui.shop.manage.ShopManageAccess(get(), get()) }
+    single<com.muyeon.app.ui.shop.manage.ShopManageDraftStore> { com.muyeon.app.ui.shop.manage.PrefsShopManageDraftStore(androidContext()) }
+    single<com.muyeon.app.ui.shop.manage.ShopImageUploader> {
+        com.muyeon.app.ui.shop.ShopDataSwitch.SwitchingUploader(com.muyeon.app.ui.shop.manage.AppShopImageUploader(androidContext()))
+    }
+    viewModel { com.muyeon.app.ui.shop.manage.ShopManageListViewModel(get(), get(), get()) }
+    viewModel { com.muyeon.app.ui.shop.manage.ShopManageEditViewModel(get(), get(), get(), get(), get()) }
     // ★ 2026-12-04 무용 커뮤니티 오픈채팅(채팅 목록 '커뮤니티' 칩) — 목록 둘은 채팅 화면(ChatActivity) 수명, 나머지는 화면마다.
     viewModel { com.muyeon.app.ui.chat.community.CommunityMineViewModel(get()) }
     viewModel { com.muyeon.app.ui.chat.community.CommunityBrowseViewModel(get(), get()) }

@@ -239,4 +239,12 @@ sealed class Screen(val route: String) {
     data object ShopProduct : Screen("shop/product/{id}") {
         fun build(id: Long) = "shop/product/$id"
     }
+    /** ★ 12-06 내 브랜드 상품 관리 — [brand] 를 주면 그 브랜드부터(브랜드 상세 [상품 관리]). */
+    data object ShopManageList : Screen("shop/manage?brand={brand}") {
+        fun build(brand: Long? = null) = if (brand == null) "shop/manage" else "shop/manage?brand=$brand"
+    }
+    /** 등록(product 없음)·수정. */
+    data object ShopManageEdit : Screen("shop/manage/edit/{brand}?product={product}") {
+        fun build(brand: Long, product: Long?) = "shop/manage/edit/$brand" + (product?.let { "?product=$it" } ?: "")
+    }
 }

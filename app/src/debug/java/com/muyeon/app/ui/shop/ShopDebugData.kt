@@ -27,6 +27,7 @@ import kotlinx.coroutines.delay
 /** 디버그 빌드 — 가짜 쇼핑 데이터(운영 서버에 쇼핑 API 가 생기기 전 실기기 확인용). */
 object ShopDebugData {
     fun create(): ShopRepository? = FakeShopRepository()
+    fun createManage(): com.muyeon.domain.repository.ShopManageRepository? = FakeShopManageRepository()
 }
 
 /**

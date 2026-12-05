@@ -24,6 +24,8 @@ class ShopActions(
     /** 상세 → 앞 화면에 관심 바뀜을 남긴다(SavedStateHandle). */
     val sendResult: (ShopScrapChange) -> Unit,
     val entry: NavBackStackEntry? = null,
+    /** ★ 12-06 내 브랜드면 브랜드 상세 [상품 관리] → 관리 목록. */
+    val openManage: (Long) -> Unit = {},
 )
 
 object ShopBrowseKeys {

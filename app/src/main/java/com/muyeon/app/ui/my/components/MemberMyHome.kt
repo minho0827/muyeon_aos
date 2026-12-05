@@ -46,6 +46,9 @@ fun MemberMyHome(
     onSettings: () -> Unit,
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
+    /** ★ 2026-12-06 내 브랜드 상품 관리 — 관리할 브랜드가 있을 때만(GET /shop/manage/brands 가 비지 않음). */
+    shopManage: Boolean = false,
+    onShopManage: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val str: (Int) -> String = context::getString
@@ -71,10 +74,12 @@ fun MemberMyHome(
             MyRegionRow(regionName, onRegion)
             // ★ 2026-12-05 공간 대관. 내 스타일은 MY 에서 뺐다(12-05 사용자 결정) — 스타일 탭 오른쪽 위 사람 아이콘으로 들어간다.
             MyMenuList(
-                listOf(
+                listOfNotNull(
                     MyMenuRow(KEY_SPACE_RENT, stringResource(R.string.my_shortcut_space_rent), MyIcons.of("filled-building"), stringResource(R.string.my_space_rent_desc)),
+                    // ★ 12-06 내 브랜드 상품 관리 — 관리할 브랜드가 있을 때만 같은 묶음에.
+                    if (shopManage) MyMenuRow(KEY_SHOP_MANAGE, stringResource(R.string.shop_manage_my_menu), MyIcons.of("filled-paper"), stringResource(R.string.shop_manage_my_menu_desc)) else null,
                 ),
-                onClick = { onSpaceRent() },
+                onClick = { r -> if (r.key == KEY_SHOP_MANAGE) onShopManage() else onSpaceRent() },
             )
             groups.forEachIndexed { gi, group ->
                 val rows = group.map { item ->
@@ -121,3 +126,4 @@ internal fun withEuro(name: String): String {
 }
 
 private const val KEY_SPACE_RENT = "spaceRent"
+private const val KEY_SHOP_MANAGE = "shopManage"

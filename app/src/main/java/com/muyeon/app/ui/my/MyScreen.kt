@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import kotlinx.coroutines.launch
 import androidx.compose.animation.togetherWith
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -44,6 +45,8 @@ fun MyScreen(
     /** ★ 2026-12-05 내 스타일(탭 위 화면). */
     onOpenMyStyle: () -> Unit,
     onLoggedOut: () -> Unit,
+    /** ★ 2026-12-06 내 브랜드 상품 관리(탭 위 화면). */
+    onOpenShopManage: () -> Unit = {},
     /** 지금 유형(탭 셸) — 바뀌면(MY 두 번 누르기·유형 시트) 머리글·메뉴를 바로 다시 읽는다. */
     activeType: String = "",
     viewModel: MyViewModel = koinViewModel(),
@@ -56,7 +59,12 @@ fun MyScreen(
     val shellType = activeType.substringBefore('#')
     LaunchedEffect(shellType) { viewModel.preview(shellType) }
     val savedEpoch = activeType.substringAfter('#', "")
+    // 관리할 브랜드가 있는지 — MY 를 볼 때마다 다시 본다(브랜드 승인이 바뀌었을 수 있다).
+    val shopManage = org.koin.compose.koinInject<com.muyeon.app.ui.shop.manage.ShopManageAccess>()
+    val manageBrands by shopManage.brands.collectAsStateWithLifecycle()
+    val manageScope = androidx.compose.runtime.rememberCoroutineScope()
     LifecycleResumeEffect(isLoggedIn, savedEpoch) {
+        manageScope.launch { shopManage.refresh() }
         viewModel.refresh()
         onPauseOrDispose { }
     }
@@ -104,6 +112,8 @@ fun MyScreen(
                 onShortcutCommunity = onOpenCommunity,
                 onSpaceRent = { onOpenTab(MainTab.SPACES) },
                 onMyStyle = onOpenMyStyle,
+                shopManage = manageBrands.isNotEmpty(),
+                onShopManage = onOpenShopManage,
                 regionName = region?.name,
                 onRegion = { onOpenWeb(WebPaths.MY_REGIONS) },
                 onSettings = { onOpenWeb(WebPaths.SETTINGS) },

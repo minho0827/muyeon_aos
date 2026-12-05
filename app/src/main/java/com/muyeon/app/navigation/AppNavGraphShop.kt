@@ -30,6 +30,7 @@ internal fun NavGraphBuilder.shopGraph(
         openPath = onOpenPath,
         sendResult = { change -> navController.previousBackStackEntry?.savedStateHandle?.set(ShopScrapChange.KEY, change.encode()) },
         entry = entry,
+        openManage = { brand -> navController.navigate(Screen.ShopManageList.build(brand)) },
     )
 
     composable(
@@ -60,6 +61,25 @@ internal fun NavGraphBuilder.shopGraph(
         val id = e.arguments?.getString("id")
         com.muyeon.app.ui.shop.ShopProductDetailScreen(actions = actions(e, "/style/shop/product/$id"))
     }
+
+    // ★ 12-06 내 브랜드 상품 관리 — 수정 화면은 결과를 앞 화면(목록) SavedStateHandle 에 남긴다.
+    fun manageActions(entry: NavBackStackEntry) = com.muyeon.app.ui.shop.manage.ShopManageActions(
+        back = { if (navController.currentBackStackEntry?.id == entry.id) navController.popBackStack() },
+        openEdit = { brand, product -> navController.navigate(Screen.ShopManageEdit.build(brand, product)) },
+        sendResult = { r -> navController.previousBackStackEntry?.savedStateHandle?.set(com.muyeon.app.ui.shop.manage.ShopManageResult.KEY, r.encode()) },
+        entry = entry,
+    )
+    composable(
+        Screen.ShopManageList.route,
+        arguments = listOf(navArgument(com.muyeon.app.ui.shop.manage.ShopManageListViewModel.ARG_BRAND) { type = NavType.StringType; nullable = true; defaultValue = null }),
+    ) { e -> com.muyeon.app.ui.shop.manage.ShopManageListScreen(actions = manageActions(e)) }
+    composable(
+        Screen.ShopManageEdit.route,
+        arguments = listOf(
+            navArgument(com.muyeon.app.ui.shop.manage.ShopManageEditViewModel.ARG_BRAND) { type = NavType.StringType },
+            navArgument(com.muyeon.app.ui.shop.manage.ShopManageEditViewModel.ARG_PRODUCT) { type = NavType.StringType; nullable = true; defaultValue = null },
+        ),
+    ) { e -> com.muyeon.app.ui.shop.manage.ShopManageEditScreen(actions = manageActions(e)) }
 }
 
 /**

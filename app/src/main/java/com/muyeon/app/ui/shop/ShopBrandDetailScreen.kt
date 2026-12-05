@@ -140,6 +140,10 @@ private fun ShopBrandDetailContent(d: ShopBrandDetail, ui: ShopBrandDetailUi, vm
     val pager = rememberPagerState { tabs.size }
     val pages by vm.lists.pages.collectAsStateWithLifecycle()
     val grids = remember { mutableStateMapOf<Int, LazyGridState>() }
+    // ★ 12-06 내 브랜드면 [상품 관리](GET /shop/manage/brands 에 이 브랜드가 있을 때만).
+    val manageAccess = org.koin.compose.koinInject<com.muyeon.app.ui.shop.manage.ShopManageAccess>()
+    val manageBrands by manageAccess.brands.collectAsStateWithLifecycle()
+    LaunchedEffect(manageAccess) { manageAccess.refresh() }
 
     // 접히는 헤더 — offset 은 0(다 펼침) ~ -headerH(다 접힘).
     var headerH by rememberSaveable { mutableIntStateOf(0) }
@@ -186,6 +190,8 @@ private fun ShopBrandDetailContent(d: ShopBrandDetail, ui: ShopBrandDetailUi, vm
             header = {
                 BrandHeader(
                     d, ui.scrapBusy,
+                    canManage = manageBrands.any { it.id == d.row.id },
+                    onManage = { guard { actions.openManage(d.row.id) } },
                     onNameBottom = { nameBottom = it },
                     onScrap = { if (!vm.toggleBrandScrap()) actions.login() },
                     onShare = { shareBrand(context, d) },
@@ -267,7 +273,7 @@ private fun CollapsingLayout(
 }
 
 @Composable
-private fun BrandHeader(d: ShopBrandDetail, busy: Boolean, onNameBottom: (Float) -> Unit, onScrap: () -> Unit, onShare: () -> Unit, onStyles: () -> Unit) {
+private fun BrandHeader(d: ShopBrandDetail, busy: Boolean, canManage: Boolean, onManage: () -> Unit, onNameBottom: (Float) -> Unit, onScrap: () -> Unit, onShare: () -> Unit, onStyles: () -> Unit) {
     Column(Modifier.fillMaxWidth().background(AppColors.Surface).padding(bottom = 12.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             ShopBrandLogo(d.row.logoUrl, d.row.name, 56.dp)
@@ -299,6 +305,7 @@ private fun BrandHeader(d: ShopBrandDetail, busy: Boolean, onNameBottom: (Float)
                 filled = on, enabled = !busy, tag = "shop.brand.save", onClick = onScrap, modifier = Modifier.weight(1f),
             )
             HeaderButton(stringResource(R.string.shop_brand_share), R.drawable.ic_shop_share, filled = false, enabled = true, tag = "shop.brand.share", onClick = onShare, modifier = Modifier.weight(1f))
+            if (canManage) HeaderButton(stringResource(R.string.shop_manage_brand_button), R.drawable.ic_menu_note_filled, filled = false, enabled = true, tag = "shop.brand.manage", onClick = onManage, modifier = Modifier.weight(1f))
         }
         if (d.bannerUrl != null || d.story != null) BrandStory(d)
     }

@@ -1,0 +1,310 @@
+package com.muyeon.app.ui.shop.manage
+
+import androidx.lifecycle.SavedStateHandle
+import com.muyeon.domain.common.ApiResult
+import com.muyeon.domain.model.shop.ShopCategory
+import com.muyeon.domain.model.shop.ShopManageBrand
+import com.muyeon.domain.model.shop.ShopManageProduct
+import com.muyeon.domain.model.shop.ShopManageRow
+import com.muyeon.domain.model.shop.ShopManageSaveResult
+import com.muyeon.domain.model.shop.ShopManageStatus
+import com.muyeon.domain.model.shop.ShopPage
+import com.muyeon.domain.model.shop.ShopSize
+import com.muyeon.domain.repository.ShopManageRepository
+import com.muyeon.domain.repository.ShopRepository
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.lang.reflect.Proxy
+
+/** ★ 2026-12-06 상품 관리 ViewModel — 가짜 저장소 · 메모리 임시 저장 · 가상 시간. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class ShopManageViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+
+    @Before fun setUp() = Dispatchers.setMain(dispatcher)
+    @After fun tearDown() = Dispatchers.resetMain()
+
+    private class MemDrafts : ShopManageDraftStore {
+        val map = HashMap<String, String>()
+        override fun read(key: String) = map[key]
+        override fun write(key: String, value: String?) { if (value == null) map.remove(key) else map[key] = value }
+    }
+
+    private class Repo : ShopManageRepository {
+        var brands = listOf(ShopManageBrand(1, "A"), ShopManageBrand(2, "B"))
+        val rows = (1..25L).map { ShopManageRow(it, "상품 $it", null, 1, "A", "민소매", "레오타드", 30000, null, if (it % 5 == 0L) ShopManageStatus.HIDDEN else ShopManageStatus.ON_SALE) }.toMutableList()
+        val productCalls = mutableListOf<Triple<Long?, ShopManageStatus?, String?>>()
+        val saves = mutableListOf<ShopManageProduct>()
+        var saveResult: ShopManageSaveResult = ShopManageSaveResult.Saved(99)
+        var saveGate: CompletableDeferred<Unit>? = null
+        var failStatus = false
+        override suspend fun brands() = ApiResult.Success(brands)
+        override suspend fun products(brandId: Long?, status: ShopManageStatus?, q: String?, cursor: String?, limit: Int): ApiResult<ShopPage<ShopManageRow>> {
+            productCalls += Triple(brandId, status, q)
+            delay(50)
+            val all = rows.filter { (status == null || it.status == status) && (q.isNullOrBlank() || it.name.contains(q)) }
+            val from = cursor?.toInt() ?: 0
+            val page = all.drop(from).take(limit)
+            return ApiResult.Success(ShopPage(page, (from + page.size).takeIf { it < all.size }?.toString(), all.size))
+        }
+        override suspend fun product(id: Long): ApiResult<ShopManageProduct> =
+            if (id == 404L) ApiResult.Error(IllegalStateException(), "없음", 404, "SHOP_PRODUCT_NOT_FOUND")
+            else ApiResult.Success(ShopManageProduct(id, 1, 101, "원래 이름", 30000, null, listOf("F"), emptyList(), listOf(ShopSize("S")), listOf("https://img/1.jpg"), "https://x.com", ShopManageStatus.ON_SALE))
+        override suspend fun save(p: ShopManageProduct): ShopManageSaveResult { saves += p; saveGate?.await(); delay(100); return saveResult }
+        override suspend fun setStatus(id: Long, status: ShopManageStatus): ApiResult<Unit> {
+            delay(50)
+            return if (failStatus) ApiResult.Error(IllegalStateException(), "실패") else ApiResult.Success(Unit)
+        }
+    }
+
+    /** 카테고리만 쓰는 쇼핑 저장소(나머지는 부르지 않는다). */
+    private val shop: ShopRepository = Proxy.newProxyInstance(ShopRepository::class.java.classLoader, arrayOf(ShopRepository::class.java)) { _, m, _ ->
+        if (m.name == "categories") ApiResult.Success(listOf(ShopCategory(1, "레오타드", children = listOf(ShopCategory(101, "민소매"), ShopCategory(102, "반팔")))))
+        else error("unexpected ${m.name}")
+    } as ShopRepository
+
+    private val uploads = mutableListOf<String>()
+    private var uploadFails = setOf<String>()
+    private val uploader = ShopImageUploader { uri -> delay(200); uploads += uri; if (uri in uploadFails) Result.failure(IllegalStateException()) else Result.success("https://cdn/${uri.substringAfterLast('/')}") }
+
+    private fun edit(repo: Repo = Repo(), drafts: MemDrafts = MemDrafts(), product: Long? = null) =
+        ShopManageEditViewModel(SavedStateHandle(mapOf(ShopManageEditViewModel.ARG_BRAND to "1", ShopManageEditViewModel.ARG_PRODUCT to product?.toString())), repo, shop, drafts, uploader)
+
+    private fun TestScope.fill(vm: ShopManageEditViewModel) {
+        vm.addPicked(listOf("content://m/1"))
+        advanceUntilIdle()
+        vm.setCategory(ShopCategory(101, "민소매"), ShopCategory(1, "레오타드"))
+        vm.setName("새 레오타드")
+        vm.setPrice("39,000")
+        vm.setUrl("https://shop.example.com/1")
+    }
+
+    // === 등록·수정 ===
+    @Test fun `새 상품 — 필수를 채우면 저장 켜짐 · 저장하면 결과 · 임시 저장 지움`() = runTest(dispatcher) {
+        val repo = Repo(); val drafts = MemDrafts()
+        val vm = edit(repo, drafts)
+        advanceUntilIdle()
+        assertFalse(vm.state.value.canSave)
+        fill(vm)
+        assertTrue(vm.state.value.canSave)
+        assertTrue(drafts.map.containsKey("1:new"))
+        val events = mutableListOf<ShopManageEditEvent>()
+        val job = launch { vm.events.toList(events) }
+        vm.submit()
+        advanceUntilIdle()
+        assertEquals(1, repo.saves.size)
+        val sent = repo.saves.single()
+        assertNull(sent.id)
+        assertEquals(39000, sent.price)
+        assertEquals(listOf("https://cdn/1"), sent.images)
+        assertEquals(ShopManageEditEvent.Done(ShopManageResult(99, created = true)), events.last())
+        assertFalse(drafts.map.containsKey("1:new"))
+        job.cancel()
+    }
+
+    @Test fun `두 번 눌러도 한 번만 보낸다`() = runTest(dispatcher) {
+        val repo = Repo().apply { saveGate = CompletableDeferred() }
+        val vm = edit(repo)
+        advanceUntilIdle(); fill(vm)
+        vm.submit(); advanceTimeBy(10)
+        assertTrue(vm.state.value.saving)
+        vm.submit(); vm.submit()
+        repo.saveGate!!.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(1, repo.saves.size)
+    }
+
+    @Test fun `앱 검사 오류 — 칸 오류 · 첫 오류 칸으로 스크롤 · 저장소는 부르지 않음`() = runTest(dispatcher) {
+        val repo = Repo()
+        val vm = edit(repo)
+        advanceUntilIdle()
+        vm.setName("이름")
+        vm.setPrice("1000"); vm.setSalePrice("2000")
+        val ev = async { vm.events.first() }
+        vm.submit()
+        advanceUntilIdle()
+        assertEquals(ShopManageEditEvent.ScrollTo(ShopManageField.IMAGES), ev.await())
+        assertEquals(setOf(ShopManageField.IMAGES, ShopManageField.CATEGORY, ShopManageField.SALE_PRICE, ShopManageField.URL), vm.state.value.errors.keys)
+        assertTrue(repo.saves.isEmpty())
+        // 고친 칸의 오류는 지운다
+        vm.setSalePrice("500")
+        assertNull(vm.state.value.errors[ShopManageField.SALE_PRICE])
+    }
+
+    @Test fun `서버 400 — 그 칸 아래 서버 문구`() = runTest(dispatcher) {
+        val repo = Repo().apply { saveResult = ShopManageSaveResult.Invalid("url", "주소가 이상해요") }
+        val vm = edit(repo)
+        advanceUntilIdle(); fill(vm)
+        vm.submit(); advanceUntilIdle()
+        val e = vm.state.value.errors[ShopManageField.URL]!!
+        assertEquals(ShopManageError.SERVER, e.kind)
+        assertEquals("주소가 이상해요", e.serverMessage)
+        assertFalse(vm.state.value.saving)
+    }
+
+    @Test fun `사진 — 올리는 중엔 저장 꺼짐 · 실패하면 다시 올리기 · 10장까지`() = runTest(dispatcher) {
+        uploadFails = setOf("content://m/2")
+        val vm = edit()
+        advanceUntilIdle(); fill(vm)
+        vm.addPicked(listOf("content://m/2"))
+        advanceTimeBy(10)
+        assertTrue(vm.state.value.form.uploading)
+        assertFalse(vm.state.value.canSave)
+        advanceUntilIdle()
+        val failed = vm.state.value.form.photos.last()
+        assertEquals(ShopManagePhoto.State.FAILED, failed.state)
+        assertTrue(vm.state.value.canSave) // 실패한 사진은 보내지 않는다
+        uploadFails = emptySet()
+        vm.retryPhoto(failed.key); advanceUntilIdle()
+        assertEquals(listOf("https://cdn/1", "https://cdn/2"), vm.state.value.form.uploadedImages)
+        // 순서 바꾸기(대표로)
+        vm.movePhoto(1, 0)
+        assertEquals(listOf("https://cdn/2", "https://cdn/1"), vm.state.value.form.uploadedImages)
+        // 남은 자리만큼만
+        vm.addPicked((3..20).map { "content://m/$it" }); advanceUntilIdle()
+        assertEquals(10, vm.state.value.form.photos.size)
+    }
+
+    @Test fun `앱이 죽었다 다시 열면 임시 저장본을 이어 쓴다(새 상품)`() = runTest(dispatcher) {
+        val drafts = MemDrafts()
+        val vm1 = edit(drafts = drafts)
+        advanceUntilIdle(); fill(vm1)
+        vm1.toggleGender("K")
+        // 프로세스 종료 → 새 ViewModel(같은 자리)
+        val vm2 = edit(drafts = drafts)
+        advanceUntilIdle()
+        val f = vm2.state.value.form
+        assertEquals("새 레오타드", f.name)
+        assertEquals("39000", f.price)
+        assertEquals(setOf("K"), f.gender)
+        assertEquals(listOf("https://cdn/1"), f.uploadedImages)
+        assertTrue(vm2.state.value.restored)
+        assertTrue(vm2.state.value.dirty)
+        // [삭제하고 나가기]
+        vm2.discardDraft()
+        assertFalse(drafts.map.containsKey("1:new"))
+    }
+
+    @Test fun `수정 — 서버 값으로 시작 · 처음 값으로 되돌리면 저장본 지움 · 상품마다 따로`() = runTest(dispatcher) {
+        val drafts = MemDrafts()
+        val vm = edit(drafts = drafts, product = 7)
+        advanceUntilIdle()
+        assertEquals("원래 이름", vm.state.value.form.name)
+        assertEquals("민소매", vm.state.value.form.categoryName) // 카테고리 이름은 목록에서 채운다
+        assertFalse(vm.state.value.dirty)
+        vm.setName("바꾼 이름")
+        assertTrue(drafts.map.containsKey("1:7"))
+        assertFalse(drafts.map.containsKey("1:new"))
+        vm.setName("원래 이름")
+        assertFalse(drafts.map.containsKey("1:7"))
+        assertFalse(vm.state.value.dirty)
+    }
+
+    @Test fun `수정 저장은 PUT(id 포함) · 결과는 수정`() = runTest(dispatcher) {
+        val repo = Repo().apply { saveResult = ShopManageSaveResult.Saved(7) }
+        val vm = edit(repo, product = 7)
+        advanceUntilIdle()
+        vm.setName("바꾼 이름")
+        val ev = async { vm.events.first { it is ShopManageEditEvent.Done } }
+        vm.submit(); advanceUntilIdle()
+        assertEquals(7L, repo.saves.single().id)
+        assertEquals(ShopManageEditEvent.Done(ShopManageResult(7, created = false)), ev.await())
+    }
+
+    @Test fun `없는 상품 — 404 표시`() = runTest(dispatcher) {
+        val vm = edit(product = 404)
+        advanceUntilIdle()
+        assertNotNull(vm.state.value.loadError)
+        assertTrue(vm.state.value.loadErrorNotFound)
+    }
+
+    // === 목록 ===
+    private fun list(repo: Repo, brand: String? = null) = ShopManageListViewModel(SavedStateHandle(mapOf(ShopManageListViewModel.ARG_BRAND to brand)), repo)
+
+    @Test fun `목록 — 진입 브랜드 · 더 읽기 · 상태 탭`() = runTest(dispatcher) {
+        val repo = Repo()
+        val vm = list(repo, brand = "2")
+        advanceUntilIdle()
+        assertEquals(2L, vm.state.value.brandId)
+        assertEquals(20, vm.state.value.rows.size)
+        assertEquals(25, vm.state.value.total)
+        vm.loadMore(); advanceUntilIdle()
+        assertEquals(25, vm.state.value.rows.size)
+        assertNull(vm.state.value.nextCursor)
+        vm.selectStatus(ShopManageStatus.HIDDEN); advanceUntilIdle()
+        assertEquals(Triple(2L, ShopManageStatus.HIDDEN, ""), repo.productCalls.last())
+        assertEquals(5, vm.state.value.rows.size)
+    }
+
+    @Test fun `목록 — 검색은 0_3초 기다렸다 한 번`() = runTest(dispatcher) {
+        val repo = Repo()
+        val vm = list(repo)
+        advanceUntilIdle()
+        val before = repo.productCalls.size
+        vm.setQuery("상"); vm.setQuery("상품"); vm.setQuery("상품 1")
+        advanceTimeBy(250)
+        assertEquals(before, repo.productCalls.size)
+        advanceUntilIdle()
+        assertEquals(before + 1, repo.productCalls.size)
+        assertEquals("상품 1", repo.productCalls.last().third)
+    }
+
+    @Test fun `목록 — 상태 바꾸기 · 탭 조건과 안 맞으면 뺀다 · 실패하면 그대로`() = runTest(dispatcher) {
+        val repo = Repo()
+        val vm = list(repo)
+        advanceUntilIdle()
+        vm.selectStatus(ShopManageStatus.ON_SALE); advanceUntilIdle()
+        val row = vm.state.value.rows.first()
+        val n = vm.state.value.rows.size
+        vm.changeStatus(row, ShopManageStatus.SOLD_OUT)
+        vm.changeStatus(row, ShopManageStatus.SOLD_OUT) // 두 번째는 버림
+        advanceUntilIdle()
+        assertEquals(n - 1, vm.state.value.rows.size)
+        assertTrue(vm.state.value.busyIds.isEmpty())
+        repo.failStatus = true
+        val r2 = vm.state.value.rows.first()
+        vm.changeStatus(r2, ShopManageStatus.HIDDEN); advanceUntilIdle()
+        assertEquals(ShopManageStatus.ON_SALE, vm.state.value.rows.first().status)
+        assertEquals("실패", vm.state.value.message?.text)
+    }
+
+    @Test fun `목록 — 브랜드가 없으면 빈 화면 · 등록 결과면 다시 읽기`() = runTest(dispatcher) {
+        val empty = list(Repo().apply { brands = emptyList() })
+        advanceUntilIdle()
+        assertTrue(empty.state.value.noBrand)
+
+        val repo = Repo()
+        val vm = list(repo)
+        advanceUntilIdle()
+        val before = repo.productCalls.size
+        vm.applyResult(ShopManageResult(99, created = true)); advanceUntilIdle()
+        assertEquals(before + 1, repo.productCalls.size)
+        assertEquals(com.muyeon.app.R.string.shop_manage_created, vm.state.value.message?.res)
+    }
+
+    @Test fun `결과 글자 왕복`() {
+        assertEquals(ShopManageResult(5, true), ShopManageResult.decode(ShopManageResult(5, true).encode()))
+        assertNull(ShopManageResult.decode("x"))
+    }
+}
