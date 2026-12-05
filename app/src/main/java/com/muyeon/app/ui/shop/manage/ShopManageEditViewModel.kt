@@ -35,11 +35,13 @@ data class ShopManageEditState(
     val categories: List<ShopCategory> = emptyList(),
     /** 사이즈 직접 넣기 칸. */
     val sizeInput: String = "",
+    /** 운영자가 숨긴 상품(adminLocked) — 읽기 전용, 저장 버튼 없음, 임시 저장 안 함. */
+    val locked: Boolean = false,
 ) {
     val isNew: Boolean get() = form.id == null
-    val canSave: Boolean get() = !loading && !saving && ShopManageRules.canSave(form)
+    val canSave: Boolean get() = !loading && !saving && !locked && ShopManageRules.canSave(form)
     /** 처음 값과 다르면 나가기 팝업. */
-    val dirty: Boolean get() = !loading && !form.sameContent(original)
+    val dirty: Boolean get() = !loading && !locked && !form.sameContent(original)
     /** 브랜드가 하나뿐이면 고정(고르기 없음). */
     val brandFixed: Boolean get() = brands.size <= 1
     val brandName: String get() = brands.firstOrNull { it.id == form.brandId }?.name.orEmpty()
@@ -88,9 +90,10 @@ class ShopManageEditViewModel(
             }
             (cats.await() as? ApiResult.Success)?.let { r -> _state.update { it.copy(categories = r.data) } }
             var base = ShopManageForm(brandId = argBrand ?: brands.singleOrNull()?.id)
+            var locked = false
             if (productId != null) {
                 when (val r = repo.product(productId)) {
-                    is ApiResult.Success -> base = ShopManageForm.of(r.data, null, null)
+                    is ApiResult.Success -> { base = ShopManageForm.of(r.data, null, null); locked = r.data.adminLocked }
                     is ApiResult.Error -> {
                         _state.update { it.copy(loading = false, loadError = r.message, loadErrorNotFound = r.statusCode == 404 || r.code == "SHOP_PRODUCT_NOT_FOUND") }
                         return@launch
@@ -98,6 +101,12 @@ class ShopManageEditViewModel(
                 }
             }
             base = withCategoryNames(base)
+            if (locked) {
+                // 운영자 잠금 — 예전 임시 저장도 쓰지 않고 지운다(바꿀 수 없는 상품).
+                drafts.write(draftKey, null)
+                _state.update { it.copy(loading = false, brands = brands, original = base, form = base, locked = true) }
+                return@launch
+            }
             val draft = ShopManageRules.fromJson(drafts.read(draftKey))?.takeIf { it.id == productId }?.let(::withCategoryNames)
             val restored = draft != null && !draft.sameContent(base)
             var form = if (restored) draft!! else base
@@ -117,7 +126,7 @@ class ShopManageEditViewModel(
 
     // === 칸 고치기 — 고친 칸의 오류는 지운다 ===
     private fun edit(vararg cleared: ShopManageField, f: (ShopManageForm) -> ShopManageForm) {
-        if (_state.value.loading) return
+        if (_state.value.loading || _state.value.locked) return
         _state.update { s -> s.copy(form = f(s.form), errors = s.errors - cleared.toSet()) }
         persist()
     }
@@ -158,6 +167,7 @@ class ShopManageEditViewModel(
     // === 사진 ===
     /** 고른 사진(content://…)을 남은 자리만큼 넣고 하나씩 올린다. */
     fun addPicked(uris: List<String>) {
+        if (_state.value.locked) return
         val room = ShopManageRules.photoRoom(_state.value.form)
         if (uris.isEmpty() || room <= 0) return
         val added = uris.take(room).map { ShopManagePhoto("p${++photoSeq}", localUri = it, state = ShopManagePhoto.State.UPLOADING) }
@@ -192,7 +202,7 @@ class ShopManageEditViewModel(
     // === 저장 ===
     fun submit() {
         val s = _state.value
-        if (s.saving || s.loading) return
+        if (s.saving || s.loading || s.locked) return
         val errors = ShopManageRules.validate(s.form)
         if (errors.isNotEmpty()) {
             _state.update { it.copy(errors = errors) }
@@ -217,6 +227,12 @@ class ShopManageEditViewModel(
                         _events.send(ShopManageEditEvent.Toast(text = r.message))
                     }
                 }
+                is ShopManageSaveResult.Locked -> {
+                    // 그사이 운영자가 잠갔다 — 서버 문구를 보여 주고 읽기 전용으로. 임시 저장은 지운다.
+                    drafts.write(draftKey, null)
+                    _state.update { it.copy(saving = false, locked = true, form = it.original, errors = emptyMap()) }
+                    _events.send(ShopManageEditEvent.Toast(text = r.message))
+                }
                 is ShopManageSaveResult.Forbidden -> {
                     _state.update { it.copy(saving = false) }
                     _events.send(ShopManageEditEvent.Toast(res = R.string.shop_manage_forbidden))
@@ -232,7 +248,7 @@ class ShopManageEditViewModel(
     // === 임시 저장 ===
     private fun persist() {
         val s = _state.value
-        if (s.loading) return
+        if (s.loading || s.locked) return
         drafts.write(draftKey, if (s.form.sameContent(s.original)) null else ShopManageRules.toJson(s.form))
     }
 

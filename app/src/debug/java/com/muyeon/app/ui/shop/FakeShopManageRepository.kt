@@ -30,6 +30,8 @@ class FakeShopManageRepository : ShopManageRepository {
     private var clock = 0
     private data class Item(val p: ShopManageProduct, val updated: Int)
     private val items = LinkedHashMap<Long, Item>()
+    /** 처음엔 잠금 표시가 없지만 바꾸려 하면 그때 운영자가 잠근 것처럼 403 을 주는 상품(목록 줄 새로 읽기 확인용). */
+    private val lockOnChange = mutableSetOf<Long>()
 
     init {
         val catIds = cats.keys.toList()
@@ -49,7 +51,28 @@ class FakeShopManageRepository : ShopManageRepository {
                 updated = ++clock,
             )
         }
+        // ★ 운영자가 숨긴 상품(adminLocked) 하나 — 숨김 탭에 빨간 표시, 수정 화면은 읽기 전용.
+        val lockedId = ++seq
+        items[lockedId] = Item(
+            ShopManageProduct(
+                id = lockedId, brandId = 1, categoryId = 102, name = "운영자가 숨긴 레오타드", price = 48_000, salePrice = null,
+                gender = listOf("F"), colors = listOf("black"), sizes = listOf(ShopSize("S"), ShopSize("M")),
+                images = listOf("https://picsum.photos/seed/muyeonmanagelocked/400/400"), url = "https://example.com/products/locked",
+                status = ShopManageStatus.HIDDEN, adminLocked = true,
+            ),
+            updated = ++clock,
+        )
+        // 판매중 탭 맨 아래 쪽 '연습용 레오타드 2'(9002)는 바꾸려 하면 잠금 403.
+        lockOnChange += 9002L
     }
+
+    private fun locked(id: Long?): Boolean {
+        if (id == null) return false
+        if (id in lockOnChange) { lockOnChange -= id; items[id]?.let { items[id] = it.copy(p = it.p.copy(adminLocked = true)) } }
+        return items[id]?.p?.adminLocked == true
+    }
+
+    private val lockedMessage = "운영자가 숨긴 상품이라 바꿀 수 없어요. 고객센터로 문의해 주세요."
 
     override suspend fun brands(): ApiResult<List<ShopManageBrand>> { delay(200); return ApiResult.Success(brands) }
 
@@ -66,7 +89,7 @@ class FakeShopManageRepository : ShopManageRepository {
     private fun row(p: ShopManageProduct): ShopManageRow {
         val c = cats[p.categoryId]
         val b = brands.first { it.id == p.brandId }
-        return ShopManageRow(p.id!!, p.name, p.images.firstOrNull(), b.id, b.name, c?.first, c?.second, p.price, p.salePrice, p.status)
+        return ShopManageRow(p.id!!, p.name, p.images.firstOrNull(), b.id, b.name, c?.first, c?.second, p.price, p.salePrice, p.status, adminLocked = p.adminLocked)
     }
 
     override suspend fun product(id: Long): ApiResult<ShopManageProduct> {
@@ -78,6 +101,7 @@ class FakeShopManageRepository : ShopManageRepository {
         delay(700)
         if (brands.none { it.id == p.brandId }) return ShopManageSaveResult.Forbidden("이 브랜드 상품을 관리할 권한이 없어요")
         if (p.id != null && items[p.id] == null) return ShopManageSaveResult.Failed("없는 상품이에요")
+        if (locked(p.id)) return ShopManageSaveResult.Locked(lockedMessage)
         if (p.name.contains("서버오류") || p.name.contains("servererror", ignoreCase = true)) return ShopManageSaveResult.Invalid("name", "서버가 거절한 이름이에요(시험)")
         if (p.categoryId !in cats.keys && p.categoryId < 100) return ShopManageSaveResult.Invalid("categoryId", "2단 카테고리를 골라 주세요")
         if (p.images.isEmpty() || p.images.size > ShopManageRules.IMAGES_MAX) return ShopManageSaveResult.Invalid("images", "사진은 1~10장이에요")
@@ -89,6 +113,7 @@ class FakeShopManageRepository : ShopManageRepository {
     override suspend fun setStatus(id: Long, status: ShopManageStatus): ApiResult<Unit> {
         delay(300)
         val it = items[id] ?: return ApiResult.Error(IllegalStateException("404"), "없는 상품이에요", 404, "SHOP_PRODUCT_NOT_FOUND")
+        if (locked(id)) return ApiResult.Error(IllegalStateException("403"), lockedMessage, 403, com.muyeon.domain.model.shop.SHOP_MANAGE_LOCKED)
         items[id] = Item(it.p.copy(status = status), ++clock)
         return ApiResult.Success(Unit)
     }

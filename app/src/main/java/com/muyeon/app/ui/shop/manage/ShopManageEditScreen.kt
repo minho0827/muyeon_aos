@@ -194,8 +194,9 @@ fun ShopManageEditScreen(actions: ShopManageActions, vm: ShopManageEditViewModel
             when {
                 s.loading -> Box(Modifier.weight(1f)) { ShopManageListSkeleton() }
                 s.loadError != null -> ShopError(s.loadError, onRetry = vm::load, modifier = Modifier.weight(1f))
-                else -> {
+                else -> androidx.compose.runtime.CompositionLocalProvider(LocalManageReadOnly provides s.locked) {
                     val f = s.form
+                    if (s.locked) LockedBanner()
                     fun Modifier.at(field: ShopManageField) = onGloballyPositioned { fieldY[field] = it.positionInParent().y.toInt() }
                     // 바깥(칸이 아닌 곳)을 누르면 키보드를 닫는다.
                     Column(
@@ -224,7 +225,7 @@ fun ShopManageEditScreen(actions: ShopManageActions, vm: ShopManageEditViewModel
                             Row(
                                 Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(8.dp))
                                     .border(1.dp, if (s.errors[ShopManageField.CATEGORY] != null) AppColors.Danger else AppColors.ChipBorder, RoundedCornerShape(8.dp))
-                                    .clickable { focus.clearFocus(); categoryOpen = true }.testTag("shop.manage.category").padding(horizontal = 14.dp),
+                                    .clickable(enabled = !s.locked) { focus.clearFocus(); categoryOpen = true }.testTag("shop.manage.category").padding(horizontal = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(label ?: stringResource(R.string.shop_manage_category_pick), style = AppTypography.Body15, color = if (label == null) AppColors.TextHint else AppColors.TextBody, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -278,7 +279,7 @@ fun ShopManageEditScreen(actions: ShopManageActions, vm: ShopManageEditViewModel
                             }
                         }
                     }
-                    SaveBar(s) { focus.clearFocus(); vm.submit() }
+                    if (!s.locked) SaveBar(s) { focus.clearFocus(); vm.submit() }
                 }
             }
         }
@@ -365,7 +366,8 @@ private fun ManageField(
     textAlign: TextAlign = TextAlign.Start, transformation: VisualTransformation = VisualTransformation.None, suffix: String? = null,
     capitalization: KeyboardCapitalization = KeyboardCapitalization.None, height: Int? = 48,
 ) {
-    val style = AppTypography.Body15.copy(color = AppColors.TextHead, textAlign = textAlign)
+    val readOnly = LocalManageReadOnly.current
+    val style = AppTypography.Body15.copy(color = if (readOnly) AppColors.TextSub else AppColors.TextHead, textAlign = textAlign)
     // 키보드가 올라온 뒤 칸 전체(테두리까지)가 저장 버튼 위로 보이게 — 글 칸만 맞추면 아래 테두리가 가려진다.
     val bring = remember { BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
@@ -379,7 +381,7 @@ private fun ManageField(
         Box(Modifier.weight(1f), contentAlignment = if (textAlign == TextAlign.End) Alignment.CenterEnd else Alignment.CenterStart) {
             if (value.isEmpty()) Text(hint, style = style.copy(color = AppColors.TextHint), maxLines = 1)
             BasicTextField(
-                value = value, onValueChange = onChange, textStyle = style, cursorBrush = SolidColor(AppColors.TextHead),
+                value = value, onValueChange = onChange, textStyle = style, enabled = !readOnly, readOnly = readOnly, cursorBrush = SolidColor(AppColors.TextHead),
                 singleLine = singleLine, maxLines = if (singleLine) 1 else maxLines,
                 keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = ime, capitalization = capitalization, autoCorrectEnabled = keyboard != KeyboardType.Uri),
                 keyboardActions = KeyboardActions(onNext = { onIme() }, onDone = { onIme() }),
@@ -414,11 +416,12 @@ private fun PhotoStrip(f: ShopManageForm, onAdd: () -> Unit, onRemove: (String) 
     var dragKey by remember { mutableStateOf<String?>(null) }
     var dragX by remember { mutableFloatStateOf(0f) }
     val photos by rememberUpdatedState(f.photos)
+    val ro = LocalManageReadOnly.current
     val up = stringResource(R.string.shop_manage_up)
     val down = stringResource(R.string.shop_manage_down)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(TILE_GAP)) {
-            if (f.photos.size < ShopManageRules.IMAGES_MAX) {
+            if (f.photos.size < ShopManageRules.IMAGES_MAX && !ro) {
                 val add = stringResource(R.string.shop_manage_photo_add)
                 Column(
                     Modifier.size(TILE).drawBehind {
@@ -435,7 +438,8 @@ private fun PhotoStrip(f: ShopManageForm, onAdd: () -> Unit, onRemove: (String) 
                 Box(
                     Modifier.size(TILE).zIndex(if (dragging) 1f else 0f)
                         .graphicsLayer { translationX = if (dragging) dragX else 0f; scaleX = if (dragging) 1.06f else 1f; scaleY = scaleX; alpha = if (dragging) 0.85f else 1f }
-                        .pointerInput(p.key) {
+                        .pointerInput(p.key, ro) {
+                            if (ro) return@pointerInput
                             detectDragGesturesAfterLongPress(
                                 onDragStart = { dragKey = p.key; dragX = 0f },
                                 onDrag = { c, d -> c.consume(); dragX += d.x },
@@ -449,7 +453,7 @@ private fun PhotoStrip(f: ShopManageForm, onAdd: () -> Unit, onRemove: (String) 
                             )
                         }
                         .semantics {
-                            customActions = listOfNotNull(
+                            if (!ro) customActions = listOfNotNull(
                                 if (i > 0) CustomAccessibilityAction(up) { onMove(i, i - 1); true } else null,
                                 if (i < f.photos.size - 1) CustomAccessibilityAction(down) { onMove(i, i + 1); true } else null,
                             )
@@ -484,7 +488,7 @@ private fun PhotoStrip(f: ShopManageForm, onAdd: () -> Unit, onRemove: (String) 
                         }
                     }
                     val rm = stringResource(R.string.shop_manage_photo_remove)
-                    Box(
+                    if (!ro) Box(
                         Modifier.align(Alignment.TopEnd).padding(4.dp).size(22.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f))
                             .clickable { onRemove(p.key) }.semantics { contentDescription = rm }.testTag("shop.manage.photo.remove.$i"),
                         contentAlignment = Alignment.Center,
@@ -514,7 +518,7 @@ private fun ColorGrid(selected: List<String>, onToggle: (String) -> Unit) {
                     val on = sw.code in selected
                     val name = colorName(sw.code)
                     Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(6.dp)).clickable { onToggle(sw.code) }
+                        Modifier.weight(1f).clip(RoundedCornerShape(6.dp)).clickable(enabled = !LocalManageReadOnly.current) { onToggle(sw.code) }
                             .semantics { this.selected = on; role = Role.Checkbox; contentDescription = name }
                             .testTag("shop.manage.color.${sw.code}"),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -539,8 +543,9 @@ private val LIGHT_COLORS = setOf("white", "ivory", "yellow", "beige", "mint", "s
 @Composable
 private fun SizeEditor(s: ShopManageEditState, vm: ShopManageEditViewModel, border: Color, requester: FocusRequester, onFocus: (Boolean) -> Unit) {
     val sizes = s.form.sizes
+    val ro = LocalManageReadOnly.current
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (!ro) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
                 ManageField(
                     s.sizeInput, vm::setSizeInput, stringResource(R.string.shop_manage_size_hint), "shop.manage.size.input", border, requester, onFocus,
@@ -553,7 +558,7 @@ private fun SizeEditor(s: ShopManageEditState, vm: ShopManageEditViewModel, bord
                 contentAlignment = Alignment.Center,
             ) { Text(stringResource(R.string.shop_manage_size_add), style = AppTypography.Body14SemiBold, color = Color.White) }
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (!ro) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             ShopManageRules.QUICK_SIZES.forEach { q ->
                 ShopManagePill(q, sizes.any { it.label.equals(q, ignoreCase = true) }, "shop.manage.size.quick.$q") { vm.toggleQuickSize(q) }
             }
@@ -569,6 +574,7 @@ private fun SizeEditor(s: ShopManageEditState, vm: ShopManageEditViewModel, bord
 
 @Composable
 private fun SizeRow(sz: ShopSize, index: Int, last: Boolean, vm: ShopManageEditViewModel) {
+    val ro = LocalManageReadOnly.current
     Column {
         Row(Modifier.fillMaxWidth().height(48.dp).padding(start = 14.dp, end = 4.dp).testTag("shop.manage.size.row.$index"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
@@ -578,15 +584,15 @@ private fun SizeRow(sz: ShopSize, index: Int, last: Boolean, vm: ShopManageEditV
             Box(
                 Modifier.height(28.dp).clip(CircleShape).background(if (sz.soldOut) AppColors.TextHead else AppColors.Surface)
                     .border(1.dp, if (sz.soldOut) Color.Transparent else AppColors.ChipBorder, CircleShape)
-                    .clickable { vm.toggleSizeSoldOut(sz.label) }.semantics { selected = sz.soldOut }.testTag("shop.manage.size.soldOut.${sz.label}").padding(horizontal = 10.dp),
+                    .clickable(enabled = !ro) { vm.toggleSizeSoldOut(sz.label) }.semantics { selected = sz.soldOut }.testTag("shop.manage.size.soldOut.${sz.label}").padding(horizontal = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(stringResource(R.string.shop_manage_size_sold_out), style = AppTypography.Caption12.copy(fontWeight = if (sz.soldOut) FontWeight.Bold else FontWeight.Normal), color = if (sz.soldOut) Color.White else AppColors.TextSub)
             }
-            SizeIcon(stringResource(R.string.shop_manage_up), "shop.manage.size.up.${sz.label}", enabled = index > 0, rotate = 180f) { vm.moveSize(sz.label, -1) }
-            SizeIcon(stringResource(R.string.shop_manage_down), "shop.manage.size.down.${sz.label}", enabled = !last, rotate = 0f) { vm.moveSize(sz.label, 1) }
+            SizeIcon(stringResource(R.string.shop_manage_up), "shop.manage.size.up.${sz.label}", enabled = index > 0 && !ro, rotate = 180f) { vm.moveSize(sz.label, -1) }
+            SizeIcon(stringResource(R.string.shop_manage_down), "shop.manage.size.down.${sz.label}", enabled = !last && !ro, rotate = 0f) { vm.moveSize(sz.label, 1) }
             val rm = stringResource(R.string.shop_remove_chip, sz.label)
-            Box(Modifier.width(36.dp).height(44.dp).clickable { vm.removeSize(sz.label) }.semantics { contentDescription = rm }.testTag("shop.manage.size.remove.${sz.label}"), Alignment.Center) {
+            if (!ro) Box(Modifier.width(36.dp).height(44.dp).clickable { vm.removeSize(sz.label) }.semantics { contentDescription = rm }.testTag("shop.manage.size.remove.${sz.label}"), Alignment.Center) {
                 Icon(Icons.Rounded.Close, null, tint = AppColors.TextSub, modifier = Modifier.size(16.dp))
             }
         }
@@ -663,3 +669,13 @@ private fun CategorySheet(categories: List<ShopCategory>, selected: Long?, onPic
     }
 }
 
+/** 운영자 잠금 안내 — 맨 위 빨간 띠(읽기 전용 화면). */
+@Composable
+private fun LockedBanner() {
+    Row(
+        Modifier.fillMaxWidth().background(AppColors.Danger.copy(alpha = 0.08f)).padding(horizontal = 16.dp, vertical = 12.dp).testTag("shop.manage.locked"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.shop_manage_locked_body), style = AppTypography.Sub13.copy(fontWeight = FontWeight.SemiBold), color = AppColors.Danger)
+    }
+}

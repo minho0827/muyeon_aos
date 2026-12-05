@@ -193,6 +193,8 @@ private fun ManageRow(r: ShopManageRow, busy: Boolean, onOpen: () -> Unit, onMor
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(r.name, style = AppTypography.Body14SemiBold, color = AppColors.TextHead, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("shop.manage.row.name.${r.id}"))
             Text(listOfNotNull(r.parentCategoryName, r.categoryName).joinToString(" > "), style = AppTypography.Caption12, color = AppColors.TextHint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // 운영자가 숨긴 상품 — 빨간 표시(iOS 와 같은 자리).
+            if (r.adminLocked) Text(stringResource(R.string.shop_manage_locked), style = AppTypography.Caption12.copy(fontWeight = FontWeight.Bold), color = AppColors.Danger, modifier = Modifier.testTag("shop.manage.row.locked.${r.id}"))
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 val rate = ShopRules.discountRate(r.price, r.salePrice)
                 val bold = AppTypography.Sub13.copy(fontWeight = FontWeight.Bold)
@@ -201,7 +203,8 @@ private fun ManageRow(r: ShopManageRow, busy: Boolean, onOpen: () -> Unit, onMor
             }
         }
         val more = stringResource(R.string.shop_manage_change_status)
-        Box(Modifier.size(44.dp).clip(CircleShape).clickable(enabled = !busy, onClick = onMore).semantics { contentDescription = more }.testTag("shop.manage.row.more.${r.id}"), Alignment.Center) {
+        // 잠긴 상품은 상태 메뉴를 끈다(자리만 둔다).
+        if (r.adminLocked) Box(Modifier.size(44.dp)) else Box(Modifier.size(44.dp).clip(CircleShape).clickable(enabled = !busy, onClick = onMore).semantics { contentDescription = more }.testTag("shop.manage.row.more.${r.id}"), Alignment.Center) {
             if (busy) CircularProgressIndicator(color = AppColors.TextHint, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
             else Icon(painterResource(R.drawable.ic_chat_more), null, tint = AppColors.TextSub, modifier = Modifier.size(20.dp))
         }

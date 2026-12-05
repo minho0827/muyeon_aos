@@ -59,6 +59,10 @@ class ShopManageViewModelTest {
         var saveResult: ShopManageSaveResult = ShopManageSaveResult.Saved(99)
         var saveGate: CompletableDeferred<Unit>? = null
         var failStatus = false
+        /** 이 id 는 상세에 adminLocked=true. */
+        var lockedIds = setOf<Long>()
+        /** 상태 바꾸기가 403 SHOP_MANAGE_LOCKED. */
+        var statusLocked = false
         override suspend fun brands() = ApiResult.Success(brands)
         override suspend fun products(brandId: Long?, status: ShopManageStatus?, q: String?, cursor: String?, limit: Int): ApiResult<ShopPage<ShopManageRow>> {
             productCalls += Triple(brandId, status, q)
@@ -70,10 +74,11 @@ class ShopManageViewModelTest {
         }
         override suspend fun product(id: Long): ApiResult<ShopManageProduct> =
             if (id == 404L) ApiResult.Error(IllegalStateException(), "없음", 404, "SHOP_PRODUCT_NOT_FOUND")
-            else ApiResult.Success(ShopManageProduct(id, 1, 101, "원래 이름", 30000, null, listOf("F"), emptyList(), listOf(ShopSize("S")), listOf("https://img/1.jpg"), "https://x.com", ShopManageStatus.ON_SALE))
+            else ApiResult.Success(ShopManageProduct(id, 1, 101, "원래 이름", 30000, null, listOf("F"), emptyList(), listOf(ShopSize("S")), listOf("https://img/1.jpg"), "https://x.com", ShopManageStatus.ON_SALE, adminLocked = id in lockedIds))
         override suspend fun save(p: ShopManageProduct): ShopManageSaveResult { saves += p; saveGate?.await(); delay(100); return saveResult }
         override suspend fun setStatus(id: Long, status: ShopManageStatus): ApiResult<Unit> {
             delay(50)
+            if (statusLocked) return ApiResult.Error(IllegalStateException(), "운영자가 숨긴 상품이라 바꿀 수 없어요.", 403, com.muyeon.domain.model.shop.SHOP_MANAGE_LOCKED)
             return if (failStatus) ApiResult.Error(IllegalStateException(), "실패") else ApiResult.Success(Unit)
         }
     }
@@ -269,6 +274,63 @@ class ShopManageViewModelTest {
         // 겹치는 이름은 넣지 않고 입력 칸은 그대로
         vm.setSizeInput("free"); vm.addSize("free")
         assertEquals("free", vm.state.value.sizeInput)
+    }
+
+    @Test fun `운영자 잠금 — 읽기 전용 · 고쳐도 안 바뀜 · 저장 안 함 · 임시 저장 안 남김(예전 것도 지움)`() = runTest(dispatcher) {
+        val repo = Repo().apply { lockedIds = setOf(7L) }
+        val drafts = MemDrafts().apply { map["5.1.7"] = "예전 임시 저장" }
+        val vm = edit(repo, drafts, product = 7)
+        advanceUntilIdle()
+        assertTrue(vm.state.value.locked)
+        assertFalse(drafts.map.containsKey("5.1.7"))
+        vm.setName("바꾼 이름"); vm.toggleColor("red"); vm.addPicked(listOf("content://m/9")); vm.toggleQuickSize("XL")
+        advanceUntilIdle()
+        assertEquals("원래 이름", vm.state.value.form.name)
+        assertTrue(vm.state.value.form.colors.isEmpty())
+        assertEquals(1, vm.state.value.form.photos.size)
+        assertFalse(vm.state.value.canSave)
+        assertFalse(vm.state.value.dirty) // 나가기 팝업 없음
+        assertTrue(drafts.map.isEmpty())
+        vm.submit(); advanceUntilIdle()
+        assertTrue(repo.saves.isEmpty())
+    }
+
+    @Test fun `저장 403 SHOP_MANAGE_LOCKED — 서버 문구 · 읽기 전용 · 처음 값으로 · 임시 저장 지움`() = runTest(dispatcher) {
+        val repo = Repo().apply { saveResult = ShopManageSaveResult.Locked("운영자가 숨긴 상품이라 바꿀 수 없어요.") }
+        val drafts = MemDrafts()
+        val vm = edit(repo, drafts, product = 7)
+        advanceUntilIdle()
+        vm.setName("바꾼 이름")
+        assertTrue(drafts.map.containsKey("5.1.7"))
+        val ev = async { vm.events.first() }
+        vm.submit(); advanceUntilIdle()
+        assertEquals(ShopManageEditEvent.Toast(text = "운영자가 숨긴 상품이라 바꿀 수 없어요."), ev.await())
+        assertTrue(vm.state.value.locked)
+        assertFalse(vm.state.value.saving)
+        assertEquals("원래 이름", vm.state.value.form.name)
+        assertFalse(drafts.map.containsKey("5.1.7"))
+    }
+
+    @Test fun `목록 — 잠긴 줄은 상태 메뉴가 안 열림 · 상태 바꾸기 403 잠금이면 서버 문구 + 그 줄 새로 읽기`() = runTest(dispatcher) {
+        val repo = Repo()
+        repo.rows[0] = repo.rows[0].copy(adminLocked = true)
+        val vm = list(repo)
+        advanceUntilIdle()
+        val lockedRow = vm.state.value.rows.first { it.adminLocked }
+        vm.openStatusSheet(lockedRow)
+        assertNull(vm.state.value.statusSheet)
+        vm.changeStatus(lockedRow, ShopManageStatus.HIDDEN); advanceUntilIdle()
+        assertTrue(lockedRow in vm.state.value.rows) // 부르지도 않음
+        // 그사이 운영자가 잠근 줄
+        val target = vm.state.value.rows.first { !it.adminLocked }
+        repo.statusLocked = true
+        repo.lockedIds = setOf(target.id)
+        vm.changeStatus(target, ShopManageStatus.SOLD_OUT); advanceUntilIdle()
+        assertEquals("운영자가 숨긴 상품이라 바꿀 수 없어요.", vm.state.value.message?.text)
+        val now = vm.state.value.rows.first { it.id == target.id }
+        assertTrue(now.adminLocked)
+        assertEquals(ShopManageStatus.ON_SALE, now.status)
+        assertTrue(vm.state.value.busyIds.isEmpty())
     }
 
     @Test fun `없는 상품 — 404 표시`() = runTest(dispatcher) {

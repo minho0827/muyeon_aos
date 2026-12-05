@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.muyeon.app.R
 import com.muyeon.domain.common.ApiResult
 import com.muyeon.domain.model.shop.ShopManageBrand
+import com.muyeon.domain.model.shop.SHOP_MANAGE_LOCKED
 import com.muyeon.domain.model.shop.ShopManageRow
 import com.muyeon.domain.model.shop.ShopManageStatus
 import com.muyeon.domain.repository.ShopManageRepository
@@ -130,12 +131,13 @@ class ShopManageListViewModel(
         }
     }
 
-    fun openStatusSheet(row: ShopManageRow?) = _state.update { it.copy(statusSheet = row) }
+    /** 운영자가 숨긴 상품은 상태 메뉴를 열지 않는다. */
+    fun openStatusSheet(row: ShopManageRow?) { if (row?.adminLocked != true) _state.update { it.copy(statusSheet = row) } }
 
     /** 상태 바꾸기 — 같은 줄을 두 번 누르면 두 번째는 버린다. 지금 탭 조건과 안 맞으면 줄을 뺀다. */
     fun changeStatus(row: ShopManageRow, to: ShopManageStatus) {
         _state.update { it.copy(statusSheet = null) }
-        if (row.status == to || row.id in _state.value.busyIds) return
+        if (row.status == to || row.adminLocked || row.id in _state.value.busyIds) return
         _state.update { it.copy(busyIds = it.busyIds + row.id) }
         viewModelScope.launch {
             when (val r = repo.setStatus(row.id, to)) {
@@ -148,7 +150,29 @@ class ShopManageListViewModel(
                         message = ShopManageListState.Message(++msgSeq, res = R.string.shop_manage_status_changed, argRes = statusRes(to)),
                     )
                 }
-                is ApiResult.Error -> _state.update { it.copy(busyIds = it.busyIds - row.id, message = ShopManageListState.Message(++msgSeq, text = r.message)) }
+                is ApiResult.Error -> {
+                    _state.update { it.copy(busyIds = it.busyIds - row.id, message = ShopManageListState.Message(++msgSeq, text = r.message)) }
+                    // 그사이 운영자가 잠갔다 — 서버 문구를 보여 주고 그 줄만 다시 읽어 잠금 표시로 바꾼다.
+                    if (r.code == SHOP_MANAGE_LOCKED) refreshRow(row.id)
+                }
+            }
+        }
+    }
+
+    /** 한 줄만 다시 읽기(상세 GET) — 잠금 · 상태를 맞추고, 지금 탭과 안 맞으면 뺀다. 못 읽으면 적어도 잠금 표시는 붙인다. */
+    private fun refreshRow(id: Long) {
+        viewModelScope.launch {
+            val fresh = (repo.product(id) as? ApiResult.Success)?.data
+            _state.update { st ->
+                val rows = st.rows.mapNotNull { r ->
+                    when {
+                        r.id != id -> r
+                        fresh == null -> r.copy(adminLocked = true)
+                        fresh.status != st.status -> null
+                        else -> r.copy(adminLocked = fresh.adminLocked, status = fresh.status)
+                    }
+                }
+                st.copy(rows = rows, total = (st.total - (st.rows.size - rows.size)).coerceAtLeast(0))
             }
         }
     }

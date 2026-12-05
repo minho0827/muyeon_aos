@@ -41,18 +41,21 @@ import com.muyeon.app.ui.theme.AppColors
 import com.muyeon.app.ui.theme.AppTypography
 import com.muyeon.domain.model.shop.ShopManageStatus
 
+/** 운영자 잠금(읽기 전용)일 때 true — 칩 · 버튼을 끈다. 수정 화면이 제공한다. */
+internal val LocalManageReadOnly = androidx.compose.runtime.staticCompositionLocalOf { false }
+
 /** 상태 이름(판매중 · 품절 · 숨김). */
 @Composable
 internal fun statusName(s: ShopManageStatus): String = stringResource(ShopManageListViewModel.statusRes(s))
 
 /** 둥근 칩 — iOS ShopPill 과 같다(높이 32 · 13sp · 고르면 검정 채움, 아니면 연회색 바탕 + 선). */
 @Composable
-internal fun ShopManagePill(text: String, on: Boolean, tag: String, onClick: () -> Unit) {
+internal fun ShopManagePill(text: String, on: Boolean, tag: String, enabled: Boolean = !LocalManageReadOnly.current, onClick: () -> Unit) {
     Box(
         Modifier.height(32.dp).clip(CircleShape)
             .background(if (on) AppColors.TextHead else AppColors.SurfaceMuted)
             .border(1.dp, if (on) Color.Transparent else AppColors.Divider, CircleShape)
-            .clickable(onClick = onClick)
+            .clickable(enabled = enabled, onClick = onClick)
             .semantics { selected = on; role = Role.Button }
             .testTag(tag)
             .padding(horizontal = 14.dp),

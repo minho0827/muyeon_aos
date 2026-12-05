@@ -5,6 +5,7 @@ import com.muyeon.data.common.safeUnitCall
 import com.muyeon.domain.common.ApiResult
 import com.muyeon.domain.common.ErrorKind
 import com.muyeon.domain.common.UserFacingError
+import com.muyeon.domain.model.shop.SHOP_MANAGE_LOCKED
 import com.muyeon.domain.model.shop.ShopManageBrand
 import com.muyeon.domain.model.shop.ShopManageProduct
 import com.muyeon.domain.model.shop.ShopManageRow
@@ -48,6 +49,7 @@ class ShopManageRepositoryImpl(
             val err = errorOf(res.errorBody()?.string())
             when {
                 res.code() == 400 -> ShopManageSaveResult.Invalid(err.field, err.message ?: UserFacingError.server)
+                res.code() == 403 && err.code == SHOP_MANAGE_LOCKED -> ShopManageSaveResult.Locked(err.message ?: UserFacingError.server)
                 res.code() == 403 -> ShopManageSaveResult.Forbidden(err.message ?: UserFacingError.server)
                 else -> ShopManageSaveResult.Failed(err.message?.takeIf { res.code() in 400..499 } ?: UserFacingError.server)
             }
@@ -61,13 +63,13 @@ class ShopManageRepositoryImpl(
     override suspend fun setStatus(id: Long, status: ShopManageStatus): ApiResult<Unit> =
         safeUnitCall(moshi) { api.status(id, ShopManageStatusBody(status.code)) }
 
-    private data class Err(val message: String?, val field: String?)
+    private data class Err(val message: String?, val field: String?, val code: String? = null)
 
     /** `{ statusCode, message(문자열|배열), code, field }` — field 는 검사에 걸린 칸 이름. */
     private fun errorOf(raw: String?): Err = runCatching {
         val type = Types.newParameterizedType(Map::class.java, String::class.java, Any::class.java)
         val map = moshi.adapter<Map<String, Any?>>(type).fromJson(raw ?: return Err(null, null))
         val msg = when (val m = map?.get("message")) { is String -> m; is List<*> -> m.filterIsInstance<String>().firstOrNull(); else -> null }
-        Err(msg?.takeIf { it.isNotBlank() }, (map?.get("field") as? String)?.takeIf { it.isNotBlank() })
+        Err(msg?.takeIf { it.isNotBlank() }, (map?.get("field") as? String)?.takeIf { it.isNotBlank() }, map?.get("code") as? String)
     }.getOrDefault(Err(null, null))
 }

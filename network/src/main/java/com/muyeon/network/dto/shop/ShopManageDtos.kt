@@ -30,6 +30,7 @@ data class ShopManageRowDto(
     val salePrice: Int? = null,
     val status: String? = null,
     val updatedAt: String? = null,
+    val adminLocked: Boolean? = null,
 ) {
     fun toDomain(): ShopManageRow? = id?.let {
         ShopManageRow(
@@ -37,7 +38,7 @@ data class ShopManageRowDto(
             brandId = brand?.id ?: 0L, brandName = brand?.name.orEmpty(),
             categoryName = category?.name, parentCategoryName = category?.parent?.name,
             price = price ?: 0, salePrice = salePrice?.takeIf { s -> s in 0 until (price ?: 0) },
-            status = ShopManageStatus.of(status), updatedAt = updatedAt,
+            status = ShopManageStatus.of(status), updatedAt = updatedAt, adminLocked = adminLocked == true,
         )
     }
 }
@@ -60,6 +61,8 @@ data class ShopManageProductDto(
     val images: List<String>? = null,
     val url: String? = null,
     val status: String? = null,
+    /** 응답에만 온다(보낼 때 null → 빠진다). */
+    val adminLocked: Boolean? = null,
 ) {
     fun toDomain(): ShopManageProduct? {
         val i = id ?: return null
@@ -68,6 +71,7 @@ data class ShopManageProductDto(
             price = price ?: 0, salePrice = salePrice, gender = gender.orEmpty(), colors = colors.orEmpty(),
             sizes = sizes.orEmpty().mapNotNull { s -> s.label?.takeIf { it.isNotBlank() }?.let { ShopSize(it, s.soldOut == true) } },
             images = images.orEmpty().filter { it.isNotBlank() }, url = url.orEmpty(), status = ShopManageStatus.of(status),
+            adminLocked = adminLocked == true,
         )
     }
 
