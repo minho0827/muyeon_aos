@@ -70,6 +70,17 @@ class ChatRoomViewModel(
     var opponentResponse by mutableStateOf<ChatOpponentResponse?>(null)
     var opponentImage by mutableStateOf<String?>(null)
     var opponentId by mutableStateOf(0)
+    /** ★ 2026-12-06 상대가 브랜드 쪽이면 간판(손님 쪽만) — 이름·사진을 브랜드로. 옛 서버는 null. */
+    var counterpartBrand by mutableStateOf<ChatBrand?>(null)
+
+    /** 화면에 보이는 상대 사진 — 브랜드 간판이면 로고(없으면 null = 첫 글자), 아니면 상대 사진. */
+    val partyImage: String? get() = counterpartBrand.let { b -> if (b != null) b.logo else opponentImage }
+
+    /**
+     * 상대 공개 프로필을 열 수 있나 — 브랜드 간판 방은 열지 않는다.
+     *  간판 뒤 개인 계정 프로필이 손님에게 드러나지 않게(브랜드 공개 화면이 아직 없다). 브랜드가 아니면 종전 그대로.
+     */
+    val canOpenOpponentProfile: Boolean get() = opponentId > 0 && counterpartBrand == null
     var quoteContext by mutableStateOf<ChatQuoteContext?>(null)
     var lessonSchedule by mutableStateOf<ChatLessonSchedule?>(null)
     var lessonCycles by mutableStateOf<List<ChatLessonCycle>>(emptyList())
@@ -345,6 +356,8 @@ class ChatRoomViewModel(
                 opponentImage = it.image
                 if (title.isBlank()) title = it.nickname ?: it.name ?: "채팅"
             }
+            counterpartBrand = d.counterpartBrand
+            d.counterpartBrand?.let { title = it.name }
             opponentLastReadAt = com.muyeon.app.ui.quote.QuoteUi.parseDate(d.opponentLastReadAt)
             if (!muteBusy) muted = d.muted == true   // 토글 요청 중이면 화면 값을 덮지 않는다
             opponentResponse = d.opponentResponse

@@ -20,6 +20,20 @@ data class ChatOpponent(val id: Int, val name: String?, val nickname: String?, v
     }
 }
 
+/**
+ * ★ 2026-12-06 브랜드 간판 — 스타일 문의가 브랜드 공식 계정으로 간 방이면 손님 쪽에 상대를 브랜드로 보인다.
+ *  서버 counterpartBrand(방 목록·상세)·senderBrand(메시지) = { id, name, logo|null }. 없거나 이름이 비면 null(종전 그대로).
+ *  logo 는 업로드 경로(/api/uploads/view?key=...)라 기존 이미지 경로 규칙(ImageUrls.resolve)으로 풀 주소로 바꿔 둔다.
+ */
+data class ChatBrand(val id: Int, val name: String, val logo: String?) {
+    companion object {
+        fun from(o: JSONObject?): ChatBrand? {
+            val name = o?.stringOrNull("name")?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+            return ChatBrand(o.optInt("id"), name, com.muyeon.app.ui.format.ImageUrls.resolve(o.stringOrNull("logo")))
+        }
+    }
+}
+
 /** 채팅방 목록 한 칸 (GET /chat/rooms · 소켓 chat-room-added payload 와 동일 shape). */
 data class ChatRoomSummary(
     val roomId: Int,
@@ -42,6 +56,7 @@ data class ChatRoomSummary(
     val contextTitle: String? = null,
     val pair: String? = null,         // 서버 room-pair(목록에도 실리면). RECRUIT 면 채용·대타 칩
     val requestState: String = com.muyeon.app.ui.shopdm.ChatRequestStates.NONE, // ★ 12-05 내 요청 상태(옛 서버 NONE)
+    val counterpartBrand: ChatBrand? = null,  // ★ 12-06 상대가 브랜드 쪽이면 간판(손님 쪽만, 옛 서버 null)
 ) {
     /** 대타 건이 걸린 방(원장님은 지원자 수만큼 방이 생겨 배지·공고 제목으로 구분한다). */
     val isSub: Boolean get() = contextKind == "sub"
@@ -52,7 +67,10 @@ data class ChatRoomSummary(
     /** 목록 셀 두 번째 줄 앞 공고 제목 — 대타 방만. */
     val contextLine: String? get() = contextTitle?.takeIf { isSub && it.isNotBlank() }
 
-    val displayTitle: String get() = opponent?.nickname ?: opponent?.name ?: "채팅"
+    val displayTitle: String get() = counterpartBrand?.name ?: opponent?.nickname ?: opponent?.name ?: "채팅"
+
+    /** 목록 사진 — 브랜드 간판이면 브랜드 로고(없으면 null = 이름 첫 글자), 아니면 상대 사진. 개인 사진은 간판 뒤로 숨긴다. */
+    val displayImage: String? get() = if (counterpartBrand != null) counterpartBrand.logo else opponent?.image
     val isQuoteExpired: Boolean get() = quoteStatus == "EXPIRED"
 
     /** 목록 상태 pill. 대화 종료가 견적 마감보다 우선. null = pill 없음. */
@@ -102,6 +120,7 @@ data class ChatRoomSummary(
             contextTitle = o.stringOrNull("contextTitle"),
             pair = o.stringOrNull("pair"),
             requestState = com.muyeon.app.ui.shopdm.ChatRequestStates.of(o.stringOrNull("requestState")),
+            counterpartBrand = ChatBrand.from(o.optJSONObject("counterpartBrand")),
         )
     }
 }
@@ -445,6 +464,8 @@ data class ChatRoomDetail(
     // ★ 2026-12-05 메시지 요청(NONE|PENDING|ACCEPTED|DECLINED)·방 출처(스타일 글). 옛 서버는 NONE·null.
     val myRequestState: String = com.muyeon.app.ui.shopdm.ChatRequestStates.NONE,
     val origin: com.muyeon.app.ui.shopdm.ChatRoomOrigin? = null,
+    // ★ 2026-12-06 상대가 브랜드 쪽이면 간판(손님 쪽만). 옛 서버·브랜드 아닌 방은 null.
+    val counterpartBrand: ChatBrand? = null,
 ) {
     companion object {
         /**
@@ -497,6 +518,7 @@ data class ChatRoomDetail(
             opponentResponse = ChatOpponentResponse.from(o.optJSONObject("opponentResponse")),
             myRequestState = com.muyeon.app.ui.shopdm.ChatRequestStates.of(o.stringOrNull("myRequestState")),
             origin = com.muyeon.app.ui.shopdm.ChatRoomOrigin.from(o.optJSONObject("origin")),
+            counterpartBrand = ChatBrand.from(o.optJSONObject("counterpartBrand")),
         )
     }
 }
@@ -605,7 +627,12 @@ data class ChatMessage(
     val forwardedFromId: Int? = null, // ★ 12-05 전달된 메시지면 원래 메시지 id(옛 서버는 null)
     /** ★ 12-05 링크 카드 정보(JSON 글). 새 서버는 content 에 사람이 읽는 글을, 카드는 card 칸으로 따로 준다. */
     val cardJson: String? = null,
+    /** ★ 12-06 보낸 사람이 이 방의 브랜드 쪽이면 간판(손님 화면만). 옛 서버는 null. */
+    val senderBrand: ChatBrand? = null,
 ) {
+    /** 말풍선 위 보낸 사람 이름 — 브랜드 간판이 있으면 브랜드 이름. */
+    val senderLabel: String? get() = senderBrand?.name ?: sender?.displayName
+
     val isDeleted: Boolean get() = deletedAt != null
     val isEdited: Boolean get() = editedAt != null
 
@@ -638,6 +665,7 @@ data class ChatMessage(
             clientMsgId = o.stringOrNull("clientMsgId"),
             forwardedFromId = o.intOrNull("forwardedFromId")?.takeIf { it > 0 },
             cardJson = o.optJSONObject("card")?.toString(),
+            senderBrand = ChatBrand.from(o.optJSONObject("senderBrand")),
         )
 
         /** 화면 정렬 기준 — 둘 다 순번이 있으면 순번, 아니면 id(서버 auto_increment). */

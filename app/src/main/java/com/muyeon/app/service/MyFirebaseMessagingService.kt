@@ -145,9 +145,11 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         when (route) {
             com.muyeon.app.ui.common.banner.TopBannerRules.PushRoute.SKIP -> return
             com.muyeon.app.ui.common.banner.TopBannerRules.PushRoute.BANNER -> {
+                // ★ 12-06 브랜드 간판 — 서버는 이미 제목을 브랜드 이름으로 보낸다. 데이터에 senderBrand(JSON)가 실려 오면 이름·로고를 그걸로.
+                val pushBrand = customData["senderBrand"]?.let { raw -> runCatching { com.muyeon.app.ui.chat.ChatBrand.from(org.json.JSONObject(raw)) }.getOrNull() }
                 val item = com.muyeon.app.ui.common.banner.TopBannerItem(
-                    image = customData["senderImage"] ?: customData["image"],
-                    name = title, title = title, body = body,
+                    image = if (pushBrand != null) pushBrand.logo else customData["senderImage"] ?: customData["image"],
+                    name = pushBrand?.name ?: title, title = pushBrand?.name ?: title, body = body,
                     actionLabel = getString(R.string.shopdm_banner_view),
                     roomId = chatRoomId, roomTitle = if (pushType == "chat_message") title else null,
                 )

@@ -39,6 +39,16 @@ import com.muyeon.app.ui.common.MuyeonColors
 import com.muyeon.app.ui.shopdm.ChatRoomOrigin
 
 /**
+ * ★ 2026-12-06 상대 사진 한 칸 — 브랜드 간판이면 브랜드 로고(흰 바탕 둥근 사각, StyleBrandLogo), 아니면 기존 동그란 사진(QuoteAvatar).
+ *  브랜드인데 로고가 없으면 동그란 칸에 브랜드 이름 첫 글자.
+ */
+@Composable
+fun ChatPartyAvatar(image: String?, name: String, size: androidx.compose.ui.unit.Dp, isBrand: Boolean, modifier: Modifier = Modifier) {
+    if (isBrand && image != null) com.muyeon.app.ui.style.components.StyleBrandLogo(image, size, modifier)
+    else com.muyeon.app.ui.quote.QuoteAvatar(image, name, size, modifier)
+}
+
+/**
  * ★ 2026-12-05 대화방 맨 위 상대 묶음(ChatRoomIntroHeader) — 위로 끝까지 올리면 보인다.
  *   사진 · 이름 · [프로필 보기] · 출처 줄 "스타일 글에서 시작된 대화예요 [글 보기]".
  */
@@ -47,11 +57,13 @@ fun ChatRoomIntroHeader(
     name: String,
     image: String?,
     origin: ChatRoomOrigin?,
+    /** ★ 12-06 브랜드 간판 방이면 로고 칸으로 그린다. */
+    isBrand: Boolean = false,
     onOpenProfile: (() -> Unit)?,
     onOpenPost: ((Long) -> Unit)?,
 ) {
     Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 16.dp).testTag("chatRoomIntroHeader"), horizontalAlignment = Alignment.CenterHorizontally) {
-        com.muyeon.app.ui.quote.QuoteAvatar(image, name, 72.dp)
+        ChatPartyAvatar(image, name, 72.dp, isBrand)
         Spacer(Modifier.height(10.dp))
         Text(name, fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = MuyeonColors.textHead, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (onOpenProfile != null) {

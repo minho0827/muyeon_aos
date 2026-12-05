@@ -60,7 +60,6 @@ import coil3.compose.AsyncImage
 import com.muyeon.app.theme.customFontFamily
 import com.muyeon.app.ui.common.MuyeonColors
 import com.muyeon.app.ui.survey.SurveyPickerSheet
-import com.muyeon.app.ui.quote.QuoteAvatar
 import com.muyeon.app.ui.quote.QuoteUi
 import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.testTag
@@ -505,9 +504,11 @@ fun ChatRoomScreen(
                         item(key = "intro-header") {
                             ChatRoomIntroHeader(
                                 name = vm.title,
-                                image = vm.opponentImage,
+                                image = vm.partyImage,
                                 origin = vm.origin,
-                                onOpenProfile = if (vm.opponentId > 0) { { openOpponentProfile() } } else null,
+                                isBrand = vm.counterpartBrand != null,
+                                // ★ 12-06 브랜드 간판 방은 [프로필 보기]를 숨긴다(간판 뒤 개인 프로필 비노출).
+                                onOpenProfile = if (vm.canOpenOpponentProfile) { { openOpponentProfile() } } else null,
                                 onOpenPost = onOpenStylePost,
                             )
                         }
@@ -528,8 +529,9 @@ fun ChatRoomScreen(
                         MessageBubble(
                             message = m,
                             isMine = m.senderId == vm.currentUserId,
-                            opponentImage = vm.opponentImage,
-                            onOpenProfile = { openOpponentProfile() },
+                            opponentImage = vm.partyImage,
+                            opponentIsBrand = vm.counterpartBrand != null,
+                            onOpenProfile = { if (vm.canOpenOpponentProfile) openOpponentProfile() },
                             showAvatar = startsGroup && m.senderId != vm.currentUserId,
                             // PACERA iOS showsTimeLabel — 묶음 마지막 줄이거나 고친 글(수정됨)이면 시간.
                             showTime = endsGroup || (m.isEdited && !m.isDeleted),
@@ -724,7 +726,7 @@ fun ChatRoomScreen(
             timeLabel = focusTimeLabel(m.createdAt),
             bubble = {
                 MessageBubble(
-                    message = m, isMine = mine, opponentImage = vm.opponentImage, onOpenProfile = {},
+                    message = m, isMine = mine, opponentImage = vm.partyImage, opponentIsBrand = vm.counterpartBrand != null, onOpenProfile = {},
                     showAvatar = !mine, read = isReadByOpponent(m, vm.opponentLastReadAt), currentUserId = vm.currentUserId,
                     onOpenProposalPayment = {}, token = vm.tokenForCards, onLongPress = {}, onToggleReaction = null,
                     onOpenLink = {}, onProposalChanged = {}, onOpenProvider = { _, _ -> }, onOpenSurvey = {}, onOpenLesson = {},
@@ -1106,7 +1108,7 @@ private fun RoomNavBar(
             Modifier
                 .padding(horizontal = 96.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .clickable(enabled = vm.opponentId > 0, onClick = onOpenProfile)
+                .clickable(enabled = vm.canOpenOpponentProfile, onClick = onOpenProfile)
                 .padding(horizontal = 8.dp, vertical = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -1371,6 +1373,8 @@ private fun MessageBubble(
     opponentImage: String?,
     onOpenProfile: () -> Unit,
     showAvatar: Boolean,
+    /** ★ 12-06 상대가 브랜드 간판이면 로고 칸으로. 메시지의 senderBrand 가 있으면 그걸 먼저 쓴다. */
+    opponentIsBrand: Boolean = false,
     read: Boolean,
     currentUserId: Int,
     onOpenProposalPayment: (Int) -> Unit,
@@ -1392,6 +1396,9 @@ private fun MessageBubble(
     /** ★ 2026-12-05 상품 링크 카드 누름. */
     onOpenCard: (com.muyeon.app.ui.shopdm.ChatLinkCardContent) -> Unit = {},
 ) {
+    // ★ 12-06 상대 사진 — 메시지에 브랜드 간판이 실렸으면 그 로고, 아니면 방 기준(브랜드 방이면 로고, 아니면 상대 사진).
+    val avatarIsBrand = message.senderBrand != null || opponentIsBrand
+    val avatarImage = message.senderBrand.let { b -> if (b != null) b.logo else opponentImage }
     // ── 말풍선이 아니라 전용 카드/안내로 그리는 타입들 ──
     //  ⚠️ 여기서 안 받으면 `else -> Text(content)` 로 떨어져 JSON 원문이 그대로 노출된다.
     if (!message.isDeleted) {
@@ -1420,9 +1427,9 @@ private fun MessageBubble(
                     // 받은 견적 카드도 글 말풍선처럼 왼쪽에 강사 사진(34dp) — 묶음 첫 줄에만, 뒤이은 인사말은 들여쓰기만.
                     if (!isMine) {
                         if (showAvatar) {
-                            QuoteAvatar(
-                                opponentImage, message.sender?.displayName ?: "상대", 34.dp,
-                                modifier = Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onOpenProfile),
+                            ChatPartyAvatar(
+                                avatarImage, message.senderLabel ?: "상대", 34.dp, avatarIsBrand,
+                                modifier = Modifier.clip(RoundedCornerShape(if (avatarIsBrand) 8.dp else 50.dp)).clickable(onClick = onOpenProfile),
                             )
                         } else {
                             Spacer(Modifier.width(34.dp))
@@ -1431,7 +1438,7 @@ private fun MessageBubble(
                     }
                     Column(horizontalAlignment = if (isMine) Alignment.End else Alignment.Start) {
                         if (!isMine && showAvatar) {
-                            message.sender?.displayName?.takeIf { it.isNotBlank() }?.let { name ->
+                            message.senderLabel?.takeIf { it.isNotBlank() }?.let { name ->
                                 Text(name, fontFamily = customFontFamily, fontSize = 11.sp, color = MuyeonColors.textSub, modifier = Modifier.padding(bottom = 2.dp, start = 4.dp))
                             }
                         }
@@ -1487,9 +1494,9 @@ private fun MessageBubble(
             // 연속된 상대 메시지는 첫 말풍선에만 아바타(34dp), 나머지는 같은 너비만큼 비워 왼쪽 선을 맞춘다.
             if (showAvatar) {
                 // 아바타 탭 → 상대 공개 프로필(iOS 상단바·말풍선 아바타와 같은 목적지).
-                QuoteAvatar(
-                    opponentImage, message.sender?.displayName ?: "상대", 34.dp,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onOpenProfile),
+                ChatPartyAvatar(
+                    avatarImage, message.senderLabel ?: "상대", 34.dp, avatarIsBrand,
+                    modifier = Modifier.clip(RoundedCornerShape(if (avatarIsBrand) 8.dp else 50.dp)).clickable(onClick = onOpenProfile),
                 )
             } else {
                 Spacer(Modifier.width(34.dp))
@@ -1500,7 +1507,7 @@ private fun MessageBubble(
         Column(horizontalAlignment = if (isMine) Alignment.End else Alignment.Start, modifier = Modifier.replyHighlight(highlighted)) {
             // PACERA — 묶음 첫 말풍선이면 상대 이름(11sp).
             if (!isMine && showAvatar) {
-                message.sender?.displayName?.takeIf { it.isNotBlank() }?.let { name ->
+                message.senderLabel?.takeIf { it.isNotBlank() }?.let { name ->
                     Text(name, fontFamily = customFontFamily, fontSize = 11.sp, color = MuyeonColors.textSub, modifier = Modifier.padding(bottom = 2.dp, start = 4.dp))
                 }
             }
