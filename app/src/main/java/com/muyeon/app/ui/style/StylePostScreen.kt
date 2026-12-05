@@ -216,6 +216,9 @@ fun StylePostScreen(
     }
     // ★ 12-05 댓글 시트 — 화면 안 레이어(시스템 시트 아님). 시트 안에서 작성자를 누르면 상대 스타일 페이지가 시트째로 덮고, 뒤로 오면 그대로.
     val comments = viewModel.comments
+    // 시트가 열려 있는 동안 떠 있는 빠른 메뉴 버튼을 숨긴다(시트 목록·입력줄을 가리지 않게).
+    androidx.compose.runtime.LaunchedEffect(comments.open) { com.muyeon.app.ui.assistant.AssistantOverlay.coveringSheetOpen = comments.open }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { com.muyeon.app.ui.assistant.AssistantOverlay.coveringSheetOpen = false } }
     if (comments.open) {
         StyleCommentsLayer(onClosed = { comments.open = false }) {
             StyleCommentsSheet(comments, postCommentCount = state.post?.commentCount, onAuthor = onOpenUser)

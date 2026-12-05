@@ -139,6 +139,8 @@ object AssistantOverlay {
         private set
     /** 셸 [+ 글쓰기] 메뉴가 열려 있는 동안 — 버튼이 메뉴를 가리지 않게 숨긴다(iOS 와 같다). */
     var writeMenuOpen by mutableStateOf(false)
+    /** ★ 12-05 화면 안 레이어 시트(스타일 댓글 등)가 열려 있는 동안 — 버튼이 시트 입력줄·목록을 가리지 않게 숨긴다. */
+    var coveringSheetOpen by mutableStateOf(false)
 
     /** 버튼 위치(아래에서 dp) — 웹 화면(채팅 버튼 위)과 네이티브 화면(채팅 버튼 없음 → 구석 가까이)을 따로 기억한다(10-23:
      *  네이티브 카드 화면에서 오른쪽 아래 카드를 가렸다). */
@@ -269,7 +271,7 @@ private fun AssistantLayer(activity: Activity) {
     val lessonMode = FloatingButtonKind.isLessonRequester(loggedIn, activeType, com.muyeon.app.webview.ActiveRole.heldTypes())
     // 레슨 요청 위저드 위에서는 레슨 요청 버튼을 숨긴다 — 두 번 열리지 않게.
     val inQuoteWizard = activity is com.muyeon.app.ui.quote.QuoteWizardActivity
-    val show = !inPayment && !AssistantOverlay.hiddenThisRun && !AssistantOverlay.writeMenuOpen && !imeVisible && !open && AssistantOverlay.chatRooms == 0 &&
+    val show = !inPayment && !AssistantOverlay.hiddenThisRun && !AssistantOverlay.writeMenuOpen && !AssistantOverlay.coveringSheetOpen && !imeVisible && !open && AssistantOverlay.chatRooms == 0 &&
         !(onWeb && (FloatingState.isAuthRoute || FloatingState.floatingHidden)) && !(lessonMode && inQuoteWizard)
 
     Box(Modifier.fillMaxSize()) {
