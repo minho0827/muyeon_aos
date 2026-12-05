@@ -83,6 +83,7 @@ val apiModule = module {
     // ★ 2026-12-05 스타일 탭
     single<com.muyeon.network.api.StyleApi> { get<Retrofit>().create(com.muyeon.network.api.StyleApi::class.java) }
     single<com.muyeon.network.api.ShopApi> { get<Retrofit>().create(com.muyeon.network.api.ShopApi::class.java) } // ★ 12-06 쇼핑 카테고리 · 브랜드
+    single<com.muyeon.network.api.ShopManageApi> { get<Retrofit>().create(com.muyeon.network.api.ShopManageApi::class.java) } // ★ 12-06 내 브랜드 상품 관리
 }
 
 fun networkModules(): List<Module> = listOf(networkModule, apiModule)
