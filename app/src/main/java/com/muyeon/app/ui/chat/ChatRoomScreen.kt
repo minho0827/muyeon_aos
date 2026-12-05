@@ -115,7 +115,10 @@ fun ChatRoomScreen(
     // 강사: 견적 상담 첫 채팅에 + 버튼 위 설문 안내(앱 설치 후 1회, iOS 와 같은 규칙).
     //  견적 정보(강사 측 여부)는 방을 연 뒤 늦게 도착하므로 그 값이 바뀔 때 본다.
     var showSurveyHint by remember { mutableStateOf(false) }
-    LaunchedEffect(vm.quoteContext?.isTeacher) {
+    // ★ 12-05 스타일 글에서 시작된 방(origin)은 띄우지 않는다: 상품 카드·문장을 가리고 레슨 상담 흐름이 아니다.
+    //  출처와 견적 정보는 같은 방 상세 응답(loadDetail)에서 함께 채워지므로 여기서 둘 다 볼 수 있다.
+    LaunchedEffect(vm.quoteContext?.isTeacher, vm.origin) {
+        if (vm.origin?.isStyle == true) { showSurveyHint = false; return@LaunchedEffect }
         if (vm.quoteContext?.isTeacher == true && !showSurveyHint && ChatSurveyHint.consume(context)) showSurveyHint = true
     }
     var showReport by remember { mutableStateOf(false) }
