@@ -69,13 +69,12 @@ fun MemberMyHome(
         MyShortcutsCard(listOf(middle, MyShortcut(stringResource(R.string.tab_community), MyIcons.of("filled-community"), onShortcutCommunity)))
         Column(Modifier.offset(y = (-60).dp)) {
             MyRegionRow(regionName, onRegion)
-            // ★ 2026-12-05 공간 대관 · 내 스타일(iOS 같은 이름·설명).
+            // ★ 2026-12-05 공간 대관. 내 스타일은 MY 에서 뺐다(12-05 사용자 결정) — 스타일 탭 오른쪽 위 사람 아이콘으로 들어간다.
             MyMenuList(
                 listOf(
                     MyMenuRow(KEY_SPACE_RENT, stringResource(R.string.my_shortcut_space_rent), MyIcons.of("filled-building"), stringResource(R.string.my_space_rent_desc)),
-                    MyMenuRow(KEY_MY_STYLE, stringResource(R.string.my_my_style), MyIcons.of("camera"), stringResource(R.string.my_my_style_desc)),
                 ),
-                onClick = { r -> if (r.key == KEY_SPACE_RENT) onSpaceRent() else onMyStyle() },
+                onClick = { onSpaceRent() },
             )
             groups.forEachIndexed { gi, group ->
                 val rows = group.map { item ->
@@ -122,4 +121,3 @@ internal fun withEuro(name: String): String {
 }
 
 private const val KEY_SPACE_RENT = "spaceRent"
-private const val KEY_MY_STYLE = "myStyle"
