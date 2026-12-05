@@ -395,7 +395,7 @@ class CommunityRoomViewModel(
     /** 나가기 — 성공하면 removedReason=LEFT(화면이 목록에 알리고 닫는다). */
     fun leave() = run({ api.leave(roomId) }) { removed("LEFT") }
 
-    /** 방 없애기(방장). */
+    /** 채팅방 삭제(방장). */
     fun close() = run({ api.close(roomId) }) { removed("LEFT") }
 
     /** 내보내기(방장) — 끝나면 참여자 목록을 다시 읽게 [onDone]. */

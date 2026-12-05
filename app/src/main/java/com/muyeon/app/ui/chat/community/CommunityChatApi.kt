@@ -14,7 +14,7 @@ import java.net.URLEncoder
  * ★ 2026-12-04 무용 커뮤니티 오픈채팅 REST — /community-chats (ChatApi 와 같은 방식: OkHttp + org.json, nginx /api).
  *  iOS `CommunityChatService.swift` 이식.
  *   - 메시지 내역은 기존 GET /chat/rooms/:id/messages(순번 방식)를 쓴다. 보내기는 소켓(ChatSocketManager.sendCommunityMessage).
- *   - 거절은 [CommunityError](code + 서버 문구)로 던진다 — 화면이 '가득 참·내보내짐·없어진 방'을 나눠 보인다.
+ *   - 거절은 [CommunityError](code + 서버 문구)로 던진다 — 화면이 '가득 참·내보내짐·삭제된 채팅방'을 나눠 보인다.
  *   - 토큰은 요청 직전마다 읽는다(로그인·토큰 갱신 뒤 낡은 토큰을 쓰지 않게). Koin single 로 등록(di/AppModule).
  */
 class CommunityChatApi(private val token: () -> String?) {
