@@ -173,7 +173,7 @@ fun replyQuoteModel(m: ChatMessage, loaded: List<ChatMessage>): ReplyQuoteModel?
     val type = original?.type
     return ReplyQuoteModel(
         targetId = r.id,
-        senderName = r.senderName ?: original?.sender?.displayName ?: "",
+        senderName = r.senderName ?: original?.senderLabel ?: "",
         snippet = chatReplySnippet(type, r.content ?: original?.content),
         imageUrl = original?.imageUrls?.firstOrNull()?.takeIf { type == "IMAGE" },
     )

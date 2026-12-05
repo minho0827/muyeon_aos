@@ -248,7 +248,7 @@ fun ChatRoomRow(room: ChatRoomSummary, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        QuoteAvatar(room.opponent?.image, room.displayTitle, 48.dp)
+        ChatPartyAvatar(room.displayImage, room.displayTitle, 48.dp, isBrand = room.counterpartBrand != null)
 
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {

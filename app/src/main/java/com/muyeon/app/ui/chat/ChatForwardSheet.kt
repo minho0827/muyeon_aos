@@ -143,7 +143,7 @@ fun ChatForwardSheet(
                                         }.padding(horizontal = 16.dp, vertical = 8.dp).semantics { this.selected = on },
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        com.muyeon.app.ui.quote.QuoteAvatar(r.opponent?.image, r.displayTitle, 44.dp)
+                                        ChatPartyAvatar(r.displayImage, r.displayTitle, 44.dp, isBrand = r.counterpartBrand != null)
                                         Spacer(Modifier.width(12.dp))
                                         Text(r.displayTitle, fontFamily = customFontFamily, fontSize = 15.sp, color = MuyeonColors.textHead, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                         Box(
