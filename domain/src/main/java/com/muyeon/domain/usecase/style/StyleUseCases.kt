@@ -85,14 +85,20 @@ class StyleCommentUseCase(private val repo: StyleRepository) {
     suspend fun list(postId: Long, parentId: Long?, cursor: String?): ApiResult<CursorPage<CommunityComment>> =
         repo.comments(postId, parentId, cursor)
 
-    suspend fun add(postId: Long, body: String, parentId: Long?): ApiResult<Unit>? =
-        body.trim().takeIf { it.isNotEmpty() }?.let { repo.addComment(postId, it, parentId) }
+    /** ★ 12-05 댓글 시트 — 만든 댓글(서버 응답)을 돌려준다. 빈 글이면 null(보내지 않음). 서버 한도 [COMMENT_MAX] 로 자른다(iOS 같음). */
+    suspend fun add(postId: Long, body: String, parentId: Long?): ApiResult<CommunityComment?>? =
+        body.trim().take(COMMENT_MAX).takeIf { it.isNotEmpty() }?.let { repo.addComment(postId, it, parentId) }
 
     suspend fun update(commentId: Long, body: String): ApiResult<Unit>? =
-        body.trim().takeIf { it.isNotEmpty() }?.let { repo.updateComment(commentId, it) }
+        body.trim().take(COMMENT_MAX).takeIf { it.isNotEmpty() }?.let { repo.updateComment(commentId, it) }
 
     suspend fun delete(commentId: Long): ApiResult<Unit> = repo.deleteComment(commentId)
     suspend fun like(commentId: Long): ApiResult<LikeResult> = repo.likeComment(commentId)
+
+    companion object {
+        /** ★ 12-05 댓글·답글 길이(서버 StyleCommentDto MaxLength 1000 — iOS StyleLimits.commentMax). */
+        const val COMMENT_MAX = 1000
+    }
 }
 
 /** 글쓰기·고치기 — 검사는 여기서 한 번 더(서버와 같은 한도). */

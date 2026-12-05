@@ -9,13 +9,10 @@ import com.muyeon.app.navigation.AppResults
 import com.muyeon.app.navigation.Screen
 import com.muyeon.app.navigation.collectAppResults
 import com.muyeon.app.ui.community.BlockTarget
-import com.muyeon.app.ui.community.RepliesState
 import com.muyeon.app.ui.community.ReportTarget
 import com.muyeon.domain.common.ApiResult
-import com.muyeon.domain.common.CursorState
 import com.muyeon.domain.common.TokenStore
-import com.muyeon.domain.common.fetchCursorPages
-import com.muyeon.domain.common.mergeCursorPage
+import com.muyeon.domain.model.community.CommunityAuthor
 import com.muyeon.domain.model.community.CommunityComment
 import com.muyeon.domain.model.scrap.ScrapTarget
 import com.muyeon.domain.model.style.StyleCard
@@ -28,6 +25,8 @@ import com.muyeon.domain.usecase.scrap.ToggleScrapUseCase
 import com.muyeon.domain.usecase.style.GetStyleFeedUseCase
 import com.muyeon.domain.usecase.style.StyleCommentUseCase
 import com.muyeon.domain.usecase.style.StylePostUseCase
+import com.muyeon.domain.usecase.style.StyleUserPageUseCase
+import com.muyeon.app.ui.style.comments.StyleCommentsModel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -44,21 +43,8 @@ data class StylePostUiState(
     /** 사진 위 칩 보이기 — 기본 숨김, 사진을 누르면 토글(iOS 같음). */
     val showTags: Boolean = false,
     val others: List<StyleCard> = emptyList(),
-    val comments: List<CommunityComment> = emptyList(),
-    val commentCursor: CursorState = CursorState.Initial,
-    val commentsLoading: Boolean = false,
-    val commentsError: String? = null,
-    val replies: Map<Long, RepliesState> = emptyMap(),
-    val text: String = "",
-    val replyTo: Long? = null,
-    val replyText: String = "",
-    val editId: Long? = null,
-    val editText: String = "",
     val busy: Boolean = false,
     val postSheet: Boolean = false,
-    val myCommentSheet: CommunityComment? = null,
-    val otherCommentSheet: CommunityComment? = null,
-    val confirmDeleteComment: Long? = null,
     val confirmDeletePost: Boolean = false,
     val report: ReportTarget? = null,
     val block: BlockTarget? = null,
@@ -78,20 +64,28 @@ sealed interface StylePostEvent {
 }
 
 /**
- * ★ 2026-12-05 스타일 상세 — CommunityPostViewModel 과 같은 흐름(댓글·답글·신고·차단), 스타일 API 로.
+ * ★ 2026-12-05 스타일 상세 — CommunityPostViewModel 과 같은 흐름(신고·차단), 스타일 API 로.
  *   보기는 공개, 좋아요·관심·댓글·신고·차단은 로그인. 칩 누름은 클릭 기록을 보내고(기다리지 않음) 바로 브라우저.
+ *   ★ 12-05 댓글 시트(iOS 2ffbb4c) — 댓글 목록·입력은 [StyleCommentsModel] 로 옮겼다. 여기는 그 모델을 들고(시트를 닫아도·상대 페이지에
+ *   갔다 와도 상태 유지) 댓글 수만 맞추고, 댓글 신고·차단은 기존 신고 시트·차단 확인창을 그대로 쓴다(끝나면 시트에서 바로 숨김).
  */
 class StylePostViewModel(
     savedState: SavedStateHandle,
     private val posts: StylePostUseCase,
     private val feed: GetStyleFeedUseCase,
     private val comment: StyleCommentUseCase,
+    private val userPage: StyleUserPageUseCase,
     private val toggleScrap: ToggleScrapUseCase,
     private val report: ReportUseCase,
     private val blockUser: BlockUserUseCase,
     private val tokens: TokenStore,
 ) : ViewModel() {
     val postId: Long = savedState.get<String>(Screen.StylePost.ARG_ID)?.toLongOrNull() ?: 0L
+    /** 알림으로 들어온 댓글 — 글을 받은 뒤 한 번 시트를 연다(iOS focusCommentId). */
+    private var focusCommentId: Long? = savedState.get<String>(Screen.StylePost.ARG_COMMENT)?.toLongOrNull()
+
+    /** ★ 12-05 댓글 시트 상태(목록·펼친 답글·쓰던 글·열림) — 상세 화면이 살아 있는 동안 남는다. */
+    val comments = StyleCommentsModel(postId, comment, userPage, tokens, viewModelScope)
 
     private val _state = MutableStateFlow(StylePostUiState())
     val state: StateFlow<StylePostUiState> = _state.asStateFlow()
@@ -112,7 +106,9 @@ class StylePostViewModel(
             when (val r = posts.get(postId)) {
                 is ApiResult.Success -> {
                     _state.update { it.copy(post = r.data, loading = false) }
+                    comments.postAuthor = r.data.author.toCommentAuthor()
                     loadOthers(r.data)
+                    focusCommentId?.let { cid -> focusCommentId = null; openComments(commentId = cid) }
                 }
                 is ApiResult.Error -> {
                     if (r.statusCode == 404) { _events.tryEmit(StylePostEvent.Leave); return@launch }
@@ -120,9 +116,28 @@ class StylePostViewModel(
                     if (_state.value.post == null) return@launch
                 }
             }
-            loadComments(reset = true)
-            _state.value.replies.filterValues { it.open }.keys.forEach { loadReplies(it, reset = true) }
+            comments.reloadIfStarted()
         }
+    }
+
+    /** ★ 12-05 댓글 시트 열기 — focus 면 입력칸에 커서, commentId 면 그 댓글로 내려가 칠한다(알림). */
+    fun openComments(focus: Boolean = false, commentId: Long? = null) {
+        // 비로그인이 "첫 댓글을 남겨 보세요" 를 누르면 시트 대신 로그인부터.
+        if (focus && !tokens.isLoggedIn) { _events.tryEmit(StylePostEvent.LoginRequired); return }
+        _state.value.post?.let { comments.postAuthor = it.author.toCommentAuthor() }
+        comments.start(scrollTo = commentId)
+        if (focus) comments.focusRequest = true
+        comments.open = true
+    }
+
+    /** 댓글을 보내거나 지웠을 때 상세의 댓글 수. */
+    fun bumpCommentCount(d: Int) = _state.update { s -> s.copy(post = s.post?.let { it.copy(commentCount = maxOf(0, it.commentCount + d)) }) }
+
+    /** ★ 12-05 댓글 시트 메뉴 → 신고·차단 — 기존 신고 시트·차단 확인창. 끝나면 시트에서 바로 숨긴다(submitReport·confirmBlock). */
+    fun reportComment(c: CommunityComment) = openReport(ReportTarget(REPORT_COMMENT, c.id))
+    fun blockCommentAuthor(c: CommunityComment) {
+        val uid = c.author.id ?: return
+        openBlock(BlockTarget(uid, c.author.name, leaveAfter = false))
     }
 
     private fun loadOthers(p: StylePost) {
@@ -140,104 +155,9 @@ class StylePostViewModel(
         _events.tryEmit(StylePostEvent.OpenUrl(tag.url))
     }
 
-    // ── 댓글 ──
-    fun loadComments(reset: Boolean = false) {
-        val s = _state.value
-        if (s.commentsLoading || (!reset && !s.commentCursor.hasMore)) return
-        _state.update { it.copy(commentsLoading = true, commentsError = null, commentCursor = if (reset) CursorState.Initial else it.commentCursor.retrying()) }
-        viewModelScope.launch {
-            val start = if (reset) null else s.commentCursor.nextCursor
-            val existing = if (reset) emptySet() else s.comments.mapTo(HashSet()) { it.id }
-            val fetch = fetchCursorPages(start, existing, { it.id }) { c -> comment.list(postId, null, c) }
-            _state.update {
-                it.copy(
-                    comments = if (reset && fetch.pages > 0) fetch.items else mergeCursorPage(it.comments, fetch.items, replace = false) { c -> c.id },
-                    commentCursor = (if (reset) CursorState.Initial else it.commentCursor).applied(fetch),
-                    commentsLoading = false,
-                    commentsError = fetch.error,
-                )
-            }
-        }
-    }
-
-    fun toggleReplies(parentId: Long) {
-        val cur = _state.value.replies[parentId] ?: RepliesState()
-        val open = !cur.open
-        _state.update { it.copy(replies = it.replies + (parentId to cur.copy(open = open))) }
-        if (open && !cur.cursor.loaded) loadReplies(parentId, reset = true)
-    }
-
-    fun loadReplies(parentId: Long, reset: Boolean = false) {
-        val cur = _state.value.replies[parentId] ?: RepliesState(open = true)
-        if (cur.loading || (!reset && !cur.cursor.hasMore)) return
-        _state.update { it.copy(replies = it.replies + (parentId to cur.copy(loading = true))) }
-        viewModelScope.launch {
-            val start = if (reset) null else cur.cursor.nextCursor
-            val existing = if (reset) emptySet() else cur.items.mapTo(HashSet()) { it.id }
-            val fetch = fetchCursorPages(start, existing, { it.id }) { c -> comment.list(postId, parentId, c) }
-            _state.update {
-                val r = it.replies[parentId] ?: cur
-                it.copy(replies = it.replies + (parentId to r.copy(
-                    items = if (reset && fetch.pages > 0) fetch.items else mergeCursorPage(r.items, fetch.items, replace = false) { c -> c.id },
-                    cursor = (if (reset) CursorState.Initial else r.cursor).applied(fetch),
-                    loading = false,
-                )))
-            }
-        }
-    }
-
-    fun onText(v: String) = _state.update { it.copy(text = v) }
-    fun onReplyText(v: String) = _state.update { it.copy(replyText = v) }
-    fun onEditText(v: String) = _state.update { it.copy(editText = v) }
-
-    /** 답글은 1단 — 답글에 답하면 같은 줄기(최상위 댓글)에 "@이름 " 을 미리 넣어 단다. */
-    fun openReply(c: CommunityComment, isReply: Boolean) {
-        if (_state.value.replyTo == c.id) { _state.update { it.copy(replyTo = null, replyText = "") }; return }
-        _state.update { it.copy(replyTo = c.id, replyText = if (isReply && c.author.name != null) "@${c.author.name} " else "") }
-    }
-
-    fun startEdit(c: CommunityComment) = _state.update { it.copy(editId = c.id, editText = c.body, myCommentSheet = null) }
-    fun cancelEdit() = _state.update { it.copy(editId = null, editText = "") }
-
     private inline fun requireLogin(block: () -> Unit) {
         if (!tokens.isLoggedIn) { _events.tryEmit(StylePostEvent.LoginRequired); return }
         block()
-    }
-
-    fun addComment() = requireLogin {
-        val body = _state.value.text
-        mutate { comment.add(postId, body, null)?.onSuccess { _state.update { it.copy(text = "") } } }
-    }
-
-    /** 답글 — 답글에 답해도 그 답글 id 를 보낸다(서버가 최상위 댓글 아래로 평탄화하고, 답한 사람에게도 알린다). */
-    fun addReply(targetId: Long) = requireLogin {
-        val body = _state.value.replyText
-        mutate { comment.add(postId, body, targetId)?.onSuccess { _state.update { it.copy(replyText = "", replyTo = null) } } }
-    }
-
-    fun saveEdit(c: CommunityComment) = requireLogin {
-        val body = _state.value.editText
-        mutate { comment.update(c.id, body)?.onSuccess { _state.update { it.copy(editId = null, editText = "") } } }
-    }
-
-    fun confirmDeleteComment() = requireLogin {
-        val id = _state.value.confirmDeleteComment ?: return@requireLogin
-        _state.update { it.copy(confirmDeleteComment = null) }
-        mutate { comment.delete(id) }
-    }
-
-    private fun mutate(call: suspend () -> ApiResult<Unit>?) {
-        if (_state.value.busy) return
-        _state.update { it.copy(busy = true) }
-        viewModelScope.launch {
-            val r = call()
-            _state.update { it.copy(busy = false) }
-            when (r) {
-                null -> Unit
-                is ApiResult.Error -> _events.tryEmit(StylePostEvent.Toast(r.message))
-                is ApiResult.Success -> reload()
-            }
-        }
     }
 
     // ── 좋아요·관심 ──
@@ -250,19 +170,6 @@ class StylePostViewModel(
                 val p = s.post
                 if (r is ApiResult.Success && p != null) s.copy(busy = false, post = p.copy(likedByMe = r.data.liked, likeCount = r.data.likeCount))
                 else s.copy(busy = false)
-            }
-        }
-    }
-
-    fun likeComment(c: CommunityComment) = requireLogin {
-        if (_state.value.busy) return@requireLogin
-        _state.update { it.copy(busy = true) }
-        viewModelScope.launch {
-            val r = comment.like(c.id)
-            _state.update { s ->
-                if (r !is ApiResult.Success) return@update s.copy(busy = false)
-                fun upd(x: CommunityComment) = if (x.id == c.id) x.copy(likedByMe = r.data.liked, likeCount = r.data.likeCount) else x
-                s.copy(busy = false, comments = s.comments.map(::upd), replies = s.replies.mapValues { (_, v) -> v.copy(items = v.items.map(::upd)) })
             }
         }
     }
@@ -288,12 +195,6 @@ class StylePostViewModel(
         if (open && _state.value.post?.isMine != true && !tokens.isLoggedIn) { _events.tryEmit(StylePostEvent.LoginRequired); return }
         _state.update { it.copy(postSheet = open) }
     }
-    fun openCommentSheet(c: CommunityComment?) = _state.update {
-        if (c == null) it.copy(myCommentSheet = null, otherCommentSheet = null)
-        else if (c.isMine) it.copy(myCommentSheet = c) else it.copy(otherCommentSheet = c)
-    }
-    fun askDeleteComment(c: CommunityComment) = _state.update { it.copy(myCommentSheet = null, confirmDeleteComment = c.id) }
-    fun dismissDeleteComment() = _state.update { it.copy(confirmDeleteComment = null) }
     fun askDeletePost(ask: Boolean) = _state.update { it.copy(postSheet = false, confirmDeletePost = ask) }
     fun editPost() { _state.update { it.copy(postSheet = false) }; _events.tryEmit(StylePostEvent.Edit(postId)) }
     fun openInsights() { _state.update { it.copy(postSheet = false) }; _events.tryEmit(StylePostEvent.Insights(postId)) }
@@ -338,7 +239,7 @@ class StylePostViewModel(
 
     fun openReport(target: ReportTarget?) {
         if (target == null) { _state.update { it.copy(report = null) }; return }
-        requireLogin { _state.update { it.copy(report = target, otherCommentSheet = null, postSheet = false) } }
+        requireLogin { _state.update { it.copy(report = target, postSheet = false) } }
     }
 
     fun submitReport(reason: String, detail: String) {
@@ -347,13 +248,15 @@ class StylePostViewModel(
         viewModelScope.launch {
             val r = report(t.type, t.id, reason, detail)
             _state.update { it.copy(busy = false, report = null) }
+            // ★ 12-05 댓글 시트 — 신고한 댓글은 바로 숨긴다.
+            if (r is ApiResult.Success && t.type == REPORT_COMMENT) comments.hideComment(t.id)
             _events.tryEmit(StylePostEvent.ReportDone(r is ApiResult.Success, (r as? ApiResult.Error)?.message))
         }
     }
 
     fun openBlock(target: BlockTarget?) {
         if (target == null) { _state.update { it.copy(block = null) }; return }
-        requireLogin { _state.update { it.copy(block = target, otherCommentSheet = null, postSheet = false) } }
+        requireLogin { _state.update { it.copy(block = target, postSheet = false) } }
     }
 
     fun confirmBlock() {
@@ -362,6 +265,8 @@ class StylePostViewModel(
         viewModelScope.launch {
             when (val r = blockUser(t.userId)) {
                 is ApiResult.Success -> {
+                    // ★ 12-05 댓글 시트 — 차단한 사람의 댓글은 바로 숨긴다.
+                    comments.hideAuthor(t.userId)
                     _events.tryEmit(StylePostEvent.ToastRes(R.string.block_done))
                     AppResults.publish(setOf(StyleGridViewModel.RESULT_STYLE))
                     if (t.leaveAfter) _events.tryEmit(StylePostEvent.Leave) else reload()
@@ -370,6 +275,8 @@ class StylePostViewModel(
             }
         }
     }
+
+    private fun com.muyeon.domain.model.style.StyleAuthor.toCommentAuthor() = CommunityAuthor(id, name, image, false)
 
     companion object {
         /** 신고 대상 이름 — 서버 reports targetType. */

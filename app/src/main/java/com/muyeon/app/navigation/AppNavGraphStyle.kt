@@ -15,7 +15,14 @@ internal fun NavGraphBuilder.styleGraph(
     isLoggedIn: () -> Boolean,
     onLogin: (String) -> Unit,
 ) {
-    composable(Screen.StylePost.route, arguments = listOf(navArgument(Screen.StylePost.ARG_ID) { type = NavType.StringType })) {
+    composable(
+        Screen.StylePost.route,
+        arguments = listOf(
+            navArgument(Screen.StylePost.ARG_ID) { type = NavType.StringType },
+            // ★ 12-05 알림 댓글 — 댓글 시트를 열고 그 댓글로.
+            navArgument(Screen.StylePost.ARG_COMMENT) { type = NavType.StringType; nullable = true; defaultValue = null },
+        ),
+    ) {
         com.muyeon.app.ui.style.StylePostScreen(
             onBack = { navController.popBackStack() },
             onLogin = { id -> onLogin("/style/post/$id") },

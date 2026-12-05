@@ -19,6 +19,7 @@ import com.muyeon.domain.model.style.StylePostInsights
 import com.muyeon.domain.repository.StyleRepository
 import com.muyeon.network.api.StyleApi
 import com.muyeon.network.dto.style.StyleCommentBody
+import com.muyeon.network.dto.style.StyleCommentDto
 import com.muyeon.network.dto.style.StyleCommentEditBody
 import com.muyeon.network.dto.style.StyleLinkCheckBody
 import com.muyeon.network.dto.style.StylePostBody
@@ -65,8 +66,16 @@ class StyleRepositoryImpl(
             if (parentId == null) api.comments(postId, cursor, COMMENT_LIMIT) else api.replies(postId, parentId, cursor)
         }.map { CursorPage(it.items.orEmpty().mapNotNull { d -> d.toDomain() }, it.next) }
 
-    override suspend fun addComment(postId: Long, body: String, parentId: Long?): ApiResult<Unit> =
-        safeUnitCall(moshi) { api.addComment(postId, StyleCommentBody(body, parentId)) }
+    /** ★ 12-05 응답 몸(만든 댓글)을 읽는다. 비었거나 모양이 다르면 성공 + null — 시트가 첫 쪽을 다시 받는다. */
+    override suspend fun addComment(postId: Long, body: String, parentId: Long?): ApiResult<CommunityComment?> {
+        var raw: String? = null
+        val r = safeUnitCall(moshi) { api.addComment(postId, StyleCommentBody(body, parentId)).also { raw = it.body()?.string() } }
+        return r.map {
+            raw?.takeIf { it.isNotBlank() }?.let { s ->
+                runCatching { moshi.adapter(StyleCommentDto::class.java).fromJson(s)?.toDomain() }.getOrNull()
+            }
+        }
+    }
 
     override suspend fun updateComment(commentId: Long, body: String): ApiResult<Unit> =
         safeUnitCall(moshi) { api.updateComment(commentId, StyleCommentEditBody(body)) }

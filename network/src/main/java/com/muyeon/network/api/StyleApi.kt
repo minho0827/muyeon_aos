@@ -72,6 +72,7 @@ interface StyleApi {
     suspend fun replies(@Path("id") postId: Long, @Path("parentId") parentId: Long, @Query("cursor") cursor: String?): Response<CursorPageDto<StyleCommentDto>>
 
     @POST(ApiEndpoints.Style.COMMENTS)
+    // ★ 12-05 댓글 시트 — 서버는 만든 댓글을 돌려준다. 몸은 저장소가 직접 읽는다(못 읽어도 성공 — iOS 와 같다).
     suspend fun addComment(@Path("id") postId: Long, @Body body: StyleCommentBody): Response<ResponseBody>
 
     @PATCH(ApiEndpoints.Style.COMMENT)

@@ -271,6 +271,12 @@ class NotificationActivity : ResultActivity() {
                 this, isPro = false, initialTab = 0, quoteId = quoteId,
                 responseId = n.data["r"]?.toIntOrNull(),
             )
+            // ★ 12-05 스타일 알림 — data.stylePostId(+ 댓글·답글이면 commentId) → 상세 + 댓글 시트(그 댓글로). 푸시 탭과 같은 주소(iOS 같음).
+            (n.data["stylePostId"]?.toLongOrNull() ?: 0L) > 0L -> {
+                val postId = n.data["stylePostId"]!!.toLong()
+                val cid = n.data["commentId"]?.toLongOrNull()?.takeIf { n.type == "STYLE_COMMENT" || n.type == "STYLE_REPLY" }
+                NativeWebRoute.openWebAndFinish(this, "/style/post/$postId" + (cid?.let { "?commentId=$it" } ?: ""))
+            }
             !n.linkUrl.isNullOrEmpty() -> NativeWebRoute.openWebAndFinish(this, n.linkUrl)
         }
     }

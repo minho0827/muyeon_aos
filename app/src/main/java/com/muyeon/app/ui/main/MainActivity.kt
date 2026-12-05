@@ -210,7 +210,10 @@ class MainActivity : ComponentActivity(), ResultHost {
             intent.removeExtra("stylePostId")
             com.muyeon.app.analytics.Analytics.pushOpen(intent.getStringExtra("type"), intent.getStringExtra(EXTRA_NOTIFICATION_URL))
             intent.removeExtra(EXTRA_NOTIFICATION_URL)
-            viewModel.openRoute(com.muyeon.app.navigation.Screen.StylePost.build(stylePostId))
+            // ★ 12-05 댓글·답글 알림은 commentId 를 붙인다 — 상세가 댓글 시트를 열고 그 댓글로 내려가 칠한다(iOS CustomAppDelegate 같음).
+            val commentId = intent.getStringExtra("commentId")?.toLongOrNull()?.takeIf { it > 0 && intent.getStringExtra("type") != "STYLE_LIKE" }
+            intent.removeExtra("commentId")
+            viewModel.openRoute(com.muyeon.app.navigation.Screen.StylePost.build(stylePostId, commentId))
             return
         }
         intent.getStringExtra(EXTRA_NOTIFICATION_URL)?.takeIf { it.isNotEmpty() }?.let { url ->

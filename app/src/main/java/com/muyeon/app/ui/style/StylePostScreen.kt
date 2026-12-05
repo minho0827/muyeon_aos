@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -75,19 +73,15 @@ import com.muyeon.app.common_components.dialog.CustomDialog
 import com.muyeon.app.ui.common.MuyeonList
 import com.muyeon.app.ui.community.BlockTarget
 import com.muyeon.app.ui.community.ReportTarget
-import com.muyeon.app.ui.community.components.CommentCallbacks
-import com.muyeon.app.ui.community.components.CommunityCommentThread
-import com.muyeon.app.ui.components.ActionSheet
 import com.muyeon.app.ui.components.Avatar
-import com.muyeon.app.ui.components.CursorListFooter
-import com.muyeon.app.ui.components.CursorLoadMoreEffect
 import com.muyeon.app.ui.components.EmptyView
-import com.muyeon.app.ui.components.InputWithButton
 import com.muyeon.app.ui.components.MainTopBar
 import com.muyeon.app.ui.components.ReportSheet
-import com.muyeon.app.ui.components.SheetAction
 import com.muyeon.app.ui.format.timeAgo
 import com.muyeon.app.ui.style.components.StyleCardView
+import com.muyeon.app.ui.style.comments.StyleCommentsLayer
+import com.muyeon.app.ui.style.comments.StyleCommentsModel
+import com.muyeon.app.ui.style.comments.StyleCommentsSheet
 import com.muyeon.app.ui.style.components.StylePhotoPager
 import com.muyeon.app.ui.theme.AppColors
 import com.muyeon.app.ui.theme.AppTypography
@@ -98,7 +92,10 @@ import org.koin.androidx.compose.koinViewModel
 
 /**
  * ★ 2026-12-05 스타일 상세 — 흰 위 바(뒤로) · 작성자 줄 · (내 글) 조회·클릭 줄 + [통계 보기] · 사진 넘기기(누르면 칩 토글) ·
- *   [♡ N][댓글 N][관심] … [공유][⋯] · 본문 · 상품 목록 · 댓글 · "{이름}님의 다른 스타일" · 아래 댓글 입력줄.
+ *   [♡ N][댓글 N][관심] … [공유][⋯] · 본문 · 상품 목록 · 댓글 · "{이름}님의 다른 스타일".
+ *   ★ 12-05 댓글 시트(iOS 2ffbb4c 1:1) — 상세 아래 댓글 목록·아래 입력줄을 뺐다. 버튼 줄 💬 · 본문 아래 "댓글 N개 모두 보기"
+ *   (0개면 "첫 댓글을 남겨 보세요" — 시트 + 입력 커서)를 누르면 화면 안 레이어로 댓글 시트(comments/StyleCommentsSheet)가 열린다.
+ *   알림(STYLE_COMMENT·STYLE_REPLY)으로 commentId 가 오면 글을 받자마자 시트를 열고 그 댓글로 내려가 칠한다.
  */
 @Composable
 fun StylePostScreen(
@@ -132,24 +129,22 @@ fun StylePostScreen(
             }
         }
     }
-    CursorLoadMoreEffect(listState, canLoad = state.commentCursor.canAutoLoad && !state.commentsLoading, onLoadMore = { viewModel.loadComments() })
+    // ★ 12-05 댓글 시트 이벤트
+    LaunchedEffect(viewModel) {
+        viewModel.comments.events.collect { e ->
+            when (e) {
+                is StyleCommentsModel.Event.Toast -> Toast.makeText(context, e.text, Toast.LENGTH_SHORT).show()
+                is StyleCommentsModel.Event.ToastRes -> Toast.makeText(context, e.res, Toast.LENGTH_SHORT).show()
+                StyleCommentsModel.Event.LoginRequired -> onLogin(viewModel.postId)
+                is StyleCommentsModel.Event.CountDelta -> viewModel.bumpCommentCount(e.delta)
+                is StyleCommentsModel.Event.Report -> viewModel.reportComment(e.comment)
+                is StyleCommentsModel.Event.Block -> viewModel.blockCommentAuthor(e.comment)
+            }
+        }
+    }
 
-    val cb = CommentCallbacks(
-        onEditText = viewModel::onEditText,
-        onSaveEdit = viewModel::saveEdit,
-        onCancelEdit = viewModel::cancelEdit,
-        onMore = { viewModel.openCommentSheet(it) },
-        onLike = viewModel::likeComment,
-        onReply = viewModel::openReply,
-        onAuthor = { c -> c.author.id?.let(onOpenUser) }, // ★ 12-05 댓글 작성자 → 상대 스타일 페이지
-        onReplyText = viewModel::onReplyText,
-        onSendReply = viewModel::addReply,
-        onToggleReplies = viewModel::toggleReplies,
-        onMoreReplies = { viewModel.loadReplies(it) },
-        authorTappable = true,
-    )
-
-    Column(Modifier.fillMaxSize().background(AppColors.Surface).imePadding()) {
+    Box(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().background(AppColors.Surface)) {
         // ★ 12-05 참고 화면(크림 게시물) — 동그라미 ← · 가운데 "게시물" · 오른쪽 ⋯ (팔로우 버튼은 팔로우 기능과 함께 이 자리에)
         PostTopBar(onBack = onBack, onMore = state.post?.let { { viewModel.openPostSheet(true) } })
         val post = state.post
@@ -187,7 +182,7 @@ fun StylePostScreen(
                         ActionRow(
                             post = post, busy = state.busy,
                             onLike = viewModel::likePost,
-                            onComment = { listState.requestScrollToItem(commentsIndex(post)) },
+                            onComment = { viewModel.openComments() },
                             onScrap = viewModel::toggleScrap,
                             onShare = { sharePost(context, post.id) },
                         )
@@ -198,37 +193,9 @@ fun StylePostScreen(
                         Text(post.body, style = AppTypography.Body15, color = AppColors.TextBody,
                             modifier = Modifier.padding(horizontal = Dimensions.gutter).padding(bottom = Dimensions.spacingL))
                     }
-                    item(key = "commentHead") {
-                        HorizontalDivider(thickness = 8.dp, color = AppColors.SurfaceMuted)
-                        SectionTitle(stringResource(R.string.style_section_comments_count, post.commentCount))
-                    }
-                    if (state.comments.isEmpty()) item(key = "commentEmpty") {
-                        Text(
-                            stringResource(
-                                when {
-                                    state.commentsLoading -> R.string.community_comments_loading
-                                    state.commentsError != null -> R.string.community_comments_failed
-                                    else -> R.string.style_comments_empty
-                                },
-                            ),
-                            style = AppTypography.Body14, color = AppColors.TextHint,
-                            modifier = Modifier.padding(horizontal = Dimensions.gutter, vertical = Dimensions.spacingS),
-                        )
-                    }
-                    items(state.comments, key = { "c${it.id}" }) { c ->
-                        CommunityCommentThread(
-                            comment = c, replies = state.replies[c.id], replyTo = state.replyTo, replyText = state.replyText,
-                            editId = state.editId, editText = state.editText, busy = state.busy, cb = cb,
-                            modifier = Modifier.padding(horizontal = Dimensions.gutter),
-                        )
-                    }
-                    item(key = "commentFooter") {
-                        CursorListFooter(
-                            loading = state.commentsLoading && state.comments.isNotEmpty(),
-                            error = state.commentsError.takeIf { state.comments.isNotEmpty() },
-                            hasMore = state.commentCursor.needsTap || (state.commentsError != null && state.comments.isNotEmpty()),
-                            onLoadMore = { viewModel.loadComments() },
-                        )
+                    // ★ 12-05 본문 아래 댓글 한 줄 — 누르면 댓글 시트(0개면 시트 + 입력 커서). 높이 고정 44(iOS StyleCommentsSummaryRow).
+                    item(key = "commentsSummary") {
+                        CommentsSummaryRow(post.commentCount) { viewModel.openComments(focus = post.commentCount == 0) }
                     }
                     if (state.others.isNotEmpty()) item(key = "others") {
                         HorizontalDivider(thickness = 8.dp, color = AppColors.SurfaceMuted, modifier = Modifier.padding(top = Dimensions.spacingL))
@@ -244,16 +211,16 @@ fun StylePostScreen(
                     }
                     item(key = "end") { Spacer(Modifier.height(Dimensions.spacing3XL)) }
                 }
-                // 아래 댓글 입력줄(늘 보인다).
-                HorizontalDivider(thickness = 1.dp, color = AppColors.Divider)
-                InputWithButton(
-                    value = state.text, onValueChange = viewModel::onText,
-                    placeholder = stringResource(R.string.style_comment_hint), buttonText = stringResource(R.string.style_comment_submit),
-                    onButton = viewModel::addComment, enabled = !state.busy, maxLength = 1000,
-                    modifier = Modifier.navigationBarsPadding().padding(horizontal = Dimensions.gutter, vertical = Dimensions.spacingS),
-                )
             }
         }
+    }
+    // ★ 12-05 댓글 시트 — 화면 안 레이어(시스템 시트 아님). 시트 안에서 작성자를 누르면 상대 스타일 페이지가 시트째로 덮고, 뒤로 오면 그대로.
+    val comments = viewModel.comments
+    if (comments.open) {
+        StyleCommentsLayer(onClosed = { comments.open = false }) {
+            StyleCommentsSheet(comments, postCommentCount = state.post?.commentCount, onAuthor = onOpenUser)
+        }
+    }
     }
 
     // ── 시트·확인창 ──
@@ -295,33 +262,8 @@ fun StylePostScreen(
         )
         StyleMenuSheet(groups, onDismiss = { viewModel.openPostSheet(false) })
     }
-    state.myCommentSheet?.let { c ->
-        ActionSheet(
-            title = stringResource(R.string.community_my_comment),
-            actions = listOf(
-                SheetAction(stringResource(R.string.common_edit), true) { viewModel.startEdit(c) },
-                SheetAction(stringResource(R.string.common_delete), false) { viewModel.askDeleteComment(c) },
-            ),
-            onDismiss = { viewModel.openCommentSheet(null) },
-        )
-    }
-    state.otherCommentSheet?.let { c ->
-        val authorId = c.author.id
-        ActionSheet(
-            title = stringResource(R.string.community_comment),
-            actions = listOfNotNull(
-                SheetAction(stringResource(R.string.report_submit), false) { viewModel.openReport(ReportTarget(StylePostViewModel.REPORT_COMMENT, c.id)) },
-                if (authorId != null) SheetAction(stringResource(R.string.block_button), true) {
-                    viewModel.openBlock(BlockTarget(authorId, c.author.name, leaveAfter = false))
-                } else null,
-            ),
-            onDismiss = { viewModel.openCommentSheet(null) },
-        )
-    }
     if (state.report != null) ReportSheet(busy = state.busy, onSubmit = viewModel::submitReport, onDismiss = { viewModel.openReport(null) })
 
-    Confirm(state.confirmDeleteComment != null, stringResource(R.string.community_delete_comment_q), stringResource(R.string.common_delete),
-        viewModel::confirmDeleteComment, viewModel::dismissDeleteComment)
     Confirm(state.confirmDeletePost, stringResource(R.string.style_delete_q), stringResource(R.string.style_menu_delete),
         viewModel::deletePost, { viewModel.askDeletePost(false) })
     val block = state.block
@@ -335,10 +277,6 @@ fun StylePostScreen(
         onLeftButtonClick = {}, onRightButtonClick = { reportResult = null }, showPopup = reportResult != null,
     )
 }
-
-/** 댓글 머리 자리(LazyColumn 순서) — 댓글 수를 누르면 그리로 내린다. */
-private fun commentsIndex(p: StylePost): Int =
-    3 + (if (p.allTags.isNotEmpty()) 1 else 0) + (if (p.body.isNotBlank()) 1 else 0)
 
 /** ★ 12-05 공유 주소 https://muyeon.co.kr/style/post/{id} — 앱 링크로 다시 상세가 열린다. */
 private fun sharePost(context: android.content.Context, id: Long) = StyleShare.send(context, StyleShare.postUrl(id))
@@ -429,6 +367,22 @@ private fun ActionRow(post: StylePost, busy: Boolean, onLike: () -> Unit, onComm
         Icon(
             if (post.scrappedByMe) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder, stringResource(R.string.style_scrap),
             tint = AppColors.TextHead, modifier = Modifier.size(32.dp).clickable(onClick = onScrap).padding(3.dp),
+        )
+    }
+}
+
+/** ★ 12-05 "댓글 N개 모두 보기"(0개면 "첫 댓글을 남겨 보세요") — 14 Normal TextHint, 좌우 gutter, 높이 고정 44(iOS 같음). */
+@Composable
+private fun CommentsSummaryRow(count: Int, onTap: () -> Unit) {
+    Box(
+        Modifier.fillMaxWidth().height(44.dp)
+            .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = onTap)
+            .padding(horizontal = Dimensions.gutter),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(
+            if (count > 0) stringResource(R.string.style_cmt_all_n, count) else stringResource(R.string.style_cmt_first),
+            style = AppTypography.Body14, color = AppColors.TextHint, maxLines = 1,
         )
     }
 }

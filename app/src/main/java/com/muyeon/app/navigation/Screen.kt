@@ -180,9 +180,11 @@ sealed class Screen(val route: String) {
     }
 
     // ★ 2026-12-05 스타일 — 상세(웹 /style/post/:id)·글쓰기/고치기·통계·내 스타일·앱 안 브라우저.
-    data object StylePost : Screen("style/post/{id}") {
+    /** ★ 12-05 commentId — 알림·링크(?commentId=)로 온 댓글. 열자마자 댓글 시트를 열고 그 댓글로 내려가 칠한다(iOS styleDetail(id, commentId:)). */
+    data object StylePost : Screen("style/post/{id}?commentId={commentId}") {
         const val ARG_ID = "id"
-        fun build(id: Long) = "style/post/$id"
+        const val ARG_COMMENT = "commentId"
+        fun build(id: Long, commentId: Long? = null) = if (commentId == null) "style/post/$id" else "style/post/$id?commentId=$commentId"
     }
     data object StyleWrite : Screen("style/write?edit={edit}") {
         const val ARG_EDIT = "edit"

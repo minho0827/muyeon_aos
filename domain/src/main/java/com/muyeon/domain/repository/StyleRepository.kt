@@ -39,7 +39,8 @@ interface StyleRepository {
 
     /** @param parentId null = 최상위 댓글, 있으면 그 댓글의 답글. */
     suspend fun comments(postId: Long, parentId: Long?, cursor: String?): ApiResult<CursorPage<CommunityComment>>
-    suspend fun addComment(postId: Long, body: String, parentId: Long?): ApiResult<Unit>
+    /** ★ 12-05 댓글 시트 — 서버가 만든 댓글을 돌려준다(시트가 바로 그 자리에 넣는다). 모양을 못 읽으면 null(iOS 와 같다). */
+    suspend fun addComment(postId: Long, body: String, parentId: Long?): ApiResult<CommunityComment?>
     suspend fun updateComment(commentId: Long, body: String): ApiResult<Unit>
     suspend fun deleteComment(commentId: Long): ApiResult<Unit>
     suspend fun likeComment(commentId: Long): ApiResult<LikeResult>

@@ -141,7 +141,7 @@ val viewModelModule = module {
     viewModel { p -> com.muyeon.app.ui.communitywrite.CommunityWriteViewModel(p.getOrNull(), get(), get()) }
     // ★ 2026-12-05 스타일 탭
     viewModel { com.muyeon.app.ui.style.StyleFeedViewModel(get()) }
-    viewModel { com.muyeon.app.ui.style.StylePostViewModel(get(), get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { com.muyeon.app.ui.style.StylePostViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     viewModel { p -> com.muyeon.app.ui.style.StyleWriteViewModel(p.getOrNull(), get(), get()) }
     viewModel { p -> com.muyeon.app.ui.style.StyleInsightsViewModel(p.getOrNull(), get()) }
     viewModel { com.muyeon.app.ui.style.MyStyleViewModel(get(), get(), get()) }
