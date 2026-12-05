@@ -1519,7 +1519,7 @@ private fun MessageBubble(
             }
             // ★ 12-05 상품 링크 카드 — 파싱에 실패하면 글 말풍선으로(서버가 넣은 "링크: 주소").
             val linkCard = if (message.type == com.muyeon.app.ui.shopdm.ChatLinkCardContent.TYPE && !message.isDeleted)
-                remember(message.content) { com.muyeon.app.ui.shopdm.ChatLinkCardContent.parse(message.content) } else null
+                remember(message.cardJson, message.content) { com.muyeon.app.ui.shopdm.ChatLinkCardContent.parse(message.cardJson ?: message.content) } else null
             // 이미지 말풍선은 배경 없이 사진만 보여준다(iOS ChatImageBubble — 말풍선 밖).
             val bare = (message.type == "IMAGE" || linkCard != null) && !message.isDeleted
             Row(verticalAlignment = Alignment.Bottom) {

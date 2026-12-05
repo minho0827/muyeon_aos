@@ -603,6 +603,8 @@ data class ChatMessage(
     val seq: Int? = null,             // 방 안 순번(1..N). 구버전 서버·백필 전 행은 null
     val clientMsgId: String? = null,  // 보낸 기기가 붙인 UUID — 전송 대기 말풍선과 짝을 맞추는 키
     val forwardedFromId: Int? = null, // ★ 12-05 전달된 메시지면 원래 메시지 id(옛 서버는 null)
+    /** ★ 12-05 링크 카드 정보(JSON 글). 새 서버는 content 에 사람이 읽는 글을, 카드는 card 칸으로 따로 준다. */
+    val cardJson: String? = null,
 ) {
     val isDeleted: Boolean get() = deletedAt != null
     val isEdited: Boolean get() = editedAt != null
@@ -635,6 +637,7 @@ data class ChatMessage(
             seq = o.intOrNull("seq")?.takeIf { it > 0 },
             clientMsgId = o.stringOrNull("clientMsgId"),
             forwardedFromId = o.intOrNull("forwardedFromId")?.takeIf { it > 0 },
+            cardJson = o.optJSONObject("card")?.toString(),
         )
 
         /** 화면 정렬 기준 — 둘 다 순번이 있으면 순번, 아니면 id(서버 auto_increment). */
