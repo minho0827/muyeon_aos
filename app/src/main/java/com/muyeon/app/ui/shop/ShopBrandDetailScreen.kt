@@ -294,7 +294,7 @@ private fun BrandHeader(d: ShopBrandDetail, busy: Boolean, onNameBottom: (Float)
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val on = d.row.scrapped
             HeaderButton(
-                text = stringResource(if (on) R.string.shop_brand_saved_on else R.string.shop_brand_save),
+                text = stringResource(if (on) R.string.shop_brand_saved else R.string.shop_brand_save),
                 icon = if (on) R.drawable.ic_shop_bookmark_filled else R.drawable.ic_shop_bookmark,
                 filled = on, enabled = !busy, tag = "shop.brand.save", onClick = onScrap, modifier = Modifier.weight(1f),
             )

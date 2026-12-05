@@ -17,9 +17,9 @@
     <string name="shop_pull_prev">이전으로 이동</string>
 
     <!-- 브랜드 탭 -->
-    <string name="shop_brand_all">전체 브랜드</string>
-    <string name="shop_brand_saved">관심 브랜드</string>
-    <string name="shop_brand_partner">입점 브랜드</string>
+    <string name="shop_brand_chip_all">전체 브랜드</string>
+    <string name="shop_brand_chip_saved">관심 브랜드</string>
+    <string name="shop_brand_chip_partner">입점 브랜드</string>
     <string name="shop_brand_all_badge">ALL</string>
     <string name="shop_brand_search_hint">브랜드를 검색하세요</string>
     <string name="shop_index_en">영문명</string>
@@ -56,7 +56,7 @@
     <string name="shop_price_won">%1$s원</string>
     <string name="shop_price_upto">%1$s원 이하</string>
     <string name="shop_price_from">%1$s원 이상</string>
-    <string name="shop_price_between">%1$s~%2$s원</string>
+    <string name="shop_price_range">%1$s~%2$s원</string>
     <string name="shop_discount">%1$d%%</string>
     <string name="shop_scrap_count">관심 %1$s</string>
     <string name="shop_sold_out">품절</string>
@@ -91,7 +91,7 @@
 
     <!-- 브랜드 상세 -->
     <string name="shop_brand_save">관심 저장</string>
-    <string name="shop_brand_saved_on">관심 저장됨</string>
+    <string name="shop_brand_saved">관심 저장됨</string>
     <string name="shop_brand_share">브랜드 공유</string>
     <string name="shop_brand_scraps">관심 %1$s</string>
     <string name="shop_brand_styles">스타일 %1$s</string>
@@ -111,10 +111,36 @@
     <string name="shop_empty_filtered">조건에 맞는 상품이 없어요</string>
     <string name="shop_empty_filtered_reset">필터 초기화</string>
     <string name="shop_empty_saved_brands">관심 브랜드가 아직 없어요</string>
-    <string name="shop_empty_brands">브랜드가 아직 없어요</string>
+    <string name="shop_empty_brands">찾는 브랜드가 없어요</string>
     <string name="shop_empty_brand_search">검색 결과가 없어요</string>
     <string name="shop_error">불러오지 못했어요</string>
     <string name="shop_retry">다시 시도</string>
     <string name="shop_login_needed">로그인하면 관심을 저장할 수 있어요</string>
     <string name="shop_login">로그인</string>
+    <!-- ★ 2026-12-06 iOS Shell.strings 와 같은 키(iOS scripts/sync-shell-strings.py 가 AOS 문구로 iOS 를 다시 만들 때 지워지지 않게). 앱 화면에서 안 쓰는 키도 있다. -->
+    <string name="shop_lang_en">영문명</string>
+    <string name="shop_lang_ko">한글명</string>
+    <string name="shop_filter_count">%1$s %2$d</string>
+    <string name="shop_gender_female">여성</string>
+    <string name="shop_gender_male">남성</string>
+    <string name="shop_gender_kids">키즈</string>
+    <string name="shop_filter_reset">초기화</string>
+    <string name="shop_filter_apply">%s개 상품보기</string>
+    <string name="shop_filter_none">고를 수 있는 값이 없어요</string>
+    <string name="shop_price_amount">%s원</string>
+    <string name="shop_price_under">%s 이하</string>
+    <string name="shop_price_over">%s 이상</string>
+    <string name="shop_price_between">%1$s~%2$s</string>
+    <string name="shop_brand_scrap_n">관심 %s</string>
+    <string name="shop_brand_style_n">스타일 %s</string>
+    <string name="shop_brand_tab_home">홈</string>
+    <string name="shop_brand_tab_all">전체</string>
+    <string name="shop_brand_home_items">전체 상품</string>
+    <string name="shop_product_open_mall">쇼핑몰에서 보기</string>
+    <string name="shop_product_colors">색상</string>
+    <string name="shop_product_sizes">사이즈</string>
+    <string name="shop_scrap_n">관심 %s</string>
+    <string name="shop_remove_chip">%s 빼기</string>
+    <string name="shop_loading">불러오는 중</string>
+    <string name="shop_close">닫기</string>
 </resources>

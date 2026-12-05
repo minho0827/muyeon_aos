@@ -207,7 +207,7 @@ internal fun priceLabel(min: Int?, max: Int?): String {
     return when {
         min == null && max != null -> stringResource(R.string.shop_price_upto, n(max))
         min != null && max == null -> stringResource(R.string.shop_price_from, n(min))
-        min != null && max != null -> stringResource(R.string.shop_price_between, n(min), n(max))
+        min != null && max != null -> stringResource(R.string.shop_price_range, n(min), n(max))
         else -> ""
     }
 }

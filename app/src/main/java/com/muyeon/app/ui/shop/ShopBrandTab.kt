@@ -173,7 +173,7 @@ fun ShopBrandHeaderChips(selected: ShopBrandTabKind, onSelect: (ShopBrandTabKind
         ShopBrandTabKind.entries.forEach { k ->
             val on = k == selected
             val label = stringResource(
-                when (k) { ShopBrandTabKind.ALL -> R.string.shop_brand_all; ShopBrandTabKind.SAVED -> R.string.shop_brand_saved; ShopBrandTabKind.PARTNER -> R.string.shop_brand_partner },
+                when (k) { ShopBrandTabKind.ALL -> R.string.shop_brand_chip_all; ShopBrandTabKind.SAVED -> R.string.shop_brand_chip_saved; ShopBrandTabKind.PARTNER -> R.string.shop_brand_chip_partner },
             )
             Column(
                 Modifier.width(96.dp).clip(RoundedCornerShape(8.dp)).clickable { onSelect(k) }

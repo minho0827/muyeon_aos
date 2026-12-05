@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- ★ 2026-12-06 Shop catalog (category · brand) inside the Style tab. -->
 <resources>
-    <string name="shop_entry">Category · Brand</string>
-    <string name="shop_tab_category">Category</string>
-    <string name="shop_tab_brand">Brand</string>
+    <string name="shop_entry">Categories and brands</string>
+    <string name="shop_tab_category">Categories</string>
+    <string name="shop_tab_brand">Brands</string>
     <string name="shop_saved_entry">Saved</string>
     <string name="shop_back">Back</string>
 
@@ -14,9 +14,9 @@
     <string name="shop_pull_next">Go to next</string>
     <string name="shop_pull_prev">Go to previous</string>
 
-    <string name="shop_brand_all">All brands</string>
-    <string name="shop_brand_saved">Saved brands</string>
-    <string name="shop_brand_partner">Partner brands</string>
+    <string name="shop_brand_chip_all">All brands</string>
+    <string name="shop_brand_chip_saved">Saved brands</string>
+    <string name="shop_brand_chip_partner">Partner brands</string>
     <string name="shop_brand_all_badge">ALL</string>
     <string name="shop_brand_search_hint">Search brands</string>
     <string name="shop_index_en">English</string>
@@ -38,12 +38,12 @@
     <string name="shop_gender_m">Men</string>
     <string name="shop_gender_k">Kids</string>
     <string name="shop_check_on_sale">On sale</string>
-    <string name="shop_check_in_stock">In stock</string>
+    <string name="shop_check_in_stock">Hide sold out</string>
     <string name="shop_sort_recommend">Recommended</string>
     <string name="shop_sort_popular">Popular</string>
     <string name="shop_sort_newest">Newest</string>
-    <string name="shop_sort_price_asc">Price: low to high</string>
-    <string name="shop_sort_price_desc">Price: high to low</string>
+    <string name="shop_sort_price_asc">Lowest price</string>
+    <string name="shop_sort_price_desc">Highest price</string>
     <string name="shop_sort_discount">Biggest discount</string>
     <string name="shop_sheet_reset">Reset</string>
     <string name="shop_sheet_show">Show %1$s items</string>
@@ -52,7 +52,7 @@
     <string name="shop_price_won">₩%1$s</string>
     <string name="shop_price_upto">Up to ₩%1$s</string>
     <string name="shop_price_from">₩%1$s and up</string>
-    <string name="shop_price_between">₩%1$s~%2$s</string>
+    <string name="shop_price_range">₩%1$s~%2$s</string>
     <string name="shop_discount">%1$d%%</string>
     <string name="shop_scrap_count">Saved %1$s</string>
     <string name="shop_sold_out">Sold out</string>
@@ -84,7 +84,7 @@
     <string name="shop_toast_go">View</string>
 
     <string name="shop_brand_save">Save</string>
-    <string name="shop_brand_saved_on">Saved</string>
+    <string name="shop_brand_saved">Saved</string>
     <string name="shop_brand_share">Share brand</string>
     <string name="shop_brand_scraps">Saved %1$s</string>
     <string name="shop_brand_styles">Styles %1$s</string>
@@ -99,13 +99,39 @@
     <string name="shop_page_indicator">%1$d/%2$d</string>
 
     <string name="shop_empty_products">No items yet</string>
-    <string name="shop_empty_filtered">No items match your filters</string>
+    <string name="shop_empty_filtered">No items match</string>
     <string name="shop_empty_filtered_reset">Reset filters</string>
     <string name="shop_empty_saved_brands">No saved brands yet</string>
     <string name="shop_empty_brand_search">No brands found</string>
-    <string name="shop_empty_brands">No brands yet</string>
+    <string name="shop_empty_brands">No brands found</string>
     <string name="shop_error">Couldn\'t load</string>
     <string name="shop_retry">Try again</string>
     <string name="shop_login_needed">Log in to save items</string>
     <string name="shop_login">Log in</string>
+    <!-- ★ 2026-12-06 iOS Shell.strings 와 같은 키(iOS scripts/sync-shell-strings.py 가 AOS 문구로 iOS 를 다시 만들 때 지워지지 않게). 앱 화면에서 안 쓰는 키도 있다. -->
+    <string name="shop_lang_en">English</string>
+    <string name="shop_lang_ko">Korean</string>
+    <string name="shop_filter_count">%1$s %2$d</string>
+    <string name="shop_gender_female">Women</string>
+    <string name="shop_gender_male">Men</string>
+    <string name="shop_gender_kids">Kids</string>
+    <string name="shop_filter_reset">Reset</string>
+    <string name="shop_filter_apply">See %s items</string>
+    <string name="shop_filter_none">Nothing to choose</string>
+    <string name="shop_price_amount">₩%s</string>
+    <string name="shop_price_under">Up to %s</string>
+    <string name="shop_price_over">%s and up</string>
+    <string name="shop_price_between">%1$s to %2$s</string>
+    <string name="shop_brand_scrap_n">Saves %s</string>
+    <string name="shop_brand_style_n">Styles %s</string>
+    <string name="shop_brand_tab_home">Home</string>
+    <string name="shop_brand_tab_all">All</string>
+    <string name="shop_brand_home_items">All items</string>
+    <string name="shop_product_open_mall">View in store</string>
+    <string name="shop_product_colors">Colors</string>
+    <string name="shop_product_sizes">Sizes</string>
+    <string name="shop_scrap_n">%s saves</string>
+    <string name="shop_remove_chip">Remove %s</string>
+    <string name="shop_loading">Loading</string>
+    <string name="shop_close">Close</string>
 </resources>
