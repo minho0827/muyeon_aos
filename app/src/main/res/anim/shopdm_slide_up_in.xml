@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ★ 2026-12-05 위 배너 [보기] → 대화방이 아래에서 0.2초에 올라온다(영상 19.5~19.7초). -->
+<translate xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="200"
+    android:fromYDelta="100%p"
+    android:interpolator="@android:anim/decelerate_interpolator"
+    android:toYDelta="0" />

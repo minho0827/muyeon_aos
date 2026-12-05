@@ -215,6 +215,7 @@ class ChatActivity : ResultActivity() {
                         onOpenBlocked = { nav.navigate("blocked") },
                         support = supportState,
                         onOpenWebPath = { path -> com.muyeon.app.webview.NativeWebRoute.openWebAndFinish(this@ChatActivity, path) },
+                        onOpenRequests = { if (nav.currentDestination?.route == "list") nav.navigate("requests") },
                         communityUnread = communityMine.unreadTotal,
                         communityContent = {
                             com.muyeon.app.ui.chat.community.CommunityChatSection(
@@ -285,6 +286,32 @@ class ChatActivity : ResultActivity() {
                         onOpenSubPosting = { pid -> nav.navigate("subPosting/$pid") },
                         // ★ 2026-11-26 ⋯ 메뉴 나가기 성공 → 목록에서 이 방을 빼고(명시적 결과) 방을 닫는다.
                         onLeft = { listState.onRoomLeft(rid); if (!nav.popBackStack()) finish() },
+                        // ★ 2026-12-05 상품 링크 카드 → 채팅 창 안 앱 안 브라우저(글쓴이 줄과 함께) · [글 보기] → 스타일 글.
+                        onOpenStyleLink = { url, postId, tagId -> nav.navigate(com.muyeon.app.navigation.Screen.InAppBrowser.build(url, postId, tagId)) },
+                        onOpenStylePost = { pid -> com.muyeon.app.ui.main.MainActivity.openPath(this@ChatActivity, "/style/post/$pid") },
+                    )
+                }
+                // ★ 2026-12-05 메시지 요청함 — 방을 열었다 돌아오면 다시 읽고(수락·삭제 반영), 목록도 다시 읽는다.
+                composable("requests") { entry ->
+                    nav.ReturnResultKeys(entry, ResultKeys.CHAT_ROOMS)
+                    val reqScope = rememberCoroutineScope()
+                    val model = remember { ChatRequestsModel({ c -> api.getRequests(c) }, reqScope) }
+                    LaunchedEffect(Unit) { model.load() }
+                    entry.OnResultKeys { keys -> if (ResultKeys.CHAT_ROOMS in keys) model.load() }
+                    ChatRequestsScreen(
+                        model = model,
+                        onBack = { if (!nav.popBackStack()) finish() },
+                        onOpenRoom = { rid, title -> nav.navigate("room/$rid?title=$title") },
+                    )
+                }
+                // ★ 2026-12-05 앱 안 브라우저(상품 링크 카드) — 메인 화면과 같은 화면·같은 경로.
+                composable(com.muyeon.app.navigation.Screen.InAppBrowser.route, arguments = com.muyeon.app.navigation.inAppBrowserArgs()) { e ->
+                    val args = e.arguments
+                    com.muyeon.app.ui.browser.InAppBrowserScreen(
+                        url = args?.getString(com.muyeon.app.navigation.Screen.InAppBrowser.ARG_URL).orEmpty(),
+                        onClose = { if (!nav.popBackStack()) finish() },
+                        postId = args?.getString(com.muyeon.app.navigation.Screen.InAppBrowser.ARG_POST_ID)?.toLongOrNull(),
+                        tagId = args?.getString(com.muyeon.app.navigation.Screen.InAppBrowser.ARG_TAG_ID)?.toLongOrNull(),
                     )
                 }
                 // ★ 2026-11-16 대타 카드 [공고 보기] — 채팅 창을 닫지 않고 같은 공고 화면(PostingViewScreen)을 연다. 뒤로 가면 방으로.
@@ -308,9 +335,14 @@ class ChatActivity : ResultActivity() {
                         onOpenSubPosting = { pid -> nav.navigate("subPosting/$pid") },
                         // ★ 2026-11-26 ⋯ 메뉴 나가기 성공 → 목록에서 이 방을 빼고(명시적 결과) 방을 닫는다.
                         onLeft = { listState.onRoomLeft(rid); if (!nav.popBackStack()) finish() },
+                        // ★ 2026-12-05 상품 링크 카드 → 채팅 창 안 앱 안 브라우저(글쓴이 줄과 함께) · [글 보기] → 스타일 글.
+                        onOpenStyleLink = { url, postId, tagId -> nav.navigate(com.muyeon.app.navigation.Screen.InAppBrowser.build(url, postId, tagId)) },
+                        onOpenStylePost = { pid -> com.muyeon.app.ui.main.MainActivity.openPath(this@ChatActivity, "/style/post/$pid") },
                     )
                 }
             }
+            // ★ 2026-12-05 앱 전체 위 배너(MainActivity 와 상태 하나) — 앞에 있는 화면만 그린다.
+            com.muyeon.app.ui.common.banner.TopBannerHost()
         }
     }
 }
@@ -321,8 +353,15 @@ class ChatActivity : ResultActivity() {
  */
 @androidx.compose.runtime.Composable
 private fun ActiveRoomEffect(listState: ChatListState, roomId: Int) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     DisposableEffect(roomId) {
         listState.activeRoomId = roomId
-        onDispose { if (listState.activeRoomId == roomId) listState.activeRoomId = null }
+        // ★ 2026-12-05 보고 있는 방 — 그 방 푸시는 띄우지 않고, 쌓인 알림은 지운다.
+        com.muyeon.app.ui.common.banner.TopBannerCenter.viewingRoomId = roomId
+        com.muyeon.app.service.ChatNotifier.cancelRoom(ctx, roomId)
+        onDispose {
+            if (listState.activeRoomId == roomId) listState.activeRoomId = null
+            if (com.muyeon.app.ui.common.banner.TopBannerCenter.viewingRoomId == roomId) com.muyeon.app.ui.common.banner.TopBannerCenter.viewingRoomId = null
+        }
     }
 }

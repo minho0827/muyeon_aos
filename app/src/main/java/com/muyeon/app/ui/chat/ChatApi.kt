@@ -28,14 +28,16 @@ class ChatApi(private val token: String?) {
     suspend fun getRooms(): Result<List<ChatRoomSummary>> =
         call("/chat/rooms").map { JSONArray(it.ifBlank { "[]" }).map(ChatRoomSummary::from) }
 
-    data class RoomPage(val items: List<ChatRoomSummary>, val hasMore: Boolean, val nextCursor: String?)
+    /** @param requestCount ★ 12-05 받은 메시지 요청 수(옛 서버는 null — 줄을 그리지 않는다). */
+    data class RoomPage(val items: List<ChatRoomSummary>, val hasMore: Boolean, val nextCursor: String?, val requestCount: Int? = null)
 
     suspend fun getRoomsPage(cursor: String? = null): Result<RoomPage> {
         val query = cursor?.let { "&cursor=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: ""
         return call("/chat/rooms/page?limit=30$query").mapCatching {
             val page = JSONObject(it)
             RoomPage(page.getJSONArray("items").map(ChatRoomSummary::from), page.getBoolean("hasMore"),
-                if (page.isNull("nextCursor")) null else page.getString("nextCursor"))
+                if (page.isNull("nextCursor")) null else page.getString("nextCursor"),
+                if (page.has("requestCount") && !page.isNull("requestCount")) page.optInt("requestCount", 0) else null)
         }
     }
 
@@ -118,6 +120,44 @@ class ChatApi(private val token: String?) {
     /** POST /quotes/lesson-complete { memberId } — 강사: 레슨 완료 확인(회원 리뷰 가능해짐). */
     suspend fun confirmLesson(memberId: Int): Result<Unit> =
         call("/quotes/lesson-complete", "POST", JSONObject().put("memberId", memberId)).map { }
+
+    // ── ★ 2026-12-05 스타일 메시지 보내기 · 요청함 · 나만 삭제 · 전달(STYLE_DM_BRIEF API 약속) ──
+
+    /** GET /style/posts/:id/dm-target?tagId= — 비로그인도 200(reason=guest). 옛 서버는 404 → 실패. */
+    suspend fun styleDmTarget(postId: Long, tagId: Long?): Result<com.muyeon.app.ui.shopdm.StyleDmTarget> =
+        call("/style/posts/$postId/dm-target" + (tagId?.let { "?tagId=$it" } ?: "")).mapCatching {
+            com.muyeon.app.ui.shopdm.StyleDmTarget.from(JSONObject(it)) ?: throw IllegalStateException("dm-target 모양이 달라요")
+        }
+
+    /** POST /chat/style-dm { postId, tagId?, pageUrl?, text, clientMsgId } — 같은 clientMsgId 는 처음 결과 그대로. */
+    suspend fun sendStyleDm(postId: Long, tagId: Long?, pageUrl: String?, text: String, clientMsgId: String): Result<com.muyeon.app.ui.shopdm.StyleDmSendResult> =
+        call(
+            "/chat/style-dm", "POST",
+            JSONObject().put("postId", postId).put("text", text).put("clientMsgId", clientMsgId).apply {
+                tagId?.let { put("tagId", it) }
+                pageUrl?.takeIf { it.isNotBlank() }?.let { put("pageUrl", it) }
+            },
+        ).mapCatching { com.muyeon.app.ui.shopdm.StyleDmSendResult.from(JSONObject(it)) ?: throw IllegalStateException("style-dm 모양이 달라요") }
+
+    /** GET /chat/requests?cursor= — 받은 메시지 요청(방 한 줄 모양 그대로). */
+    suspend fun getRequests(cursor: String? = null): Result<com.muyeon.app.ui.shopdm.ChatRequestPage> {
+        val q = cursor?.let { "?cursor=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: ""
+        return call("/chat/requests$q").map { com.muyeon.app.ui.shopdm.ChatRequestPage.from(JSONObject(it.ifBlank { "{}" })) }
+    }
+
+    /** POST /chat/rooms/:id/accept */
+    suspend fun acceptRequest(roomId: Int): Result<Unit> = call("/chat/rooms/$roomId/accept", "POST").map { }
+
+    /** POST /chat/rooms/:id/decline */
+    suspend fun declineRequest(roomId: Int): Result<Unit> = call("/chat/rooms/$roomId/decline", "POST").map { }
+
+    /** POST /chat/messages/:id/hide — 나에게서만 지운다(상대는 그대로). */
+    suspend fun hideMessage(messageId: Int): Result<Unit> = call("/chat/messages/$messageId/hide", "POST").map { }
+
+    /** POST /chat/messages/:id/forward { roomIds ≤5 } */
+    suspend fun forwardMessage(messageId: Int, roomIds: List<Int>): Result<com.muyeon.app.ui.shopdm.ChatForwardResult> =
+        call("/chat/messages/$messageId/forward", "POST", JSONObject().put("roomIds", JSONArray(roomIds.take(5))))
+            .map { com.muyeon.app.ui.shopdm.ChatForwardResult.from(JSONObject(it.ifBlank { "{}" })) }
 
     /** POST /uploads/image (field "file") → { url } */
     suspend fun uploadImage(bytes: ByteArray, mime: String = "image/jpeg"): Result<String> =

@@ -125,6 +125,8 @@ class MainActivity : ComponentActivity(), ResultHost {
                         onRightButtonClick = { showExit = false; finish() },
                         showPopup = showExit,
                     )
+                    // ★ 2026-12-05 앱 전체 위 배너 — 보낸 뒤 "○○님에게 보냈어요 [보기]" · 앱 쓰는 중 채팅 푸시(ChatActivity 와 상태 하나).
+                    com.muyeon.app.ui.common.banner.TopBannerHost()
                 }
             }
         }

@@ -129,4 +129,10 @@ sealed class ChatEvent {
      *  방 화면이 끊긴 동안 온 글을 채운다. ⚠️ 서버 이벤트가 아니라 클라이언트가 ack 로 만든다.
      */
     data class CommunityJoinResult(val roomId: Int, val ok: Boolean, val code: String?) : ChatEvent()
+
+    /** ★ 2026-12-05 메시지 요청이 왔다(받는 사람에게) — 목록 맨 위 "메시지 요청 N" 갱신. */
+    data class ChatRequest(val roomId: Int, val requestCount: Int) : ChatEvent()
+
+    /** ★ 2026-12-05 내가 나만 삭제한 메시지(내 다른 기기에도) — 목록에서 뺀다. */
+    data class MessageHidden(val roomId: Int, val messageId: Int) : ChatEvent()
 }

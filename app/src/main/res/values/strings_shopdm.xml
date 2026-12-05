@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ★ 2026-12-05 스타일 글 → 쇼핑몰 화면 메시지 보내기 · 앱 위 배너 · 채팅 개선. 해요체, 줄표 금지.
+     iOS ko.lproj/Shell.strings 의 shopdm_ 키와 같은 이름·같은 문장(아이폰 sync 스크립트가 지우지 않게). 아래 "안드로이드 전용"만 따로. -->
+<resources>
+    <!-- StyleDmBar -->
+    <string name="shopdm_bar_send">메시지 보내기</string>
+
+    <!-- StyleDmSheet -->
+    <string name="shopdm_sheet_title">%1$s님에게 메시지 보내기</string>
+    <string name="shopdm_sheet_guide">추천 메시지를 누르면 바로 보내져요</string>
+    <string name="shopdm_sheet_placeholder">메시지를 입력해 주세요</string>
+    <string name="shopdm_sheet_send">보내기</string>
+    <string name="shopdm_sheet_sending">보내는 중이에요</string>
+    <string name="shopdm_sheet_retry">다시 시도</string>
+    <string name="shopdm_send_err_limit">지금은 메시지를 더 보낼 수 없어요. 상대가 답하면 다시 보낼 수 있어요.</string>
+    <string name="shopdm_send_err_blocked">이 분에게는 메시지를 보낼 수 없어요.</string>
+    <string name="shopdm_send_err_login">로그인한 뒤 다시 보내 주세요.</string>
+    <string name="shopdm_send_err_network">메시지를 보내지 못했어요. 잠시 후 다시 시도해 주세요.</string>
+
+    <!-- TopBanner -->
+    <string name="shopdm_sent_banner">%1$s님에게 보냈어요</string>
+    <string name="shopdm_banner_view">보기</string>
+
+    <!-- ChatLinkCard -->
+    <string name="shopdm_link_open">링크 열기</string>
+
+    <!-- ChatRoomIntroHeader -->
+    <string name="shopdm_intro_profile">프로필 보기</string>
+    <string name="shopdm_intro_origin_style">스타일 글에서 시작된 대화예요</string>
+    <string name="shopdm_intro_view_post">글 보기</string>
+
+    <!-- ChatSafetyNotice -->
+    <string name="shopdm_safety_title">서로 존중하며 대화해 주세요</string>
+    <string name="shopdm_safety_body">처음 보는 분이 보낸 링크나 돈 이야기는 조심해 주세요. 불편한 메시지는 길게 눌러 신고할 수 있어요.</string>
+
+    <!-- 요청 받은 방 -->
+    <string name="shopdm_request_notice">%1$s님이 메시지를 보냈어요. 수락하면 대화를 이어갈 수 있어요.</string>
+    <string name="shopdm_request_accept">수락</string>
+    <string name="shopdm_request_delete">삭제</string>
+    <string name="shopdm_request_block">차단</string>
+    <string name="shopdm_request_failed">처리하지 못했어요. 잠시 후 다시 시도해 주세요.</string>
+
+    <!-- 요청함 -->
+    <string name="shopdm_requests_title">메시지 요청</string>
+    <string name="shopdm_requests_empty">받은 메시지 요청이 없어요</string>
+    <string name="shopdm_requests_empty_desc">처음 대화하는 분이 보낸 메시지가 여기에 모여요.</string>
+    <string name="shopdm_requests_failed">메시지 요청을 불러오지 못했어요</string>
+
+    <!-- ChatMessageFocusOverlay -->
+    <string name="shopdm_menu_reply">답글 달기</string>
+    <string name="shopdm_menu_edit">수정</string>
+    <string name="shopdm_menu_copy">복사</string>
+    <string name="shopdm_menu_forward">전달</string>
+    <string name="shopdm_menu_hide">나에게서 삭제</string>
+    <string name="shopdm_menu_unsend">전송 취소</string>
+    <string name="shopdm_menu_more">더 보기</string>
+    <string name="shopdm_menu_report">신고</string>
+    <string name="shopdm_menu_block">차단</string>
+    <string name="shopdm_reaction_more">반응 더 보기</string>
+    <string name="shopdm_unsend_confirm">모두에게서 메시지를 취소할까요?</string>
+    <string name="shopdm_unsend_confirm_desc">상대 화면에서도 사라져요.</string>
+    <string name="shopdm_unsent_placeholder">메시지를 취소했어요</string>
+    <string name="shopdm_hide_failed">삭제하지 못했어요. 잠시 후 다시 시도해 주세요.</string>
+
+    <!-- ChatForwardSheet -->
+    <string name="shopdm_forward_title">전달하기</string>
+    <string name="shopdm_forward_search">대화방 검색</string>
+    <string name="shopdm_forward_send">보내기</string>
+    <string name="shopdm_forward_max">최대 %1$d곳까지 고를 수 있어요</string>
+    <string name="shopdm_forward_done">전달했어요</string>
+    <string name="shopdm_forward_failed">전달하지 못했어요. 잠시 후 다시 시도해 주세요.</string>
+    <string name="shopdm_forward_empty">전달할 대화방이 없어요</string>
+
+    <!-- ── 안드로이드 전용 ── -->
+    <string name="shopdm_bar_avatar_desc">%1$s님 프로필 사진</string>
+    <string name="shopdm_sheet_my_photo">내 프로필 사진</string>
+    <string name="shopdm_banner_close">알림 닫기</string>
+    <string name="shopdm_link_card_desc">링크 카드, %1$s</string>
+    <string name="shopdm_safety_close">안내 닫기</string>
+    <string name="shopdm_requests_row">메시지 요청</string>
+    <string name="shopdm_requests_more">더 보기</string>
+    <string name="shopdm_requests_more_failed">더 불러오지 못했어요. 눌러서 다시 시도해 주세요.</string>
+    <string name="shopdm_reaction_sheet_title">반응 고르기</string>
+    <string name="shopdm_unsend_confirm_cancel">닫기</string>
+    <string name="shopdm_forwarded_label">전달된 메시지</string>
+    <string name="shopdm_forward_send_count">보내기 (%1$d)</string>
+    <string name="shopdm_chat_channel_name">채팅</string>
+    <string name="shopdm_chat_channel_desc">채팅 메시지 알림이에요.</string>
+    <string name="shopdm_chat_me">나</string>
+</resources>

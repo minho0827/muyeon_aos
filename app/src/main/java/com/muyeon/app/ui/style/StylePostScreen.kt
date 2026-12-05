@@ -103,7 +103,7 @@ fun StylePostScreen(
     onLogin: (Long) -> Unit,
     onEdit: (Long) -> Unit,
     onInsights: (Long) -> Unit,
-    onOpenUrl: (String) -> Unit,
+    onOpenUrl: (url: String, postId: Long?, tagId: Long?) -> Unit,
     onOpenPost: (Long) -> Unit,
     onOpenUser: (Long) -> Unit,
     viewModel: StylePostViewModel = koinViewModel(),
@@ -124,7 +124,7 @@ fun StylePostScreen(
                 StylePostEvent.Leave -> onBack()
                 is StylePostEvent.Edit -> onEdit(e.id)
                 is StylePostEvent.Insights -> onInsights(e.id)
-                is StylePostEvent.OpenUrl -> onOpenUrl(e.url)
+                is StylePostEvent.OpenUrl -> onOpenUrl(e.url, e.postId, e.tagId)
                 is StylePostEvent.ReportDone -> reportResult = if (e.ok) reportDone else (e.message ?: reportFailed)
             }
         }

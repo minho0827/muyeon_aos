@@ -28,7 +28,7 @@ internal fun NavGraphBuilder.styleGraph(
             onLogin = { id -> onLogin("/style/post/$id") },
             onEdit = { id -> navController.navigate(Screen.StyleWrite.build(id)) },
             onInsights = { id -> navController.navigate(Screen.StyleInsights.build(id)) },
-            onOpenUrl = { url -> navController.navigate(Screen.InAppBrowser.build(url)) },
+            onOpenUrl = { url, postId, tagId -> navController.navigate(Screen.InAppBrowser.build(url, postId, tagId)) },
             onOpenPost = { id -> navController.navigate(Screen.StylePost.build(id)) },
             onOpenUser = { uid -> navController.openStyleUser(uid) },
         )
@@ -39,7 +39,7 @@ internal fun NavGraphBuilder.styleGraph(
             onBack = { navController.popBackStack() },
             onLogin = { uid -> onLogin("/style/u/$uid") },
             onOpenPost = { id -> navController.navigate(Screen.StylePost.build(id)) },
-            onOpenUrl = { url -> navController.navigate(Screen.InAppBrowser.build(url)) },
+            onOpenUrl = { url, postId, tagId -> navController.navigate(Screen.InAppBrowser.build(url, postId, tagId)) },
         )
     }
     composable(
@@ -76,9 +76,15 @@ internal fun NavGraphBuilder.styleGraph(
             onWrite = { if (isLoggedIn()) navController.navigate(Screen.StyleWrite.build()) else onLogin(WebPaths.STYLE_WRITE) },
         )
     }
-    composable(Screen.InAppBrowser.route, arguments = listOf(navArgument(Screen.InAppBrowser.ARG_URL) { type = NavType.StringType })) { e ->
+    composable(Screen.InAppBrowser.route, arguments = inAppBrowserArgs()) { e ->
         val url = e.arguments?.getString(Screen.InAppBrowser.ARG_URL).orEmpty()
-        com.muyeon.app.ui.browser.InAppBrowserScreen(url = url, onClose = { navController.popBackStack() })
+        val postId = e.arguments?.getString(Screen.InAppBrowser.ARG_POST_ID)?.toLongOrNull()
+        val tagId = e.arguments?.getString(Screen.InAppBrowser.ARG_TAG_ID)?.toLongOrNull()
+        com.muyeon.app.ui.browser.InAppBrowserScreen(
+            url = url, onClose = { navController.popBackStack() },
+            postId = postId, tagId = tagId,
+            onLogin = { postId?.let { onLogin("/style/post/$it") } },
+        )
     }
 }
 
@@ -102,3 +108,10 @@ internal fun NavHostController.navigateRoute(route: String) {
     Screen.StyleUser.parse(route)?.let { openStyleUser(it); return }
     navigate(route)
 }
+
+/** ★ 12-05 앱 안 브라우저 경로 인자 — url 은 꼭, postId·tagId 는 선택(ChatActivity 링크 카드도 같은 경로). */
+internal fun inAppBrowserArgs() = listOf(
+    navArgument(Screen.InAppBrowser.ARG_URL) { type = NavType.StringType },
+    navArgument(Screen.InAppBrowser.ARG_POST_ID) { type = NavType.StringType; nullable = true; defaultValue = null },
+    navArgument(Screen.InAppBrowser.ARG_TAG_ID) { type = NavType.StringType; nullable = true; defaultValue = null },
+)

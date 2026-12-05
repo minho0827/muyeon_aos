@@ -38,6 +38,8 @@ class ChatListState(private val api: ChatApi) {
         private set
 
     var hasMore by mutableStateOf(false)
+    /** ★ 2026-12-05 받은 메시지 요청 수(맨 위 "메시지 요청 N" 줄). 옛 서버는 0. */
+    var requestCount by mutableStateOf(0)
         private set
     var loadingMore by mutableStateOf(false)
         private set
@@ -113,6 +115,7 @@ class ChatListState(private val api: ChatApi) {
                     is ChatEvent.Reconnected -> requestReload(immediate = true)
                     // 방 잠금·번호 공개 등 상태 변경 — locked·미리보기가 바뀌므로 다시 맞춘다.
                     is ChatEvent.RoomRefresh -> requestReload()
+                    is ChatEvent.ChatRequest -> requestCount = maxOf(0, e.requestCount)
                     // 읽음 처리 — 내 읽음은 서버가 room-updated{unreadCount:0} 으로 따로 알려 준다.
                     //  messages-read 는 join 한 방(=지금 보고 있는 방)에서만 오므로 그 방만 0 으로 둔다.
                     is ChatEvent.MessagesRead -> if (e.roomId == activeRoomId) clearUnread(e.roomId)
@@ -193,6 +196,7 @@ class ChatListState(private val api: ChatApi) {
                 rooms = withoutLeftInRoom(withoutLeaving(page.items.distinctBy { it.roomId }), seq, settle = true)
                     .map { if (it.roomId == active && it.unreadCount != 0) it.copy(unreadCount = 0) else it }
                     .sortedWith(compareByDescending<ChatRoomSummary> { it.lastMessageAt ?: "" }.thenBy { it.roomId })
+                requestCount = page.requestCount ?: 0
                 nextCursor = page.nextCursor
                 seenCursors.clear()
                 page.nextCursor?.let { seenCursors.add(it) }

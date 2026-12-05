@@ -68,7 +68,7 @@ sealed interface StyleUserEvent {
     data class Toast(val text: String) : StyleUserEvent
     data class ToastRes(val res: Int, val arg: String? = null) : StyleUserEvent
     data object LoginRequired : StyleUserEvent
-    data class OpenUrl(val url: String) : StyleUserEvent
+    data class OpenUrl(val url: String, val postId: Long? = null, val tagId: Long? = null) : StyleUserEvent
     data class ReportDone(val ok: Boolean, val message: String?) : StyleUserEvent
 }
 
@@ -272,7 +272,7 @@ class StyleUserViewModel(
     /** 태그 상품 칸 — 클릭 기록은 기다리지 않고(실패 무시) 바로 앱 안 브라우저. */
     fun openProduct(p: StyleUserProduct) {
         viewModelScope.launch { runCatching { useCase.tagClick(p.tagId) } }
-        p.openUrl?.let { _events.tryEmit(StyleUserEvent.OpenUrl(it)) } // ★ 12-05 나가기 주소(이름표)
+        p.openUrl?.let { _events.tryEmit(StyleUserEvent.OpenUrl(it, p.postId, p.tagId)) } // ★ 12-05 나가기 주소(이름표)
     }
 
     private inline fun requireLogin(block: () -> Unit) {

@@ -105,7 +105,7 @@ fun StyleUserScreen(
     onBack: () -> Unit,
     onLogin: (Long) -> Unit,
     onOpenPost: (Long) -> Unit,
-    onOpenUrl: (String) -> Unit,
+    onOpenUrl: (url: String, postId: Long?, tagId: Long?) -> Unit,
     viewModel: StyleUserViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -122,7 +122,7 @@ fun StyleUserScreen(
                     context, if (e.arg != null) context.getString(e.res, e.arg) else context.getString(e.res), Toast.LENGTH_SHORT,
                 ).show()
                 StyleUserEvent.LoginRequired -> onLogin(viewModel.userId)
-                is StyleUserEvent.OpenUrl -> onOpenUrl(e.url)
+                is StyleUserEvent.OpenUrl -> onOpenUrl(e.url, e.postId, e.tagId)
                 is StyleUserEvent.ReportDone -> reportResult = if (e.ok) reportDone else (e.message ?: reportFailed)
             }
         }

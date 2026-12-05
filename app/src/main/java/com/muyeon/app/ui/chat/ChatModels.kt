@@ -41,6 +41,7 @@ data class ChatRoomSummary(
     val contextKind: String? = null,
     val contextTitle: String? = null,
     val pair: String? = null,         // 서버 room-pair(목록에도 실리면). RECRUIT 면 채용·대타 칩
+    val requestState: String = com.muyeon.app.ui.shopdm.ChatRequestStates.NONE, // ★ 12-05 내 요청 상태(옛 서버 NONE)
 ) {
     /** 대타 건이 걸린 방(원장님은 지원자 수만큼 방이 생겨 배지·공고 제목으로 구분한다). */
     val isSub: Boolean get() = contextKind == "sub"
@@ -100,6 +101,7 @@ data class ChatRoomSummary(
             contextKind = o.stringOrNull("contextKind"),
             contextTitle = o.stringOrNull("contextTitle"),
             pair = o.stringOrNull("pair"),
+            requestState = com.muyeon.app.ui.shopdm.ChatRequestStates.of(o.stringOrNull("requestState")),
         )
     }
 }
@@ -440,6 +442,9 @@ data class ChatRoomDetail(
     val subContexts: List<ChatSubContext> = emptyList(),
     // ★ 2026-11-26 상대 평소 응답 시간(머리글 부제). 예전 서버·표본 부족이면 null — 표시하지 않는다.
     val opponentResponse: ChatOpponentResponse? = null,
+    // ★ 2026-12-05 메시지 요청(NONE|PENDING|ACCEPTED|DECLINED)·방 출처(스타일 글). 옛 서버는 NONE·null.
+    val myRequestState: String = com.muyeon.app.ui.shopdm.ChatRequestStates.NONE,
+    val origin: com.muyeon.app.ui.shopdm.ChatRoomOrigin? = null,
 ) {
     companion object {
         /**
@@ -490,6 +495,8 @@ data class ChatRoomDetail(
             contact = ChatContact.from(o.optJSONObject("contact")),
             subContexts = ChatSubContext.listFrom(o),
             opponentResponse = ChatOpponentResponse.from(o.optJSONObject("opponentResponse")),
+            myRequestState = com.muyeon.app.ui.shopdm.ChatRequestStates.of(o.stringOrNull("myRequestState")),
+            origin = com.muyeon.app.ui.shopdm.ChatRoomOrigin.from(o.optJSONObject("origin")),
         )
     }
 }
@@ -595,6 +602,7 @@ data class ChatMessage(
     val reactions: List<ChatReaction>?,
     val seq: Int? = null,             // 방 안 순번(1..N). 구버전 서버·백필 전 행은 null
     val clientMsgId: String? = null,  // 보낸 기기가 붙인 UUID — 전송 대기 말풍선과 짝을 맞추는 키
+    val forwardedFromId: Int? = null, // ★ 12-05 전달된 메시지면 원래 메시지 id(옛 서버는 null)
 ) {
     val isDeleted: Boolean get() = deletedAt != null
     val isEdited: Boolean get() = editedAt != null
@@ -626,6 +634,7 @@ data class ChatMessage(
             reactions = o.optJSONArray("reactions")?.map { ChatReaction.from(it) },
             seq = o.intOrNull("seq")?.takeIf { it > 0 },
             clientMsgId = o.stringOrNull("clientMsgId"),
+            forwardedFromId = o.intOrNull("forwardedFromId")?.takeIf { it > 0 },
         )
 
         /** 화면 정렬 기준 — 둘 다 순번이 있으면 순번, 아니면 id(서버 auto_increment). */

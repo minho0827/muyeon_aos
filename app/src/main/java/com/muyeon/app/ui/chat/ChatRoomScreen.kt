@@ -41,6 +41,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -79,6 +83,10 @@ fun ChatRoomScreen(
     onOpenSubPosting: (Int) -> Unit = {},
     /** ★ 2026-11-26 ⋯ 메뉴에서 나가기가 **성공한 뒤** 불린다 — 부모가 목록에서 방을 빼고 방을 닫는다. */
     onLeft: () -> Unit = onBack,
+    /** ★ 2026-12-05 상품 링크 카드 — 앱 안 브라우저(나가기 주소 · 글 번호 · 태그 번호). null 이면 보통 링크처럼 연다. */
+    onOpenStyleLink: ((url: String, postId: Long?, tagId: Long?) -> Unit)? = null,
+    /** ★ 2026-12-05 맨 위 상대 묶음 [글 보기] — 스타일 글. */
+    onOpenStylePost: (Long) -> Unit = {},
 ) {
     // 채팅방에선 AI 버튼을 숨긴다 — 보내기 버튼과 겹친다(10-23 요청, iOS ChatRoomView 와 같음).
     androidx.compose.runtime.DisposableEffect(Unit) {
@@ -119,6 +127,19 @@ fun ChatRoomScreen(
     // 메시지 삭제 확인 — iOS ChatMessageActionPresentations 와 같은 문구.
     var deleteTarget by remember { mutableStateOf<ChatMessage?>(null) }
     var reactionTarget by remember { mutableStateOf<ChatMessage?>(null) }
+    // ★ 2026-12-05 길게 누르기 새 모양(ChatMessageFocusOverlay) · 전달 · 반응 더 보기 · 안전 안내.
+    val focus = remember { ChatFocusState() }
+    vm.styleDmLimitText = stringResource(com.muyeon.app.R.string.shopdm_send_err_limit)
+    val bubbleBounds = remember { HashMap<Int, androidx.compose.ui.geometry.Rect>() }
+    var forwardTarget by remember { mutableStateOf<ChatMessage?>(null) }
+    var moreReactionsTarget by remember { mutableStateOf<ChatMessage?>(null) }
+    var safetyClosed by remember(vm.roomId) { mutableStateOf(ChatSafetyNoticePref.isClosed(context, vm.roomId)) }
+    // 화면 읽기(TalkBack)가 켜져 있으면 예전 아래 시트(동작 목록)를 그대로 쓴다 — 떠오르는 판은 손가락 위치 기준이라 읽기 어렵다.
+    val a11y = remember { context.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager }
+    val openActions: (ChatMessage) -> Unit = { m ->
+        if (a11y?.isTouchExplorationEnabled == true) reactionTarget = m
+        else if (ChatMessageRules.hasActionSheet(m)) focus.open(m, bubbleBounds[m.id] ?: androidx.compose.ui.geometry.Rect.Zero)
+    }
     // ── 상단 레슨 컨텍스트(iOS lessonContextArea) 시트·확인창 상태 ──
     var showCyclesSheet by remember { mutableStateOf(false) }
     var showLegacyTimeline by remember { mutableStateOf(false) }               // 레거시 대표 진행 타임라인
@@ -253,6 +274,12 @@ fun ChatRoomScreen(
             isExternalWebLink(url) -> externalLink = url
             else -> openExternal(context, url)
         }
+    }
+
+    /** ★ 2026-12-05 상품 링크 카드 — 앱 안 브라우저(글쓴이 줄과 함께). 부모가 없으면 보통 링크처럼. */
+    fun openLinkCard(card: com.muyeon.app.ui.shopdm.ChatLinkCardContent) {
+        val open = onOpenStyleLink
+        if (open != null) open(card.openUrl, card.postId, card.tagId) else openChatLink(card.openUrl)
     }
 
     LaunchedEffect(jumpTarget, vm.messages.size, vm.isLoadingMore, vm.initialLoaded) {
@@ -396,7 +423,12 @@ fun ChatRoomScreen(
     // ★ 2026-11-16 대타 카드 버튼(확정·지원 취소·확정 취소·보기) — 확인창도 여기서 뜬다.
     val onSubAction = com.muyeon.app.ui.chat.dealbar.rememberSubActionHost(vm, onOpenSubPosting)
 
-    Column(Modifier.fillMaxSize().background(MuyeonColors.surface)) {
+    Box(Modifier.fillMaxSize()) {
+    Column(
+        Modifier.fillMaxSize().background(MuyeonColors.surface)
+            // ★ 12-05 길게 누르기 — 뒤를 흐린다(Android 12+ RenderEffect, 그 아래는 판이 어둡게만).
+            .then(if (focus.backdrop > 0f) Modifier.blur((14f * focus.backdrop).dp) else Modifier),
+    ) {
         RoomNavBar(
             vm, onBack,
             onOpenProfile = { openOpponentProfile() },
@@ -465,6 +497,18 @@ fun ChatRoomScreen(
                             }
                         }
                     }
+                    // ★ 2026-12-05 맨 위 상대 묶음 — 출처가 있는 방(스타일 글 등)에서 위로 끝까지 올리면.
+                    if (vm.origin != null && vm.initialLoaded && !vm.hasMore) {
+                        item(key = "intro-header") {
+                            ChatRoomIntroHeader(
+                                name = vm.title,
+                                image = vm.opponentImage,
+                                origin = vm.origin,
+                                onOpenProfile = if (vm.opponentId > 0) { { openOpponentProfile() } } else null,
+                                onOpenPost = onOpenStylePost,
+                            )
+                        }
+                    }
                     // key = 메시지 id — 위에 이전 메시지가 붙어도 보고 있던 위치가 유지된다.
                     items(vm.messages.size, key = { vm.messages[it].id }) { i ->
                         val m = vm.messages[i]
@@ -476,6 +520,8 @@ fun ChatRoomScreen(
                         val endsGroup = ChatGrouping.dayDivider(vm.messages, i + 1) != null || !ChatGrouping.continuesGroup(m, next)
                         Column {
                         divider?.let { ChatDateDivider(it) }
+                        // ★ 12-05 말풍선 줄의 자리 — 길게 누르면 여기서 떠오른다.
+                        Box(Modifier.onGloballyPositioned { bubbleBounds[m.id] = it.boundsInRoot() }) {
                         MessageBubble(
                             message = m,
                             isMine = m.senderId == vm.currentUserId,
@@ -491,7 +537,7 @@ fun ChatRoomScreen(
                             // 예약금 결제는 웹 결제 화면(iOS LessonPaymentWebView 와 같은 경로)으로 넘긴다.
                             onOpenProposalPayment = openProposalPayment,
                             token = vm.tokenForCards,
-                            onLongPress = { reactionTarget = m },
+                            onLongPress = { openActions(m) },
                             // 잠긴 방은 반응 칩을 눌러도 토글하지 않는다(서버 ROOM_LOCKED — 보기만).
                             onToggleReaction = if (vm.locked) null else { emoji -> vm.toggleReaction(m, emoji) },
                             onOpenLink = { url -> openChatLink(url) },
@@ -519,7 +565,9 @@ fun ChatRoomScreen(
                             // 설문 응답·수정 알림 탭 → 같은 설문 카드로 스크롤·강조(iOS SurveyUpdateBubble).
                             onSurveyUpdate = { did -> jumpTarget = CardJumpTarget.Survey(did) },
                             highlighted = highlightId == m.id,
+                            onOpenCard = { card -> openLinkCard(card) },
                         )
+                        }
                         }
                     }
                     items(vm.pending.size, key = { "pending-" + vm.pending[it].localId }) { i ->
@@ -634,6 +682,16 @@ fun ChatRoomScreen(
                     }
                 },
             )
+        } else if (vm.isRequestPending) {
+            // ★ 2026-12-05 요청 받은 방 — 입력칸 대신 [수락]·[삭제]·[차단].
+            val failText = stringResource(com.muyeon.app.R.string.shopdm_request_failed)
+            ChatRequestActionBar(
+                name = vm.title,
+                busy = vm.requestBusy,
+                onAccept = { vm.acceptRequest(failText) },
+                onDelete = { vm.declineRequest(failText) { onLeft() } },
+                onBlock = { confirmBlock = true },
+            )
         } else if (editing != null) {
             MessageEditCard(
                 original = editing.content,
@@ -643,9 +701,49 @@ fun ChatRoomScreen(
                 onSave = { vm.send() },
             )
         } else {
+            // ★ 2026-12-05 입력칸 위 안전 안내 — 출처가 있는 방(스타일 글 등), 닫으면 방마다 기억.
+            if (vm.origin != null && !safetyClosed) {
+                ChatSafetyNotice(onClose = { safetyClosed = true; ChatSafetyNoticePref.close(context, vm.roomId) })
+            }
             ReplyBanner(vm)
             ChatInputBar(vm, onAttach = { showSurveyHint = false; showAttach = true })
         }
+    }
+    // ★ 2026-12-05 길게 누르기 새 모양 — 화면 위 판(뒤 흐림·말풍선 떠오름·반응 줄·메뉴).
+    focus.target?.let { m ->
+        val mine = m.senderId == vm.currentUserId
+        val hideFail = stringResource(com.muyeon.app.R.string.shopdm_hide_failed)
+        ChatMessageFocusOverlay(
+            state = focus,
+            message = m,
+            isMine = mine,
+            actions = ChatMessageRules.actions(m, mine, canBlock = vm.opponentId > 0, locked = vm.locked),
+            timeLabel = focusTimeLabel(m.createdAt),
+            bubble = {
+                MessageBubble(
+                    message = m, isMine = mine, opponentImage = vm.opponentImage, onOpenProfile = {},
+                    showAvatar = !mine, read = isReadByOpponent(m, vm.opponentLastReadAt), currentUserId = vm.currentUserId,
+                    onOpenProposalPayment = {}, token = vm.tokenForCards, onLongPress = {}, onToggleReaction = null,
+                    onOpenLink = {}, onProposalChanged = {}, onOpenProvider = { _, _ -> }, onOpenSurvey = {}, onOpenLesson = {},
+                    onSurveyUpdate = {}, highlighted = false, showTime = true, replyQuote = replyQuoteModel(m, vm.messages),
+                    onOpenCard = {},
+                )
+            },
+            onReact = { emoji -> vm.toggleReaction(m, emoji) },
+            onMoreReactions = { moreReactionsTarget = m },
+            onReply = { vm.startReply(m) },
+            onEdit = { vm.startEdit(m) },
+            onCopy = {
+                copyToClipboard(context, m.content)
+                if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) vm.toast = "메시지를 복사했어요."
+            },
+            onForward = { forwardTarget = m },
+            onHide = { vm.hideMessage(m, hideFail) },
+            onUnsend = { deleteTarget = m },
+            onReport = { reportMessage = m },
+            onBlock = { confirmBlock = true },
+        )
+    }
     }
 
     if (showAttach) {
@@ -932,12 +1030,31 @@ fun ChatRoomScreen(
     }
     deleteTarget?.let { m ->
         com.muyeon.app.ui.common.MuyeonDialog(
-            title = "모든 사람에게서 삭제할까요?",
+            title = stringResource(com.muyeon.app.R.string.shopdm_unsend_confirm),
+            message = stringResource(com.muyeon.app.R.string.shopdm_unsend_confirm_desc),
             actions = listOf(
-                com.muyeon.app.ui.common.MuyeonDialogAction("삭제", com.muyeon.app.ui.common.MuyeonDialogKind.DESTRUCTIVE) { vm.deleteMessage(m) },
-                com.muyeon.app.ui.common.MuyeonDialogAction("취소", com.muyeon.app.ui.common.MuyeonDialogKind.CANCEL),
+                com.muyeon.app.ui.common.MuyeonDialogAction(stringResource(com.muyeon.app.R.string.shopdm_menu_unsend), com.muyeon.app.ui.common.MuyeonDialogKind.DESTRUCTIVE) { vm.deleteMessage(m) },
+                com.muyeon.app.ui.common.MuyeonDialogAction(stringResource(com.muyeon.app.R.string.shopdm_unsend_confirm_cancel), com.muyeon.app.ui.common.MuyeonDialogKind.CANCEL),
             ),
             onDismiss = { deleteTarget = null },
+        )
+    }
+    // ★ 2026-12-05 전달 — 최근 방 · 검색 · 최대 5곳.
+    forwardTarget?.let { m ->
+        val doneText = stringResource(com.muyeon.app.R.string.shopdm_forward_done)
+        val failText = stringResource(com.muyeon.app.R.string.shopdm_forward_failed)
+        ChatForwardSheet(
+            api = vm.api, messageId = m.id, currentRoomId = vm.roomId,
+            onDone = { _ -> forwardTarget = null; vm.toast = doneText },
+            onFailed = { vm.toast = failText },
+            onDismiss = { forwardTarget = null },
+        )
+    }
+    // ★ 2026-12-05 반응 [+] — 더 많은 이모지.
+    moreReactionsTarget?.let { m ->
+        ChatMoreReactionsSheet(
+            onPick = { glyph -> moreReactionsTarget = null; vm.toggleReaction(m, glyph) },
+            onDismiss = { moreReactionsTarget = null },
         )
     }
     // 이번 달 새 강사·무용수 채팅 한도(전송 거절 RECRUIT_CHAT_LIMIT) — 이력서 화면과 같은 팝업·멤버십 화면
@@ -1269,6 +1386,8 @@ private fun MessageBubble(
     /** PACERA 답장 인용 — 글 말풍선은 안쪽 위, 사진·카드는 말풍선 위. 누르면 원문으로. */
     replyQuote: ReplyQuoteModel? = null,
     onReplyQuoteClick: (Int) -> Unit = {},
+    /** ★ 2026-12-05 상품 링크 카드 누름. */
+    onOpenCard: (com.muyeon.app.ui.shopdm.ChatLinkCardContent) -> Unit = {},
 ) {
     // ── 말풍선이 아니라 전용 카드/안내로 그리는 타입들 ──
     //  ⚠️ 여기서 안 받으면 `else -> Text(content)` 로 떨어져 JSON 원문이 그대로 노출된다.
@@ -1388,8 +1507,18 @@ private fun MessageBubble(
                 ReplyQuote(quote, onMine = false, onClick = onReplyQuoteClick, standalone = true)
                 Spacer(Modifier.height(4.dp))
             }
+            // ★ 12-05 전달된 메시지 — 말풍선 위 작은 표시.
+            if (message.forwardedFromId != null && !message.isDeleted) {
+                Text(
+                    stringResource(com.muyeon.app.R.string.shopdm_forwarded_label), fontFamily = customFontFamily, fontSize = 11.sp,
+                    color = MuyeonColors.secondary, modifier = Modifier.padding(bottom = 2.dp, start = 4.dp, end = 4.dp),
+                )
+            }
+            // ★ 12-05 상품 링크 카드 — 파싱에 실패하면 글 말풍선으로(서버가 넣은 "링크: 주소").
+            val linkCard = if (message.type == com.muyeon.app.ui.shopdm.ChatLinkCardContent.TYPE && !message.isDeleted)
+                remember(message.content) { com.muyeon.app.ui.shopdm.ChatLinkCardContent.parse(message.content) } else null
             // 이미지 말풍선은 배경 없이 사진만 보여준다(iOS ChatImageBubble — 말풍선 밖).
-            val bare = message.type == "IMAGE" && !message.isDeleted
+            val bare = (message.type == "IMAGE" || linkCard != null) && !message.isDeleted
             Row(verticalAlignment = Alignment.Bottom) {
                 if (isMine) {
                     BubbleMeta(message, read = read, alignEnd = true, showTime = showTime)
@@ -1415,7 +1544,7 @@ private fun MessageBubble(
                 ) {
                     when {
                         message.isDeleted -> Text(
-                            "삭제된 메시지예요.",
+                            stringResource(com.muyeon.app.R.string.shopdm_unsent_placeholder),
                             fontFamily = customFontFamily, fontSize = 15.sp, lineHeight = 20.sp,
                             color = if (isMine) Color.White.copy(alpha = 0.7f) else MuyeonColors.secondary,
                         )
@@ -1426,6 +1555,7 @@ private fun MessageBubble(
                             onLongPress = onLongPress,
                         )
                         message.type == "VIDEO" -> ChatVideoBubble(message.imageUrl.orEmpty())
+                        linkCard != null -> ChatLinkCard(linkCard, onOpen = onOpenCard, onLongPress = onLongPress)
                         else -> Column {
                             quote?.let {
                                 ReplyQuote(it, onMine = isMine, onClick = onReplyQuoteClick)
@@ -1433,7 +1563,7 @@ private fun MessageBubble(
                             }
                             // PACERA — 링크는 눌러서 연다(밑줄). 내 말풍선은 글자색 그대로 밑줄만.
                             ChatLinkBodyText(
-                                text = message.content,
+                                text = if (message.type == com.muyeon.app.ui.shopdm.ChatLinkCardContent.TYPE) com.muyeon.app.ui.shopdm.ChatLinkCardContent.fallbackText(message.content) else message.content,
                                 color = if (isMine) Color.White else MuyeonColors.textHead,
                                 style = TextStyle(fontFamily = customFontFamily, fontSize = 15.sp, lineHeight = 20.sp),
                                 linkColor = if (isMine) Color.White else MuyeonColors.primary,
