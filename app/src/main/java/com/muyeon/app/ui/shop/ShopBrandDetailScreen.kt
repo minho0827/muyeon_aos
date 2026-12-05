@@ -305,7 +305,18 @@ private fun BrandHeader(d: ShopBrandDetail, busy: Boolean, canManage: Boolean, o
                 filled = on, enabled = !busy, tag = "shop.brand.save", onClick = onScrap, modifier = Modifier.weight(1f),
             )
             HeaderButton(stringResource(R.string.shop_brand_share), R.drawable.ic_shop_share, filled = false, enabled = true, tag = "shop.brand.share", onClick = onShare, modifier = Modifier.weight(1f))
-            if (canManage) HeaderButton(stringResource(R.string.shop_manage_brand_button), R.drawable.ic_menu_note_filled, filled = false, enabled = true, tag = "shop.brand.manage", onClick = onManage, modifier = Modifier.weight(1f))
+        }
+        // ★ 12-06 내 브랜드(VERIFIED)면 [상품 관리] — 휴대폰으로 상품 등록 · 수정(iOS 와 같이 공유 줄 아래 연회색 버튼).
+        if (canManage) {
+            Row(
+                Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp).fillMaxWidth().height(40.dp).clip(RoundedCornerShape(8.dp))
+                    .background(AppColors.SurfaceMuted).clickable(onClick = onManage).testTag("shop.brand.manage"),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(painterResource(R.drawable.ic_web_edit), null, tint = AppColors.TextHead, modifier = Modifier.size(16.dp))
+                Text(stringResource(R.string.shop_manage_open), style = AppTypography.Body14SemiBold, color = AppColors.TextHead, modifier = Modifier.padding(start = 6.dp))
+            }
         }
         if (d.bannerUrl != null || d.story != null) BrandStory(d)
     }

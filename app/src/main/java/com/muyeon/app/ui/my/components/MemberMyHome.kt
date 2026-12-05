@@ -74,12 +74,10 @@ fun MemberMyHome(
             MyRegionRow(regionName, onRegion)
             // ★ 2026-12-05 공간 대관. 내 스타일은 MY 에서 뺐다(12-05 사용자 결정) — 스타일 탭 오른쪽 위 사람 아이콘으로 들어간다.
             MyMenuList(
-                listOfNotNull(
+                listOf(
                     MyMenuRow(KEY_SPACE_RENT, stringResource(R.string.my_shortcut_space_rent), MyIcons.of("filled-building"), stringResource(R.string.my_space_rent_desc)),
-                    // ★ 12-06 내 브랜드 상품 관리 — 관리할 브랜드가 있을 때만 같은 묶음에.
-                    if (shopManage) MyMenuRow(KEY_SHOP_MANAGE, stringResource(R.string.shop_manage_my_menu), MyIcons.of("filled-paper"), stringResource(R.string.shop_manage_my_menu_desc)) else null,
                 ),
-                onClick = { r -> if (r.key == KEY_SHOP_MANAGE) onShopManage() else onSpaceRent() },
+                onClick = { onSpaceRent() },
             )
             groups.forEachIndexed { gi, group ->
                 val rows = group.map { item ->
@@ -102,6 +100,14 @@ fun MemberMyHome(
                     MyMenuItem(stringResource(R.string.my_menu_etc_materials), "camera", "/my/etcMaterials", desc = stringResource(R.string.my_desc_etc_materials)),
                 )
                 MyMenuList(items.map { MyMenuRow(it.path!!, it.title, MyIcons.of(it.icon), it.desc) }, onClick = { r -> items.first { it.path == r.key }.let(onMenu) }, topPadding = false)
+            }
+            // ★ 12-06 내 브랜드 상품 관리 — /shop/manage/brands 가 1개 이상일 때만(iOS MyShopManageRow 와 같은 자리 · 아이콘).
+            if (shopManage) {
+                MyMenuList(
+                    listOf(MyMenuRow(KEY_SHOP_MANAGE, stringResource(R.string.shop_manage_menu), MyIcons.of("filled-building"), stringResource(R.string.shop_manage_menu_desc))),
+                    onClick = { onShopManage() },
+                    topPadding = false,
+                )
             }
             MySubMenu(
                 listOf(

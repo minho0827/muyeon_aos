@@ -20,7 +20,8 @@ data class ShopManageResult(val id: Long, val created: Boolean) {
 /** 관리 화면이 밖으로 나가는 길(AppNavGraphShop 이 채운다). */
 class ShopManageActions(
     val back: () -> Unit,
-    val openEdit: (brandId: Long, productId: Long?) -> Unit,
+    /** [brandId] 가 null 이면 등록 화면에서 브랜드를 고른다(여러 브랜드 · 전체 칩). */
+    val openEdit: (brandId: Long?, productId: Long?) -> Unit,
     /** 수정 화면 → 앞 화면에 결과를 남긴다. */
     val sendResult: (ShopManageResult) -> Unit,
     val entry: NavBackStackEntry? = null,

@@ -76,7 +76,7 @@ internal fun NavGraphBuilder.shopGraph(
     composable(
         Screen.ShopManageEdit.route,
         arguments = listOf(
-            navArgument(com.muyeon.app.ui.shop.manage.ShopManageEditViewModel.ARG_BRAND) { type = NavType.StringType },
+            navArgument(com.muyeon.app.ui.shop.manage.ShopManageEditViewModel.ARG_BRAND) { type = NavType.StringType; nullable = true; defaultValue = null },
             navArgument(com.muyeon.app.ui.shop.manage.ShopManageEditViewModel.ARG_PRODUCT) { type = NavType.StringType; nullable = true; defaultValue = null },
         ),
     ) { e -> com.muyeon.app.ui.shop.manage.ShopManageEditScreen(actions = manageActions(e)) }

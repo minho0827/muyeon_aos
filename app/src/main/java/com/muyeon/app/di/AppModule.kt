@@ -171,7 +171,7 @@ val viewModelModule = module {
         com.muyeon.app.ui.shop.ShopDataSwitch.SwitchingUploader(com.muyeon.app.ui.shop.manage.AppShopImageUploader(androidContext()))
     }
     viewModel { com.muyeon.app.ui.shop.manage.ShopManageListViewModel(get(), get(), get()) }
-    viewModel { com.muyeon.app.ui.shop.manage.ShopManageEditViewModel(get(), get(), get(), get(), get()) }
+    viewModel { com.muyeon.app.ui.shop.manage.ShopManageEditViewModel(get(), get(), get(), get(), get(), get()) }
     // ★ 2026-12-04 무용 커뮤니티 오픈채팅(채팅 목록 '커뮤니티' 칩) — 목록 둘은 채팅 화면(ChatActivity) 수명, 나머지는 화면마다.
     viewModel { com.muyeon.app.ui.chat.community.CommunityMineViewModel(get()) }
     viewModel { com.muyeon.app.ui.chat.community.CommunityBrowseViewModel(get(), get()) }

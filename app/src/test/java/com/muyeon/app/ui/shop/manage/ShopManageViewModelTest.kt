@@ -88,13 +88,18 @@ class ShopManageViewModelTest {
     private var uploadFails = setOf<String>()
     private val uploader = ShopImageUploader { uri -> delay(200); uploads += uri; if (uri in uploadFails) Result.failure(IllegalStateException()) else Result.success("https://cdn/${uri.substringAfterLast('/')}") }
 
-    private fun edit(repo: Repo = Repo(), drafts: MemDrafts = MemDrafts(), product: Long? = null) =
-        ShopManageEditViewModel(SavedStateHandle(mapOf(ShopManageEditViewModel.ARG_BRAND to "1", ShopManageEditViewModel.ARG_PRODUCT to product?.toString())), repo, shop, drafts, uploader)
+    private val tokens = object : com.muyeon.domain.common.TokenStore {
+        override fun accessToken(): String? = "t"
+        override fun myUserId(): Long? = 5
+    }
+
+    private fun edit(repo: Repo = Repo(), drafts: MemDrafts = MemDrafts(), product: Long? = null, brand: String? = "1") =
+        ShopManageEditViewModel(SavedStateHandle(mapOf(ShopManageEditViewModel.ARG_BRAND to brand, ShopManageEditViewModel.ARG_PRODUCT to product?.toString())), repo, shop, drafts, uploader, tokens)
 
     private fun TestScope.fill(vm: ShopManageEditViewModel) {
         vm.addPicked(listOf("content://m/1"))
         advanceUntilIdle()
-        vm.setCategory(ShopCategory(101, "민소매"), ShopCategory(1, "레오타드"))
+        vm.setCategory(ShopCategory(1, "레오타드"), ShopCategory(101, "민소매"))
         vm.setName("새 레오타드")
         vm.setPrice("39,000")
         vm.setUrl("https://shop.example.com/1")
@@ -108,7 +113,7 @@ class ShopManageViewModelTest {
         assertFalse(vm.state.value.canSave)
         fill(vm)
         assertTrue(vm.state.value.canSave)
-        assertTrue(drafts.map.containsKey("1:new"))
+        assertTrue(drafts.map.containsKey("5.1.new"))
         val events = mutableListOf<ShopManageEditEvent>()
         val job = launch { vm.events.toList(events) }
         vm.submit()
@@ -119,7 +124,7 @@ class ShopManageViewModelTest {
         assertEquals(39000, sent.price)
         assertEquals(listOf("https://cdn/1"), sent.images)
         assertEquals(ShopManageEditEvent.Done(ShopManageResult(99, created = true)), events.last())
-        assertFalse(drafts.map.containsKey("1:new"))
+        assertFalse(drafts.map.containsKey("5.1.new"))
         job.cancel()
     }
 
@@ -145,7 +150,7 @@ class ShopManageViewModelTest {
         vm.submit()
         advanceUntilIdle()
         assertEquals(ShopManageEditEvent.ScrollTo(ShopManageField.IMAGES), ev.await())
-        assertEquals(setOf(ShopManageField.IMAGES, ShopManageField.CATEGORY, ShopManageField.SALE_PRICE, ShopManageField.URL), vm.state.value.errors.keys)
+        assertEquals(listOf(ShopManageField.IMAGES, ShopManageField.CATEGORY, ShopManageField.SALE_PRICE, ShopManageField.URL), vm.state.value.errors.keys.toList())
         assertTrue(repo.saves.isEmpty())
         // 고친 칸의 오류는 지운다
         vm.setSalePrice("500")
@@ -174,7 +179,7 @@ class ShopManageViewModelTest {
         advanceUntilIdle()
         val failed = vm.state.value.form.photos.last()
         assertEquals(ShopManagePhoto.State.FAILED, failed.state)
-        assertTrue(vm.state.value.canSave) // 실패한 사진은 보내지 않는다
+        assertFalse(vm.state.value.canSave) // 실패한 사진이 있으면 저장 꺼짐(다시 올리거나 빼야 한다)
         uploadFails = emptySet()
         vm.retryPhoto(failed.key); advanceUntilIdle()
         assertEquals(listOf("https://cdn/1", "https://cdn/2"), vm.state.value.form.uploadedImages)
@@ -199,11 +204,11 @@ class ShopManageViewModelTest {
         assertEquals("39000", f.price)
         assertEquals(setOf("K"), f.gender)
         assertEquals(listOf("https://cdn/1"), f.uploadedImages)
-        assertTrue(vm2.state.value.restored)
+
         assertTrue(vm2.state.value.dirty)
         // [삭제하고 나가기]
         vm2.discardDraft()
-        assertFalse(drafts.map.containsKey("1:new"))
+        assertFalse(drafts.map.containsKey("5.1.new"))
     }
 
     @Test fun `수정 — 서버 값으로 시작 · 처음 값으로 되돌리면 저장본 지움 · 상품마다 따로`() = runTest(dispatcher) {
@@ -214,10 +219,10 @@ class ShopManageViewModelTest {
         assertEquals("민소매", vm.state.value.form.categoryName) // 카테고리 이름은 목록에서 채운다
         assertFalse(vm.state.value.dirty)
         vm.setName("바꾼 이름")
-        assertTrue(drafts.map.containsKey("1:7"))
-        assertFalse(drafts.map.containsKey("1:new"))
+        assertTrue(drafts.map.containsKey("5.1.7"))
+        assertFalse(drafts.map.containsKey("5.1.new"))
         vm.setName("원래 이름")
-        assertFalse(drafts.map.containsKey("1:7"))
+        assertFalse(drafts.map.containsKey("5.1.7"))
         assertFalse(vm.state.value.dirty)
     }
 
@@ -232,6 +237,40 @@ class ShopManageViewModelTest {
         assertEquals(ShopManageEditEvent.Done(ShopManageResult(7, created = false)), ev.await())
     }
 
+    @Test fun `브랜드 — 여러 개고 진입 브랜드가 없으면 골라야 저장 · 하나뿐이면 고정`() = runTest(dispatcher) {
+        val vm = edit(brand = null)
+        advanceUntilIdle()
+        assertFalse(vm.state.value.brandFixed)
+        assertNull(vm.state.value.form.brandId)
+        fill(vm)
+        assertFalse(vm.state.value.canSave)
+        vm.setBrand(2)
+        assertTrue(vm.state.value.canSave)
+        val one = edit(Repo().apply { brands = listOf(ShopManageBrand(3, "C")) }, brand = null)
+        advanceUntilIdle()
+        assertTrue(one.state.value.brandFixed)
+        assertEquals(3L, one.state.value.form.brandId)
+        assertEquals("C", one.state.value.brandName)
+    }
+
+    @Test fun `사이즈 — 직접 넣기 · 자주 쓰는 칩 넣고 빼기 · 순서 · 품절`() = runTest(dispatcher) {
+        val vm = edit()
+        advanceUntilIdle()
+        vm.setSizeInput("  Free "); vm.addSize(vm.state.value.sizeInput)
+        assertEquals("", vm.state.value.sizeInput)
+        vm.toggleQuickSize("M"); vm.toggleQuickSize("230")
+        assertEquals(listOf("Free", "M", "230"), vm.state.value.form.sizes.map { it.label })
+        vm.toggleQuickSize("m")
+        assertEquals(listOf("Free", "230"), vm.state.value.form.sizes.map { it.label })
+        vm.moveSize("230", -1)
+        assertEquals(listOf("230", "Free"), vm.state.value.form.sizes.map { it.label })
+        vm.toggleSizeSoldOut("Free")
+        assertTrue(vm.state.value.form.sizes.last().soldOut)
+        // 겹치는 이름은 넣지 않고 입력 칸은 그대로
+        vm.setSizeInput("free"); vm.addSize("free")
+        assertEquals("free", vm.state.value.sizeInput)
+    }
+
     @Test fun `없는 상품 — 404 표시`() = runTest(dispatcher) {
         val vm = edit(product = 404)
         advanceUntilIdle()
@@ -242,19 +281,37 @@ class ShopManageViewModelTest {
     // === 목록 ===
     private fun list(repo: Repo, brand: String? = null) = ShopManageListViewModel(SavedStateHandle(mapOf(ShopManageListViewModel.ARG_BRAND to brand)), repo)
 
-    @Test fun `목록 — 진입 브랜드 · 더 읽기 · 상태 탭`() = runTest(dispatcher) {
+    @Test fun `목록 — 진입 브랜드 · 판매중 탭부터 · 더 읽기 · 상태 탭`() = runTest(dispatcher) {
         val repo = Repo()
         val vm = list(repo, brand = "2")
         advanceUntilIdle()
         assertEquals(2L, vm.state.value.brandId)
+        assertEquals(Triple(2L, ShopManageStatus.ON_SALE, ""), repo.productCalls.last())
         assertEquals(20, vm.state.value.rows.size)
-        assertEquals(25, vm.state.value.total)
-        vm.loadMore(); advanceUntilIdle()
-        assertEquals(25, vm.state.value.rows.size)
-        assertNull(vm.state.value.nextCursor)
+        assertEquals(20, vm.state.value.total)
         vm.selectStatus(ShopManageStatus.HIDDEN); advanceUntilIdle()
         assertEquals(Triple(2L, ShopManageStatus.HIDDEN, ""), repo.productCalls.last())
         assertEquals(5, vm.state.value.rows.size)
+        // 전체 칩(null) — 모든 브랜드
+        vm.selectBrand(null); advanceUntilIdle()
+        assertEquals(Triple(null, ShopManageStatus.HIDDEN, ""), repo.productCalls.last())
+    }
+
+    @Test fun `목록 — 더 읽기는 겹치는 줄 없이 붙인다`() = runTest(dispatcher) {
+        val repo = Repo().apply { rows.replaceAll { it.copy(status = ShopManageStatus.ON_SALE) } }
+        val vm = list(repo)
+        advanceUntilIdle()
+        assertEquals(20, vm.state.value.rows.size)
+        vm.loadMore(); advanceUntilIdle()
+        assertEquals(25, vm.state.value.rows.size)
+        assertNull(vm.state.value.nextCursor)
+    }
+
+    @Test fun `목록 — 진입 브랜드가 내 것이 아니면 전체 · 하나뿐이면 그 브랜드`() = runTest(dispatcher) {
+        val a = list(Repo(), brand = "77"); advanceUntilIdle()
+        assertNull(a.state.value.brandId)
+        val b = list(Repo().apply { brands = listOf(ShopManageBrand(3, "C")) }); advanceUntilIdle()
+        assertEquals(3L, b.state.value.brandId)
     }
 
     @Test fun `목록 — 검색은 0_3초 기다렸다 한 번`() = runTest(dispatcher) {
@@ -274,7 +331,6 @@ class ShopManageViewModelTest {
         val repo = Repo()
         val vm = list(repo)
         advanceUntilIdle()
-        vm.selectStatus(ShopManageStatus.ON_SALE); advanceUntilIdle()
         val row = vm.state.value.rows.first()
         val n = vm.state.value.rows.size
         vm.changeStatus(row, ShopManageStatus.SOLD_OUT)
@@ -282,6 +338,7 @@ class ShopManageViewModelTest {
         advanceUntilIdle()
         assertEquals(n - 1, vm.state.value.rows.size)
         assertTrue(vm.state.value.busyIds.isEmpty())
+        assertEquals(com.muyeon.app.R.string.shop_manage_status_sold_out, vm.state.value.message?.argRes)
         repo.failStatus = true
         val r2 = vm.state.value.rows.first()
         vm.changeStatus(r2, ShopManageStatus.HIDDEN); advanceUntilIdle()
@@ -300,7 +357,7 @@ class ShopManageViewModelTest {
         val before = repo.productCalls.size
         vm.applyResult(ShopManageResult(99, created = true)); advanceUntilIdle()
         assertEquals(before + 1, repo.productCalls.size)
-        assertEquals(com.muyeon.app.R.string.shop_manage_created, vm.state.value.message?.res)
+        assertEquals(com.muyeon.app.R.string.shop_manage_saved_new, vm.state.value.message?.res)
     }
 
     @Test fun `결과 글자 왕복`() {

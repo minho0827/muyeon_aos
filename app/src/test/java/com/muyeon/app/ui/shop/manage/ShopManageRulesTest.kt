@@ -29,28 +29,35 @@ class ShopManageRulesTest {
         assertFalse(ShopManageRules.canSave(ok.copy(name = "  ")))
         assertFalse(ShopManageRules.canSave(ok.copy(price = "")))
         assertFalse(ShopManageRules.canSave(ok.copy(url = "")))
-        // 사진을 올리는 중이면 꺼짐
+        assertFalse(ShopManageRules.canSave(ok.copy(brandId = null)))
+        // 사진을 올리는 중이거나 실패한 사진이 있으면 꺼짐
         assertFalse(ShopManageRules.canSave(ok.copy(photos = listOf(photo("a"), photo("b", ShopManagePhoto.State.UPLOADING)))))
+        assertFalse(ShopManageRules.canSave(ok.copy(photos = listOf(photo("a"), photo("b", ShopManagePhoto.State.FAILED)))))
     }
 
     @Test fun `검사 오류는 위에서 아래 순서`() {
-        val e = ShopManageRules.validate(ShopManageForm(brandId = 1, salePrice = "100"))
-        assertEquals(listOf(ShopManageField.IMAGES, ShopManageField.CATEGORY, ShopManageField.NAME, ShopManageField.PRICE, ShopManageField.URL), e.keys.toList())
-        assertEquals(ShopManageError.IMAGES_EMPTY, e[ShopManageField.IMAGES]!!.kind)
+        val e = ShopManageRules.validate(ShopManageForm(salePrice = "100"))
+        assertEquals(listOf(ShopManageField.IMAGES, ShopManageField.BRAND, ShopManageField.CATEGORY, ShopManageField.NAME, ShopManageField.PRICE, ShopManageField.URL), e.keys.toList())
+        assertEquals(ShopManageError.IMAGES, e[ShopManageField.IMAGES]!!.kind)
+        assertEquals(ShopManageError.PRICE_MAX, ShopManageRules.validate(ok.copy(price = "100000001"))[ShopManageField.PRICE]!!.kind)
     }
 
     @Test fun `할인가는 정가보다 낮아야`() {
-        assertEquals(ShopManageError.SALE_NOT_LOWER, ShopManageRules.validate(ok.copy(salePrice = "39000"))[ShopManageField.SALE_PRICE]!!.kind)
+        assertEquals(ShopManageError.SALE, ShopManageRules.validate(ok.copy(salePrice = "39000"))[ShopManageField.SALE_PRICE]!!.kind)
         assertNull(ShopManageRules.validate(ok.copy(salePrice = "29000"))[ShopManageField.SALE_PRICE])
         assertEquals(25, ShopManageRules.discount(ok.copy(salePrice = "29000")))
     }
 
-    @Test fun `이름 120자 · 주소 http(s) · 1000자`() {
+    @Test fun `이름 — 줄바꿈·탭은 빈칸 · 120자, 주소 — http(s) + 주소 이름 · 1000자`() {
+        assertEquals("한 줄 두 줄 탭", ShopManageRules.cleanName("한 줄\n두 줄\t탭"))
+        assertEquals(120, ShopManageRules.cleanName("가".repeat(200)).length)
         assertNull(ShopManageRules.validate(ok.copy(name = "가".repeat(120)))[ShopManageField.NAME])
-        assertEquals(ShopManageError.NAME_LONG, ShopManageRules.validate(ok.copy(name = "가".repeat(121)))[ShopManageField.NAME]!!.kind)
-        assertEquals(ShopManageError.URL_SCHEME, ShopManageRules.validate(ok.copy(url = "www.example.com"))[ShopManageField.URL]!!.kind)
-        assertNull(ShopManageRules.validate(ok.copy(url = "HTTP://example.com"))[ShopManageField.URL])
-        assertEquals(ShopManageError.URL_LONG, ShopManageRules.validate(ok.copy(url = "https://" + "a".repeat(993)))[ShopManageField.URL]!!.kind)
+        assertEquals(ShopManageError.NAME_MAX, ShopManageRules.validate(ok.copy(name = "가".repeat(121)))[ShopManageField.NAME]!!.kind)
+        assertEquals(ShopManageError.URL_BAD, ShopManageRules.validate(ok.copy(url = "www.example.com"))[ShopManageField.URL]!!.kind)
+        assertEquals(ShopManageError.URL_BAD, ShopManageRules.validate(ok.copy(url = "https://"))[ShopManageField.URL]!!.kind)
+        assertNull(ShopManageRules.validate(ok.copy(url = "http://example.com/a?b=1"))[ShopManageField.URL])
+        assertEquals(ShopManageError.URL_BAD, ShopManageRules.validate(ok.copy(url = "https://a.com/" + "a".repeat(990)))[ShopManageField.URL]!!.kind)
+        assertEquals(ShopManageError.URL, ShopManageRules.validate(ok.copy(url = "  "))[ShopManageField.URL]!!.kind)
     }
 
     @Test fun `가격은 숫자만 · 앞의 0 떼기 · 9자리`() {
@@ -60,20 +67,24 @@ class ShopManageRulesTest {
         assertEquals("123456789", ShopManageRules.digits("1234567890"))
     }
 
-    @Test fun `사이즈 넣기 — 빈칸 · 겹침(대소문자 무시) · 30개`() {
-        assertEquals(ShopManageRules.SizeAdd.Blank, ShopManageRules.addSize(emptyList(), "  "))
-        assertEquals(ShopManageRules.SizeAdd.Duplicate, ShopManageRules.addSize(listOf(ShopSize("M")), " m "))
+    @Test fun `사이즈 넣기 — 빈칸 · 겹침(대소문자 무시) · 30개는 그대로 · 20자`() {
+        assertEquals(emptyList<ShopSize>(), ShopManageRules.addSize(emptyList(), "  "))
+        assertEquals(listOf(ShopSize("M")), ShopManageRules.addSize(listOf(ShopSize("M")), " m "))
         val full = (1..30).map { ShopSize("S$it") }
-        assertEquals(ShopManageRules.SizeAdd.Full, ShopManageRules.addSize(full, "XL"))
-        val r = ShopManageRules.addSize(listOf(ShopSize("S")), "  Free   size ")
-        assertEquals(listOf("S", "Free size"), (r as ShopManageRules.SizeAdd.Added).sizes.map { it.label })
+        assertEquals(full, ShopManageRules.addSize(full, "XL"))
+        assertEquals(listOf("S", "Free size"), ShopManageRules.addSize(listOf(ShopSize("S")), "  Free size ").map { it.label })
+        assertEquals(20, ShopManageRules.addSize(emptyList(), "x".repeat(30)).single().label.length)
+        // 겹친 이름은 검사 오류(서버 값을 그대로 받았을 때)
+        assertEquals(ShopManageError.SIZES_DUP, ShopManageRules.validate(ok.copy(sizes = listOf(ShopSize("M"), ShopSize("m"))))[ShopManageField.SIZES]!!.kind)
     }
 
     @Test fun `순서 바꾸기 · 색은 표 순서`() {
         assertEquals(listOf("c", "a", "b"), ShopManageRules.move(listOf("a", "b", "c"), 2, 0))
         assertEquals(listOf("a", "b"), ShopManageRules.move(listOf("a", "b"), 0, 5))
-        assertEquals(listOf("black", "red"), ShopManageRules.toggleColor(listOf("red"), "black"))
+        assertEquals(listOf("red", "black"), ShopManageRules.toggleColor(listOf("red"), "black"))
         assertEquals(listOf("red"), ShopManageRules.toggleColor(listOf("black", "red"), "black"))
+        // 보낼 때는 18색 표 순서
+        assertEquals(listOf("black", "red"), ok.copy(colors = listOf("red", "black")).toProduct().colors)
     }
 
     @Test fun `임시 저장 JSON 왕복 — 올린 사진만 남긴다`() {
@@ -85,8 +96,9 @@ class ShopManageRulesTest {
         assertEquals(listOf("a", "c"), back.uploadedImages)
         assertEquals(f.copy(photos = emptyList()), back.copy(photos = emptyList()))
         assertNull(ShopManageRules.fromJson("{oops"))
-        assertEquals("1:new", ShopManageRules.draftKey(1, null))
-        assertEquals("1:7", ShopManageRules.draftKey(1, 7))
+        assertEquals("5.1.new", ShopManageRules.draftKey(5, 1, null))
+        assertEquals("5.any.7", ShopManageRules.draftKey(5, null, 7))
+        assertEquals("guest.1.new", ShopManageRules.draftKey(null, 1, null))
     }
 
     @Test fun `같은 내용 판단 — 사진 key·카테고리 이름·앞뒤 빈칸은 보지 않는다`() {

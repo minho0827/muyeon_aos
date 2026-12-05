@@ -21,15 +21,17 @@ import kotlinx.coroutines.launch
 data class ShopManageListState(
     val brandsLoading: Boolean = true,
     val brands: List<ShopManageBrand> = emptyList(),
+    /** null = 전체(브랜드가 여러 개일 때 '전체' 칩). */
     val brandId: Long? = null,
-    /** null = 전체. */
-    val status: ShopManageStatus? = null,
+    /** 상태 탭 — 판매중 · 품절 · 숨김(iOS 와 같이 '전체' 탭은 없다). */
+    val status: ShopManageStatus = ShopManageStatus.ON_SALE,
     val query: String = "",
     val rows: List<ShopManageRow> = emptyList(),
     val total: Int = 0,
     val nextCursor: String? = null,
     val loading: Boolean = false,
     val loadingMore: Boolean = false,
+    val refreshing: Boolean = false,
     val error: String? = null,
     /** 상태 바꾸기 시트를 연 줄. */
     val statusSheet: ShopManageRow? = null,
@@ -37,7 +39,8 @@ data class ShopManageListState(
     /** 아래 알림(문구 res 또는 서버 문구) — seq 가 바뀔 때마다 한 번. */
     val message: Message? = null,
 ) {
-    data class Message(val seq: Long, val res: Int? = null, val text: String? = null)
+    /** [argRes] 가 있으면 문구 %s 자리에 그 문구를 넣는다(상태 이름). */
+    data class Message(val seq: Long, val res: Int? = null, val text: String? = null, val argRes: Int? = null)
     val noBrand: Boolean get() = !brandsLoading && brands.isEmpty()
 }
 
@@ -66,23 +69,25 @@ class ShopManageListViewModel(
             when (val r = repo.brands()) {
                 is ApiResult.Success -> {
                     val list = r.data
-                    val pick = list.firstOrNull { it.id == _state.value.brandId }?.id ?: list.firstOrNull()?.id
+                    // 진입 브랜드가 내 것이 아니면 전체로, 하나뿐이면 그 브랜드.
+                    val pick = list.firstOrNull { it.id == _state.value.brandId }?.id ?: list.singleOrNull()?.id
                     _state.update { it.copy(brandsLoading = false, brands = list, brandId = pick) }
                     access?.refresh()
-                    if (pick != null) reload()
+                    if (list.isNotEmpty()) reload()
                 }
-                is ApiResult.Error -> _state.update { it.copy(brandsLoading = false, error = r.message) }
+                // 403 = 관리할 브랜드가 없다(빈 화면).
+                is ApiResult.Error -> _state.update { if (r.statusCode == 403) it.copy(brandsLoading = false, brands = emptyList()) else it.copy(brandsLoading = false, error = r.message) }
             }
         }
     }
 
-    fun selectBrand(id: Long) {
+    fun selectBrand(id: Long?) {
         if (id == _state.value.brandId) return
         _state.update { it.copy(brandId = id) }
         reload()
     }
 
-    fun selectStatus(s: ShopManageStatus?) {
+    fun selectStatus(s: ShopManageStatus) {
         if (s == _state.value.status) return
         _state.update { it.copy(status = s) }
         reload()
@@ -95,15 +100,16 @@ class ShopManageListViewModel(
         searchJob = viewModelScope.launch { delay(SEARCH_DEBOUNCE_MS); reload() }
     }
 
-    fun reload() {
+    /** 처음부터 다시 읽기. [pull] = 당겨서 새로 고침(목록은 그대로 두고 위 표시만). */
+    fun reload(pull: Boolean = false) {
         val s = _state.value
-        val brand = s.brandId ?: return
+        if (s.brands.isEmpty()) return
         listJob?.cancel()
-        _state.update { it.copy(loading = true, error = null) }
+        _state.update { if (pull) it.copy(refreshing = true, error = null) else it.copy(loading = true, error = null) }
         listJob = viewModelScope.launch {
-            when (val r = repo.products(brand, s.status, s.query, null, PAGE)) {
-                is ApiResult.Success -> _state.update { it.copy(loading = false, rows = r.data.items, total = r.data.total, nextCursor = r.data.nextCursor) }
-                is ApiResult.Error -> _state.update { it.copy(loading = false, error = r.message) }
+            when (val r = repo.products(s.brandId, s.status, s.query, null, PAGE)) {
+                is ApiResult.Success -> _state.update { it.copy(loading = false, refreshing = false, rows = r.data.items, total = r.data.total, nextCursor = r.data.nextCursor) }
+                is ApiResult.Error -> _state.update { it.copy(loading = false, refreshing = false, error = r.message) }
             }
         }
     }
@@ -111,11 +117,10 @@ class ShopManageListViewModel(
     fun loadMore() {
         val s = _state.value
         val cursor = s.nextCursor ?: return
-        val brand = s.brandId ?: return
         if (s.loading || s.loadingMore) return
         _state.update { it.copy(loadingMore = true) }
         listJob = viewModelScope.launch {
-            when (val r = repo.products(brand, s.status, s.query, cursor, PAGE)) {
+            when (val r = repo.products(s.brandId, s.status, s.query, cursor, PAGE)) {
                 is ApiResult.Success -> _state.update { st ->
                     val seen = st.rows.map { it.id }.toHashSet()
                     st.copy(loadingMore = false, rows = st.rows + r.data.items.filter { it.id !in seen }, nextCursor = r.data.nextCursor, total = r.data.total)
@@ -135,12 +140,12 @@ class ShopManageListViewModel(
         viewModelScope.launch {
             when (val r = repo.setStatus(row.id, to)) {
                 is ApiResult.Success -> _state.update { st ->
-                    val keep = st.status == null || st.status == to
+                    val keep = st.status == to
                     st.copy(
                         busyIds = st.busyIds - row.id,
                         rows = if (keep) st.rows.map { if (it.id == row.id) it.copy(status = to) else it } else st.rows.filterNot { it.id == row.id },
                         total = if (keep) st.total else (st.total - 1).coerceAtLeast(0),
-                        message = ShopManageListState.Message(++msgSeq, res = R.string.shop_manage_status_changed),
+                        message = ShopManageListState.Message(++msgSeq, res = R.string.shop_manage_status_changed, argRes = statusRes(to)),
                     )
                 }
                 is ApiResult.Error -> _state.update { it.copy(busyIds = it.busyIds - row.id, message = ShopManageListState.Message(++msgSeq, text = r.message)) }
@@ -150,11 +155,16 @@ class ShopManageListViewModel(
 
     /** 등록·수정 화면에서 돌아옴 — 최근 수정 순이라 처음부터 다시 읽는다. */
     fun applyResult(r: ShopManageResult) {
-        _state.update { it.copy(message = ShopManageListState.Message(++msgSeq, res = if (r.created) R.string.shop_manage_created else R.string.shop_manage_updated)) }
+        _state.update { it.copy(message = ShopManageListState.Message(++msgSeq, res = if (r.created) R.string.shop_manage_saved_new else R.string.shop_manage_saved)) }
         reload()
     }
 
     companion object {
+        fun statusRes(s: ShopManageStatus): Int = when (s) {
+            ShopManageStatus.ON_SALE -> R.string.shop_manage_status_on_sale
+            ShopManageStatus.SOLD_OUT -> R.string.shop_manage_status_sold_out
+            ShopManageStatus.HIDDEN -> R.string.shop_manage_status_hidden
+        }
         const val ARG_BRAND = "brand"
         const val PAGE = 20
         const val SEARCH_DEBOUNCE_MS = 300L

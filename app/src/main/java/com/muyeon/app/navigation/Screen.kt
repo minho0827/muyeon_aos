@@ -244,7 +244,7 @@ sealed class Screen(val route: String) {
         fun build(brand: Long? = null) = if (brand == null) "shop/manage" else "shop/manage?brand=$brand"
     }
     /** 등록(product 없음)·수정. */
-    data object ShopManageEdit : Screen("shop/manage/edit/{brand}?product={product}") {
-        fun build(brand: Long, product: Long?) = "shop/manage/edit/$brand" + (product?.let { "?product=$it" } ?: "")
+    data object ShopManageEdit : Screen("shop/manage/edit?brand={brand}&product={product}") {
+        fun build(brand: Long?, product: Long?) = "shop/manage/edit?" + listOfNotNull(brand?.let { "brand=$it" }, product?.let { "product=$it" }).joinToString("&")
     }
 }

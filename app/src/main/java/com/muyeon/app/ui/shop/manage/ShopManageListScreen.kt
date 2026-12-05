@@ -1,8 +1,8 @@
 package com.muyeon.app.ui.shop.manage
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,37 +12,36 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -52,21 +51,19 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.muyeon.app.R
-import com.muyeon.app.ui.common.MuyeonBottomButton
 import com.muyeon.app.ui.components.MuyeonToastData
 import com.muyeon.app.ui.components.MuyeonToastHost
 import com.muyeon.app.ui.components.RemoteImage
 import com.muyeon.app.ui.shop.ShopEmpty
 import com.muyeon.app.ui.shop.ShopError
-import com.muyeon.app.ui.shop.ShopPriceLine
+import com.muyeon.app.ui.shop.ShopRules
 import com.muyeon.app.ui.shop.ShopSheet
 import com.muyeon.app.ui.shop.ShopSheetMotion
-import com.muyeon.app.ui.shop.ShopTextTabs
 import com.muyeon.app.ui.shop.ShopTopBar
 import com.muyeon.app.ui.shop.rememberShopGuard
 import com.muyeon.app.ui.shop.rememberShopSheetMotionState
@@ -75,95 +72,95 @@ import com.muyeon.app.ui.theme.AppTypography
 import com.muyeon.domain.model.shop.ShopManageRow
 import com.muyeon.domain.model.shop.ShopManageStatus
 import org.koin.androidx.compose.koinViewModel
-
-/** 상태 탭 순서 — 전체 · 판매 중 · 품절 · 숨김. */
-private val STATUS_TABS: List<ShopManageStatus?> = listOf(null, ShopManageStatus.ON_SALE, ShopManageStatus.SOLD_OUT, ShopManageStatus.HIDDEN)
-
-@Composable
-internal fun statusName(s: ShopManageStatus?): String = stringResource(
-    when (s) {
-        null -> R.string.shop_manage_status_all
-        ShopManageStatus.ON_SALE -> R.string.shop_manage_status_on_sale
-        ShopManageStatus.SOLD_OUT -> R.string.shop_manage_status_sold_out
-        ShopManageStatus.HIDDEN -> R.string.shop_manage_status_hidden
-    },
-)
+import kotlin.math.abs
 
 /**
- * ★ 2026-12-06 내 브랜드 상품 관리 목록(iOS ShopManageListScreen 과 같은 이름·구성).
- *   위: 브랜드 칩(둘 이상일 때) · 검색 · 상태 탭 / 줄: 사진 · 이름 · 카테고리 · 가격 · 상태 칩(눌러 바꾸기) / 아래 고정 [상품 등록].
+ * ★ 2026-12-06 내 브랜드 상품 관리 목록(iOS ShopManageListScreen 과 같은 구성).
+ *   브랜드 칩(여러 개일 때만, 맨 앞 '전체') · 상태 탭(판매중 · 품절 · 숨김, 누르기와 좌우 밀기) · 검색 ·
+ *   상품 줄(사진 64 · 이름 2줄 · 카테고리 · 가격 · [⋯] 상태 바꾸기) · 오른쪽 아래 [상품 등록] · 당겨서 새로 고침.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ShopManageListScreen(actions: ShopManageActions, vm: ShopManageListViewModel = koinViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val guard = rememberShopGuard()
     ShopManageResultEffect(actions.entry) { vm.applyResult(it) }
-    val msg = s.message?.let { m -> MuyeonToastData(m.seq, m.text ?: stringResource(m.res ?: R.string.shop_manage_status_changed)) }
+    val msg = s.message?.let { m ->
+        val text = m.text ?: if (m.argRes != null) stringResource(m.res!!, stringResource(m.argRes)) else stringResource(m.res ?: R.string.shop_manage_saved)
+        MuyeonToastData(m.seq, text)
+    }
 
     Box(Modifier.fillMaxSize().background(AppColors.Surface)) {
         Column(Modifier.fillMaxSize()) {
-            ShopTopBar(onBack = actions.back, center = { Text(stringResource(R.string.shop_manage_title), style = AppTypography.Section16, color = AppColors.TextHead, maxLines = 1) })
-            when {
-                s.brandsLoading -> Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) { CircularProgressIndicator(color = AppColors.Primary, modifier = Modifier.size(28.dp)) }
-                s.brands.isEmpty() && s.error != null -> ShopError(s.error, onRetry = vm::loadBrands, modifier = Modifier.weight(1f))
-                s.noBrand -> ShopEmpty(stringResource(R.string.shop_manage_no_brand), Modifier.weight(1f).testTag("shop.manage.noBrand"))
-                else -> {
-                    if (s.brands.size > 1) BrandChips(s, vm::selectBrand)
-                    SearchBox(s.query, vm::setQuery)
-                    ShopTextTabs(STATUS_TABS.map { statusName(it) }, STATUS_TABS.indexOf(s.status), onSelect = { vm.selectStatus(STATUS_TABS[it]) }, tagPrefix = "shop.manage.tab")
-                    Box(Modifier.weight(1f).fillMaxWidth()) { ListBody(s, vm, onOpen = { r -> guard { actions.openEdit(r.brandId.takeIf { it > 0 } ?: s.brandId!!, r.id) } }) }
-                    MuyeonBottomButton(stringResource(R.string.shop_manage_add), "shop.manage.add", enabled = s.brandId != null) {
-                        guard { s.brandId?.let { actions.openEdit(it, null) } }
+            ShopTopBar(onBack = actions.back, center = { Text(stringResource(R.string.shop_manage_title), style = AppTypography.Section16.copy(fontSize = 17.sp), color = AppColors.TextHead, maxLines = 1) })
+            if (s.brands.size > 1) BrandChips(s, vm::selectBrand)
+            StatusTabs(s.status, vm::selectStatus)
+            ShopManageSearchField(s.query, stringResource(R.string.shop_manage_search_hint), "shop.manage.search", vm::setQuery, Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
+            // 상태 탭 좌우 밀기 — 화면 왼쪽 끝(뒤로 가기 손짓 자리)에서 시작한 손짓은 무시.
+            val status by rememberUpdatedState(s.status)
+            val density = LocalDensity.current
+            Box(
+                Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) {
+                    var startX = 0f
+                    var dx = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { startX = it.x; dx = 0f },
+                        onHorizontalDrag = { _, d -> dx += d },
+                        onDragEnd = {
+                            if (startX > with(density) { 32.dp.toPx() } && abs(dx) > with(density) { 80.dp.toPx() }) {
+                                val all = ShopManageStatus.entries
+                                val j = all.indexOf(status) + if (dx < 0) 1 else -1
+                                if (j in all.indices) vm.selectStatus(all[j])
+                            }
+                        },
+                    )
+                },
+            ) {
+                when {
+                    !s.brandsLoading && s.brands.isEmpty() && s.error != null -> ShopError(s.error, onRetry = vm::loadBrands)
+                    s.noBrand -> ShopEmpty(stringResource(R.string.shop_manage_forbidden), Modifier.testTag("shop.manage.noBrand"))
+                    s.brandsLoading || (s.loading && s.rows.isEmpty()) -> ShopManageListSkeleton()
+                    s.error != null && s.rows.isEmpty() -> ShopError(s.error, onRetry = { vm.reload() })
+                    else -> PullToRefreshBox(isRefreshing = s.refreshing, onRefresh = { vm.reload(pull = true) }, modifier = Modifier.fillMaxSize()) {
+                        if (s.rows.isEmpty()) ShopEmpty(stringResource(if (s.query.isBlank()) R.string.shop_manage_empty else R.string.shop_manage_empty_search), Modifier.testTag("shop.manage.empty"))
+                        else ListBody(s, vm, onOpen = { r -> guard { actions.openEdit(r.brandId.takeIf { it > 0 } ?: s.brandId, r.id) } })
                     }
                 }
             }
         }
-        // 아래 고정 [상품 등록](52 + 위아래 12) 위에 띄운다.
-        MuyeonToastHost(msg, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 76.dp))
+        if (s.brands.isNotEmpty()) AddButton(Modifier.align(Alignment.BottomEnd)) { guard { actions.openEdit(s.brandId, null) } }
+        MuyeonToastHost(msg, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 80.dp))
     }
     s.statusSheet?.let { row -> StatusSheet(row, onPick = { vm.changeStatus(row, it) }, onDismiss = { vm.openStatusSheet(null) }) }
 }
 
 @Composable
-private fun BrandChips(s: ShopManageListState, onPick: (Long) -> Unit) {
+private fun BrandChips(s: ShopManageListState, onPick: (Long?) -> Unit) {
     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(s.brands, key = { it.id }) { b ->
-            val on = b.id == s.brandId
-            Box(
-                Modifier.height(34.dp).clip(CircleShape)
-                    .background(if (on) AppColors.ChipSelectedBg else AppColors.Surface)
-                    .border(1.dp, if (on) AppColors.ChipSelectedBg else AppColors.ChipBorder, CircleShape)
-                    .clickable { onPick(b.id) }
-                    .semantics { selected = on; role = Role.Tab }
-                    .testTag("shop.manage.brand.${b.id}")
-                    .padding(horizontal = 14.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(b.name, style = if (on) AppTypography.Chip14Selected else AppTypography.Chip14, color = if (on) AppColors.Surface else AppColors.ChipText, maxLines = 1)
-            }
-        }
+        item(key = "all") { ShopManagePill(stringResource(R.string.common_all), s.brandId == null, "shop.manage.brand.all") { onPick(null) } }
+        items(s.brands, key = { it.id }) { b -> ShopManagePill(b.name, b.id == s.brandId, "shop.manage.brand.${b.id}") { onPick(b.id) } }
     }
 }
 
+/** 판매중 · 품절 · 숨김 — 같은 폭, 고른 탭은 굵게 + 아래 2dp 선. */
 @Composable
-private fun SearchBox(q: String, onChange: (String) -> Unit) {
-    val focus = LocalFocusManager.current
-    val hint = stringResource(R.string.shop_manage_search_hint)
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).height(42.dp).clip(RoundedCornerShape(10.dp)).background(AppColors.SurfaceMuted).padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Icon(Icons.Filled.Search, null, tint = AppColors.TextHint, modifier = Modifier.size(18.dp))
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (q.isEmpty()) Text(hint, style = AppTypography.Body14, color = AppColors.TextHint, maxLines = 1)
-            BasicTextField(
-                q, { onChange(it.take(120)) }, singleLine = true, textStyle = AppTypography.Body14.copy(color = AppColors.TextHead), cursorBrush = SolidColor(AppColors.TextHead),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = hint }.testTag("shop.manage.search"),
-            )
+private fun StatusTabs(selected: ShopManageStatus, onSelect: (ShopManageStatus) -> Unit) {
+    Column {
+        Row(Modifier.fillMaxWidth()) {
+            ShopManageStatus.entries.forEach { st ->
+                val on = st == selected
+                Column(
+                    Modifier.weight(1f).height(44.dp).clickable { onSelect(st) }
+                        .semantics { this.selected = on; role = Role.Tab }.testTag("shop.manage.tab.${st.code}"),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Spacer(Modifier.weight(1f))
+                    Text(statusName(st), style = AppTypography.Body15.copy(fontWeight = if (on) FontWeight.Bold else FontWeight.Normal), color = if (on) AppColors.TextHead else AppColors.TextSub, modifier = Modifier.padding(bottom = 10.dp))
+                    Box(Modifier.fillMaxWidth().height(2.dp).background(if (on) AppColors.TextHead else Color.Transparent))
+                }
+            }
         }
-        if (q.isNotEmpty()) Icon(Icons.Rounded.Close, stringResource(R.string.common_close), tint = AppColors.TextHint, modifier = Modifier.size(18.dp).clickable { onChange("") })
+        Box(Modifier.fillMaxWidth().height(1.dp).background(AppColors.Divider))
     }
 }
 
@@ -172,82 +169,89 @@ private fun ListBody(s: ShopManageListState, vm: ShopManageListViewModel, onOpen
     val list = rememberLazyListState()
     val nearEnd by remember { derivedStateOf { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index?.let { it >= list.layoutInfo.totalItemsCount - 4 } == true } }
     LaunchedEffect(nearEnd, s.nextCursor) { if (nearEnd) vm.loadMore() }
-    when {
-        s.loading && s.rows.isEmpty() -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = AppColors.Primary, modifier = Modifier.size(28.dp)) }
-        s.error != null && s.rows.isEmpty() -> ShopError(s.error, onRetry = vm::reload)
-        s.rows.isEmpty() -> ShopEmpty(stringResource(if (s.query.isBlank()) R.string.shop_manage_empty else R.string.shop_manage_empty_search), Modifier.testTag("shop.manage.empty"))
-        else -> LazyColumn(Modifier.fillMaxSize().testTag("shop.manage.list"), state = list, contentPadding = PaddingValues(bottom = 16.dp)) {
-            item(key = "total") {
-                Text(stringResource(R.string.shop_manage_total, s.total), style = AppTypography.Sub13, color = AppColors.TextSub, modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp))
-            }
-            items(s.rows, key = { it.id }) { r ->
-                ManageRow(r, busy = r.id in s.busyIds, onOpen = { onOpen(r) }, onStatus = { vm.openStatusSheet(r) })
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = AppColors.Divider)
-            }
-            if (s.loadingMore) item(key = "more") { Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) { CircularProgressIndicator(color = AppColors.Primary, modifier = Modifier.size(22.dp)) } }
+    // 새로 등록하거나 고친 상품은 맨 위에 붙는다 — 목록이 위쪽이면 맨 위로 맞춘다(목록은 보던 줄을 붙잡고 있어서 새 줄이 위로 숨는다).
+    LaunchedEffect(s.rows.firstOrNull()?.id) { if (list.firstVisibleItemIndex <= 1) list.scrollToItem(0) }
+    LazyColumn(Modifier.fillMaxSize().testTag("shop.manage.rows"), state = list, contentPadding = PaddingValues(bottom = 100.dp)) {
+        items(s.rows, key = { it.id }) { r ->
+            ManageRow(r, busy = r.id in s.busyIds, onOpen = { onOpen(r) }, onMore = { vm.openStatusSheet(r) })
+            Box(Modifier.padding(start = 92.dp).fillMaxWidth().height(1.dp).background(AppColors.Divider))
         }
+        if (s.loadingMore) item(key = "more") { Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) { CircularProgressIndicator(color = AppColors.TextHint, strokeWidth = 2.dp, modifier = Modifier.size(22.dp)) } }
     }
 }
 
+/** 관리 목록 한 줄 — 사진 64 · 이름 2줄 · 카테고리 · 가격(할인율) · 오른쪽 [⋯]. 숨김은 사진을 흐리게. */
 @Composable
-private fun ManageRow(r: ShopManageRow, busy: Boolean, onOpen: () -> Unit, onStatus: () -> Unit) {
+private fun ManageRow(r: ShopManageRow, busy: Boolean, onOpen: () -> Unit, onMore: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onOpen).testTag("shop.manage.row.${r.id}").padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        Modifier.fillMaxWidth().clickable(onClick = onOpen).testTag("shop.manage.row.${r.id}").padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.size(72.dp).clip(RoundedCornerShape(6.dp)).background(AppColors.ImagePlaceholder)) {
-            RemoteImage(r.thumbnailUrl, Modifier.fillMaxSize(), thumbnail = true)
-            if (r.status != ShopManageStatus.ON_SALE) Box(Modifier.fillMaxSize().background(AppColors.Surface.copy(alpha = 0.45f)))
+        Box(Modifier.size(64.dp).clip(RoundedCornerShape(6.dp)).background(AppColors.ImagePlaceholder).alpha(if (r.status == ShopManageStatus.HIDDEN) 0.5f else 1f)) {
+            RemoteImage(r.thumbnailUrl, Modifier.fillMaxSize(), thumbnail = true, crossfadeMillis = 250)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            val path = listOfNotNull(r.parentCategoryName, r.categoryName).joinToString(" > ")
-            if (path.isNotEmpty()) Text(path, style = AppTypography.Caption12.copy(fontWeight = FontWeight.Normal), color = AppColors.TextHint, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(r.name, style = AppTypography.Body14, color = AppColors.TextHead, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            ShopPriceLine(r.price, r.salePrice, 0)
+            Text(r.name, style = AppTypography.Body14SemiBold, color = AppColors.TextHead, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("shop.manage.row.name.${r.id}"))
+            Text(listOfNotNull(r.parentCategoryName, r.categoryName).joinToString(" > "), style = AppTypography.Caption12, color = AppColors.TextHint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                val rate = ShopRules.discountRate(r.price, r.salePrice)
+                val bold = AppTypography.Sub13.copy(fontWeight = FontWeight.Bold)
+                if (rate > 0) Text("$rate%", style = bold, color = AppColors.Danger)
+                Text(stringResource(R.string.shop_price_won, ShopRules.groupDigits(r.salePrice ?: r.price)), style = bold, color = AppColors.TextHead)
+            }
         }
-        StatusChip(r.status, busy, onStatus, Modifier.testTag("shop.manage.status.${r.id}"))
+        val more = stringResource(R.string.shop_manage_change_status)
+        Box(Modifier.size(44.dp).clip(CircleShape).clickable(enabled = !busy, onClick = onMore).semantics { contentDescription = more }.testTag("shop.manage.row.more.${r.id}"), Alignment.Center) {
+            if (busy) CircularProgressIndicator(color = AppColors.TextHint, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+            else Icon(painterResource(R.drawable.ic_chat_more), null, tint = AppColors.TextSub, modifier = Modifier.size(20.dp))
+        }
     }
 }
 
 @Composable
-private fun StatusChip(s: ShopManageStatus, busy: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    val on = s == ShopManageStatus.ON_SALE
-    Box(
-        modifier.heightIn(min = 32.dp).clip(CircleShape)
-            .border(1.dp, if (on) AppColors.TextHead else AppColors.ChipBorder, CircleShape)
-            .clickable(enabled = !busy, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (busy) CircularProgressIndicator(color = AppColors.TextHead, strokeWidth = 1.5.dp, modifier = Modifier.size(14.dp))
-        else Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(statusName(s), style = AppTypography.Sub13SemiBold, color = if (on) AppColors.TextHead else AppColors.TextSub, maxLines = 1)
-            Icon(painterResource(R.drawable.ic_web_arrow), null, tint = AppColors.TextHint, modifier = Modifier.padding(start = 2.dp).size(10.dp))
+internal fun ShopManageListSkeleton() {
+    Column(Modifier.fillMaxSize().testTag("shop.skeleton")) {
+        repeat(6) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(64.dp).clip(RoundedCornerShape(6.dp)).background(AppColors.Placeholder))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.width(180.dp).height(12.dp).clip(CircleShape).background(AppColors.Placeholder))
+                    Box(Modifier.width(100.dp).height(10.dp).clip(CircleShape).background(AppColors.Placeholder))
+                    Box(Modifier.width(70.dp).height(10.dp).clip(CircleShape).background(AppColors.Placeholder))
+                }
+            }
         }
     }
 }
 
-/** 상태 바꾸기 — 정렬 시트와 같은 움직임(0.35초). */
+/** 오른쪽 아래 [+ 상품 등록] — 검정 캡슐(높이 50). */
+@Composable
+private fun AddButton(modifier: Modifier, onClick: () -> Unit) {
+    Row(
+        modifier.navigationBarsPadding().padding(end = 16.dp, bottom = 24.dp)
+            .shadow(8.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.18f), spotColor = Color.Black.copy(alpha = 0.18f))
+            .clip(CircleShape).background(AppColors.TextHead).clickable(onClick = onClick)
+            .height(50.dp).padding(horizontal = 18.dp).testTag("shop.manage.add"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(painterResource(R.drawable.ic_add), null, tint = Color.White, modifier = Modifier.size(20.dp))
+        Text(stringResource(R.string.shop_manage_add), style = AppTypography.Body15.copy(fontWeight = FontWeight.Bold), color = Color.White)
+    }
+}
+
+/** 상태 바꾸기 — 지금 상태를 뺀 둘(iOS 행동 시트와 같다). 정렬 시트와 같은 움직임(0.35초). */
 @Composable
 private fun StatusSheet(row: ShopManageRow, onPick: (ShopManageStatus) -> Unit, onDismiss: () -> Unit) {
     val state = rememberShopSheetMotionState()
     ShopSheet(state, onDismiss = onDismiss, open = ShopSheetMotion.SORT_OPEN, scrimMs = ShopSheetMotion.SORT_SCRIM_MS) {
         Column(Modifier.fillMaxWidth().testTag("shop.manage.statusSheet")) {
-            Text(stringResource(R.string.shop_manage_change_status), style = AppTypography.Section16, color = AppColors.TextHead, modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp))
-            ShopManageStatus.entries.forEach { st ->
-                val on = st == row.status
+            Text(stringResource(R.string.shop_manage_change_status), style = AppTypography.Section16, color = AppColors.TextHead, modifier = Modifier.padding(horizontal = 24.dp).padding(bottom = 8.dp))
+            ShopManageStatus.entries.filter { it != row.status }.forEach { st ->
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                        .clickable { state.hide { onPick(st) } }
-                        .semantics { selected = on; role = Role.RadioButton }
-                        .testTag("shop.manage.setStatus.${st.code}")
-                        .padding(horizontal = 24.dp),
+                    Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { state.hide { onPick(st) } }.testTag("shop.manage.status.pick.${st.code}").padding(horizontal = 24.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(statusName(st), style = AppTypography.Body15.copy(fontWeight = if (on) FontWeight.Bold else FontWeight.Normal), color = AppColors.TextHead, modifier = Modifier.weight(1f))
-                    if (on) Icon(Icons.Rounded.Check, null, tint = AppColors.TextHead, modifier = Modifier.size(20.dp))
-                }
+                ) { Text(statusName(st), style = AppTypography.Body15, color = AppColors.TextHead) }
             }
             Spacer(Modifier.height(12.dp))
         }
