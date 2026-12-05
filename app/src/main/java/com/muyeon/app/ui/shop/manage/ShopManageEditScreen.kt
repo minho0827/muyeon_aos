@@ -163,6 +163,7 @@ fun ShopManageEditScreen(actions: ShopManageActions, vm: ShopManageEditViewModel
         vm.events.collect { e ->
             when (e) {
                 is ShopManageEditEvent.Done -> { actions.sendResult(e.result); actions.back() }
+                is ShopManageEditEvent.Changed -> actions.sendResult(e.result)
                 is ShopManageEditEvent.ScrollTo -> {
                     focus.clearFocus()
                     fieldY[e.field]?.let { y -> scope.launch { scroll.animateScrollTo((y - with(density) { 20.dp.roundToPx() }).coerceAtLeast(0)) } }

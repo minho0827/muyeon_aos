@@ -179,6 +179,7 @@ class ShopManageListViewModel(
 
     /** 등록·수정 화면에서 돌아옴 — 최근 수정 순이라 처음부터 다시 읽는다. */
     fun applyResult(r: ShopManageResult) {
+        if (r.changedOnly) { refreshRow(r.id); return }
         _state.update { it.copy(message = ShopManageListState.Message(++msgSeq, res = if (r.created) R.string.shop_manage_saved_new else R.string.shop_manage_saved)) }
         reload()
     }

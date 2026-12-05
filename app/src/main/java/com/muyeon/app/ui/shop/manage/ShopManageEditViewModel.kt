@@ -49,6 +49,8 @@ data class ShopManageEditState(
 
 sealed interface ShopManageEditEvent {
     data class Done(val result: ShopManageResult) : ShopManageEditEvent
+    /** 화면은 그대로 두고 앞 화면에 결과만 남긴다(운영자 잠금 — 목록이 돌아오자마자 그 줄을 다시 읽게). */
+    data class Changed(val result: ShopManageResult) : ShopManageEditEvent
     data class ScrollTo(val field: ShopManageField) : ShopManageEditEvent
     data class Toast(val res: Int? = null, val text: String? = null) : ShopManageEditEvent
 }
@@ -232,6 +234,7 @@ class ShopManageEditViewModel(
                     drafts.write(draftKey, null)
                     _state.update { it.copy(saving = false, locked = true, form = it.original, errors = emptyMap()) }
                     _events.send(ShopManageEditEvent.Toast(text = r.message))
+                    productId?.let { _events.send(ShopManageEditEvent.Changed(ShopManageResult(it, created = false, changedOnly = true))) }
                 }
                 is ShopManageSaveResult.Forbidden -> {
                     _state.update { it.copy(saving = false) }

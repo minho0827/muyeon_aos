@@ -302,9 +302,14 @@ class ShopManageViewModelTest {
         advanceUntilIdle()
         vm.setName("바꾼 이름")
         assertTrue(drafts.map.containsKey("5.1.7"))
-        val ev = async { vm.events.first() }
+        val events = mutableListOf<ShopManageEditEvent>()
+        val job = launch { vm.events.toList(events) }
         vm.submit(); advanceUntilIdle()
-        assertEquals(ShopManageEditEvent.Toast(text = "운영자가 숨긴 상품이라 바꿀 수 없어요."), ev.await())
+        assertEquals(
+            listOf(ShopManageEditEvent.Toast(text = "운영자가 숨긴 상품이라 바꿀 수 없어요."), ShopManageEditEvent.Changed(ShopManageResult(7, created = false, changedOnly = true))),
+            events,
+        )
+        job.cancel()
         assertTrue(vm.state.value.locked)
         assertFalse(vm.state.value.saving)
         assertEquals("원래 이름", vm.state.value.form.name)
@@ -331,6 +336,21 @@ class ShopManageViewModelTest {
         assertTrue(now.adminLocked)
         assertEquals(ShopManageStatus.ON_SALE, now.status)
         assertTrue(vm.state.value.busyIds.isEmpty())
+    }
+
+    @Test fun `목록 — 수정 화면 잠금 결과(changedOnly)면 토스트 없이 그 줄만 다시 읽기`() = runTest(dispatcher) {
+        val repo = Repo()
+        val vm = list(repo)
+        advanceUntilIdle()
+        val target = vm.state.value.rows[2]
+        repo.lockedIds = setOf(target.id)
+        val calls = repo.productCalls.size
+        val r = ShopManageResult.decode(ShopManageResult(target.id, created = false, changedOnly = true).encode())!!
+        assertTrue(r.changedOnly)
+        vm.applyResult(r); advanceUntilIdle()
+        assertTrue(vm.state.value.rows.first { it.id == target.id }.adminLocked)
+        assertNull(vm.state.value.message)
+        assertEquals(calls, repo.productCalls.size) // 목록 전체는 다시 읽지 않음
     }
 
     @Test fun `없는 상품 — 404 표시`() = runTest(dispatcher) {

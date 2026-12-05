@@ -4,15 +4,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.navigation.NavBackStackEntry
 
-/** 등록·수정 결과 — 수정 화면이 앞 화면(관리 목록) SavedStateHandle 에 남기고, 목록은 한 번 읽고 지운다. */
-data class ShopManageResult(val id: Long, val created: Boolean) {
-    fun encode(): String = "$id:${if (created) "c" else "u"}"
+/**
+ * 등록·수정 결과 — 수정 화면이 앞 화면(관리 목록) SavedStateHandle 에 남기고, 목록은 한 번 읽고 지운다.
+ *   [changedOnly] = 저장은 못 했지만 서버에서 그 상품이 바뀌었다(운영자 잠금 403) — 목록은 토스트 없이 그 줄만 다시 읽는다.
+ */
+data class ShopManageResult(val id: Long, val created: Boolean, val changedOnly: Boolean = false) {
+    fun encode(): String = "$id:${if (changedOnly) "x" else if (created) "c" else "u"}"
 
     companion object {
         const val KEY = "shop.manage.result"
         fun decode(raw: String?): ShopManageResult? {
             val (id, kind) = raw?.split(':')?.takeIf { it.size == 2 } ?: return null
-            return id.toLongOrNull()?.let { ShopManageResult(it, kind == "c") }
+            return id.toLongOrNull()?.let { ShopManageResult(it, kind == "c", changedOnly = kind == "x") }
         }
     }
 }
