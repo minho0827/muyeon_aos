@@ -305,13 +305,50 @@ data class StyleUserProduct(
     val productImage: String?,
     val price: Int?,
     val cover: String?,
+    /** ★ 12-05 무용복 종류 코드(없으면 null). */
+    val category: String? = null,
+    /** ★ 12-05 착용샷 — 그 태그가 달린 그 사진(원본 주소). 서버가 아직 안 주면 null. */
+    val wearImage: String? = null,
+    val wearImageWidth: Int? = null,
+    val wearImageHeight: Int? = null,
+    /** ★ 12-05 착용샷 위 태그 위치(0~1). null 이면 점을 그리지 않는다. */
+    val x: Float? = null,
+    val y: Float? = null,
 ) {
+    /** 미리보기 칸·길게 눌러 미리보기 사진 — 착용샷, 없으면(옛 서버) 글 표지. */
+    val previewImage: String? get() = wearImage ?: cover
+
+    /** 미리보기 사진 비율(높이/폭) — 착용샷 크기를 알 때만. */
+    val previewAspect: Float? get() {
+        val w = wearImageWidth ?: return null
+        val h = wearImageHeight ?: return null
+        return if (wearImage != null && w > 0 && h > 0) h.toFloat() / w else null
+    }
+
+    /** 태그 점 자리 — 착용샷·좌표·크기가 다 있을 때만(표지로 대신할 땐 다른 사진일 수 있어 그리지 않는다). */
+    val previewDot: Pair<Float, Float>? get() {
+        val px = x ?: return null
+        val py = y ?: return null
+        if (previewAspect == null || px !in 0f..1f || py !in 0f..1f) return null
+        return px to py
+    }
+
     /** 상세 상품 줄 부품을 그대로 쓰려고 태그 모양으로 바꾼다(좌표는 쓰지 않는다). */
     fun asTag(): StyleTag = StyleTag(
         id = tagId, name = name, brand = brand, url = url, x = 0.5f, y = 0.5f,
         brandLogoUrl = brandLogo, productImage = productImage, price = price,
     )
 }
+
+/**
+ * ★ 12-05 [태그 상품] 한 쪽 — [categories] 는 첫 쪽(cursor 없음)에만 온다(종류별 개수가 있는 종류만, 고정 순서).
+ *   null = 서버가 보내지 않음(옛 서버·다음 쪽) → 칩 줄은 자리만.
+ */
+data class StyleUserProductsPage(
+    val items: List<StyleUserProduct>,
+    val nextCursor: String?,
+    val categories: List<StyleCategory>?,
+)
 
 // ── ★ 12-05 3차 검색 첫 화면 ──
 

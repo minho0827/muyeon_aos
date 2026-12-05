@@ -1,6 +1,24 @@
 package com.muyeon.app.ui.style
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.Constraints
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -46,13 +64,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -62,16 +78,13 @@ import com.muyeon.app.common_components.dialog.CustomDialog
 import com.muyeon.app.ui.components.Avatar
 import com.muyeon.app.ui.components.CursorListFooter
 import com.muyeon.app.ui.components.EmptyView
-import com.muyeon.app.ui.components.RemoteImage
 import com.muyeon.app.ui.components.ReportSheet
 import com.muyeon.app.ui.style.components.StaggeredLoadMoreEffect
 import com.muyeon.app.ui.style.components.StyleCardView
 import com.muyeon.app.ui.style.components.StyleCircleBackButton
 import com.muyeon.app.ui.style.components.StyleMenuItem
 import com.muyeon.app.ui.style.components.StyleMenuSheet
-import com.muyeon.app.ui.style.components.StyleProductRow
 import com.muyeon.app.ui.style.components.StyleShare
-import com.muyeon.app.ui.style.components.styleThumb
 import com.muyeon.app.ui.theme.AppColors
 import com.muyeon.app.ui.theme.AppTypography
 import com.muyeon.app.ui.theme.Dimensions
@@ -119,15 +132,51 @@ fun StyleUserScreen(
     val shareTitle = page?.user?.name?.let { stringResource(R.string.style_user_share_title, it) }
     val share = { StyleShare.send(context, StyleShare.userUrl(viewModel.userId), shareTitle) }
 
-    Column(Modifier.fillMaxSize().background(AppColors.Surface)) {
-        TopBar(onBack = onBack, onMore = if (state.notFound) null else ({ viewModel.openMenu(true) }))
-        when {
-            state.notFound -> Unavailable(onBack)
-            page == null && state.failed -> EmptyView(
-                title = stringResource(R.string.style_load_failed),
-                buttonText = stringResource(R.string.common_retry), onButton = viewModel::reload,
+    // ── ★ 12-05 길게 눌러 미리보기 ──
+    val scope = rememberCoroutineScope()
+    var preview by remember { mutableStateOf<StyleProductPreview?>(null) }
+    val previewAnim = remember { StyleProductPreviewAnim() }
+    LaunchedEffect(preview) {
+        if (preview == null) return@LaunchedEffect
+        previewAnim.closing = false
+        previewAnim.progress.snapTo(0f)
+        // 약 0.2초에 다 커짐, 넘침 거의 없음
+        previewAnim.progress.animateTo(1f, spring(dampingRatio = 0.86f, stiffness = 700f))
+    }
+    val closePreview: () -> Unit = {
+        if (preview != null && !previewAnim.closing) {
+            previewAnim.closing = true
+            scope.launch {
+                previewAnim.progress.animateTo(0f, tween(180))
+                preview = null
+            }
+        }
+    }
+    BackHandler(enabled = preview != null, onBack = closePreview)
+
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().background(AppColors.Surface).previewBackdrop(previewAnim, preview != null)) {
+            TopBar(onBack = onBack, onMore = if (state.notFound) null else ({ viewModel.openMenu(true) }))
+            when {
+                state.notFound -> Unavailable(onBack)
+                page == null && state.failed -> EmptyView(
+                    title = stringResource(R.string.style_load_failed),
+                    buttonText = stringResource(R.string.common_retry), onButton = viewModel::reload,
+                )
+                else -> Body(
+                    state, page, share = share, onOpenPost = onOpenPost, viewModel = viewModel,
+                    onPreview = { if (preview == null) preview = it },
+                )
+            }
+        }
+        preview?.let { pv ->
+            StyleProductPreviewLayer(
+                preview = pv, anim = previewAnim, author = page?.user,
+                onClose = closePreview,
+                onOpenPost = { closePreview(); onOpenPost(pv.item.postId) },
+                onOpenProduct = { closePreview(); viewModel.openProduct(pv.item) },
+                onShare = { closePreview(); StyleShare.send(context, StyleShare.postUrl(pv.item.postId)) },
             )
-            else -> Body(state, page, share = share, onOpenPost = onOpenPost, viewModel = viewModel)
         }
     }
 
@@ -184,6 +233,14 @@ private fun Unavailable(onBack: () -> Unit) {
     }
 }
 
+/** 머리(사진·이름 + 버튼 줄) 아래 여백 — 예전 격자 줄 사이(18)와 같다. */
+private val HeadGap = 18.dp
+
+/**
+ * 몸통 — 머리(사진·이름·버튼 줄)는 목록을 올리면 위로 접히고, 숫자 두 칸(+ 태그 상품 칩 줄)은 위에 붙어 있다.
+ *   당겨서 새로 고침은 머리가 다 펼쳐진 뒤에 걸린다(머리 접기가 안쪽, 새로 고침이 바깥).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Body(
     state: StyleUserUiState,
@@ -191,51 +248,116 @@ private fun Body(
     share: () -> Unit,
     onOpenPost: (Long) -> Unit,
     viewModel: StyleUserViewModel,
+    onPreview: (StyleProductPreview) -> Unit,
 ) {
+    val header: @Composable () -> Unit = {
+        Column(Modifier.fillMaxWidth().padding(horizontal = GridInset)) {
+            Head(page)
+            if (page?.blockedByMe != true) {
+                Spacer(Modifier.height(HeadGap))
+                Buttons(isMe = page?.isMe == true, onShare = share)
+                Spacer(Modifier.height(HeadGap))
+            }
+        }
+    }
+    if (page?.blockedByMe == true) {
+        Column(Modifier.fillMaxSize()) {
+            header()
+            Blocked(busy = state.busy, onUnblock = viewModel::unblock)
+        }
+        return
+    }
+    PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = viewModel::pullRefresh, modifier = Modifier.fillMaxSize()) {
+        CollapsingHeader(
+            header = header,
+            pinned = { Counts(page, state.tab, viewModel::selectTab) },
+        ) {
+            when (state.tab) {
+                StyleUserTab.POSTS -> PostsGrid(state.posts, onOpenPost, viewModel)
+                StyleUserTab.PRODUCTS -> StyleProductPager(state.products, onSelect = viewModel::selectChip) { key ->
+                    StyleProductPageView(
+                        key = key,
+                        page = state.products.page(key),
+                        onEnsure = { viewModel.ensureProducts(key) },
+                        onRetry = { viewModel.retryProducts(key) },
+                        onLoadMore = { viewModel.loadMoreProducts(key) },
+                        onOpenProduct = viewModel::openProduct,
+                        onOpenPost = onOpenPost,
+                        onPreview = onPreview,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** 게시물 목록 — 2열 지그재그(예전 그대로). */
+@Composable
+private fun PostsGrid(p: StyleUserList<com.muyeon.domain.model.style.StyleCard>, onOpenPost: (Long) -> Unit, viewModel: StyleUserViewModel) {
     val grid = rememberLazyStaggeredGridState()
-    val part = if (state.tab == StyleUserTab.POSTS) state.posts.cursor to state.posts.loading else state.products.cursor to state.products.loading
-    StaggeredLoadMoreEffect(grid, canLoad = part.first.canAutoLoad && !part.second, onLoadMore = viewModel::loadMore)
+    StaggeredLoadMoreEffect(grid, canLoad = p.cursor.canAutoLoad && !p.loading, onLoadMore = viewModel::loadMore)
     LazyVerticalStaggeredGrid(
         columns = StaggeredGridCells.Fixed(2),
         state = grid,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = GridInset, end = GridInset, bottom = Dimensions.spacing3XL),
+        contentPadding = PaddingValues(start = GridInset, end = GridInset, top = HeadGap, bottom = Dimensions.spacing3XL),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalItemSpacing = 18.dp,
     ) {
-        full("head") { Head(page) }
-        if (page?.blockedByMe == true) {
-            full("blocked") { Blocked(busy = state.busy, onUnblock = viewModel::unblock) }
-            return@LazyVerticalStaggeredGrid
+        when {
+            p.firstLoading -> full("loading") { Loading() }
+            p.items.isEmpty() && p.error != null -> full("error") { Failed(viewModel::reload) }
+            p.items.isEmpty() -> full("empty") { Empty(stringResource(R.string.style_user_posts_empty)) }
+            else -> items(p.items, key = { "s${it.id}" }) { card -> StyleCardView(card, onClick = { onOpenPost(card.id) }) }
         }
-        full("buttons") { Buttons(isMe = page?.isMe == true, onShare = share) }
-        full("counts") { Counts(page, state.tab, viewModel::selectTab) }
-        when (state.tab) {
-            StyleUserTab.POSTS -> {
-                val p = state.posts
-                when {
-                    p.firstLoading -> full("loading") { Loading() }
-                    p.items.isEmpty() && p.error != null -> full("error") { Failed(viewModel::reload) }
-                    p.items.isEmpty() -> full("empty") { Empty(stringResource(R.string.style_user_posts_empty)) }
-                    else -> items(p.items, key = { "s${it.id}" }) { card -> StyleCardView(card, onClick = { onOpenPost(card.id) }) }
-                }
-                full("footer") { Footer(p.loading && p.items.isNotEmpty(), p.error.takeIf { p.items.isNotEmpty() }, p.cursor.needsTap, viewModel::loadMore) }
+        full("footer") { Footer(p.loading && p.items.isNotEmpty(), p.error.takeIf { p.items.isNotEmpty() }, p.cursor.needsTap, viewModel::loadMore) }
+    }
+}
+
+/**
+ * 접히는 머리 — [header] 는 목록을 올리면 그만큼 위로 밀려 사라지고(먼저 접기), 내리면 목록이 맨 위에 닿은 뒤 펼친다.
+ *   [pinned] 는 머리 바로 아래 붙어 끝까지 남는다. [content] 높이는 늘 (화면 − pinned) 이라 접혀도 흔들리지 않는다.
+ */
+@Composable
+private fun CollapsingHeader(
+    header: @Composable () -> Unit,
+    pinned: @Composable () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    var headerPx by remember { mutableIntStateOf(0) }
+    var offset by remember { mutableFloatStateOf(0f) }
+    val connection = remember {
+        object : NestedScrollConnection {
+            private fun move(dy: Float): Offset {
+                val next = (offset + dy).coerceIn(-headerPx.toFloat(), 0f)
+                val used = next - offset
+                offset = next
+                return Offset(0f, used)
             }
-            StyleUserTab.PRODUCTS -> {
-                val p = state.products
-                when {
-                    p.firstLoading -> full("loading") { Loading() }
-                    p.items.isEmpty() && p.error != null -> full("error") { Failed(viewModel::reload) }
-                    p.items.isEmpty() -> full("empty") { Empty(stringResource(R.string.style_user_products_empty)) }
-                    else -> items(p.items, key = { "t${it.tagId}" }, span = { StaggeredGridItemSpan.FullLine }) { item ->
-                        StyleProductRow(
-                            item.asTag(), Modifier.fillMaxWidth().padding(horizontal = HeadInset),
-                            trailing = { CoverThumb(item.cover) { onOpenPost(item.postId) } },
-                        ) { viewModel.openProduct(item) }
-                    }
-                }
-                full("footer") { Footer(p.loading && p.items.isNotEmpty(), p.error.takeIf { p.items.isNotEmpty() }, p.cursor.needsTap, viewModel::loadMore) }
-            }
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset =
+                if (available.y < 0f) move(available.y) else Offset.Zero
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset =
+                if (available.y > 0f) move(available.y) else Offset.Zero
+        }
+    }
+    Layout(
+        content = {
+            Box(Modifier.onSizeChanged { headerPx = it.height; offset = offset.coerceIn(-it.height.toFloat(), 0f) }) { header() }
+            Box { pinned() }
+            Box { content() }
+        },
+        modifier = Modifier.fillMaxSize().clipToBounds().nestedScroll(connection),
+    ) { ms, c ->
+        val loose = c.copy(minHeight = 0, maxHeight = Constraints.Infinity)
+        val h = ms[0].measure(loose)
+        val p = ms[1].measure(loose)
+        val bodyH = (c.maxHeight - p.height).coerceAtLeast(0)
+        val b = ms[2].measure(c.copy(minHeight = bodyH, maxHeight = bodyH))
+        layout(c.maxWidth, c.maxHeight) {
+            val y = offset.roundToInt().coerceIn(-h.height, 0)
+            h.place(0, y)
+            p.place(0, y + h.height)
+            b.place(0, y + h.height + p.height)
         }
     }
 }
@@ -272,7 +394,7 @@ private fun Buttons(isMe: Boolean, onShare: () -> Unit) {
 /** 숫자 두 칸(높이 48 고정) — 고른 칸 굵게 + 아래 2 밑줄, 줄 아래 1 구분선(화면 끝까지). 숫자는 받기 전 빈칸. */
 @Composable
 private fun Counts(page: StyleUserPage?, tab: StyleUserTab, onSelect: (StyleUserTab) -> Unit) {
-    Column(Modifier.fullBleed(GridInset)) {
+    Column(Modifier.fillMaxWidth().background(AppColors.Surface)) {
         Row(Modifier.fillMaxWidth().height(48.dp)) {
             CountCell(stringResource(R.string.style_user_posts), page?.postCount, tab == StyleUserTab.POSTS, Modifier.weight(1f)) { onSelect(StyleUserTab.POSTS) }
             CountCell(stringResource(R.string.style_user_products), page?.productCount, tab == StyleUserTab.PRODUCTS, Modifier.weight(1f)) { onSelect(StyleUserTab.PRODUCTS) }
@@ -307,15 +429,6 @@ private fun Blocked(busy: Boolean, onUnblock: () -> Unit) {
         Spacer(Modifier.height(Dimensions.spacingL))
         OutlineButton(stringResource(R.string.style_user_unblock), onClick = if (busy) null else onUnblock, modifier = Modifier.width(120.dp).height(40.dp))
     }
-}
-
-/** 태그 상품 줄 오른쪽 — 그 글 표지(40). 누르면 그 글 상세. */
-@Composable
-private fun CoverThumb(url: String?, onClick: () -> Unit) {
-    val label = stringResource(R.string.style_user_open_post)
-    Box(
-        Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)).background(AppColors.ImagePlaceholder).clickable(onClickLabel = label, onClick = onClick),
-    ) { RemoteImage(styleThumb(url), Modifier.fillMaxSize()) }
 }
 
 @Composable
@@ -353,12 +466,4 @@ private fun Failed(onRetry: () -> Unit) {
 @Composable
 private fun Footer(loading: Boolean, error: String?, needsTap: Boolean, onLoadMore: () -> Unit) {
     CursorListFooter(loading = loading, error = error, hasMore = needsTap || error != null, onLoadMore = onLoadMore)
-}
-
-/** 격자 좌우 여백([inset])을 넘어 화면 끝까지 그린다(구분선용). */
-private fun Modifier.fullBleed(inset: Dp): Modifier = layout { measurable, constraints ->
-    val extra = (inset * 2).roundToPx()
-    val w = constraints.maxWidth + extra
-    val placeable = measurable.measure(constraints.copy(minWidth = w, maxWidth = w))
-    layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }
 }

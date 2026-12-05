@@ -9,7 +9,6 @@ import com.muyeon.network.dto.style.StyleLinkCheckDto
 import com.muyeon.network.dto.style.StyleCardDto
 import com.muyeon.network.dto.style.StyleChipsDto
 import com.muyeon.network.dto.style.StyleUserPageDto
-import com.muyeon.network.dto.style.StyleUserProductDto
 import com.muyeon.network.dto.style.StyleCommentBody
 import com.muyeon.network.dto.style.StyleCommentDto
 import com.muyeon.network.dto.style.StyleCommentEditBody
@@ -113,5 +112,10 @@ interface StyleApi {
     suspend fun user(@Path("id") userId: Long): Response<StyleUserPageDto>
 
     @GET(ApiEndpoints.Style.USER_PRODUCTS)
-    suspend fun userProducts(@Path("id") userId: Long, @Query("cursor") cursor: String?, @Query("limit") limit: Int): Response<CursorPageDto<StyleUserProductDto>>
+    suspend fun userProducts(
+        @Path("id") userId: Long,
+        @Query("cursor") cursor: String?,
+        @Query("limit") limit: Int,
+        @Query("category") category: String? = null,
+    ): Response<com.muyeon.network.dto.style.StyleUserProductsDto>
 }

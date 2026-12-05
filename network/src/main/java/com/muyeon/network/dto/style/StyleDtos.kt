@@ -13,6 +13,7 @@ import com.muyeon.domain.model.style.StyleChipKind
 import com.muyeon.domain.model.style.StyleChips
 import com.muyeon.domain.model.style.StyleUserPage
 import com.muyeon.domain.model.style.StyleUserProduct
+import com.muyeon.domain.model.style.StyleUserProductsPage
 import com.muyeon.domain.model.style.StyleDaily
 import com.muyeon.domain.model.style.StyleDraft
 import com.muyeon.domain.model.style.StyleImage
@@ -410,6 +411,13 @@ data class StyleUserProductDto(
     val productImage: String? = null,
     val price: Long? = null,
     val cover: String? = null,
+    // ★ 12-05 종류 · 착용샷 미리보기
+    val category: String? = null,
+    val wearImage: String? = null,
+    val wearImageWidth: Int? = null,
+    val wearImageHeight: Int? = null,
+    val x: Double? = null,
+    val y: Double? = null,
 ) {
     /** 태그 id·글 id·주소가 없으면 버린다(누를 곳이 없다). */
     fun toDomain(): StyleUserProduct? {
@@ -426,8 +434,36 @@ data class StyleUserProductDto(
             productImage = productImage?.takeIf { it.isNotBlank() },
             price = price?.takeIf { it >= 0 }?.coerceAtMost(StyleLimits.PRICE_MAX.toLong())?.toInt(),
             cover = cover?.takeIf { it.isNotBlank() },
+            category = StyleCategories.normalize(category),
+            wearImage = wearImage?.takeIf { it.isNotBlank() },
+            wearImageWidth = wearImageWidth?.takeIf { it > 0 },
+            wearImageHeight = wearImageHeight?.takeIf { it > 0 },
+            x = x?.toFloat()?.takeIf { it in 0f..1f },
+            y = y?.toFloat()?.takeIf { it in 0f..1f },
         )
     }
+}
+
+/** ★ 12-05 [태그 상품] 종류 한 줄(개수는 화면에 쓰지 않는다). */
+@JsonClass(generateAdapter = true)
+data class StyleUserProductCategoryDto(val code: String? = null, val label: String? = null, val count: Int? = null)
+
+/** ★ 12-05 [태그 상품] 한 쪽 — 커서 목록 + 첫 쪽의 categories. */
+@JsonClass(generateAdapter = true)
+data class StyleUserProductsDto(
+    val items: List<StyleUserProductDto>? = null,
+    val hasMore: Boolean? = null,
+    val nextCursor: String? = null,
+    val categories: List<StyleUserProductCategoryDto>? = null,
+) {
+    fun toDomain(): StyleUserProductsPage = StyleUserProductsPage(
+        items = items.orEmpty().mapNotNull { it.toDomain() },
+        nextCursor = nextCursor?.takeIf { it.isNotBlank() && hasMore != false },
+        // 모르는 코드·0개는 버리고, 같은 코드는 한 번만
+        categories = categories?.mapNotNull { c ->
+            StyleCategories.normalize(c.code)?.takeIf { (c.count ?: 1) > 0 }?.let { StyleCategory(it, c.label?.trim().orEmpty()) }
+        }?.distinctBy { it.code },
+    )
 }
 
 // ── ★ 12-05 3차 무용복 종류 · 인기 검색어 ──

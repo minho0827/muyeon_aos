@@ -11,7 +11,6 @@ import com.muyeon.domain.model.style.StyleCategory
 import com.muyeon.domain.model.style.StyleChip
 import com.muyeon.domain.model.style.StyleChips
 import com.muyeon.domain.model.style.StyleUserPage
-import com.muyeon.domain.model.style.StyleUserProduct
 import com.muyeon.domain.model.style.StyleDraft
 import com.muyeon.domain.model.style.StyleLimits
 import com.muyeon.domain.model.style.StyleLinkCheck
@@ -104,8 +103,9 @@ class StyleUserPageUseCase(private val repo: StyleRepository) {
     suspend fun posts(userId: Long, cursor: String?): ApiResult<CursorPage<StyleCard>> =
         repo.posts(StyleQuery.SORT_LATEST, cursor, CursorPaging.DEFAULT_LIMIT, authorId = userId)
 
-    suspend fun products(userId: Long, cursor: String?): ApiResult<CursorPage<StyleUserProduct>> =
-        repo.userProducts(userId, cursor, CursorPaging.DEFAULT_LIMIT)
+    /** ★ 12-05 [category] null = 전체. */
+    suspend fun products(userId: Long, category: String?, cursor: String?): ApiResult<com.muyeon.domain.model.style.StyleUserProductsPage> =
+        repo.userProducts(userId, category, cursor, CursorPaging.DEFAULT_LIMIT)
 
     /** 상품 줄 누름 기록 — 기다리지 않는다(실패 무시). */
     suspend fun tagClick(tagId: Long): ApiResult<Unit> = repo.tagClick(tagId)

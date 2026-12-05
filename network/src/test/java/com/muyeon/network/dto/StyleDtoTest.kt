@@ -103,4 +103,21 @@ class StyleDtoTest {
         assertEquals(39000, p.price); assertEquals(1L, p.asTag().id)
         assertNull(a.fromJson("""{"tagId":1,"postId":2,"url":""}""")!!.toDomain())
     }
+
+    @Test fun `태그 상품 한 쪽 — 착용샷·좌표·종류, 첫 쪽 categories`() {
+        val json = """{"items":[{"tagId":41,"postId":12,"brand":"Capezio","name":"탱크 레오타드","url":"https://s.com/41","price":69000,"category":"LEOTARD",
+            "cover":"/c.jpg","wearImage":"/w.jpg","wearImageWidth":1080,"wearImageHeight":1350,"x":0.42,"y":0.38},
+            {"tagId":40,"postId":12,"url":"https://s.com/40","cover":"/c.jpg","x":1.5,"category":"???"}],
+            "nextCursor":"abc","categories":[{"code":"LEOTARD","label":"레오타드","count":5},{"code":"BAD","label":"x","count":1},{"code":"SHOES","label":"슈즈","count":0}]}"""
+        val page = moshi.adapter(com.muyeon.network.dto.style.StyleUserProductsDto::class.java).fromJson(json)!!.toDomain()
+        assertEquals("abc", page.nextCursor)
+        assertEquals(listOf("LEOTARD"), page.categories!!.map { it.code })
+        val a = page.items[0]
+        assertEquals("/w.jpg", a.previewImage); assertEquals("LEOTARD", a.category); assertEquals(0.42f to 0.38f, a.previewDot)
+        val b = page.items[1]
+        assertEquals("/c.jpg", b.previewImage); assertNull(b.x); assertNull(b.category); assertNull(b.previewDot)
+        // 옛 서버 — categories 없음
+        val old = moshi.adapter(com.muyeon.network.dto.style.StyleUserProductsDto::class.java).fromJson("""{"items":[],"nextCursor":null}""")!!.toDomain()
+        assertNull(old.categories); assertNull(old.nextCursor)
+    }
 }

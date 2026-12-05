@@ -65,7 +65,8 @@ interface StyleRepository {
     /** ★ 12-05 상대 스타일 페이지 머리 — 404 = 나를 차단·탈퇴·없음. */
     suspend fun userPage(userId: Long): ApiResult<com.muyeon.domain.model.style.StyleUserPage>
     /** ★ 12-05 상대 스타일 페이지 태그 상품(최신 태그 순). */
-    suspend fun userProducts(userId: Long, cursor: String?, limit: Int): ApiResult<CursorPage<com.muyeon.domain.model.style.StyleUserProduct>>
+    /** ★ 12-05 [category] = 종류 코드(null 이면 전체). 첫 쪽엔 categories 가 온다. */
+    suspend fun userProducts(userId: Long, category: String?, cursor: String?, limit: Int): ApiResult<com.muyeon.domain.model.style.StyleUserProductsPage>
 
     suspend fun postInsights(id: Long): ApiResult<StylePostInsights>
     suspend fun myInsights(): ApiResult<StyleMyInsights>
