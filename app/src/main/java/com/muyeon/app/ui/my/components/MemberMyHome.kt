@@ -69,13 +69,7 @@ fun MemberMyHome(
         MyShortcutsCard(listOf(middle, MyShortcut(stringResource(R.string.tab_community), MyIcons.of("filled-community"), onShortcutCommunity)))
         Column(Modifier.offset(y = (-60).dp)) {
             MyRegionRow(regionName, onRegion)
-            // ★ 2026-12-05 공간 대관. 내 스타일은 MY 에서 뺐다(12-05 사용자 결정) — 스타일 탭 오른쪽 위 사람 아이콘으로 들어간다.
-            MyMenuList(
-                listOf(
-                    MyMenuRow(KEY_SPACE_RENT, stringResource(R.string.my_shortcut_space_rent), MyIcons.of("filled-building"), stringResource(R.string.my_space_rent_desc)),
-                ),
-                onClick = { onSpaceRent() },
-            )
+            // ★ 2026-12-06 공간 대관 줄 숨김(사용자 결정, iOS 같음). 12-05 에 탭바에서 이리로 옮겼던 줄. 내 스타일은 12-05 에 뺐다.
             groups.forEachIndexed { gi, group ->
                 val rows = group.map { item ->
                     MyMenuRow(
@@ -87,7 +81,7 @@ fun MemberMyHome(
                             ((item.bridge == MyMenuBuilder.B_MY_QUOTES || item.bridge == MyMenuBuilder.B_LESSON_HUB) && quote > 0),
                     )
                 }
-                MyMenuList(rows, onClick = { r -> group.firstOrNull { (it.path ?: it.bridge ?: it.title) == r.key }?.let(onMenu) }, topPadding = false)
+                MyMenuList(rows, onClick = { r -> group.firstOrNull { (it.path ?: it.bridge ?: it.title) == r.key }?.let(onMenu) }, topPadding = gi == 0)
             }
             if (state.info?.castingMaterialAllowed == true) {
                 val items = listOf(
@@ -120,4 +114,3 @@ internal fun withEuro(name: String): String {
     return name + if (jong == 0 || jong == 8) "로" else "으로"
 }
 
-private const val KEY_SPACE_RENT = "spaceRent"
