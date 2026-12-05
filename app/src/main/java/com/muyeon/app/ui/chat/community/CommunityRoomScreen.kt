@@ -66,6 +66,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -91,6 +92,7 @@ import com.muyeon.app.ui.common.MuyeonDialogAction
 import com.muyeon.app.ui.common.MuyeonDialogKind
 import com.muyeon.app.ui.common.MuyeonList
 import com.muyeon.app.ui.quote.QuoteUi
+import com.muyeon.app.ui.chat.community.poll.CommunityPollCard
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
@@ -121,6 +123,18 @@ data class CommunityRoomEvents(
     val onMuted: (Int, Boolean) -> Unit = { _, _ -> },
 )
 
+/**
+ * ★ 2026-12-05 방 → 하위 화면 이동(콜백만). 서랍의 사진·링크·투표·참여자, 투표 카드·첨부 [투표].
+ */
+data class CommunityRoomNav(
+    val onMedia: () -> Unit = {},
+    val onLinks: () -> Unit = {},
+    val onPolls: (amOwner: Boolean) -> Unit = {},
+    val onMembers: (amOwner: Boolean) -> Unit = {},
+    val onPoll: (pollId: Int, amOwner: Boolean) -> Unit = { _, _ -> },
+    val onPollCompose: () -> Unit = {},
+)
+
 private sealed interface CommunityConfirm {
     data object Leave : CommunityConfirm
     data object Close : CommunityConfirm
@@ -132,7 +146,12 @@ private sealed interface CommunityConfirm {
 private val InputBarHeight = 57.dp
 
 @Composable
-fun CommunityRoomScreen(vm: CommunityRoomViewModel, events: CommunityRoomEvents, onBack: () -> Unit) {
+fun CommunityRoomScreen(
+    vm: CommunityRoomViewModel,
+    events: CommunityRoomEvents,
+    onBack: () -> Unit,
+    nav: CommunityRoomNav = CommunityRoomNav(),
+) {
     // AI 버튼 숨김 — 1:1 채팅방(ChatRoomScreen)과 같다. 보내기·캐릭터 고르기와 겹친다.
     androidx.compose.runtime.DisposableEffect(Unit) {
         com.muyeon.app.ui.assistant.AssistantOverlay.chatRooms++
@@ -146,6 +165,13 @@ fun CommunityRoomScreen(vm: CommunityRoomViewModel, events: CommunityRoomEvents,
     var confirm by remember { mutableStateOf<CommunityConfirm?>(null) }
     var failedTarget by remember { mutableStateOf<CommunityMessage?>(null) }
     var actionTarget by remember { mutableStateOf<CommunityMessage?>(null) }
+    // ★ 12-05 첨부 판(+) · 서랍 [공지] 누름 신호(공지 판을 다시 펼친다).
+    var attachOpen by rememberSaveable { mutableStateOf(false) }
+    var noticeTick by rememberSaveable { mutableIntStateOf(0) }
+    val clipboard = LocalClipboardManager.current
+    val linkCopied = stringResource(R.string.community_link_copied)
+    val cameraDenied = stringResource(R.string.community_camera_denied)
+    val replyMissing = stringResource(R.string.community_reply_missing)
 
     LaunchedEffect(Unit) { vm.start() }
     // 들어가며·나오며 읽음 — 목록의 그 줄만 0.
@@ -167,24 +193,24 @@ fun CommunityRoomScreen(vm: CommunityRoomViewModel, events: CommunityRoomEvents,
     }
     LaunchedEffect(toastText) { if (toastText != null) { kotlinx.coroutines.delay(2000); toastText = null } }
 
-    // 방 정보 화면이 오른쪽에서 들어올 때 뒤 화면은 왼쪽으로 30% 따라 밀린다(0.3초, 어둡게 깔지 않음).
+    // ★ 12-05 서랍은 PACERA 처럼 오른쪽 판 + 어두운 막(뒤 화면은 밀지 않는다).
     val drawerOpen = showDrawer && vm.room != null
-    val drawerProgress by animateFloatAsState(if (drawerOpen) 1f else 0f, tween(300), label = "drawerParallax")
+    BackHandler(enabled = attachOpen && !drawerOpen) { attachOpen = false }
 
     Box(Modifier.fillMaxSize().background(MuyeonColors.surface)) {
-        Column(
-            Modifier.fillMaxSize().imePadding()
-                .graphicsLayer { translationX = -size.width * 0.3f * drawerProgress },
-        ) {
-            CommunityRoomHeader(vm, onBack = onBack, onMenu = { focus.clearFocus(); showDrawer = true })
+        Column(Modifier.fillMaxSize().imePadding()) {
+            CommunityRoomHeader(vm, onBack = onBack, onMenu = { focus.clearFocus(); attachOpen = false; showDrawer = true })
             // 읽는 중·오류에도 헤더·입력 바 자리는 그대로 — 가운데만 바뀐다(스피너는 가운데 겹침, 스켈레톤 없음).
             Box(Modifier.weight(1f).fillMaxWidth().background(CommunityListBg)) {
                 when (val s = vm.state) {
                     is CommunityUiState.Error -> CommunityErrorView(s.error, onRetry = vm::retry)
                     else -> CommunityRoomContent(
                         vm = vm,
+                        noticeTick = noticeTick,
                         onLongPress = { actionTarget = it },
                         onFailedTap = { failedTarget = it },
+                        onOpenPoll = { id -> nav.onPoll(id, vm.amOwner) },
+                        onReplyMissing = { toastText = replyMissing; lastToast = replyMissing },
                     )
                 }
                 if (vm.state == CommunityUiState.Loading) {
@@ -194,7 +220,14 @@ fun CommunityRoomScreen(vm: CommunityRoomViewModel, events: CommunityRoomEvents,
                     )
                 }
             }
-            CommunityInputBar(vm)
+            CommunityInputBar(
+                vm = vm,
+                attachOpen = attachOpen,
+                onToggleAttach = { open -> if (open) { focus.clearFocus() }; attachOpen = open },
+                onPickImages = { uris -> attachOpen = false; vm.sendImages(uris) },
+                onPoll = { attachOpen = false; nav.onPollCompose() },
+                onCameraDenied = { toastText = cameraDenied; lastToast = cameraDenied },
+            )
         }
 
         CommunityDrawerOverlay(
@@ -208,6 +241,16 @@ fun CommunityRoomScreen(vm: CommunityRoomViewModel, events: CommunityRoomEvents,
                     CommunityDrawerAction.Close -> confirm = CommunityConfirm.Close
                     CommunityDrawerAction.Leave -> confirm = CommunityConfirm.Leave
                     is CommunityDrawerAction.Kick -> confirm = CommunityConfirm.Kick(a.member, a.onDone)
+                    // 하위 화면은 서랍을 연 채로 위에 쌓는다 — 돌아오면 서랍 그대로(PACERA push).
+                    CommunityDrawerAction.OpenMedia -> nav.onMedia()
+                    CommunityDrawerAction.OpenLinks -> nav.onLinks()
+                    CommunityDrawerAction.OpenPolls -> nav.onPolls(vm.amOwner)
+                    CommunityDrawerAction.OpenMembers -> nav.onMembers(vm.amOwner)
+                    CommunityDrawerAction.ShowNotice -> { showDrawer = false; noticeTick++ }
+                    CommunityDrawerAction.CopyLink -> {
+                        clipboard.setText(AnnotatedString(CommunityRoomLink.of(vm.roomId)))
+                        toastText = linkCopied; lastToast = linkCopied
+                    }
                 }
             },
         )
@@ -239,12 +282,18 @@ fun CommunityRoomScreen(vm: CommunityRoomViewModel, events: CommunityRoomEvents,
 
     actionTarget?.let { m ->
         CommunityMessageActionSheet(
-            message = m, mine = vm.isMine(m), amOwner = vm.amOwner,
+            actions = CommunityMessageActions.of(m, vm.isMine(m), vm.amOwner),
             onDismiss = { actionTarget = null },
-            onSetNotice = { vm.setNotice(m) },
-            onReport = { report = CommunityReportTarget(m) },
-            onDelete = { confirm = CommunityConfirm.Delete(m) },
-        )
+        ) { a ->
+            when (a) {
+                is CommunityMessageAction.React -> vm.toggleReaction(m, a.emoji)
+                CommunityMessageAction.Reply -> vm.startReply(m)
+                CommunityMessageAction.Copy -> clipboard.setText(AnnotatedString(m.content))
+                CommunityMessageAction.SetNotice -> vm.setNotice(m)
+                CommunityMessageAction.Delete -> confirm = CommunityConfirm.Delete(m)
+                CommunityMessageAction.Report -> report = CommunityReportTarget(m)
+            }
+        }
     }
     report?.let { t -> CommunityReportSheet(vm.roomId, t.message, onDismiss = { report = null }) }
 
@@ -307,11 +356,25 @@ private fun CommunityRoomHeader(vm: CommunityRoomViewModel, onBack: () -> Unit, 
 private val NoticeReserve = 51.dp
 
 @Composable
-private fun CommunityRoomContent(vm: CommunityRoomViewModel, onLongPress: (CommunityMessage) -> Unit, onFailedTap: (CommunityMessage) -> Unit) {
+private fun CommunityRoomContent(
+    vm: CommunityRoomViewModel,
+    noticeTick: Int,
+    onLongPress: (CommunityMessage) -> Unit,
+    onFailedTap: (CommunityMessage) -> Unit,
+    onOpenPoll: (Int) -> Unit,
+    onReplyMissing: () -> Unit,
+) {
     val context = LocalContext.current
     val prefs = remember(vm.roomId) { context.getSharedPreferences("community_chat", Context.MODE_PRIVATE) }
     var hiddenNoticeId by remember(vm.roomId) { mutableIntStateOf(prefs.getInt("hiddenNotice.${vm.roomId}", 0)) }
     var noticeExpanded by rememberSaveable { mutableStateOf(false) }
+    // 서랍 [공지] — 접어 둔 공지도 다시 보이고 펼친다.
+    LaunchedEffect(noticeTick) {
+        if (noticeTick == 0) return@LaunchedEffect
+        hiddenNoticeId = 0
+        prefs.edit().remove("hiddenNotice.${vm.roomId}").apply()
+        noticeExpanded = true
+    }
 
     val notice = vm.room?.notice
     val noticeVisible = notice != null && notice.id != hiddenNoticeId
@@ -324,7 +387,7 @@ private fun CommunityRoomContent(vm: CommunityRoomViewModel, onLongPress: (Commu
     if (notice != null && notice != lastNotice) lastNotice = notice
 
     Box(Modifier.fillMaxSize()) {
-        CommunityMessageList(vm, reserveTop, onLongPress, onFailedTap)
+        CommunityMessageList(vm, reserveTop, onLongPress, onFailedTap, onOpenPoll, onReplyMissing)
         AnimatedVisibility(
             noticeVisible,
             enter = fadeIn(tween(150)), exit = fadeOut(tween(150)),
@@ -353,8 +416,13 @@ private fun CommunityMessageList(
     reserveTop: Boolean,
     onLongPress: (CommunityMessage) -> Unit,
     onFailedTap: (CommunityMessage) -> Unit,
+    onOpenPoll: (Int) -> Unit,
+    onReplyMissing: () -> Unit,
 ) {
     val listState = rememberLazyListState()
+    // ★ 12-05 인용 누르면 원문으로 가서 1.2초 강조(지연 없이 애니메이션 하나).
+    var highlightId by remember { mutableIntStateOf(0) }
+    var highlightTick by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -428,6 +496,20 @@ private fun CommunityMessageList(
                     sending = m.isPending && m.id !in vm.failedIds,
                     onLongPress = { onLongPress(m) },
                     onFailedTap = { onFailedTap(m) },
+                    unread = if (vm.isMine(m)) CommunityReadRules.unread(vm.reads, m) else 0,
+                    progress = vm.uploadProgress[m.id],
+                    highlightTick = if (m.id == highlightId) highlightTick else 0,
+                    onQuoteTap = { id ->
+                        val idx = CommunityReplyRules.indexOf(reversed, id)
+                        if (idx < 0) onReplyMissing()
+                        else {
+                            highlightId = id
+                            highlightTick++
+                            scope.launch { listState.animateScrollToItem(idx) }
+                        }
+                    },
+                    onReact = { emoji -> vm.toggleReaction(m, emoji) },
+                    onOpenPoll = onOpenPoll,
                 )
             }
             if (vm.hasOlder) item(key = "older") {
@@ -489,7 +571,7 @@ private fun CommunityNewMessagePill(m: CommunityMessage, onClick: () -> Unit) {
             fontSize = 12.sp, color = MuyeonColors.textHead, maxLines = 1,
         )
         Text(
-            if (m.type == "IMAGE") stringResource(R.string.community_msg_image) else m.content,
+            CommunityReplyRules.snippet(m.type, m.content, communityReplyLabels()),
             fontFamily = customFontFamily, fontSize = 12.sp, color = MuyeonColors.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
         )
@@ -498,7 +580,8 @@ private fun CommunityNewMessagePill(m: CommunityMessage, onClick: () -> Unit) {
 
 /**
  * 말풍선 한 줄 — 남의 글: 얼굴 33(묶음 첫 줄만, 이어지는 줄도 51 들여쓰기 유지) · 이름 11 · 말풍선 · 시각 칸.
- *  내 글: 시각 칸(보내는 중 = 비움, 실패 = 다시 보내기) · 말풍선. 시각 칸은 늘 자리를 차지하고 투명도만 바뀐다.
+ *  내 글: 시각 칸(안 읽은 수 · 시각, 보내는 중 = 비움, 실패 = 다시 보내기) · 말풍선. 시각 칸은 늘 자리를 차지하고 투명도만 바뀐다.
+ *  ★ 12-05 PACERA 말풍선 — 시스템 줄 · 사진(한 장/격자) · 투표 카드 · 답장 인용 · 반응 칩 · 원문 강조.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -512,34 +595,49 @@ fun CommunityMessageRow(
     onFailedTap: () -> Unit,
     showsTime: Boolean = true,
     gapAbove: androidx.compose.ui.unit.Dp = if (showsHead) CommunityBubbleLayout.GAP_CHANGE_DP.dp else CommunityBubbleLayout.GAP_SAME_DP.dp,
+    unread: Int = 0,
+    progress: Float? = null,
+    highlightTick: Int = 0,
+    onQuoteTap: (Int) -> Unit = {},
+    onReact: (String) -> Unit = {},
+    onOpenPoll: (Int) -> Unit = {},
 ) {
     if (message.isSystem) {
-        // 여러 줄일 수 있어 알약이 아니라 둥근 사각형.
-        Box(Modifier.fillMaxWidth().padding(top = gapAbove), Alignment.Center) {
-            Text(
-                message.content, fontFamily = customFontFamily, fontSize = 12.sp, lineHeight = 17.sp,
-                color = MuyeonColors.textSub, textAlign = TextAlign.Center,
-                modifier = Modifier.widthIn(max = 320.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFEDEDF0))
-                    .padding(horizontal = 12.dp, vertical = 6.dp).testTag("community.system"),
-            )
-        }
+        CommunitySystemRow(message.content)
         return
     }
     val canAct = !message.deleted && !message.blocked && !message.isPending
+    val longPress: () -> Unit = { if (canAct) onLongPress() }
     val bubbleMod = Modifier.combinedClickable(onClick = {}, onLongClick = if (canAct) onLongPress else null)
+    val visible = !message.deleted && !message.blocked && !message.hidden
+    val body: @Composable () -> Unit = {
+        Column(horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
+            when {
+                visible && message.isImage -> {
+                    message.replyTo?.let { r -> CommunityReplyQuoteStandalone(r, onQuoteTap) }
+                    CommunityImageBubble(message, sending = sending, failed = failed, progress = progress, onLongPress = longPress, onFailedTap = onFailedTap)
+                }
+                visible && message.isPoll -> CommunityPollCard(message.poll, onOpen = { message.poll?.id?.let(onOpenPoll) }, onLongPress = longPress)
+                else -> CommunityBubble(message, mine = mine, modifier = bubbleMod, dim = sending, onQuoteTap = onQuoteTap)
+            }
+            CommunityReactionChips(message, onReact)
+        }
+    }
+    val rowMod = Modifier.fillMaxWidth().padding(top = gapAbove).communityHighlight(highlightTick)
     if (mine) {
         Row(
-            Modifier.fillMaxWidth().padding(top = gapAbove, start = 48.dp),
+            rowMod.padding(start = 48.dp),
             horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.End),
             verticalAlignment = Alignment.Bottom,
         ) {
-            CommunityTimeSlot(message.createdAt, showTime = showsTime && !sending && !failed, failed = failed, onFailedTap = onFailedTap)
-            Box(Modifier.weight(1f, fill = false).widthIn(max = 250.dp)) {
-                CommunityBubble(message, mine = true, modifier = bubbleMod, dim = sending)
+            Column(horizontalAlignment = Alignment.End) {
+                if (!sending && !failed) CommunityUnreadCount(unread)
+                CommunityTimeSlot(message.createdAt, showTime = showsTime && !sending && !failed, failed = failed, onFailedTap = onFailedTap)
             }
+            Box(Modifier.weight(1f, fill = false).widthIn(max = 250.dp)) { body() }
         }
     } else {
-        Row(Modifier.fillMaxWidth().padding(top = gapAbove), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(rowMod, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (showsHead) CommunityAvatar(message.sender, 33.dp, stringResource(R.string.community_unknown_member)) else Spacer(Modifier.width(33.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (showsHead) {
@@ -553,7 +651,7 @@ fun CommunityMessageRow(
                     }
                 }
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Box(Modifier.weight(1f, fill = false).widthIn(max = 250.dp)) { CommunityBubble(message, mine = false, modifier = bubbleMod, dim = false) }
+                    Box(Modifier.weight(1f, fill = false).widthIn(max = 260.dp)) { body() }
                     CommunityTimeSlot(message.createdAt, showTime = showsTime, failed = false, onFailedTap = {})
                 }
             }
@@ -561,18 +659,35 @@ fun CommunityMessageRow(
     }
 }
 
+/** 사진 말풍선 위 인용 — 회색 바탕 상자(사진에는 말풍선 바탕이 없어서). */
 @Composable
-private fun CommunityBubble(message: CommunityMessage, mine: Boolean, modifier: Modifier, dim: Boolean) {
+private fun CommunityReplyQuoteStandalone(reply: CommunityReplyRef, onClick: (Int) -> Unit) {
+    val labels = communityReplyLabels()
+    Box(Modifier.padding(bottom = 4.dp)) {
+        com.muyeon.app.ui.chat.ReplyQuote(
+            com.muyeon.app.ui.chat.ReplyQuoteModel(
+                targetId = reply.id,
+                senderName = reply.senderName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.community_unknown_member),
+                snippet = CommunityReplyRules.snippet(reply.type, reply.content, labels),
+                imageUrl = reply.firstImage.takeIf { reply.type == "IMAGE" },
+            ),
+            onMine = false, onClick = onClick, standalone = true,
+        )
+    }
+}
+
+@Composable
+private fun CommunityBubble(message: CommunityMessage, mine: Boolean, modifier: Modifier, dim: Boolean, onQuoteTap: (Int) -> Unit) {
     val quiet = message.deleted || message.blocked || message.hidden
     val body = when {
         message.deleted -> stringResource(R.string.community_msg_deleted)
         message.blocked -> stringResource(R.string.community_msg_blocked)
         message.type == "IMAGE" && !message.hidden -> stringResource(R.string.community_msg_image)
+        message.type == "POLL" && !message.hidden -> stringResource(R.string.community_msg_poll)
         else -> message.content
     }
-    val rn = message.replyName
-    val rc = message.replyContent
-    val hasReply = rn != null && rc != null && !quiet
+    val reply = message.replyTo?.takeIf { !quiet }
+    val hasReply = reply != null
     // 꼬리 없음 — 한 줄은 반경 16(알약에 가깝게), 여러 줄은 12.
     var multiLine by remember(body, hasReply) { mutableStateOf(hasReply) }
     val shape = RoundedCornerShape(if (multiLine) 12.dp else 16.dp)
@@ -589,12 +704,7 @@ private fun CommunityBubble(message: CommunityMessage, mine: Boolean, modifier: 
             .testTag(if (mine) "community.bubble.mine" else "community.bubble.other"),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        if (hasReply) {
-            Text(
-                rn + "\n" + rc, fontFamily = customFontFamily, fontSize = 12.sp,
-                color = if (mine) Color.White.copy(alpha = 0.8f) else MuyeonColors.textSub, maxLines = 2, overflow = TextOverflow.Ellipsis,
-            )
-        }
+        reply?.let { CommunityReplyQuote(it, onMine = mine, onClick = onQuoteTap) }
         Text(
             body, fontFamily = customFontFamily, fontSize = 15.sp, lineHeight = 20.sp, color = fg,
             fontStyle = if (quiet) FontStyle.Italic else FontStyle.Normal,
@@ -620,7 +730,7 @@ private fun CommunityTimeSlot(iso: String?, showTime: Boolean, failed: Boolean, 
                 .clickable(enabled = failed, onClick = onFailedTap)
                 .then(if (failed) Modifier.testTag("community.failed") else Modifier.clearAndSetSemantics {}),
             Alignment.Center,
-        ) { Text("!", fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White) }
+        ) { Icon(painterResource(R.drawable.ic_chat_retry), stringResource(R.string.community_resend), tint = Color.White, modifier = Modifier.size(12.dp)) }
     }
 }
 
@@ -635,44 +745,65 @@ fun communityClock(iso: String?): String {
 /**
  * 입력 바 — 높이 45 알약. 보내기 칸(30)은 늘 자리를 차지하고, 빈 입력이면 투명도 0(누를 수 없음),
  *  글자가 있으면 1 + 0.8→1 크기(0.15초). 입력칸 폭이 바뀌지 않는다.
+ *  ★ 12-05 왼쪽 [+](첨부 판: 사진·카메라·투표) · 위 답장 바(PACERA).
  */
 @Composable
-private fun CommunityInputBar(vm: CommunityRoomViewModel) {
+private fun CommunityInputBar(
+    vm: CommunityRoomViewModel,
+    attachOpen: Boolean,
+    onToggleAttach: (Boolean) -> Unit,
+    onPickImages: (List<android.net.Uri>) -> Unit,
+    onPoll: () -> Unit,
+    onCameraDenied: () -> Unit,
+) {
     val enabled = vm.removedReason == null && vm.room != null
     val canSend = vm.canSend
     val sendAlpha by animateFloatAsState(if (canSend) 1f else 0f, tween(150), label = "sendAlpha")
     val sendScale by animateFloatAsState(if (canSend) 1f else 0.8f, tween(150), label = "sendScale")
-    Box(Modifier.fillMaxWidth().background(MuyeonColors.surface).padding(horizontal = 10.dp, vertical = 6.dp)) {
+    Column(Modifier.fillMaxWidth().background(MuyeonColors.surface)) {
+        vm.replyTarget?.let { t -> CommunityReplyBar(t, onCancel = vm::cancelReply) }
+        if (attachOpen && enabled) CommunityAttachPanel(onPickImages = onPickImages, onPoll = onPoll, onCameraDenied = onCameraDenied)
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 45.dp).clip(RoundedCornerShape(22.5.dp)).background(Color(0xFFF2F2F7))
-                .padding(start = 16.dp, end = 7.5.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            BasicTextField(
-                value = vm.input,
-                onValueChange = { vm.input = it },
-                enabled = enabled,
-                maxLines = 4,
-                textStyle = TextStyle(fontFamily = customFontFamily, fontSize = 15.sp, lineHeight = 20.sp, color = MuyeonColors.textHead),
-                cursorBrush = SolidColor(MuyeonColors.primary),
-                modifier = Modifier.weight(1f).padding(vertical = 12.5.dp).testTag("community.input"),
-                decorationBox = { inner ->
-                    Box(contentAlignment = Alignment.CenterStart) {
-                        if (vm.input.isEmpty()) Text(stringResource(R.string.community_input_hint), fontFamily = customFontFamily, fontSize = 15.sp, color = MuyeonColors.hint)
-                        inner()
-                    }
-                },
-            )
-            Spacer(Modifier.width(8.dp))
-            Box(
-                Modifier.padding(bottom = 7.5.dp).size(30.dp)
-                    .graphicsLayer { alpha = sendAlpha; scaleX = sendScale; scaleY = sendScale }
-                    .clip(CircleShape).background(MuyeonColors.primary)
-                    .clickable(enabled = canSend, onClick = vm::send)
-                    .then(if (canSend) Modifier.testTag("community.send") else Modifier.clearAndSetSemantics {}),
-                Alignment.Center,
+            Box(Modifier.padding(bottom = 4.5.dp)) {
+                CommunityAttachToggle(open = attachOpen, enabled = enabled) { onToggleAttach(!attachOpen) }
+            }
+            Row(
+                Modifier.weight(1f).heightIn(min = 45.dp).clip(RoundedCornerShape(22.5.dp)).background(Color(0xFFF2F2F7))
+                    .padding(start = 16.dp, end = 7.5.dp),
+                verticalAlignment = Alignment.Bottom,
             ) {
-                Icon(painterResource(R.drawable.ic_paper_plane), stringResource(R.string.community_send), tint = Color.White, modifier = Modifier.size(15.dp))
+                BasicTextField(
+                    value = vm.input,
+                    onValueChange = { vm.input = it },
+                    enabled = enabled,
+                    maxLines = 4,
+                    textStyle = TextStyle(fontFamily = customFontFamily, fontSize = 15.sp, lineHeight = 20.sp, color = MuyeonColors.textHead),
+                    cursorBrush = SolidColor(MuyeonColors.primary),
+                    modifier = Modifier.weight(1f).padding(vertical = 12.5.dp)
+                        .onFocusChanged { if (it.isFocused && attachOpen) onToggleAttach(false) }
+                        .testTag("community.input"),
+                    decorationBox = { inner ->
+                        Box(contentAlignment = Alignment.CenterStart) {
+                            if (vm.input.isEmpty()) Text(stringResource(R.string.community_input_hint), fontFamily = customFontFamily, fontSize = 15.sp, color = MuyeonColors.hint)
+                            inner()
+                        }
+                    },
+                )
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    Modifier.padding(bottom = 7.5.dp).size(30.dp)
+                        .graphicsLayer { alpha = sendAlpha; scaleX = sendScale; scaleY = sendScale }
+                        .clip(CircleShape).background(MuyeonColors.primary)
+                        .clickable(enabled = canSend, onClick = vm::send)
+                        .then(if (canSend) Modifier.testTag("community.send") else Modifier.clearAndSetSemantics {}),
+                    Alignment.Center,
+                ) {
+                    Icon(painterResource(R.drawable.ic_paper_plane), stringResource(R.string.community_send), tint = Color.White, modifier = Modifier.size(15.dp))
+                }
             }
         }
     }
@@ -786,49 +917,6 @@ private fun CommunityConfirmFor(confirm: CommunityConfirm?, vm: CommunityRoomVie
     }
 }
 
-/** 길게 누르기 메뉴 — 복사 · 공지로 올리기(방장) · 메시지 신고(남의 글) · 삭제(내 글). */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun CommunityMessageActionSheet(
-    message: CommunityMessage,
-    mine: Boolean,
-    amOwner: Boolean,
-    onDismiss: () -> Unit,
-    onSetNotice: () -> Unit,
-    onReport: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    val clipboard = LocalClipboardManager.current
-    val scope = rememberCoroutineScope()
-    val sheet = rememberMuyeonSheetState(skipPartiallyExpanded = true)
-    val close: (() -> Unit) -> Unit = { then -> scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss(); then() } }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = MuyeonColors.surface) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp)) {
-            if (!message.hidden) {
-                CommunitySheetRow(stringResource(R.string.community_copy), MuyeonColors.textHead, "community.action.copy") {
-                    close { clipboard.setText(AnnotatedString(message.content)) }
-                }
-            }
-            if (amOwner && !message.hidden) {
-                CommunitySheetRow(stringResource(R.string.community_set_notice), MuyeonColors.textHead, "community.action.notice") { close(onSetNotice) }
-            }
-            if (!mine) {
-                CommunitySheetRow(stringResource(R.string.community_report_message), MuyeonColors.textHead, "community.action.report") { close(onReport) }
-            } else {
-                CommunitySheetRow(stringResource(R.string.community_delete), Color(0xFFFF3B30), "community.action.delete") { close(onDelete) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CommunitySheetRow(title: String, color: Color, tag: String, onClick: () -> Unit) {
-    Text(
-        title, fontFamily = customFontFamily, fontWeight = FontWeight.Medium, fontSize = 16.sp, color = color,
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 15.dp).testTag(tag),
-    )
-}
-
 // ───────── 신고 ─────────
 
 data class CommunityReportTarget(val message: CommunityMessage?)
@@ -868,7 +956,7 @@ fun CommunityReportSheet(roomId: Int, message: CommunityMessage?, onDismiss: () 
             )
             message?.let { m ->
                 Text(
-                    if (m.type == "IMAGE") stringResource(R.string.community_msg_image) else m.content,
+                    CommunityReplyRules.snippet(m.type, m.content, communityReplyLabels()),
                     fontFamily = customFontFamily, fontSize = 14.sp, color = MuyeonColors.textHead, maxLines = 3, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0xFFF2F2F7)).padding(10.dp),
                 )
