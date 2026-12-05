@@ -57,6 +57,8 @@ data class StyleTagDto(
     val productImage: String? = null, // ★ 12-05 상품 사진·가격
     val price: Long? = null,
     val category: String? = null, // ★ 12-05 3차 무용복 종류
+    val goUrl: String? = null, // ★ 12-05 나가기 주소·제휴
+    val sponsored: Boolean? = null,
 ) {
     fun toDomain(): StyleTag? {
         val u = url?.takeIf { it.isNotBlank() } ?: return null
@@ -72,6 +74,8 @@ data class StyleTagDto(
             productImage = productImage?.takeIf { it.isNotBlank() },
             price = price?.takeIf { it >= 0 }?.coerceAtMost(StyleLimits.PRICE_MAX.toLong())?.toInt(),
             category = StyleCategories.normalize(category),
+            goUrl = goUrl?.takeIf { it.isNotBlank() },
+            sponsored = sponsored == true,
         )
     }
 }
@@ -418,6 +422,8 @@ data class StyleUserProductDto(
     val wearImageHeight: Int? = null,
     val x: Double? = null,
     val y: Double? = null,
+    val goUrl: String? = null, // ★ 12-05 나가기 주소·제휴
+    val sponsored: Boolean? = null,
 ) {
     /** 태그 id·글 id·주소가 없으면 버린다(누를 곳이 없다). */
     fun toDomain(): StyleUserProduct? {
@@ -440,6 +446,8 @@ data class StyleUserProductDto(
             wearImageHeight = wearImageHeight?.takeIf { it > 0 },
             x = x?.toFloat()?.takeIf { it in 0f..1f },
             y = y?.toFloat()?.takeIf { it in 0f..1f },
+            goUrl = goUrl?.takeIf { it.isNotBlank() },
+            sponsored = sponsored == true,
         )
     }
 }

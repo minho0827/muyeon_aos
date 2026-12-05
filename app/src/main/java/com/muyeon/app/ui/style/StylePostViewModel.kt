@@ -152,10 +152,11 @@ class StylePostViewModel(
 
     fun toggleTags() = _state.update { it.copy(showTags = !it.showTags) }
 
-    /** 칩·상품 줄 누름 — 클릭 기록은 기다리지 않고(실패 무시) 바로 앱 안 브라우저. */
+    /** 칩·상품 줄 누름 — 클릭 기록은 기다리지 않고(실패 무시) 바로 앱 안 브라우저.
+     *  ★ 12-05 서버 나가기 주소(goUrl)로 연다 — 쇼핑몰에 이름표(utm·클릭번호)가 붙는다. 없으면 원래 주소. */
     fun openTag(tag: StyleTag) {
         tag.id?.let { id -> viewModelScope.launch { runCatching { posts.tagClick(id) } } }
-        _events.tryEmit(StylePostEvent.OpenUrl(tag.url))
+        tag.openUrl?.let { _events.tryEmit(StylePostEvent.OpenUrl(it)) }
     }
 
     private inline fun requireLogin(block: () -> Unit) {
