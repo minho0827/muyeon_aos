@@ -124,8 +124,23 @@ object MyMenuBuilder {
             }
             if (at != null) final[at.first].add(at.second + 1, chat) else final.last().add(chat)
         }
-        return memberTypeOnTop(final, str(R.string.my_menu_member_type))
+        return memberTypeOnTop(dropHidden(final), str(R.string.my_menu_member_type))
     }
+
+    /**
+     * ★ 2026-12-06 MY 에서 모든 유형(비회원 MY 포함)에게 숨기는 메뉴 — 사용자 결정(웹 myMenuRules MY_HIDDEN · iOS MyMenuBuilder 와 같은 표).
+     *  내 공간 관리 · 내 양도 글 · 공간 예약 내역 · 의견 남기기 · 1:1 문의 · FAQ · 학원 연결.
+     *  서버 메뉴로 와도, 위에서 끼워 넣어도 마지막에 뺀다. 화면은 그대로(다른 곳 링크·알림으로는 열린다).
+     */
+    val HIDDEN_BRIDGES = setOf("mySpaces", "myStudioTransfers", "mySpaceBookings", "academyInvites")
+    val HIDDEN_PATHS = setOf("/mySpaces", "/support/feedback", "/support/inquiries", "/faq", "/my/academyInvites")
+
+    fun isHidden(item: MyMenuItem): Boolean =
+        item.bridge in HIDDEN_BRIDGES || (item.path?.substringBefore('?') in HIDDEN_PATHS)
+
+    /** 숨길 메뉴를 빼고 빈 묶음도 뺀다. */
+    fun dropHidden(groups: List<List<MyMenuItem>>): MutableList<MutableList<MyMenuItem>> =
+        groups.map { g -> g.filterNot(::isHidden).toMutableList() }.filter { it.isNotEmpty() }.toMutableList()
 
     /** ★ 2026-11-14 개인정보 관리 경로 — 주황 머리(이름 줄)를 누르면 여기로 간다. */
     const val PROFILE_EDIT_PATH = "/profileEdit"

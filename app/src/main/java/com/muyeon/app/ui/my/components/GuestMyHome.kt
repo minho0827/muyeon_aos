@@ -29,10 +29,8 @@ fun GuestMyHome(onLogin: () -> Unit, onOpenPath: (String) -> Unit, onOpenCommuni
     // 비회원은 위 바로가기 카드가 없어 커뮤니티를 메뉴 첫 줄로 둔다(회원은 바로가기 카드에 있다).
     val rows = listOf(
         MyMenuRow(COMMUNITY_KEY, stringResource(R.string.tab_community), R.drawable.ic_menu_community_filled),
-        // ★ 2026-12-05 공간 대관(탭바에서 MY 안으로 옮김).
-        MyMenuRow(SPACE_KEY, stringResource(R.string.my_shortcut_space_rent), R.drawable.ic_menu_building_filled, stringResource(R.string.my_space_rent_desc)),
+        // ★ 2026-12-06 공간 대관·FAQ 줄 숨김(사용자 결정, 회원 MY·iOS·웹 같음).
         MyMenuRow("/notice", stringResource(R.string.my_menu_notice), R.drawable.ic_menu_notice),
-        MyMenuRow("/faq", stringResource(R.string.my_menu_faq), R.drawable.ic_menu_faq),
         MyMenuRow("/policy?doc=terms", stringResource(R.string.my_menu_terms), R.drawable.ic_menu_myinfo),
         MyMenuRow("/policy?doc=privacy", stringResource(R.string.my_menu_privacy), R.drawable.ic_menu_myinfo),
     )
