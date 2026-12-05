@@ -130,6 +130,12 @@ sealed class ChatEvent {
      */
     data class CommunityJoinResult(val roomId: Int, val ok: Boolean, val code: String?) : ChatEvent()
 
+    /** ★ 2026-12-05 커뮤니티 읽음(community-read {roomId, memberId, seq}) — 누군가의 읽은 순번이 올라감. 읽음 숫자를 줄인다. */
+    data class CommunityRead(val roomId: Int, val memberId: Int, val seq: Int) : ChatEvent()
+
+    /** ★ 2026-12-05 커뮤니티 투표 집계 바뀜(poll-updated {roomId, poll}) — myOptionIds 는 비어 온다(앱이 가진 값을 지킨다). */
+    data class CommunityPollUpdated(val roomId: Int, val poll: com.muyeon.app.ui.chat.community.poll.CommunityPoll) : ChatEvent()
+
     /** ★ 2026-12-05 메시지 요청이 왔다(받는 사람에게) — 목록 맨 위 "메시지 요청 N" 갱신. */
     data class ChatRequest(val roomId: Int, val requestCount: Int) : ChatEvent()
 
