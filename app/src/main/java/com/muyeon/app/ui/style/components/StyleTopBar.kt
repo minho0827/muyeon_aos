@@ -71,7 +71,8 @@ import com.muyeon.app.ui.theme.Dimensions
 
 private val BarHeight = 60.dp
 private val PillHeight = 44.dp
-private val ActionsWidth = 132.dp
+// ★ 12-06 [카테고리] 아이콘이 붙어 4칸(40×4 + 여백).
+private val ActionsWidth = 172.dp
 private val CancelWidth = 64.dp
 private val PillBg = AppColors.SurfaceMuted
 private val PillBorder = AppColors.DividerStrong
@@ -90,6 +91,8 @@ fun StyleTopBar(
     onBell: () -> Unit,
     onMe: () -> Unit,
     modifier: Modifier = Modifier,
+    /** ★ 12-06 쇼핑 카테고리 · 브랜드 화면 열기(맨 앞 아이콘). */
+    onShop: () -> Unit = {},
 ) {
     LightStatusBarEffect()
     // 열 때는 스프링(살짝 넘침), 닫을 때는 짧게(0.2초).
@@ -120,6 +123,9 @@ fun StyleTopBar(
                     horizontalArrangement = Arrangement.SpaceEvenly,
                 ) {
                     if (actionsAlpha > 0.01f) {
+                        BarAction(stringResource(R.string.shop_entry), "style.bar.shop", !searchMode, onShop) {
+                            Icon(painterResource(R.drawable.ic_shop_category), null, tint = AppColors.TextHead, modifier = Modifier.size(24.dp))
+                        }
                         BarAction(stringResource(R.string.style_write_fab), "style.bar.write", !searchMode, onWrite) {
                             Icon(painterResource(R.drawable.ic_add), null, tint = AppColors.TextHead, modifier = Modifier.size(24.dp))
                         }

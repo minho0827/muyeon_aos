@@ -187,6 +187,7 @@ fun MainScreen(
                             onMyStyle = { if (state.isLoggedIn) onOpenDetail(Screen.MyStyle.route) else onOpenWeb(WebPaths.login(WebPaths.STYLE_ME)) },
                             // ★ 12-05 3차 위 바 알림 종 — 홈과 같은 알림 화면, 비회원은 로그인부터
                             onBell = { if (state.isLoggedIn) onNativeAction("openNotifications", emptyMap()) else onOpenWeb(WebPaths.login(MainTab.STYLE.webPath)) },
+                            onShop = { onOpenDetail(Screen.ShopBrowse.build()) }, // ★ 12-06 쇼핑 카테고리 · 브랜드
                         )
                     }
                 }

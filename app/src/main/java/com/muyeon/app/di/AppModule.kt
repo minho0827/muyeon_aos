@@ -152,6 +152,15 @@ val viewModelModule = module {
     viewModel { p -> com.muyeon.app.ui.style.StyleInsightsViewModel(p.getOrNull(), get()) }
     viewModel { com.muyeon.app.ui.style.MyStyleViewModel(get(), get(), get()) }
     viewModel { com.muyeon.app.ui.style.StyleUserViewModel(get(), get(), get(), get(), get(), get()) } // ★ 12-05 상대 스타일 페이지
+    // ★ 2026-12-06 쇼핑 카테고리 · 브랜드 — 저장소(디버그에서만 가짜 데이터로 바꿀 수 있다: ShopDataSwitch) · 화면 ViewModel 4개.
+    single<com.muyeon.domain.repository.ShopRepository> {
+        com.muyeon.app.ui.shop.ShopDataSwitch.Switching(com.muyeon.data.repository.ShopRepositoryImpl(get(), get()))
+    }
+    viewModel { com.muyeon.app.ui.shop.ShopBrowseViewModel(get(), get(), get()) }
+    viewModel { com.muyeon.app.ui.shop.ShopBrandTabViewModel(get(), get(), get()) }
+    viewModel { com.muyeon.app.ui.shop.ShopProductListViewModel(get(), get(), get()) }
+    viewModel { com.muyeon.app.ui.shop.ShopBrandDetailViewModel(get(), get(), get()) }
+    viewModel { com.muyeon.app.ui.shop.ShopProductDetailViewModel(get(), get(), get()) }
     // ★ 2026-12-04 무용 커뮤니티 오픈채팅(채팅 목록 '커뮤니티' 칩) — 목록 둘은 채팅 화면(ChatActivity) 수명, 나머지는 화면마다.
     viewModel { com.muyeon.app.ui.chat.community.CommunityMineViewModel(get()) }
     viewModel { com.muyeon.app.ui.chat.community.CommunityBrowseViewModel(get(), get()) }

@@ -474,6 +474,8 @@ fun AppNavHost(
         b3Graph(navController)
         // ★ 2026-12-05 스타일 상세·글쓰기·통계·내 스타일·앱 안 브라우저.
         styleGraph(navController, isLoggedIn = { mainViewModel.state.value.isLoggedIn }, onLogin = { path -> onOpenWeb(WebPaths.login(path)) })
+        // ★ 2026-12-06 쇼핑 카테고리 · 브랜드(스타일 탭 위 바 [카테고리]).
+        shopGraph(navController, onLogin = { path -> onOpenWeb(WebPaths.login(path)) }, onOpenPath = onOpenPath)
     }
 }
 

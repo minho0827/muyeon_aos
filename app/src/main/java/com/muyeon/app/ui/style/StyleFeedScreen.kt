@@ -59,6 +59,8 @@ fun StyleFeedScreen(
     onWrite: () -> Unit,
     onMyStyle: () -> Unit,
     onBell: () -> Unit,
+    /** ★ 12-06 위 바 [카테고리] — 쇼핑 카테고리 · 브랜드. */
+    onShop: () -> Unit = {},
     viewModel: StyleFeedViewModel = koinViewModel(),
     search: StyleSearchViewModel = koinViewModel(),
 ) {
@@ -94,7 +96,7 @@ fun StyleFeedScreen(
         StyleTopBar(
             searchMode = s.open, query = s.input, header = header,
             onQuery = search::onInput, onSubmit = { search.submit() }, onOpenSearch = search::open, onCancel = search::cancel,
-            onWrite = { guard(onWrite) }, onBell = { guard(onBell) }, onMe = { guard(onMyStyle) },
+            onWrite = { guard(onWrite) }, onBell = { guard(onBell) }, onMe = { guard(onMyStyle) }, onShop = { guard(onShop) },
         )
         Box(Modifier.weight(1f).fillMaxSize()) {
             // 피드는 검색 중에도 그대로 둔다(닫으면 떠나기 전 칩·스크롤 자리 그대로).
