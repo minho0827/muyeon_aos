@@ -1367,7 +1367,7 @@
     <string name="community_guide_3">신고 3건이면 메시지 자동 가림</string>
     <string name="community_err_full">인원 가득 참</string>
     <string name="community_err_kicked">방장이 내보낸 방 — 다시 입장 불가</string>
-    <string name="community_err_closed">없어진 방</string>
+    <string name="community_err_closed">삭제된 채팅방이에요</string>
     <string name="community_err_not_member">참여 중이 아닌 방</string>
     <string name="community_err_network">연결 실패 — 잠시 후 다시 시도</string>
     <string name="community_err_rate">너무 빨리 보내는 중 — 잠시 후 다시</string>
@@ -1410,9 +1410,9 @@
     <string name="community_members_title">참여자 %1$d/%2$d</string>
     <string name="community_mute">알림 끄기</string>
     <string name="community_unmute">알림 켜기</string>
-    <string name="community_close_room">방 없애기</string>
-    <string name="community_close_title">방 없애기</string>
-    <string name="community_close_desc">모든 참여자 퇴장 · 되돌리기 불가</string>
+    <string name="community_close_room">채팅방 삭제</string>
+    <string name="community_close_title">채팅방 삭제</string>
+    <string name="community_close_desc">채팅방을 삭제하면 모든 참여자가 나가고, 다시 되돌릴 수 없어요.</string>
     <string name="community_leave">나가기</string>
     <string name="community_leave_title">방 나가기</string>
     <string name="community_leave_desc">대화 기록 사라짐 · 다시 입장 가능</string>

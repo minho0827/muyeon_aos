@@ -263,7 +263,7 @@ fun CommunityMemberLine(member: CommunityMember, canKick: Boolean, onKick: () ->
     }
 }
 
-/** 카드 3 — 방 주소 복사 · 방 신고 · (방장) 방 없애기 · 나가기. 글 15, 줄 사이 선(왼쪽 16). */
+/** 카드 3 — 방 주소 복사 · 방 신고 · (방장) 채팅방 삭제 · 나가기. 글 15, 줄 사이 선(왼쪽 16). */
 @Composable
 fun DrawerActionsCard(amOwner: Boolean, enabled: Boolean, onCopy: () -> Unit, onReport: () -> Unit, onCloseRoom: () -> Unit, onLeave: () -> Unit) {
     Column(Modifier.fillMaxWidth().clip(CardShape).background(MuyeonColors.surface).padding(vertical = 4.dp)) {

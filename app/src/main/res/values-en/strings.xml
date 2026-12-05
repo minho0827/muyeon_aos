@@ -96,7 +96,7 @@
     <string name="community_guide_3">3 reports hide a message automatically</string>
     <string name="community_err_full">Room is full</string>
     <string name="community_err_kicked">Removed by the host — can\'t rejoin</string>
-    <string name="community_err_closed">Room no longer exists</string>
+    <string name="community_err_closed">This chat room has been deleted</string>
     <string name="community_err_not_member">Not a member of this room</string>
     <string name="community_err_network">Connection failed — try again</string>
     <string name="community_err_rate">Sending too fast — wait a moment</string>
@@ -139,9 +139,9 @@
     <string name="community_members_title">Members %1$d/%2$d</string>
     <string name="community_mute">Mute</string>
     <string name="community_unmute">Unmute</string>
-    <string name="community_close_room">Delete room</string>
-    <string name="community_close_title">Delete room</string>
-    <string name="community_close_desc">Everyone leaves · Can\'t undo</string>
+    <string name="community_close_room">Delete chat room</string>
+    <string name="community_close_title">Delete chat room</string>
+    <string name="community_close_desc">Deleting the chat room removes everyone and can\'t be undone.</string>
     <string name="community_leave">Leave</string>
     <string name="community_leave_title">Leave room</string>
     <string name="community_leave_desc">Chat history disappears · You can rejoin</string>
