@@ -30,7 +30,7 @@ fun rememberStyleDmModel(postId: Long?, tagId: Long?): StyleDmModel? {
  *   보내면 시트가 닫히고 TopBanner "○○님에게 보냈어요 [보기]" — [보기]면 그 대화방. 비로그인은 [메시지 보내기] → 로그인.
  */
 @Composable
-fun StyleDmLayer(model: StyleDmModel, currentUrl: String, onLogin: () -> Unit, modifier: Modifier = Modifier) {
+fun StyleDmLayer(model: StyleDmModel, currentUrl: String, onLogin: () -> Unit, modifier: Modifier = Modifier, hideBar: Boolean = false) {
     val state by model.state.collectAsState()
     val context = LocalContext.current
     model.pageUrl = currentUrl
@@ -56,7 +56,15 @@ fun StyleDmLayer(model: StyleDmModel, currentUrl: String, onLogin: () -> Unit, m
         onDispose { owner.lifecycle.removeObserver(obs) }
     }
 
-    StyleDmBar(state.bar, onSend = model::openSheet, modifier = modifier)
+    // ★ 12-05 주문·결제 화면에서는 줄을 숨긴다(이미 열린 메시지 창은 그대로).
+    androidx.compose.animation.AnimatedVisibility(
+        visible = !hideBar,
+        enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInVertically { it },
+        exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.slideOutVertically { it },
+        modifier = modifier,
+    ) {
+        StyleDmBar(state.bar, onSend = model::openSheet)
+    }
     val target = state.target
     if (state.sheetOpen && target != null) {
         StyleDmSheet(
