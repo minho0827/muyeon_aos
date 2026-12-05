@@ -88,6 +88,10 @@ interface StyleApi {
     @POST(ApiEndpoints.Style.TAG_CLICK)
     suspend fun tagClick(@Path("tagId") tagId: Long): Response<ResponseBody>
 
+    // ★ 12-05 댓글 태그 사람 찾기(로그인) — q 1글자부터, postId 가 있으면 그 글 관계자 먼저.
+    @GET(ApiEndpoints.Style.MENTION_SEARCH)
+    suspend fun mentionSearch(@Query("q") q: String, @Query("postId") postId: Long?): Response<com.muyeon.network.dto.style.StyleMentionSearchDto>
+
     @GET(ApiEndpoints.Style.BRANDS)
     suspend fun brands(@Query("q") q: String?, @Query("limit") limit: Int): Response<StyleBrandsDto>
 

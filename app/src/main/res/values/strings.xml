@@ -1532,6 +1532,9 @@
     <string name="style_cmt_info_label">안내</string>
     <string name="style_cmt_like">좋아요</string>
     <string name="style_cmt_send">보내기</string>
+    <!-- ★ 12-05 스타일 댓글 태그(@) — iOS 와 같은 키 -->
+    <string name="style_mention_searching">찾는 중이에요</string>
+    <string name="style_mention_profile">%1$s님 스타일 보기</string>
     <string name="style_my_stats_line">조회 %1$d · 상품 클릭 %2$d</string>
     <string name="style_stats_button">통계 보기</string>
     <string name="style_share">공유</string>

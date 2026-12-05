@@ -8,6 +8,7 @@ import com.muyeon.domain.common.CursorPaging
 import com.muyeon.domain.common.ErrorKind
 import com.muyeon.domain.common.TokenStore
 import com.muyeon.domain.common.UserFacingError
+import com.muyeon.domain.model.community.CommentMention
 import com.muyeon.domain.model.community.CommunityComment
 import com.muyeon.domain.model.community.LikeResult
 import com.muyeon.domain.model.style.StyleCard
@@ -22,6 +23,7 @@ import com.muyeon.network.dto.style.StyleCommentBody
 import com.muyeon.network.dto.style.StyleCommentDto
 import com.muyeon.network.dto.style.StyleCommentEditBody
 import com.muyeon.network.dto.style.StyleLinkCheckBody
+import com.muyeon.network.dto.style.StyleMentionDto
 import com.muyeon.network.dto.style.StylePostBody
 import com.muyeon.network.dto.style.StylePostDto
 import com.squareup.moshi.Moshi
@@ -71,18 +73,24 @@ class StyleRepositoryImpl(
         }.map { CursorPage(it.items.orEmpty().mapNotNull { d -> d.toDomain() }, it.next) }
 
     /** ★ 12-05 응답 몸(만든 댓글)을 읽는다. 비었거나 모양이 다르면 성공 + null — 시트가 첫 쪽을 다시 받는다. */
-    override suspend fun addComment(postId: Long, body: String, parentId: Long?): ApiResult<CommunityComment?> {
+    override suspend fun addComment(postId: Long, body: String, parentId: Long?, mentions: List<CommentMention>): ApiResult<CommunityComment?> {
         var raw: String? = null
-        val r = safeUnitCall(moshi) { api.addComment(postId, StyleCommentBody(body, parentId)).also { raw = it.body()?.string() } }
-        return r.map {
-            raw?.takeIf { it.isNotBlank() }?.let { s ->
-                runCatching { moshi.adapter(StyleCommentDto::class.java).fromJson(s)?.toDomain() }.getOrNull()
-            }
-        }
+        val r = safeUnitCall(moshi) { api.addComment(postId, StyleCommentBody(body, parentId, StyleMentionDto.of(mentions))).also { raw = it.body()?.string() } }
+        return r.map { parseComment(raw) }
     }
 
-    override suspend fun updateComment(commentId: Long, body: String): ApiResult<Unit> =
-        safeUnitCall(moshi) { api.updateComment(commentId, StyleCommentEditBody(body)) }
+    /** ★ 12-05 수정 — mentions 는 비어도 [] 로 보낸다(태그를 다 지우면 서버도 비운다). 고친 댓글(태그 포함)을 읽는다. 못 읽으면 성공 + null(시트는 글만 바꾼다). */
+    override suspend fun updateComment(commentId: Long, body: String, mentions: List<CommentMention>): ApiResult<CommunityComment?> {
+        var raw: String? = null
+        val r = safeUnitCall(moshi) { api.updateComment(commentId, StyleCommentEditBody(body, mentions.map { StyleMentionDto(it.id, it.name) })).also { raw = it.body()?.string() } }
+        return r.map { parseComment(raw) }
+    }
+
+    private fun parseComment(raw: String?): CommunityComment? =
+        raw?.takeIf { it.isNotBlank() }?.let { s -> runCatching { moshi.adapter(StyleCommentDto::class.java).fromJson(s)?.toDomain() }.getOrNull() }
+
+    override suspend fun mentionSearch(q: String, postId: Long?): ApiResult<List<com.muyeon.domain.model.community.CommunityAuthor>> =
+        safeApiCall(moshi) { api.mentionSearch(q, postId) }.map { it.toDomain() }
 
     override suspend fun deleteComment(commentId: Long): ApiResult<Unit> = safeUnitCall(moshi) { api.deleteComment(commentId) }
 

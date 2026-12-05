@@ -2,6 +2,7 @@ package com.muyeon.domain.repository
 
 import com.muyeon.domain.common.ApiResult
 import com.muyeon.domain.common.CursorPage
+import com.muyeon.domain.model.community.CommentMention
 import com.muyeon.domain.model.community.CommunityComment
 import com.muyeon.domain.model.community.LikeResult
 import com.muyeon.domain.model.style.StyleBrand
@@ -44,10 +45,14 @@ interface StyleRepository {
     /** @param parentId null = 최상위 댓글, 있으면 그 댓글의 답글. */
     suspend fun comments(postId: Long, parentId: Long?, cursor: String?): ApiResult<CursorPage<CommunityComment>>
     /** ★ 12-05 댓글 시트 — 서버가 만든 댓글을 돌려준다(시트가 바로 그 자리에 넣는다). 모양을 못 읽으면 null(iOS 와 같다). */
-    suspend fun addComment(postId: Long, body: String, parentId: Long?): ApiResult<CommunityComment?>
-    suspend fun updateComment(commentId: Long, body: String): ApiResult<Unit>
+    /** ★ 12-05 태그 — [mentions] 는 본문에 "@이름" 이 남은 사람만(비면 칸을 보내지 않는다). */
+    suspend fun addComment(postId: Long, body: String, parentId: Long?, mentions: List<CommentMention> = emptyList()): ApiResult<CommunityComment?>
+    /** ★ 12-05 수정도 고친 댓글을 돌려준다(태그 목록 갱신). 모양을 못 읽으면 성공 + null. */
+    suspend fun updateComment(commentId: Long, body: String, mentions: List<CommentMention> = emptyList()): ApiResult<CommunityComment?>
     suspend fun deleteComment(commentId: Long): ApiResult<Unit>
     suspend fun likeComment(commentId: Long): ApiResult<LikeResult>
+    /** ★ 12-05 태그 사람 찾기 — GET /style/mention-search(로그인, 최대 20). */
+    suspend fun mentionSearch(q: String, postId: Long?): ApiResult<List<com.muyeon.domain.model.community.CommunityAuthor>>
 
     /** 칩 클릭 기록 — 결과를 기다리지 않는다(실패 무시). */
     suspend fun tagClick(tagId: Long): ApiResult<Unit>

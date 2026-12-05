@@ -51,7 +51,12 @@ data class CommunityComment(
     val replyCount: Int,
     val isAnonymous: Boolean,
     val isMine: Boolean,
+    /** ★ 12-05 스타일 댓글 태그 — 서버가 저장한 태그된 사람(본문에 "@이름" 이 남은 것만). 옛 댓글·커뮤니티 댓글은 빈 목록. */
+    val mentions: List<CommentMention> = emptyList(),
 )
+
+/** ★ 12-05 댓글 태그 한 사람 — 서버 mentions: [{ id, name }]. */
+data class CommentMention(val id: Long, val name: String)
 
 /** 좋아요 토글 결과(서버 { liked, likeCount }). */
 data class LikeResult(val liked: Boolean, val likeCount: Int)
@@ -59,4 +64,43 @@ data class LikeResult(val liked: Boolean, val likeCount: Int)
 /** 카테고리 코드 — 웹 constants/communityCategories.js 와 같은 순서(이름은 앱 strings.xml). */
 object CommunityCategory {
     val ALL_CODES = listOf("QUESTION", "CHAT", "ACADEMY_REVIEW", "SHOW_REVIEW", "MEETING", "MARKET")
+}
+
+/**
+ * ★ 12-05 스타일 댓글 태그 규칙 — 서버 normalizeMentions(PACERA mentions.ts)와 같은 규칙을 앱에서도 먼저 적용한다.
+ *   보낼 때: 같은 사람은 하나만, 본문에 "@이름" 이 남은 것만(골랐다가 글자를 지운 사람에게 알림이 가지 않게), 최대 [MAX].
+ *   그릴 때: 긴 이름부터 자리를 잡는다(짧은 이름이 긴 이름 일부를 먼저 차지하지 않게).
+ */
+object CommentMentions {
+    /** 한 댓글에 담는 태그 수(서버 API 약속 최대 10). */
+    const val MAX = 10
+
+    fun keep(body: String, picked: List<CommentMention>): List<CommentMention> =
+        picked.filter { it.id > 0 && it.name.isNotBlank() }
+            .distinctBy { it.id }
+            .sortedByDescending { it.name.length }
+            .filter { body.contains("@${it.name}") }
+            .take(MAX)
+
+    /** 본문 안 "@이름" 자리와 그 사람 id — 겹치지 않게, 긴 이름부터. 앞에서부터 순서로 돌려준다. */
+    fun spans(body: String, mentions: List<CommentMention>): List<Pair<IntRange, Long>> {
+        if (mentions.isEmpty() || body.isEmpty()) return emptyList()
+        val taken = BooleanArray(body.length)
+        val out = mutableListOf<Pair<IntRange, Long>>()
+        for (m in mentions.filter { it.name.isNotEmpty() }.distinctBy { it.id }.sortedByDescending { it.name.length }) {
+            val token = "@${m.name}"
+            var from = 0
+            while (true) {
+                val at = body.indexOf(token, from)
+                if (at < 0) break
+                val end = at + token.length
+                if ((at until end).none { taken[it] }) {
+                    for (k in at until end) taken[k] = true
+                    out += (at until end) to m.id
+                }
+                from = at + 1
+            }
+        }
+        return out.sortedBy { it.first.first }
+    }
 }

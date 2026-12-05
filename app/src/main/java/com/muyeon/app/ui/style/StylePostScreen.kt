@@ -95,7 +95,7 @@ import org.koin.androidx.compose.koinViewModel
  *   [♡ N][댓글 N][관심] … [공유][⋯] · 본문 · 상품 목록 · 댓글 · "{이름}님의 다른 스타일".
  *   ★ 12-05 댓글 시트(iOS 2ffbb4c 1:1) — 상세 아래 댓글 목록·아래 입력줄을 뺐다. 버튼 줄 💬 · 본문 아래 "댓글 N개 모두 보기"
  *   (0개면 "첫 댓글을 남겨 보세요" — 시트 + 입력 커서)를 누르면 화면 안 레이어로 댓글 시트(comments/StyleCommentsSheet)가 열린다.
- *   알림(STYLE_COMMENT·STYLE_REPLY)으로 commentId 가 오면 글을 받자마자 시트를 열고 그 댓글로 내려가 칠한다.
+ *   알림(STYLE_COMMENT·STYLE_REPLY·STYLE_MENTION)으로 commentId 가 오면 글을 받자마자 시트를 열고 그 댓글로 내려가 칠한다.
  */
 @Composable
 fun StylePostScreen(

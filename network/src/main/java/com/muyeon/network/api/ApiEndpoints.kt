@@ -257,9 +257,10 @@ object ApiEndpoints {
         const val POST_LIKE = "$API/style/posts/{id}/like"                         // POST → { liked, likeCount }
         const val POST_ARCHIVE = "$API/style/posts/{id}/archive"                   // POST 보관 · DELETE 해제 → { ok, archived } (12-05)
         const val LINK_CHECK = "$API/style/link-check"                             // POST { url } → { status: ok|broken|unknown, message? } (12-05)
-        const val COMMENTS = "$API/style/posts/{id}/comments"                      // GET cursor·limit · POST { body, parentId? }
+        const val COMMENTS = "$API/style/posts/{id}/comments"                      // GET cursor·limit · POST { body, parentId?, mentions? } → 댓글(mentions 포함)
         const val REPLIES = "$API/style/posts/{id}/comments/{parentId}/replies"    // GET cursor
-        const val COMMENT = "$API/style/comments/{commentId}"                      // PATCH { body } · DELETE
+        const val COMMENT = "$API/style/comments/{commentId}"                      // PATCH { body, mentions? } → 댓글 · DELETE
+        const val MENTION_SEARCH = "$API/style/mention-search"                     // GET q(1글자부터)·postId → { items: [{ id, name, image }] } 최대 20 (12-05 태그, 로그인)
         const val COMMENT_LIKE = "$API/style/comments/{commentId}/like"            // POST → { liked, likeCount }
         const val TAG_CLICK = "$API/style/tags/{tagId}/click"                      // POST → { ok, counted, url }
         const val BRANDS = "$API/style/brands"                                     // GET q(이름 부분 일치, 없으면 전체)·limit(최대 50) → { items: [{ brand, count, logoUrl, logoMine }] } (12-05)
