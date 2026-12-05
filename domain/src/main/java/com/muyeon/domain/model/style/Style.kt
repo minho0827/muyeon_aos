@@ -98,6 +98,9 @@ data class StylePost(
 ) {
     val allTags: List<StyleTag> get() = images.flatMap { it.tags }
 
+    /** ★ 12-05 상세 사진 아래 상품 줄 — 같은 상품은 한 칸(처음 나온 태그, [StyleProducts]). */
+    val productTags: List<StyleTag> get() = StyleProducts.dedupe(allTags)
+
     /** ★ 12-05 3차 이 글의 무용복 종류(태그에서 모음) — 실시간·내가 올린 글을 칩에 넣을 때. */
     val categories: Set<String> get() = allTags.mapNotNullTo(LinkedHashSet()) { StyleCategories.normalize(it.category) }
     val brands: Set<String> get() = allTags.mapNotNullTo(LinkedHashSet()) { it.brand?.trim()?.takeIf { b -> b.isNotEmpty() } }

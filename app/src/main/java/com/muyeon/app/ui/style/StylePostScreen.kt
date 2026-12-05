@@ -161,7 +161,7 @@ fun StylePostScreen(
                     item(key = "photos") {
                         StylePhotoPager(post.images, showTags = state.showTags, onToggleTags = viewModel::toggleTags, onTagClick = viewModel::openTag)
                     }
-                    val tags = post.allTags
+                    val tags = post.productTags  // ★ 12-05 같은 상품은 한 칸(사진 위 태그는 그대로)
                     if (tags.isNotEmpty()) item(key = "products") {
                         // ★ 12-05 사진 바로 아래 옆으로 미는 상품 줄 — 다음 상품이 살짝 보이게(하나뿐이면 꽉 채움), 아래 얇은 구분선
                         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
