@@ -25,6 +25,10 @@ interface StyleRepository {
         brand: String? = null,
         /** ★ 12-05 KEYWORD 칩 — 본문에 그 단어(1~30자). */
         keyword: String? = null,
+        /** ★ 12-05 3차 CATEGORY 칩 — 무용복 종류 코드. */
+        category: String? = null,
+        /** ★ 12-05 3차 검색 — 본문·상품 이름·브랜드·작성자 이름. */
+        q: String? = null,
     ): ApiResult<CursorPage<StyleCard>>
 
     suspend fun post(id: Long): ApiResult<StylePost>
@@ -49,6 +53,12 @@ interface StyleRepository {
     suspend fun tagClick(tagId: Long): ApiResult<Unit>
     /** ★ 12-05 브랜드 고르기 목록 — [q] 가 있으면 이름 부분 일치로 찾기(null 이면 많이 쓰인 순 전체). */
     suspend fun brands(q: String?, limit: Int): ApiResult<List<StyleBrand>>
+
+    /** ★ 12-05 3차 무용복 종류 목록 — GET /style/categories. */
+    suspend fun categories(): ApiResult<List<com.muyeon.domain.model.style.StyleCategory>>
+
+    /** ★ 12-05 3차 인기 검색어 — GET /style/search/popular. */
+    suspend fun popularSearches(): ApiResult<com.muyeon.domain.model.style.StylePopularSearches>
 
     /** ★ 12-05 스타일 탭 칩 줄(로그인 불필요). */
     suspend fun chips(): ApiResult<com.muyeon.domain.model.style.StyleChips>

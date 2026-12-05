@@ -40,8 +40,8 @@ data class StylePostUiState(
     val post: StylePost? = null,
     val loading: Boolean = true,
     val failed: Boolean = false,
-    /** 사진 위 칩 보이기 — 기본 숨김, 사진을 누르면 토글(iOS 같음). */
-    val showTags: Boolean = false,
+    /** 사진 위 칩 보이기 — ★ 12-05 3차 기본 보이기, 사진(또는 왼쪽 아래 태그 버튼)을 누르면 토글(iOS 같음). */
+    val showTags: Boolean = true,
     val others: List<StyleCard> = emptyList(),
     val busy: Boolean = false,
     val postSheet: Boolean = false,
@@ -79,6 +79,8 @@ class StylePostViewModel(
     private val report: ReportUseCase,
     private val blockUser: BlockUserUseCase,
     private val tokens: TokenStore,
+    /** ★ 12-05 3차 검색 첫 화면 "최근 본 스타일"(기기 저장). */
+    private val history: com.muyeon.app.ui.style.search.StyleSearchHistory,
 ) : ViewModel() {
     val postId: Long = savedState.get<String>(Screen.StylePost.ARG_ID)?.toLongOrNull() ?: 0L
     /** 알림으로 들어온 댓글 — 글을 받은 뒤 한 번 시트를 연다(iOS focusCommentId). */
@@ -106,6 +108,7 @@ class StylePostViewModel(
             when (val r = posts.get(postId)) {
                 is ApiResult.Success -> {
                     _state.update { it.copy(post = r.data, loading = false) }
+                    history.addViewed(com.muyeon.app.ui.style.search.StyleViewed(r.data.id, r.data.images.firstOrNull()?.photo?.url))
                     comments.postAuthor = r.data.author.toCommentAuthor()
                     loadOthers(r.data)
                     focusCommentId?.let { cid -> focusCommentId = null; openComments(commentId = cid) }
@@ -212,7 +215,8 @@ class StylePostViewModel(
             when (val r = posts.setArchived(postId, target)) {
                 is ApiResult.Success -> {
                     _state.update { s -> s.copy(busy = false, post = s.post?.copy(archived = r.data)) }
-                    AppResults.publish(setOf(StyleGridViewModel.RESULT_STYLE))
+                    // ★ 12-05 3차 보관 = 목록에서 그 칸 빼기, 보관 해제 = 새 글처럼 다시 넣기
+                    if (r.data) StyleResults.publishRemoved(postId) else StyleResults.publishCreated(postId)
                     _events.tryEmit(StylePostEvent.ToastRes(if (r.data) R.string.style_archived_done else R.string.style_unarchived_done))
                 }
                 is ApiResult.Error -> {
@@ -228,7 +232,7 @@ class StylePostViewModel(
         viewModelScope.launch {
             when (val r = posts.delete(postId)) {
                 is ApiResult.Success -> {
-                    AppResults.publish(setOf(StyleGridViewModel.RESULT_STYLE))
+                    StyleResults.publishRemoved(postId) // ★ 12-05 3차 목록은 그 칸만 뺀다
                     _events.tryEmit(StylePostEvent.ToastRes(R.string.style_deleted))
                     _events.tryEmit(StylePostEvent.Leave)
                 }

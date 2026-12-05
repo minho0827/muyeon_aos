@@ -6,6 +6,8 @@ import com.muyeon.domain.common.CursorPaging
 import com.muyeon.domain.model.community.CommunityComment
 import com.muyeon.domain.model.community.LikeResult
 import com.muyeon.domain.model.style.StyleCard
+import com.muyeon.domain.model.style.StyleCategories
+import com.muyeon.domain.model.style.StyleCategory
 import com.muyeon.domain.model.style.StyleChip
 import com.muyeon.domain.model.style.StyleChips
 import com.muyeon.domain.model.style.StyleUserPage
@@ -22,7 +24,29 @@ import com.muyeon.domain.repository.StyleRepository
 class GetStyleFeedUseCase(private val repo: StyleRepository) {
     /** ★ 12-05 칩 → 목록 요청(칩 종류별 sort·brand·keyword). */
     suspend fun feed(chip: StyleChip, cursor: String?): ApiResult<CursorPage<StyleCard>> =
-        repo.posts(chip.sort, cursor, CursorPaging.DEFAULT_LIMIT, brand = chip.brand, keyword = chip.keyword)
+        repo.posts(chip.sort, cursor, CursorPaging.DEFAULT_LIMIT, brand = chip.brand, keyword = chip.keyword, category = chip.category)
+
+    /** ★ 12-05 3차 검색 — sort=latest&q=검색어(앞뒤 공백 뺌, [SEARCH_MAX]자까지). 빈 검색어는 부르지 않는다(null). */
+    suspend fun search(q: String, cursor: String?): ApiResult<CursorPage<StyleCard>>? {
+        val t = q.trim().take(SEARCH_MAX).takeIf { it.isNotEmpty() } ?: return null
+        return repo.posts(StyleQuery.SORT_LATEST, cursor, CursorPaging.DEFAULT_LIMIT, q = t)
+    }
+
+    /** ★ 12-05 3차 새 글 하나(실시간·내가 올린 글) — 실패하면 null(목록은 그대로). */
+    suspend fun one(id: Long): StylePost? = (repo.post(id) as? ApiResult.Success)?.data
+
+    /** ★ 12-05 3차 검색 첫 화면 "지금 뜨는 스타일" — 인기순 [TRENDING_LIMIT]개(sort=popular&limit=5). 실패면 빈 목록. */
+    suspend fun trending(): List<StyleCard> =
+        (repo.posts(StyleQuery.SORT_POPULAR, null, TRENDING_LIMIT) as? ApiResult.Success)?.data?.items.orEmpty().take(TRENDING_LIMIT)
+
+    /** ★ 12-05 3차 인기 검색어 — 실패면 빈 목록(화면은 "아직 인기 검색어가 없어요"). 순위 순, 빈 검색어는 버린다. */
+    suspend fun popularSearches(): com.muyeon.domain.model.style.StylePopularSearches {
+        val r = repo.popularSearches() as? ApiResult.Success ?: return com.muyeon.domain.model.style.StylePopularSearches.EMPTY
+        return r.data.copy(items = r.data.items.filter { it.query.isNotBlank() }.sortedBy { it.rank }.take(POPULAR_MAX))
+    }
+
+    /** ★ 12-05 3차 무용복 종류 — 못 받거나 비면 앱 기본 목록([StyleCategories.DEFAULT]). 모르는 코드는 버린다. */
+    suspend fun categories(): List<StyleCategory> = loadStyleCategories(repo)
 
     /**
      * ★ 12-05 칩 줄 — 못 받거나 비면 최신·인기 두 칩([StyleChips.FALLBACK]).
@@ -50,7 +74,14 @@ class GetStyleFeedUseCase(private val repo: StyleRepository) {
     suspend fun archived(cursor: String?): ApiResult<CursorPage<StyleCard>> =
         repo.posts(StyleQuery.SORT_RECENT, cursor, CursorPaging.DEFAULT_LIMIT, scope = StyleQuery.SCOPE_ARCHIVED)
 
-    companion object { const val OTHER_LIMIT = 6 }
+    companion object {
+        const val OTHER_LIMIT = 6
+        /** 검색어 길이 한도. */
+        const val SEARCH_MAX = 40
+        const val TRENDING_LIMIT = 5
+        /** 인기 검색어 2열 × 5줄. */
+        const val POPULAR_MAX = 10
+    }
 }
 
 /** 상세·좋아요·지우기·칩 클릭. */
@@ -145,6 +176,9 @@ class WriteStylePostUseCase(private val repo: StyleRepository) {
         is ApiResult.Error -> StyleLinkCheck.PASS
     }
 
+    /** ★ 12-05 3차 태그 시트 "종류" 줄 — 못 받으면 앱 기본 목록. */
+    suspend fun categories(): List<StyleCategory> = loadStyleCategories(repo)
+
     suspend fun save(editId: Long?, draft: StyleDraft): ApiResult<StylePost> {
         val clean = draft.copy(body = draft.body.trim())
         return if (editId == null) repo.create(clean) else repo.update(editId, clean)
@@ -174,4 +208,11 @@ class WriteStylePostUseCase(private val repo: StyleRepository) {
 class StyleInsightsUseCase(private val repo: StyleRepository) {
     suspend fun post(id: Long) = repo.postInsights(id)
     suspend fun mine() = repo.myInsights()
+}
+
+/** ★ 12-05 3차 무용복 종류 — 못 받거나 비면 앱 기본 목록([StyleCategories.DEFAULT]). 모르는 코드는 버린다. */
+internal suspend fun loadStyleCategories(repo: StyleRepository): List<StyleCategory> {
+    val r = repo.categories() as? ApiResult.Success ?: return StyleCategories.DEFAULT
+    val items = r.data.mapNotNull { c -> StyleCategories.normalize(c.code)?.let { StyleCategory(it, c.label.trim()) } }.distinctBy { it.code }
+    return items.ifEmpty { StyleCategories.DEFAULT }
 }

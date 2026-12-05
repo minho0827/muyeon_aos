@@ -265,6 +265,8 @@ object ApiEndpoints {
         const val BRANDS = "$API/style/brands"                                     // GET q(이름 부분 일치, 없으면 전체)·limit(최대 50) → { items: [{ brand, count, logoUrl, logoMine }] } (12-05)
         const val POST_INSIGHTS = "$API/style/posts/{id}/insights"                 // GET 작성자만
         const val MY_INSIGHTS = "$API/style/me/insights"                           // GET
+        const val CATEGORIES = "$API/style/categories"                             // GET → { items: [{ code, label }] } (12-05 3차)
+        const val SEARCH_POPULAR = "$API/style/search/popular"                     // GET → { baseAt, items: [{ rank, query, change, isNew }] } (12-05 3차)
         const val CHIPS = "$API/style/chips"                                       // GET → { items: [{ chipKey, label, kind, value }], defaultKey } (12-05, 로그인 불필요)
         const val USER = "$API/style/users/{id}"                                   // GET → { user: { id, name, profileImage }, postCount, productCount, isMe, blockedByMe } · 404 = 볼 수 없음 (12-05)
         const val USER_PRODUCTS = "$API/style/users/{id}/products"                 // GET cursor·limit → { items: [{ tagId, postId, brand, brandLogo, name, url, productImage, price, cover }], nextCursor } (12-05)

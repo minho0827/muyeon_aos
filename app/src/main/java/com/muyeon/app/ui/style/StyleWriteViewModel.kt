@@ -54,6 +54,8 @@ data class StyleTagSheetState(
     val checkedUrl: String? = null,
     /** [붙이기]를 눌러 확인을 기다리는 중(버튼 로딩, 끝나면 이어서 저장). */
     val saving: Boolean = false,
+    /** ★ 12-05 3차 무용복 종류 코드(없으면 null — 고르지 않아도 저장은 된다). */
+    val category: String? = null,
 ) {
     /** 열리지 않는 주소 — [붙이기]를 막는다(주소를 고치면 풀림). */
     val linkBroken: Boolean get() = link?.status == StyleLinkStatus.BROKEN
@@ -79,6 +81,8 @@ data class StyleWriteUiState(
     val sheet: StyleTagSheetState? = null,
     /** ★ 12-05 브랜드 고르기 목록(화면이 열릴 때 한 번). */
     val brands: List<com.muyeon.domain.model.style.StyleBrand> = emptyList(),
+    /** ★ 12-05 3차 태그 시트 "종류" 줄(못 받으면 앱 기본 목록). */
+    val categories: List<com.muyeon.domain.model.style.StyleCategory> = com.muyeon.domain.model.style.StyleCategories.DEFAULT,
 )
 
 sealed interface StyleWriteEvent {
@@ -105,6 +109,7 @@ class StyleWriteViewModel(
     init {
         // ★ 12-05 브랜드 고르기 목록 — 실패하면 빈 목록(시트는 글자 칸만).
         viewModelScope.launch { val list = write.pickableBrands(); _state.update { it.copy(brands = list) } }
+        viewModelScope.launch { val cats = write.categories(); _state.update { it.copy(categories = cats) } }
         editId?.let { id ->
             viewModelScope.launch {
                 when (val r = posts.get(id)) {
@@ -150,6 +155,7 @@ class StyleWriteViewModel(
                 photoIndex, tagIndex, t.x, t.y, hit?.brand ?: t.brand.orEmpty(), t.name.orEmpty(), t.url, t.id, t.bubbleSide,
                 brandCustom = custom, newLogo = t.newBrandLogo,
                 productImage = t.productImage, price = t.price?.toString().orEmpty(),
+                category = t.category,
             ))
         }
     }
@@ -324,9 +330,16 @@ class StyleWriteViewModel(
             sh.id, sh.name.trim().ifEmpty { null }, brand, sh.url.trim(), sh.x, sh.y, sh.bubbleSide,
             brandLogoUrl = shownLogo, newBrandLogo = sh.newLogo?.takeIf { brand != null },
             productImage = sh.productImage, price = sh.price.toIntOrNull(),
+            category = sh.category,
         )
         updateTags(sh.photoIndex) { tags -> if (sh.tagIndex == null) tags + tag else tags.mapIndexed { i, t -> if (i == sh.tagIndex) tag else t } }
         _state.update { it.copy(sheet = null) }
+    }
+
+    /** ★ 12-05 3차 종류 고르기 — 같은 것을 다시 누르면 해제. */
+    fun pickCategory(code: String) = _state.update { s ->
+        val sh = s.sheet ?: return@update s
+        s.copy(sheet = sh.copy(category = if (sh.category == code) null else code))
     }
 
     fun deleteSheetTag() {
@@ -355,7 +368,8 @@ class StyleWriteViewModel(
         viewModelScope.launch {
             when (val r = write.save(editId, draft)) {
                 is ApiResult.Success -> {
-                    AppResults.publish(setOf(StyleGridViewModel.RESULT_STYLE))
+                    // ★ 12-05 3차 새 글 = 목록 맨 앞에 넣기(실시간과 id 로 중복 막음), 고침 = 그 칸만 바꾸기
+                    if (editId == null) StyleResults.publishCreated(r.data.id) else StyleResults.publishEdited(r.data.id)
                     _state.update { it.copy(submitting = false) }
                     _events.tryEmit(StyleWriteEvent.Done(r.data.id))
                 }

@@ -29,6 +29,8 @@ data class StyleTag(
     val productImage: String? = null,
     /** ★ 12-05 가격(선택, 원). */
     val price: Int? = null,
+    /** ★ 12-05 3차 무용복 종류 코드(LEOTARD…ACC) — 없으면 null(서버 null 허용). */
+    val category: String? = null,
 ) {
     /** 말풍선·상품 줄 왼쪽 네모 — 상품 사진 → 브랜드 로고. */
     val thumb: String? get() = productImage ?: shownLogo
@@ -95,6 +97,31 @@ data class StylePost(
     val archived: Boolean = false,
 ) {
     val allTags: List<StyleTag> get() = images.flatMap { it.tags }
+
+    /** ★ 12-05 3차 이 글의 무용복 종류(태그에서 모음) — 실시간·내가 올린 글을 칩에 넣을 때. */
+    val categories: Set<String> get() = allTags.mapNotNullTo(LinkedHashSet()) { StyleCategories.normalize(it.category) }
+    val brands: Set<String> get() = allTags.mapNotNullTo(LinkedHashSet()) { it.brand?.trim()?.takeIf { b -> b.isNotEmpty() } }
+
+    /** ★ 12-05 3차 목록 카드 모양 — 새 글 하나를 받아 목록 맨 앞에 넣을 때. */
+    fun toCard(): StyleCard = StyleCard(
+        id = id,
+        cover = images.firstOrNull()?.photo,
+        photoCount = images.size,
+        tagCount = allTags.size,
+        bodyPreview = body.replace('\n', ' ').trim().take(BODY_PREVIEW_MAX),
+        likeCount = likeCount,
+        commentCount = commentCount,
+        likedByMe = likedByMe,
+        status = status,
+        author = author,
+        createdAt = createdAt,
+        archived = archived,
+    )
+
+    companion object {
+        /** 카드 본문 미리보기 길이(카드는 2줄만 보인다). */
+        const val BODY_PREVIEW_MAX = 100
+    }
 }
 
 /** 글쓰기·고치기 본문. */
@@ -179,8 +206,32 @@ fun formatStylePrice(price: Int): String = "%,d".format(java.util.Locale.KOREA, 
 
 // ── ★ 12-05 스타일 탭 칩 · 상대 스타일 페이지 (PLAN_STYLE_PHASE2 "12-05 결정·진행") ──
 
-/** 칩 종류 — 서버 style_chips.kind. */
-enum class StyleChipKind { LATEST, POPULAR, BRAND, KEYWORD }
+/** 칩 종류 — 서버 style_chips.kind. ★ 12-05 3차 CATEGORY(value = 무용복 종류 코드). */
+enum class StyleChipKind { LATEST, POPULAR, BRAND, KEYWORD, CATEGORY }
+
+/**
+ * ★ 12-05 3차 무용복 종류 — GET /style/categories 의 items 한 줄. 코드는 서버와 고정 약속.
+ *   [label] 이 비어 있으면 화면이 앱 문구(strings.xml)로 채운다(못 받았을 때의 기본 목록).
+ */
+data class StyleCategory(val code: String, val label: String)
+
+object StyleCategories {
+    const val LEOTARD = "LEOTARD"
+    const val SKIRT = "SKIRT"
+    const val TIGHTS = "TIGHTS"
+    const val SHOES = "SHOES"
+    const val WARMER = "WARMER"
+    const val ACC = "ACC"
+
+    /** 서버 약속 순서 그대로. */
+    val CODES = listOf(LEOTARD, SKIRT, TIGHTS, SHOES, WARMER, ACC)
+
+    /** 앱 기본 목록(이름은 화면이 채운다). */
+    val DEFAULT: List<StyleCategory> = CODES.map { StyleCategory(it, "") }
+
+    /** 아는 코드면 대문자 코드, 아니면 null(모르는 코드는 서버가 400 을 준다 — 보내지 않는다). */
+    fun normalize(code: String?): String? = code?.trim()?.uppercase()?.takeIf { it in CODES }
+}
 
 /**
  * 스타일 탭 위 칩 하나 — GET /style/chips 의 items 한 줄.
@@ -191,23 +242,41 @@ data class StyleChip(val key: String, val label: String, val kind: StyleChipKind
     val brand: String? get() = value?.trim()?.takeIf { kind == StyleChipKind.BRAND && it.isNotEmpty() }
     /** 서버 검사(1~30자)에 맞춰 넘치면 자른다. */
     val keyword: String? get() = value?.trim()?.takeIf { kind == StyleChipKind.KEYWORD && it.isNotEmpty() }?.take(KEYWORD_MAX)
+    /** ★ 12-05 3차 CATEGORY 칩 → category=코드(sort 는 latest). */
+    val category: String? get() = if (kind == StyleChipKind.CATEGORY) StyleCategories.normalize(value) else null
+
+    /**
+     * ★ 12-05 3차 실시간 새 글이 이 칩에 들어가나 — 전체·인기는 모두, CATEGORY 는 categories 에, BRAND 는 brands 에(대소문자 무시).
+     *   KEYWORD 는 본문을 모르니 넣지 않는다.
+     */
+    fun accepts(categories: Collection<String>, brands: Collection<String>): Boolean = when (kind) {
+        StyleChipKind.LATEST, StyleChipKind.POPULAR -> true
+        StyleChipKind.CATEGORY -> category != null && categories.any { it.equals(category, ignoreCase = true) }
+        StyleChipKind.BRAND -> brand?.let { b -> brands.any { it.trim().equals(b, ignoreCase = true) } } == true
+        StyleChipKind.KEYWORD -> false
+    }
 
     companion object {
         const val KEY_LATEST = "latest"
         const val KEY_POPULAR = "popular"
         const val KEYWORD_MAX = 30
+        /** ★ 12-05 3차 기본 종류 칩 key 접두(서버 chipKey 와 겹치지 않게). */
+        const val KEY_CATEGORY_PREFIX = "cat_"
     }
 }
 
 /** 칩 줄 — 처음 고를 칩은 [defaultKey]. */
 data class StyleChips(val items: List<StyleChip>, val defaultKey: String) {
     companion object {
-        /** 칩을 못 받았을 때 — 최신·인기 두 칩(서버 처음 두 줄과 같다). */
+        /**
+         * 칩을 못 받았을 때 — ★ 12-05 3차 서버 기본 칩과 같은 8개: 전체 · 인기 · 레오타드~액세서리.
+         *   이름(label)은 비워 두고 화면이 앱 문구로 채운다(문구는 strings.xml 한 곳).
+         */
         val FALLBACK = StyleChips(
             listOf(
-                StyleChip(StyleChip.KEY_LATEST, "최신", StyleChipKind.LATEST),
-                StyleChip(StyleChip.KEY_POPULAR, "인기", StyleChipKind.POPULAR),
-            ),
+                StyleChip(StyleChip.KEY_LATEST, "", StyleChipKind.LATEST),
+                StyleChip(StyleChip.KEY_POPULAR, "", StyleChipKind.POPULAR),
+            ) + StyleCategories.CODES.map { StyleChip(StyleChip.KEY_CATEGORY_PREFIX + it, "", StyleChipKind.CATEGORY, it) },
             StyleChip.KEY_LATEST,
         )
     }
@@ -242,4 +311,14 @@ data class StyleUserProduct(
         id = tagId, name = name, brand = brand, url = url, x = 0.5f, y = 0.5f,
         brandLogoUrl = brandLogo, productImage = productImage, price = price,
     )
+}
+
+// ── ★ 12-05 3차 검색 첫 화면 ──
+
+/** 인기 검색어 한 줄 — [change] 양수 = 오름, 음수 = 내림, 0/null = 그대로. [isNew] 면 NEW. */
+data class StylePopularSearch(val rank: Int, val query: String, val change: Int?, val isNew: Boolean)
+
+/** GET /style/search/popular — [baseAt] 은 ISO 시각(없으면 null). */
+data class StylePopularSearches(val baseAt: String?, val items: List<StylePopularSearch>) {
+    companion object { val EMPTY = StylePopularSearches(null, emptyList()) }
 }

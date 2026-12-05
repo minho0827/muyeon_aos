@@ -39,6 +39,8 @@ interface StyleApi {
         @Query("scope") scope: String?,
         @Query("brand") brand: String? = null, // ★ 12-05 BRAND 칩
         @Query("keyword") keyword: String? = null, // ★ 12-05 KEYWORD 칩
+        @Query("category") category: String? = null, // ★ 12-05 3차 CATEGORY 칩
+        @Query("q") q: String? = null, // ★ 12-05 3차 검색
     ): Response<CursorPageDto<StyleCardDto>>
 
     @GET(ApiEndpoints.Style.POST)
@@ -95,6 +97,13 @@ interface StyleApi {
 
     @GET(ApiEndpoints.Style.MY_INSIGHTS)
     suspend fun myInsights(): Response<StyleMyInsightsDto>
+
+    // ── ★ 12-05 3차 무용복 종류 · 인기 검색어 ──
+    @GET(ApiEndpoints.Style.CATEGORIES)
+    suspend fun categories(): Response<com.muyeon.network.dto.style.StyleCategoriesDto>
+
+    @GET(ApiEndpoints.Style.SEARCH_POPULAR)
+    suspend fun popularSearches(): Response<com.muyeon.network.dto.style.StylePopularSearchesDto>
 
     // ── ★ 12-05 칩 · 상대 스타일 페이지 ──
     @GET(ApiEndpoints.Style.CHIPS)

@@ -17,7 +17,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,9 +52,15 @@ object StyleFrame {
     fun card(photo: StylePhoto?): Float = (photo?.aspect ?: FOUR_FIVE).coerceAtLeast(THREE_FOUR)
 }
 
+/** ★ 12-05 3차 태그 나타나기·사라지기 시간(iOS 와 같은 값). */
+private const val TAG_ARRIVE_MS = 150
+private const val TAG_TOGGLE_MS = 200
+private const val TAG_HIDE_SCROLL_MS = 100
+
 /**
  * 상세 사진 넘기기 — PACERA FeedImagePager 를 줄여 옮겼다. 가로 페이지 · 위 오른쪽 "n/전체" · 아래 점.
- *   사진을 한 번 누르면 칩이 보였다 사라진다([showTags] 기본 꺼짐 — 부르는 쪽이 쥔다). 칩 있는 사진이면 왼쪽 아래 태그 표시.
+ *   ★ 12-05 3차 태그는 사진마다 기본으로 보인다([showTags] 기본 켜짐 — 부르는 쪽이 쥔다). 한 번 누르면 0.2초 흐려지며 0.9배로 사라지고,
+ *   다시 누르면 거꾸로. 왼쪽 아래 태그 버튼도 같은 토글.
  */
 @Composable
 fun StylePhotoPager(
@@ -63,17 +73,32 @@ fun StylePhotoPager(
     if (images.isEmpty()) return
     val frame = StyleFrame.pager(images.first().photo)
     val pager = rememberPagerState { images.size }
+    // ★ 12-05 3차 누르기 토글이면 0.2초, 사진에 닿아 나타나면 0.15초, 넘기는 중 숨김은 0.1초.
+    var byToggle by remember { mutableStateOf(false) }
+    val toggle = { byToggle = true; onToggleTags() }
+    val scrolling = pager.isScrollInProgress
+    LaunchedEffect(scrolling) { if (scrolling) byToggle = false }
     Box(modifier.fillMaxWidth().aspectRatio(frame).background(AppColors.ImagePlaceholder)) {
         HorizontalPager(pager, Modifier.fillMaxSize(), key = { it }) { page ->
             val img = images[page]
+            // 사진마다 태그 기본 보이기 — 넘기는 동안엔 숨기고, 그 사진에 닿자마자 나타난다.
+            val onThis = !scrolling && pager.currentPage == page
+            val anim = when {
+                scrolling -> TAG_HIDE_SCROLL_MS
+                byToggle -> TAG_TOGGLE_MS
+                else -> TAG_ARRIVE_MS
+            }
             Box(
                 Modifier.fillMaxSize().clickable(
-                    interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onToggleTags,
+                    interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = toggle,
                 ),
             ) {
                 RemoteImage(img.photo.url, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                StyleTagOverlay(img.tags, visible = showTags, imageAspect = img.photo.aspect, contentScale = ContentScale.Crop, onTagClick = onTagClick)
-                if (img.tags.isNotEmpty()) StyleTagIndicator(showTags, Modifier.align(Alignment.BottomStart))
+                StyleTagOverlay(
+                    img.tags, visible = showTags && onThis, imageAspect = img.photo.aspect, contentScale = ContentScale.Crop,
+                    onTagClick = onTagClick, animMillis = anim,
+                )
+                if (img.tags.isNotEmpty()) StyleTagIndicator(showTags, Modifier.align(Alignment.BottomStart), onClick = toggle)
             }
         }
         if (images.size > 1) {

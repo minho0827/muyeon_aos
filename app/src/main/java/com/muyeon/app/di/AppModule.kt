@@ -140,8 +140,12 @@ val viewModelModule = module {
     }
     viewModel { p -> com.muyeon.app.ui.communitywrite.CommunityWriteViewModel(p.getOrNull(), get(), get()) }
     // ★ 2026-12-05 스타일 탭
-    viewModel { com.muyeon.app.ui.style.StyleFeedViewModel(get()) }
-    viewModel { com.muyeon.app.ui.style.StylePostViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    // ★ 12-05 3차 스타일 탭 — 실시간 소켓(/style)·검색 기록(기기 저장)은 앱에 하나.
+    single<com.muyeon.app.ui.style.realtime.StyleRealtimeSource> { com.muyeon.app.ui.style.realtime.StyleSocket(get()) }
+    single<com.muyeon.app.ui.style.search.StyleSearchHistory> { com.muyeon.app.ui.style.search.StyleSearchStore(androidContext()) }
+    viewModel { com.muyeon.app.ui.style.StyleFeedViewModel(get(), get(), get(), get(), get()) }
+    viewModel { com.muyeon.app.ui.style.search.StyleSearchViewModel(get(), get(), get()) }
+    viewModel { com.muyeon.app.ui.style.StylePostViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     viewModel { p -> com.muyeon.app.ui.style.StyleWriteViewModel(p.getOrNull(), get(), get()) }
     viewModel { p -> com.muyeon.app.ui.style.StyleInsightsViewModel(p.getOrNull(), get()) }
     viewModel { com.muyeon.app.ui.style.MyStyleViewModel(get(), get(), get()) }

@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ★ 2026-12-05 스타일 3차 — 무용복 종류 칩 · 칩 페이지 · 실시간 새 글 · 검색 모드 · 태그 시트 종류. -->
+<resources>
+    <!-- 위 바 -->
+    <string name="style_search_hint">브랜드, 상품, 작성자 검색</string>
+    <string name="style_search_cancel">취소</string>
+    <string name="style_search_clear">검색어 지우기</string>
+    <string name="style_login_entry">로그인</string>
+
+    <!-- 칩 기본 이름(칩 목록을 못 받았을 때) -->
+    <string name="style_chip_all">전체</string>
+    <string name="style_chip_popular">인기</string>
+    <string name="style_cat_leotard">레오타드</string>
+    <string name="style_cat_skirt">스커트</string>
+    <string name="style_cat_tights">타이츠</string>
+    <string name="style_cat_shoes">슈즈</string>
+    <string name="style_cat_warmer">워머</string>
+    <string name="style_cat_acc">액세서리</string>
+
+    <!-- 칩 페이지 -->
+    <string name="style_new_posts">새 스타일 %1$d개</string>
+    <string name="style_new_posts_a11y">새 스타일 %1$d개, 맨 위로 가서 보기</string>
+    <string name="style_category_empty">이 종류의 스타일이 아직 없어요</string>
+
+    <!-- 검색 첫 화면 -->
+    <string name="style_search_recent">최근 검색어</string>
+    <string name="style_search_clear_all">지우기</string>
+    <string name="style_search_recent_empty">최근 검색어가 없어요</string>
+    <string name="style_search_clear_title">최근 검색어 삭제</string>
+    <string name="style_search_clear_body">최근 검색어를 모두 지울까요?</string>
+    <string name="style_search_remove_one">%1$s 지우기</string>
+    <string name="style_search_trending">지금 뜨는 스타일</string>
+    <string name="style_search_trending_empty">아직 뜨는 스타일이 없어요</string>
+    <string name="style_search_popular">인기 검색어</string>
+    <string name="style_search_popular_base">%1$s 기준</string>
+    <string name="style_search_popular_empty">아직 인기 검색어가 없어요</string>
+    <string name="style_search_rank_new">NEW</string>
+    <string name="style_search_rank_up">▲%1$d</string>
+    <string name="style_search_rank_down">▼%1$d</string>
+    <string name="style_search_viewed">최근 본 스타일</string>
+    <string name="style_search_viewed_empty">최근 본 스타일이 없어요</string>
+
+    <!-- 검색 결과 -->
+    <string name="style_search_empty">검색 결과가 없어요</string>
+    <string name="style_search_empty_sub">다른 검색어로 찾아 보세요</string>
+    <string name="style_search_failed">검색하지 못했어요</string>
+
+    <!-- 태그 시트 종류 -->
+    <string name="style_tag_category">종류</string>
+    <string name="style_tag_category_hint">종류를 고르면 카테고리에 나와요</string>
+</resources>

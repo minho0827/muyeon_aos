@@ -35,9 +35,13 @@ class StyleRepositoryImpl(
 ) : StyleRepository {
     override suspend fun posts(
         sort: String?, cursor: String?, limit: Int, authorId: Long?, excludeId: Long?, scope: String?, brand: String?, keyword: String?,
+        category: String?, q: String?,
     ): ApiResult<CursorPage<StyleCard>> =
         safeApiCall(moshi) {
-            api.posts(sort, cursor, limit, authorId, excludeId, scope, brand?.trim()?.takeIf { it.isNotEmpty() }, keyword?.trim()?.takeIf { it.isNotEmpty() })
+            api.posts(
+                sort, cursor, limit, authorId, excludeId, scope, brand?.trim()?.takeIf { it.isNotEmpty() }, keyword?.trim()?.takeIf { it.isNotEmpty() },
+                category?.trim()?.takeIf { it.isNotEmpty() }, q?.trim()?.takeIf { it.isNotEmpty() },
+            )
         }
             .map { CursorPage(it.items.orEmpty().mapNotNull { d -> d.toDomain() }, it.next) }
 
@@ -88,6 +92,12 @@ class StyleRepositoryImpl(
 
     override suspend fun brands(q: String?, limit: Int): ApiResult<List<com.muyeon.domain.model.style.StyleBrand>> =
         safeApiCall(moshi) { api.brands(q?.trim()?.takeIf { it.isNotEmpty() }, limit) }.map { it.toDomain() }
+
+    override suspend fun categories(): ApiResult<List<com.muyeon.domain.model.style.StyleCategory>> =
+        safeApiCall(moshi) { api.categories() }.map { it.toDomain() }
+
+    override suspend fun popularSearches(): ApiResult<com.muyeon.domain.model.style.StylePopularSearches> =
+        safeApiCall(moshi) { api.popularSearches() }.map { it.toDomain() }
 
     override suspend fun chips(): ApiResult<com.muyeon.domain.model.style.StyleChips> = safeApiCall(moshi) { api.chips() }.map { it.toDomain() }
 

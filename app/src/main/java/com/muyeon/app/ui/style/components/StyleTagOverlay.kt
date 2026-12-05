@@ -32,6 +32,9 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import com.muyeon.app.ui.theme.AppColors
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -92,6 +95,11 @@ private val BubbleMinWidth = 120.dp
 private val BubbleMaxWidth = 180.dp
 private const val BUBBLE_WIDTH_RATIO = 0.4f
 private val BubbleBg = Color.Black.copy(alpha = 0.72f)
+/** ★ 12-05 3차 숨을 때 크기(0.9배로 줄며 사라짐). */
+private const val HIDDEN_SCALE = 0.9f
+private val ThumbSize = 40.dp
+/** 상품 사진이 없을 때 네모 바탕 — 어두운 말풍선 위에서도 빈칸처럼 안 보이게 진한 회색으로 꽉 채운다. */
+private val ThumbEmptyBg = AppColors.TextSub
 private val ControlBg = Color.Black.copy(alpha = 0.55f)
 
 /** 편집기 전용 — 끌기·누르기. [index] 는 그 사진 안 태그 순서. */
@@ -116,8 +124,15 @@ fun StyleTagOverlay(
     contentScale: ContentScale = ContentScale.Crop,
     onTagClick: ((StyleTag) -> Unit)? = null,
     edit: StyleTagEditHooks? = null,
+    /** ★ 12-05 3차 나타나기·사라지기 시간(ms) — 사진에 닿을 때 150, 누르기 토글 200, 넘기는 중 숨김 100. 0 이면 바로. */
+    animMillis: Int = 0,
 ) {
-    if (!visible || tags.isEmpty()) return
+    // ★ 12-05 3차 보이기 정도 0~1 — 투명도와 크기(0.9 ↔ 1, 점 자리 기준)를 함께 바꾼다.
+    val progress by androidx.compose.animation.core.animateFloatAsState(
+        if (visible) 1f else 0f, androidx.compose.animation.core.tween(animMillis), label = "styleTags",
+    )
+    if (tags.isEmpty() || progress <= 0.01f) return
+    val scale = HIDDEN_SCALE + (1f - HIDDEN_SCALE) * progress
     BoxWithConstraints(modifier.fillMaxSize()) {
         val boxW = constraints.maxWidth.toFloat()
         val boxH = constraints.maxHeight.toFloat()
@@ -151,7 +166,12 @@ fun StyleTagOverlay(
                             Box(Modifier.width(StemLength).height(1.dp).background(Color.White.copy(alpha = 0.9f)))
                             StyleTagBubble(tag, Modifier.then(dragMod).then(tapMod))
                         },
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().graphicsLayer {
+                            alpha = progress
+                            scaleX = scale
+                            scaleY = scale
+                            transformOrigin = TransformOrigin((px / boxW).coerceIn(0f, 1f), (py / boxH).coerceIn(0f, 1f))
+                        },
                     ) { measurables, c ->
                         val dot = measurables[0].measure(Constraints())
                         val stem = measurables[1].measure(Constraints())
@@ -200,11 +220,8 @@ fun StyleTagBubble(tag: StyleTag, modifier: Modifier = Modifier) {
         modifier.clip(RoundedCornerShape(10.dp)).background(BubbleBg).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // 네모 자리는 늘 있다 — 사진이 없으면 태그 아이콘
-        if (thumb != null) StyleBrandLogo(thumb, 40.dp)
-        else Box(Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
-            Icon(Icons.Filled.LocalOffer, null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(18.dp))
-        }
+        // 네모 자리는 늘 있다(위·아래·왼쪽 안쪽 여백 모두 8)
+        BubbleThumb(tag)
         Box(Modifier.width(8.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
             // 두 줄 자리는 늘 잡는다(값이 없으면 빈 줄)
@@ -221,12 +238,35 @@ fun StyleTagBubble(tag: StyleTag, modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * ★ 12-05 3차 말풍선 왼쪽 네모(40) — 사용자 지적 "왼쪽에 빈 공간":
+ *   예전엔 상품 사진도 로고 부품(흰 바탕 + 안쪽 3 여백 + 비율 유지 Fit)으로 그려, 가로·세로가 다른 사진은 흰 띠가 생겨 비어 보였고,
+ *   사진이 없을 때는 거의 투명한(흰 15%) 네모라 말풍선 왼쪽이 빈칸처럼 보였다.
+ *   → 상품 사진은 흰 바탕 위 네모를 꽉 채워(Crop) 그리고, 로고만 비율 유지(Fit). 아무것도 없으면 진한 회색 바탕 + 태그 아이콘을 꽉 차게.
+ */
+@Composable
+private fun BubbleThumb(tag: StyleTag) {
+    val shape = RoundedCornerShape(6.dp)
+    val product = tag.productImage
+    val logo = tag.shownLogo
+    when {
+        product != null -> Box(Modifier.size(ThumbSize).clip(shape).background(Color.White)) {
+            com.muyeon.app.ui.components.RemoteImage(styleThumb(product), Modifier.size(ThumbSize), contentScale = ContentScale.Crop)
+        }
+        logo != null -> StyleBrandLogo(logo, ThumbSize)
+        else -> Box(Modifier.size(ThumbSize).clip(shape).background(ThumbEmptyBg), contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.LocalOffer, null, tint = Color.White, modifier = Modifier.size(22.dp))
+        }
+    }
+}
+
 /** 칩이 있는 사진 왼쪽 아래 작은 태그 표시 — 칩이 있다는 것만 알린다(누르기는 사진 전체가 받는다). */
 @Composable
-fun StyleTagIndicator(on: Boolean, modifier: Modifier = Modifier) {
+fun StyleTagIndicator(on: Boolean, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
     val label = stringResource(if (on) R.string.style_tag_a11y_hide else R.string.style_tag_a11y_show)
     Box(
         modifier.padding(10.dp).size(28.dp).clip(CircleShape).background(ControlBg)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .then(if (on) Modifier.border(1.dp, Color.White, CircleShape) else Modifier)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,

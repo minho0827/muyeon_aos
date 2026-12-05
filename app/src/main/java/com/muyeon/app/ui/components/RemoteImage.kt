@@ -7,6 +7,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.muyeon.app.ui.format.ImageUrls
 
 /**
@@ -23,8 +25,16 @@ fun RemoteImage(
     contentScale: ContentScale = ContentScale.Crop,
     alignment: Alignment = Alignment.Center,
     contentDescription: String? = null,
+    /** ★ 12-05 3차 받은 사진이 회색 자리에서 부드럽게 나타나는 시간(ms). 0 이면 바로. */
+    crossfadeMillis: Int = 0,
 ) {
-    val resolved = if (thumbnail) ImageUrls.thumbnail(url) else ImageUrls.resolve(url)
+    val resolvedUrl = if (thumbnail) ImageUrls.thumbnail(url) else ImageUrls.resolve(url)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val resolved: Any? = if (crossfadeMillis > 0 && resolvedUrl != null) {
+        androidx.compose.runtime.remember(resolvedUrl, crossfadeMillis) {
+            ImageRequest.Builder(context).data(resolvedUrl).crossfade(crossfadeMillis).build()
+        }
+    } else resolvedUrl
     val loading = imageLoadingPainter()
     val fallback = fallbackRes?.let { painterResource(it) } ?: loading
     AsyncImage(

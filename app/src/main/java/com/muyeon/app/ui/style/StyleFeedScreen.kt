@@ -1,119 +1,222 @@
 package com.muyeon.app.ui.style
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.outlined.PersonOutline
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.muyeon.app.R
-import com.muyeon.app.ui.components.EmptyView
-import com.muyeon.app.ui.components.MainTopBar
 import com.muyeon.app.ui.main.MainTab
 import com.muyeon.app.ui.main.TabReselectEffect
 import com.muyeon.app.ui.main.tabBarBottomPadding
 import com.muyeon.app.ui.style.components.StyleChipRow
-import com.muyeon.app.ui.style.components.StyleGrid
+import com.muyeon.app.ui.style.components.StyleTopBar
+import com.muyeon.app.ui.style.feed.StyleChipPage
+import com.muyeon.app.ui.style.feed.StyleChipPageView
+import com.muyeon.app.ui.style.feed.StylePageEmptyText
+import com.muyeon.app.ui.style.search.StyleSearchHome
+import com.muyeon.app.ui.style.search.StyleSearchResults
+import com.muyeon.app.ui.style.search.StyleSearchViewModel
 import com.muyeon.app.ui.theme.AppColors
-import com.muyeon.app.ui.theme.AppTypography
+import com.muyeon.domain.model.style.StyleChip
+import com.muyeon.domain.model.style.StyleChipKind
+import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 
 /**
- * ★ 2026-12-05 스타일 탭 — 주황 위 바 "스타일"(오른쪽 내 스타일) · ★ 12-05 칩 줄(GET /style/chips) · 2열 사진 격자 ·
- *   오른쪽 아래 떠 있는 [＋ 스타일 올리기]. 보기는 비회원도, 쓰기는 로그인(부르는 쪽이 로그인으로 보낸다).
+ * ★ 2026-12-05 3차 스타일 탭 — 흰 위 바(검색칸 알약 · [+ 🔔 내 사진] 알약) · 칩 줄 · 칩마다 따로 된 페이지(HorizontalPager).
+ *   칩을 누르거나 좌우로 밀면 옆 칩으로 — 밑줄과 페이지 위치는 늘 같다. 칩마다 스크롤 자리를 기억한다(상세 다녀와도 그대로).
+ *   검색칸을 누르면 위 바가 그 자리에서 검색 모드로 바뀌고 아래만 검색 첫 화면·결과로 바뀐다(휴대폰 뒤로 = [취소]).
+ *   탭이 보이는 동안만 실시간 소켓을 잇는다(백그라운드·다른 화면이면 끊고, 돌아오면 다시 잇고 놓친 새 글을 맞춘다).
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StyleFeedScreen(
     onOpenPost: (Long) -> Unit,
     onOpenUser: (Long) -> Unit,
     onWrite: () -> Unit,
     onMyStyle: () -> Unit,
+    onBell: () -> Unit,
     viewModel: StyleFeedViewModel = koinViewModel(),
+    search: StyleSearchViewModel = koinViewModel(),
 ) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    val grid = rememberLazyStaggeredGridState()
     val chips by viewModel.chips.collectAsStateWithLifecycle()
-    LaunchedEffect(viewModel) { viewModel.scrollTop.collect { grid.animateScrollToItem(0) } }
-    // ★ 12-05 칩을 바꾸면 그 칩에서 보던 자리로(처음 고른 칩은 맨 위)
-    LaunchedEffect(viewModel) { viewModel.restoreScroll.collect { (i, o) -> grid.scrollToItem(i, o) } }
-    TabReselectEffect(MainTab.STYLE) { viewModel.onTabReselect() }
+    val pages by viewModel.pages.collectAsStateWithLifecycle()
+    val selected by viewModel.selected.collectAsStateWithLifecycle()
+    val header by viewModel.header.collectAsStateWithLifecycle()
+    val s by search.state.collectAsStateWithLifecycle()
+    val owner = LocalLifecycleOwner.current
 
-    Box(Modifier.fillMaxSize().background(AppColors.Surface)) {
-        Column(Modifier.fillMaxSize()) {
-            MainTopBar(title = stringResource(R.string.tab_style), chat = true) {
-                Icon(
-                    Icons.Outlined.PersonOutline, stringResource(R.string.style_my_entry), tint = AppColors.TextOnPrimary,
-                    modifier = Modifier.size(26.dp).clickable(onClick = onMyStyle),
-                )
-            }
-            // ★ 12-05 칩 줄(PACERA 글자 탭) — 격자 밖에 고정(높이 44 + 구분선 1)
-            StyleChipRow(
-                chips = chips.items, selected = state.filter,
-                onSelect = { key ->
-                    if (key != state.filter) viewModel.rememberScroll(grid.firstVisibleItemIndex, grid.firstVisibleItemScrollOffset)
-                    viewModel.select(key)
-                },
-            )
-            PullToRefreshBox(isRefreshing = state.isRefreshing, onRefresh = { viewModel.refresh(pull = true) }, modifier = Modifier.fillMaxSize()) {
-                StyleGrid(
-                    state = state,
-                    gridState = grid,
-                    onOpen = { onOpenPost(it.id) },
-                    onLoadMore = viewModel::loadMore,
-                    bottomPadding = tabBarBottomPadding() + 56.dp,
-                    topPadding = 12.dp,
-                    onAuthor = onOpenUser,
-                    empty = {
-                        if (state.errorMessage != null) EmptyView(
-                            title = stringResource(R.string.common_list_failed),
-                            buttonText = stringResource(R.string.common_retry), onButton = { viewModel.refresh() },
-                        ) else EmptyView(
-                            title = stringResource(R.string.style_list_empty),
-                            buttonText = stringResource(R.string.style_first_post), onButton = onWrite,
-                        )
-                    },
-                )
+    // 화면 중복 열기 막기 — 이미 다른 화면으로 넘어가는 중(이 화면이 RESUMED 가 아님)이면 무시한다.
+    val guard: (() -> Unit) -> Unit = { go -> if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) go() }
+    val openPost: (Long) -> Unit = { id -> guard { onOpenPost(id) } }
+    val openUser: (Long) -> Unit = { id -> guard { onOpenUser(id) } }
+
+    // 보임·숨김 → 소켓 잇기·끊기(앱 백그라운드·다른 탭·상세로 가면 ON_STOP)
+    DisposableEffect(owner) {
+        val obs = LifecycleEventObserver { _, e ->
+            when (e) {
+                Lifecycle.Event.ON_START -> { viewModel.onVisible(); search.reloadLocal() }
+                Lifecycle.Event.ON_STOP -> viewModel.onHidden()
+                else -> Unit
             }
         }
-        StyleWriteFab(onWrite, Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = tabBarBottomPadding() - 8.dp))
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs); viewModel.onHidden() }
+    }
+    TabReselectEffect(MainTab.STYLE) { if (s.open) search.cancel() else viewModel.onTabReselect() }
+    BackHandler(enabled = s.open) { search.cancel() }
+
+    val bottom = tabBarBottomPadding() + 16.dp
+    Column(Modifier.fillMaxSize().background(AppColors.Surface)) {
+        StyleTopBar(
+            searchMode = s.open, query = s.input, header = header,
+            onQuery = search::onInput, onSubmit = { search.submit() }, onOpenSearch = search::open, onCancel = search::cancel,
+            onWrite = { guard(onWrite) }, onBell = { guard(onBell) }, onMe = { guard(onMyStyle) },
+        )
+        Box(Modifier.weight(1f).fillMaxSize()) {
+            // 피드는 검색 중에도 그대로 둔다(닫으면 떠나기 전 칩·스크롤 자리 그대로).
+            StyleFeedPager(chips.items, pages, selected, viewModel, openPost, openUser, onWrite = { guard(onWrite) }, bottom = bottom)
+            SearchLayer(s.open) {
+                Box(Modifier.fillMaxSize().background(AppColors.Surface)) {
+                    val q = s.submitted
+                    if (q == null) {
+                        StyleSearchHome(
+                            s, onQuery = { search.submit(it) }, onRemoveRecent = search::removeRecent, onClearRecent = search::clearRecent,
+                            onClearViewed = search::clearViewed, onOpenPost = openPost, bottomPadding = bottom,
+                        )
+                    } else {
+                        // 검색어마다 스크롤 자리를 따로(같은 검색어로 상세 다녀오면 그대로, 새 검색어면 맨 위)
+                        key(q) {
+                            StyleSearchResults(
+                                s, rememberLazyStaggeredGridState(),
+                                onRefresh = { search.refresh(pull = true) }, onRetry = { search.refresh(pull = false) },
+                                onLoadMore = search::loadMore, onOpenPost = openPost, onAuthor = openUser, bottomPadding = bottom,
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
-/** 떠 있는 [＋] — 글쓰기(iOS 같은 자리·모양: 오른쪽 아래 주황 동그라미). */
+/** 검색 덮개 — 피드 위에 0.15초 교차 흐림으로 겹친다(Column 범위 밖 함수라 범위 없는 AnimatedVisibility 를 쓴다). */
 @Composable
-fun StyleWriteFab(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val label = stringResource(R.string.style_write_fab)
-    Box(
-        modifier.size(56.dp).shadow(6.dp, CircleShape).clip(CircleShape).background(AppColors.Primary)
-            .clickable(onClick = onClick).semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(Icons.Filled.Add, null, tint = AppColors.TextOnPrimary, modifier = Modifier.size(28.dp))
+private fun SearchLayer(visible: Boolean, content: @Composable () -> Unit) {
+    AnimatedVisibility(visible = visible, modifier = Modifier.fillMaxSize(), enter = fadeIn(tween(150)), exit = fadeOut(tween(150)), label = "styleSearch") {
+        content()
     }
+}
+
+/** 칩 줄 + 칩 페이지 — 칩 표시와 페이지 위치를 늘 같게 맞춘다. */
+@Composable
+private fun StyleFeedPager(
+    items: List<StyleChip>,
+    pages: Map<String, StyleChipPage>,
+    selected: String,
+    viewModel: StyleFeedViewModel,
+    openPost: (Long) -> Unit,
+    openUser: (Long) -> Unit,
+    onWrite: () -> Unit,
+    bottom: androidx.compose.ui.unit.Dp,
+) {
+    if (items.isEmpty()) return
+    val scope = rememberCoroutineScope()
+    val pager = rememberPagerState(initialPage = items.indexOfFirst { it.key == selected }.coerceAtLeast(0)) { items.size }
+    val latestItems by rememberUpdatedState(items)
+    val dragged by pager.interactionSource.collectIsDraggedAsState()
+    val latestDragged by rememberUpdatedState(dragged)
+
+    // 페이지 → 고른 칩(밀어서 바뀌면 사람이 고른 것)
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.currentPage }.collect { i -> latestItems.getOrNull(i)?.let { viewModel.select(it.key, byUser = latestDragged) } }
+    }
+    // 칩 목록이 바뀌어 같은 칩의 자리가 달라졌으면 페이지를 그 자리로(애니메이션 없이)
+    LaunchedEffect(items) {
+        val i = items.indexOfFirst { it.key == viewModel.selected.value }
+        if (i >= 0 && i != pager.currentPage) pager.scrollToPage(i)
+    }
+    // 뷰모델 명령(기본 칩·탭 다시 누르기) → 그 페이지로
+    LaunchedEffect(pager) {
+        viewModel.selectCommand.collect { k -> latestItems.indexOfFirst { it.key == k }.takeIf { it >= 0 }?.let { pager.animateScrollToPage(it) } }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        StyleChipRow(
+            chips = items,
+            selected = items.getOrNull(pager.currentPage)?.key ?: selected,
+            onSelect = { k ->
+                val i = items.indexOfFirst { it.key == k }
+                if (i >= 0) {
+                    viewModel.select(k)
+                    scope.launch { pager.animateScrollToPage(i) }
+                }
+            },
+        )
+        HorizontalPager(pager, Modifier.fillMaxSize(), key = { latestItems.getOrNull(it)?.key ?: it }) { i ->
+            val chip = items.getOrNull(i) ?: return@HorizontalPager
+            StyleChipPageHost(chip, pages[chip.key] ?: StyleChipPage(), viewModel, openPost, openUser, onWrite, bottom)
+        }
+    }
+}
+
+/** 칩 한 장 — 처음 보이면 첫 쪽(뼈대), 맨 위인지 알려 주기, 탭 다시 누르기 맨 위로, 새 글 알약. */
+@Composable
+private fun StyleChipPageHost(
+    chip: StyleChip,
+    page: StyleChipPage,
+    viewModel: StyleFeedViewModel,
+    openPost: (Long) -> Unit,
+    openUser: (Long) -> Unit,
+    onWrite: () -> Unit,
+    bottom: androidx.compose.ui.unit.Dp,
+) {
+    val grid = rememberLazyStaggeredGridState()
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(chip.key) { viewModel.ensureLoaded(chip.key) }
+    LaunchedEffect(grid, chip.key) { snapshotFlow { grid.firstVisibleItemIndex == 0 }.collect { viewModel.onAtTop(chip.key, it) } }
+    LaunchedEffect(chip.key) {
+        viewModel.scrollTop.collect { k -> if (k == chip.key) { grid.scrollToItem(0); viewModel.scrollTopHandled(k) } }
+    }
+    val empty = if (chip.kind == StyleChipKind.CATEGORY) {
+        StylePageEmptyText(stringResource(R.string.style_category_empty), button = stringResource(R.string.style_first_post), onButton = onWrite)
+    } else {
+        StylePageEmptyText(stringResource(R.string.style_list_empty), button = stringResource(R.string.style_first_post), onButton = onWrite)
+    }
+    StyleChipPageView(
+        page = page,
+        gridState = grid,
+        empty = empty,
+        errorTitle = stringResource(R.string.common_list_failed),
+        onRefresh = { viewModel.refresh(chip.key, pull = true) },
+        onRetry = { viewModel.refresh(chip.key) },
+        onLoadMore = { viewModel.loadMore(chip.key) },
+        onOpen = openPost,
+        onAuthor = openUser,
+        bottomPadding = bottom,
+        onShowPending = { scope.launch { grid.animateScrollToItem(0); viewModel.showPending(chip.key) } },
+    )
 }

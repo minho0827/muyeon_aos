@@ -56,13 +56,15 @@ fun StyleCardView(
     compact: Boolean = false,
     /** ★ 12-05 작성자(사진·이름)를 누르면 상대 스타일 페이지 — null 이면 카드 전체가 상세(예전 그대로). */
     onAuthor: ((Long) -> Unit)? = null,
+    /** ★ 12-05 3차 받은 사진이 0.2초 동안 부드럽게 나타난다(스타일 탭·검색 결과). */
+    fadeIn: Boolean = false,
 ) {
     Column(modifier.clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(StyleFrame.card(card.cover))
                 .clip(RoundedCornerShape(if (compact) 8.dp else 14.dp)).background(AppColors.ImagePlaceholder),
         ) {
-            RemoteImage(styleThumb(card.cover?.url), Modifier.fillMaxSize())
+            RemoteImage(styleThumb(card.cover?.url), Modifier.fillMaxSize(), crossfadeMillis = if (fadeIn) PHOTO_FADE_MS else 0)
             if (card.photoCount > 1) {
                 Icon(
                     Icons.Outlined.Collections, stringResource(R.string.style_photos_many), tint = Color.White,
@@ -115,3 +117,6 @@ fun StyleCardView(
         }
     }
 }
+
+/** ★ 12-05 3차 사진 나타나기(투명 → 보임) 시간. */
+const val PHOTO_FADE_MS = 200

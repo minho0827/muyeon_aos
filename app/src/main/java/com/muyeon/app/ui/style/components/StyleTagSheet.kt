@@ -56,6 +56,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import com.muyeon.app.R
+import com.muyeon.app.ui.style.feed.displayLabel
 import com.muyeon.app.ui.common.FormFieldHeader
 import com.muyeon.app.ui.common.FormTextField
 import com.muyeon.app.ui.components.SheetAction
@@ -96,6 +97,9 @@ fun StyleTagSheet(
     onSave: () -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
+    /** ★ 12-05 3차 종류 고르기 줄. */
+    categories: List<com.muyeon.domain.model.style.StyleCategory> = com.muyeon.domain.model.style.StyleCategories.DEFAULT,
+    onPickCategory: (String) -> Unit = {},
 ) {
     // ★ 12-05 키보드가 가격·주소 칸을 가리지 않게 — 시트가 키보드 높이만큼 비키고, 안은 스크롤
     ModalBottomSheet(
@@ -107,6 +111,8 @@ fun StyleTagSheet(
             verticalArrangement = Arrangement.spacedBy(Dimensions.spacingM),
         ) {
             Text(stringResource(R.string.style_tag_editor_title), style = AppTypography.Title18, color = AppColors.TextHead)
+            // ★ 12-05 3차 종류(브랜드 위) — 하나만, 다시 누르면 해제. 안내 줄은 늘 같은 자리.
+            CategoryPicker(categories, state.category, onPickCategory)
             FormFieldHeader(stringResource(R.string.style_tag_brand))
             // ★ 12-05 브랜드 고르기(누르면 검색 팝업) + 직접 입력. 목록이 비면 글자 칸만(예전과 같다).
             if (brands.isNotEmpty()) BrandPicker(state, brands, onPickBrand, onNewBrand, onClearBrand, searchBrands)
@@ -279,6 +285,42 @@ private fun BrandLogoSlot(slot: StyleLogoSlot, uploading: Boolean, onPick: () ->
                 else -> Text(stringResource(R.string.style_logo_hint), style = AppTypography.Caption12, color = AppColors.TextSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
+    }
+}
+
+/**
+ * ★ 12-05 3차 종류 고르기 — 머리(선택) + 가로 칩 6개(높이 36 고정) + 안내 한 줄.
+ *   고른 칩은 검정 바탕 흰 글자, 아니면 테두리. 고치기로 열면 저장된 종류가 골라져 있다.
+ */
+@Composable
+private fun CategoryPicker(categories: List<com.muyeon.domain.model.style.StyleCategory>, picked: String?, onPick: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(Dimensions.spacingXS)) {
+        OptionalHeader(stringResource(R.string.style_tag_category))
+        androidx.compose.foundation.lazy.LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingS),
+            modifier = Modifier.fillMaxWidth().height(36.dp),
+        ) {
+            items(categories.size, key = { categories[it].code }) { i ->
+                val c = categories[i]
+                val on = c.code == picked
+                val shape = RoundedCornerShape(18.dp)
+                Box(
+                    Modifier.height(36.dp).clip(shape)
+                        .background(if (on) AppColors.ChipSelectedBg else AppColors.Surface)
+                        .border(1.dp, if (on) AppColors.ChipSelectedBg else AppColors.ChipBorder, shape)
+                        .clickable { onPick(c.code) }
+                        .padding(horizontal = 14.dp)
+                        .testTag("style.tag.category.${c.code}"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        c.displayLabel(),
+                        style = AppTypography.Sub13, color = if (on) AppColors.TextOnPrimary else AppColors.ChipText, maxLines = 1,
+                    )
+                }
+            }
+        }
+        Text(stringResource(R.string.style_tag_category_hint), style = AppTypography.Caption12, color = AppColors.TextHint, maxLines = 1)
     }
 }
 

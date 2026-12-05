@@ -30,6 +30,7 @@ import com.muyeon.app.ui.theme.AppColors
 import com.muyeon.app.ui.theme.AppTypography
 import com.muyeon.app.ui.theme.Dimensions
 import com.muyeon.domain.model.style.StyleChip
+import com.muyeon.app.ui.style.feed.displayLabel
 
 /**
  * ★ 12-05 스타일 탭 칩 줄 — PACERA StyleHubScreen CategoryTabs 모양 그대로.
@@ -64,7 +65,7 @@ fun StyleChipRow(chips: List<StyleChip>, selected: String, onSelect: (String) ->
                         verticalArrangement = Arrangement.Bottom,
                     ) {
                         Text(
-                            c.label,
+                            c.displayLabel(),
                             style = AppTypography.Body15.copy(fontSize = 16.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal),
                             color = if (on) AppColors.TextHead else AppColors.TextSub,
                             maxLines = 1, overflow = TextOverflow.Clip,

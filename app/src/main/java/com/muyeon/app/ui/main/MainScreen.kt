@@ -183,6 +183,8 @@ fun MainScreen(
                             onOpenUser = { uid -> onOpenDetail(Screen.StyleUser.build(uid)) }, // ★ 12-05 카드 작성자 → 상대 스타일 페이지
                             onWrite = { if (state.isLoggedIn) onOpenDetail(Screen.StyleWrite.build()) else onOpenWeb(WebPaths.login(WebPaths.STYLE_WRITE)) },
                             onMyStyle = { if (state.isLoggedIn) onOpenDetail(Screen.MyStyle.route) else onOpenWeb(WebPaths.login(WebPaths.STYLE_ME)) },
+                            // ★ 12-05 3차 위 바 알림 종 — 홈과 같은 알림 화면, 비회원은 로그인부터
+                            onBell = { if (state.isLoggedIn) onNativeAction("openNotifications", emptyMap()) else onOpenWeb(WebPaths.login(MainTab.STYLE.webPath)) },
                         )
                     }
                 }
