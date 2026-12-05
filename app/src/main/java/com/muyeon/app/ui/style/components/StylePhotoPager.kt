@@ -82,9 +82,11 @@ fun StylePhotoPager(
         HorizontalPager(pager, Modifier.fillMaxSize(), key = { it }) { page ->
             val img = images[page]
             // 사진마다 태그 기본 보이기 — 넘기는 동안엔 숨기고, 그 사진에 닿자마자 나타난다.
-            val onThis = !scrolling && pager.currentPage == page
+            // ★ 12-05 갤럭시 실기기: 멈춤 애니메이션이 다 끝날 때(isScrollInProgress=false)까지 기다리면 0.4~0.5초 늦었다.
+            //  영상처럼 사진이 제자리 10% 안으로 들어오면 바로 나타나게 한다(손가락을 대고 막 끌기 시작할 때도 10% 넘게 움직여야 숨는다).
+            val onThis = pager.currentPage == page && kotlin.math.abs(pager.currentPageOffsetFraction) < 0.1f
             val anim = when {
-                scrolling -> TAG_HIDE_SCROLL_MS
+                !onThis -> TAG_HIDE_SCROLL_MS
                 byToggle -> TAG_TOGGLE_MS
                 else -> TAG_ARRIVE_MS
             }
