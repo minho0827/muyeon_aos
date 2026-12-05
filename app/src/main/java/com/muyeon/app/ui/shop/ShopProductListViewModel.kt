@@ -156,7 +156,7 @@ class ShopProductListViewModel(
             when (val r = repo.scrapProduct(card.id, on)) {
                 is ApiResult.Success -> {
                     lists.applyScrap(card.id, r.data.scrapped, r.data.scrapCount)
-                    toast(if (r.data.scrapped) ShopToast.Kind.PRODUCT_SAVED else ShopToast.Kind.UNSAVED)
+                    toast(if (r.data.scrapped) ShopToast.Kind.PRODUCT_SAVED else ShopToast.Kind.UNSAVED, card.thumbnailUrl)
                 }
                 is ApiResult.Error -> {
                     lists.applyScrap(card.id, card.scrapped, card.scrapCount)
@@ -172,7 +172,7 @@ class ShopProductListViewModel(
         if (change.kind == ShopScrapChange.Kind.PRODUCT) lists.applyScrap(change.id, change.scrapped, change.count)
     }
 
-    private fun toast(kind: ShopToast.Kind) = _state.update { it.copy(toast = ShopToast(++toastSeq, kind)) }
+    private fun toast(kind: ShopToast.Kind, image: String? = null) = _state.update { it.copy(toast = ShopToast(++toastSeq, kind, image)) }
 
     companion object {
         const val ARG_CATEGORY = "category"

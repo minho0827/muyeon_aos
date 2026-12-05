@@ -123,7 +123,7 @@ class ShopViewModelTest {
         }
 
         companion object {
-            fun card(id: Long) = ShopProductCard(id, "p$id", null, ShopBrandRef(1, "B"), 10_000, null, scrapCount = 10)
+            fun card(id: Long) = ShopProductCard(id, "p$id", "https://img/$id.jpg", ShopBrandRef(1, "B"), 10_000, null, scrapCount = 10)
         }
     }
 
@@ -239,6 +239,8 @@ class ShopViewModelTest {
         assertEquals(11, vm.lists.page(0).items.first().scrapCount)
         assertSame(other, vm.lists.page(0).items[1]) // 다른 줄은 그대로
         assertEquals(ShopToast.Kind.PRODUCT_SAVED, vm.state.value.toast?.kind)
+        assertEquals("https://img/1.jpg", vm.state.value.toast?.imageUrl) // 알림 왼쪽 작은 사진 = 상품 사진
+        assertFalse(vm.state.value.toast!!.round)
 
         repo.failScrap = true
         val now = vm.lists.page(0).items.first()
@@ -247,6 +249,7 @@ class ShopViewModelTest {
         advanceUntilIdle()
         assertTrue(vm.lists.page(0).items.first().scrapped)
         assertEquals(ShopToast.Kind.FAILED, vm.state.value.toast?.kind)
+        assertNull(vm.state.value.toast?.imageUrl) // 실패 알림은 사진 없음
 
         val guest = listVm(FakeRepo(), Tokens(null))
         advanceUntilIdle()

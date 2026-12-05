@@ -62,9 +62,12 @@ fun ShopCategoryRail(
                 contentAlignment = Alignment.CenterStart,
             ) {
                 if (on) Box(Modifier.matchParentSize()) { Box(Modifier.width(3.dp).fillMaxHeight().background(AppColors.TextHead)) }
+                val base = AppTypography.Sub13.copy(fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
                 Text(
                     c.name,
-                    style = AppTypography.Sub13.copy(fontWeight = if (on) FontWeight.Bold else FontWeight.Normal),
+                    // 큰 글자에서도 낱말 가운데서 끊기지 않게: 낱말 사이에서만 줄을 바꾸고(Android 13+),
+                    //   가장 긴 낱말이 한 줄에 안 들어가면 그 칸만 글자를 조금 줄인다(최소 75%).
+                    style = rememberRailLabelStyle(c.name, base),
                     color = if (on) AppColors.TextHead else AppColors.TextSub,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -72,5 +75,30 @@ fun ShopCategoryRail(
                 )
             }
         }
+    }
+}
+
+/** 레일 글자 칸 너비(레일 76dp − 좌 14dp − 우 6dp). */
+private val RailLabelWidth = RailWidth - 20.dp
+
+/**
+ * 레일 이름 글자 모양 — 낱말 단위 줄바꿈(LineBreak.Heading = 낱말 사이에서만) +
+ *   가장 긴 낱말이 [RailLabelWidth] 를 넘으면 넘지 않을 때까지 5%씩 줄인다(최소 75%). 보통 글자 크기에서는 그대로다.
+ */
+@Composable
+internal fun rememberRailLabelStyle(name: String, base: androidx.compose.ui.text.TextStyle): androidx.compose.ui.text.TextStyle {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val maxPx = with(density) { RailLabelWidth.roundToPx() }
+    return androidx.compose.runtime.remember(name, base, density) {
+        val words = name.split(' ').filter { it.isNotBlank() }
+        var scale = 1f
+        fun fits(st: androidx.compose.ui.text.TextStyle) = words.all { w -> measurer.measure(w, st, maxLines = 1, softWrap = false).size.width <= maxPx }
+        var st = base.copy(lineBreak = androidx.compose.ui.text.style.LineBreak.Heading)
+        while (!fits(st) && scale > 0.76f) {
+            scale -= 0.05f
+            st = st.copy(fontSize = base.fontSize * scale, lineHeight = if (base.lineHeight.isSp) base.lineHeight * scale else base.lineHeight)
+        }
+        st
     }
 }

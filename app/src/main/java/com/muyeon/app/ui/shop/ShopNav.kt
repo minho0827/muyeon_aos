@@ -66,8 +66,9 @@ fun shopToastData(toast: ShopToast?, onGoBrands: () -> Unit, onGoProducts: () ->
         },
     )
     return when (toast.kind) {
-        ShopToast.Kind.BRAND_SAVED -> MuyeonToastData(toast.seq, msg, go, onGoBrands)
-        ShopToast.Kind.PRODUCT_SAVED -> MuyeonToastData(toast.seq, msg, go, onGoProducts)
-        else -> MuyeonToastData(toast.seq, msg)
+        ShopToast.Kind.BRAND_SAVED -> MuyeonToastData(toast.seq, msg, go, onGoBrands, toast.imageUrl, toast.round)
+        ShopToast.Kind.PRODUCT_SAVED -> MuyeonToastData(toast.seq, msg, go, onGoProducts, toast.imageUrl, toast.round)
+        ShopToast.Kind.UNSAVED -> MuyeonToastData(toast.seq, msg, imageUrl = toast.imageUrl, imageRound = toast.round)
+        ShopToast.Kind.FAILED -> MuyeonToastData(toast.seq, msg)
     }
 }

@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@file:OptIn(ExperimentalLayoutApi::class)
 
 package com.muyeon.app.ui.shop
 
@@ -35,10 +35,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -65,7 +62,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.muyeon.app.R
-import com.muyeon.app.ui.common.rememberMuyeonSheetState
 import com.muyeon.app.ui.theme.AppColors
 import com.muyeon.app.ui.theme.AppTypography
 import com.muyeon.domain.model.shop.ShopFilterOptions
@@ -87,7 +83,7 @@ class ShopFilterSheetActions(
 
 /**
  * ★ 2026-12-06 필터 시트 — 위 탭(성별/색상/브랜드/사이즈/가격대, 고른 개수 붙음) · 탭 내용(누르기·밀기) ·
- *   아래 선택 칩 줄 · [초기화] [N개 상품보기]. 시트는 앱 공용 [rememberMuyeonSheetState](끌어 닫기 기준 같음).
+ *   아래 선택 칩 줄 · [초기화] [N개 상품보기]. 시트는 쇼핑 전용 [ShopSheet](영상과 같은 0.4초 spring).
  *   칩은 누르는 즉시 검정으로 채워지고 아래 칩 줄에 붙는다. 버튼 숫자는 0.3초 뒤 서버 count — 세는 동안 버튼은 꺼진다.
  */
 @Composable
@@ -99,19 +95,13 @@ fun ShopFilterSheet(
     actions: ShopFilterSheetActions,
     /** 보일 탭 — 브랜드 상세는 [브랜드] 탭을 뺀다. */
     tabs: List<ShopRules.FilterTab> = ShopRules.FilterTab.entries,
-    sheetState: SheetState = rememberMuyeonSheetState(skipPartiallyExpanded = true),
+    sheetState: ShopSheetMotionState = rememberShopSheetMotionState(),
 ) {
     val scope = rememberCoroutineScope()
     // 닫히는 애니메이션이 끝난 뒤 적용·닫기를 알린다(시트가 먼저 사라지고 목록이 바뀐다).
-    fun closeThen(after: () -> Unit) {
-        scope.launch { sheetState.hide() }.invokeOnCompletion { after() }
-    }
-    ModalBottomSheet(
-        onDismissRequest = actions.onDismiss,
-        sheetState = sheetState,
-        containerColor = AppColors.Surface,
-        scrimColor = AppColors.Scrim,
-    ) {
+    fun closeThen(after: () -> Unit) = sheetState.hide(after)
+    // 영상 프레임 기준 움직임(0.4초 spring, 배경 0.4초) — ShopSheet 참고.
+    ShopSheet(sheetState, onDismiss = actions.onDismiss, open = ShopSheetMotion.FILTER_OPEN, scrimMs = ShopSheetMotion.FILTER_SCRIM_MS) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(SHEET_FRACTION).testTag("shop.filterSheet")) {
             val tabIndex = tabs.indexOf(tab).coerceAtLeast(0)
             val pager = rememberPagerState(initialPage = tabIndex) { tabs.size }

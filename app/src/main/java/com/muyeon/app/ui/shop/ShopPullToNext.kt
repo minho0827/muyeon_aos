@@ -38,6 +38,14 @@ import com.muyeon.app.R
 import com.muyeon.app.ui.theme.AppColors
 import com.muyeon.app.ui.theme.AppTypography
 
+/**
+ * 지금 아래쪽으로 당긴 정도(0~1, 기준 80dp에 닿으면 1)와 기준을 넘겼는지 — 목록 끝 "다음으로 이동" 안내가 읽는다.
+ *   읽기를 람다로 두어 당기는 동안 목록 전체가 다시 그려지지 않게 한다(안내의 graphicsLayer 만 바뀐다).
+ */
+internal class ShopPullProgress(val next: () -> Float, val armed: () -> Boolean)
+
+internal val LocalShopPull = androidx.compose.runtime.staticCompositionLocalOf { ShopPullProgress({ 0f }, { false }) }
+
 /** 끝에서 당겨 넘기는 기준(영상 약 80pt) · 당김 저항(손가락 1 → 화면 0.5). */
 internal object ShopPullTimings {
     val THRESHOLD = 80.dp
@@ -119,8 +127,13 @@ fun ShopPullToNext(
         }
     }
 
+    val progress = remember(threshold) {
+        ShopPullProgress(next = { (-pullPx / threshold).coerceIn(0f, 1f) }, armed = { armed && pullPx < 0f })
+    }
     Box(modifier.clipToBounds().nestedScroll(connection)) {
-        Box(Modifier.graphicsLayer { translationY = pullPx }) { content() }
+        Box(Modifier.graphicsLayer { translationY = pullPx }) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalShopPull provides progress) { content() }
+        }
         // 위에서 당기면 내용 위로 "이전으로 이동"이 내려온다.
         if (pullPx > 0f) {
             PullLabel(
@@ -145,11 +158,25 @@ fun PullLabel(text: String, up: Boolean, armed: Boolean, modifier: Modifier = Mo
     }
 }
 
-/** 목록 끝 "다음으로 이동" 칸(당김 기준을 넘겼는지는 화면이 몰라도 된다 — 늘 흐린 안내). */
+/** 안내가 내용보다 더 올라가는 최대 거리 — 영상처럼 손가락을 따라 올라오되 기준(80dp)에서 멈춘다. */
+internal val HINT_FOLLOW_MAX = 28.dp
+
+/**
+ * 목록 끝 "다음으로 이동" 칸. 당기기 전에는 흐리게(40%) 있다가, 당기는 만큼 내용보다 더 위로 따라 올라오며(최대 28dp)
+ *   진해지고, 기준을 넘기면 진한 글자로 바뀐다(영상 8.2~8.5초).
+ */
 @Composable
 fun ShopNextHint(modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().testTag("shop.pull.next")) {
-        PullLabel(stringResource(R.string.shop_pull_next), up = false, armed = false)
+    val pull = LocalShopPull.current
+    val followPx = with(LocalDensity.current) { HINT_FOLLOW_MAX.toPx() }
+    Box(
+        modifier.fillMaxWidth().testTag("shop.pull.next").graphicsLayer {
+            val p = pull.next()
+            translationY = -p * followPx
+            alpha = 0.4f + 0.6f * p
+        },
+    ) {
+        PullLabel(stringResource(R.string.shop_pull_next), up = false, armed = pull.armed())
     }
 }
 

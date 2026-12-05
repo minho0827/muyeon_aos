@@ -156,7 +156,7 @@ class ShopBrandDetailViewModel(
                 is ApiResult.Success -> {
                     setBrand(d, r.data.scrapped, r.data.scrapCount, busy = false)
                     _state.update { it.copy(change = ShopScrapChange(ShopScrapChange.Kind.BRAND, brandId, r.data.scrapped, r.data.scrapCount)) }
-                    toast(if (r.data.scrapped) ShopToast.Kind.BRAND_SAVED else ShopToast.Kind.UNSAVED)
+                    toast(if (r.data.scrapped) ShopToast.Kind.BRAND_SAVED else ShopToast.Kind.UNSAVED, d.row.logoUrl, round = true)
                 }
                 is ApiResult.Error -> {
                     setBrand(d, d.row.scrapped, d.row.scrapCount, busy = false)
@@ -181,7 +181,7 @@ class ShopBrandDetailViewModel(
             when (val r = repo.scrapProduct(card.id, on)) {
                 is ApiResult.Success -> {
                     lists.applyScrap(card.id, r.data.scrapped, r.data.scrapCount)
-                    toast(if (r.data.scrapped) ShopToast.Kind.PRODUCT_SAVED else ShopToast.Kind.UNSAVED)
+                    toast(if (r.data.scrapped) ShopToast.Kind.PRODUCT_SAVED else ShopToast.Kind.UNSAVED, card.thumbnailUrl)
                 }
                 is ApiResult.Error -> {
                     lists.applyScrap(card.id, card.scrapped, card.scrapCount)
@@ -197,7 +197,8 @@ class ShopBrandDetailViewModel(
         if (change.kind == ShopScrapChange.Kind.PRODUCT) lists.applyScrap(change.id, change.scrapped, change.count)
     }
 
-    private fun toast(kind: ShopToast.Kind) = _state.update { it.copy(toast = ShopToast(++toastSeq, kind)) }
+    private fun toast(kind: ShopToast.Kind, image: String? = null, round: Boolean = false) =
+        _state.update { it.copy(toast = ShopToast(++toastSeq, kind, image, round)) }
 
     companion object {
         const val ARG_ID = "id"
@@ -245,7 +246,7 @@ class ShopProductDetailViewModel(
             when (val r = repo.scrapProduct(productId, on)) {
                 is ApiResult.Success -> {
                     set(d, r.data.scrapped, r.data.scrapCount, busy = false)
-                    _state.update { it.copy(change = ShopScrapChange(ShopScrapChange.Kind.PRODUCT, productId, r.data.scrapped, r.data.scrapCount), toast = ShopToast(++toastSeq, if (r.data.scrapped) ShopToast.Kind.PRODUCT_SAVED else ShopToast.Kind.UNSAVED)) }
+                    _state.update { it.copy(change = ShopScrapChange(ShopScrapChange.Kind.PRODUCT, productId, r.data.scrapped, r.data.scrapCount), toast = ShopToast(++toastSeq, if (r.data.scrapped) ShopToast.Kind.PRODUCT_SAVED else ShopToast.Kind.UNSAVED, d.card.thumbnailUrl)) }
                 }
                 is ApiResult.Error -> {
                     set(d, d.card.scrapped, d.card.scrapCount, busy = false)

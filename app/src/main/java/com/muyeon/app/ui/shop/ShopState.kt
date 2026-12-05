@@ -61,6 +61,7 @@ fun List<ShopBrandRow>.withBrandScrap(id: Long, scrapped: Boolean, count: Int): 
 fun optimisticCount(current: Int, on: Boolean): Int = if (on) current + 1 else (current - 1).coerceAtLeast(0)
 
 /** 화면 아래 알림(MuyeonToastHost) 한 번 — [seq] 가 바뀌면 같은 문구라도 시간을 처음부터 센다. */
-data class ShopToast(val seq: Long, val kind: Kind) {
+/** [imageUrl] 알림 왼쪽 작은 사진(브랜드 로고는 동그랗게 [round], 상품은 둥근 네모) — 없으면 숨긴다(영상 101초). */
+data class ShopToast(val seq: Long, val kind: Kind, val imageUrl: String? = null, val round: Boolean = false) {
     enum class Kind { BRAND_SAVED, PRODUCT_SAVED, UNSAVED, FAILED }
 }

@@ -185,7 +185,7 @@ class ShopBrandTabViewModel(
             when (val r = repo.scrapBrand(row.id, on)) {
                 is ApiResult.Success -> {
                     applyScrap(row.id, r.data.scrapped, r.data.scrapCount)
-                    toast(if (r.data.scrapped) ShopToast.Kind.BRAND_SAVED else ShopToast.Kind.UNSAVED)
+                    toast(if (r.data.scrapped) ShopToast.Kind.BRAND_SAVED else ShopToast.Kind.UNSAVED, row.logoUrl, round = true)
                 }
                 is ApiResult.Error -> {
                     applyScrap(row.id, row.scrapped, row.scrapCount)
@@ -211,7 +211,8 @@ class ShopBrandTabViewModel(
         if (change.kind == ShopScrapChange.Kind.BRAND) applyScrap(change.id, change.scrapped, change.count)
     }
 
-    private fun toast(kind: ShopToast.Kind) = _state.update { it.copy(toast = ShopToast(++seq, kind)) }
+    private fun toast(kind: ShopToast.Kind, image: String? = null, round: Boolean = false) =
+        _state.update { it.copy(toast = ShopToast(++seq, kind, image, round)) }
 
     companion object {
         const val PAGE = 30

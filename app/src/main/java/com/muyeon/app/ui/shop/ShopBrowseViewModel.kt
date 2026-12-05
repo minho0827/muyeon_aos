@@ -116,7 +116,7 @@ class ShopBrowseViewModel(
             when (val r = repo.scrapProduct(card.id, on)) {
                 is ApiResult.Success -> {
                     applyScrap(card.id, r.data.scrapped, r.data.scrapCount)
-                    showToast(if (r.data.scrapped) ShopToast.Kind.PRODUCT_SAVED else ShopToast.Kind.UNSAVED)
+                    showToast(if (r.data.scrapped) ShopToast.Kind.PRODUCT_SAVED else ShopToast.Kind.UNSAVED, card.thumbnailUrl)
                 }
                 is ApiResult.Error -> {
                     applyScrap(card.id, card.scrapped, card.scrapCount)
@@ -145,7 +145,7 @@ class ShopBrowseViewModel(
         if (change.kind == ShopScrapChange.Kind.PRODUCT) applyScrap(change.id, change.scrapped, change.count)
     }
 
-    private fun showToast(kind: ShopToast.Kind) = _state.update { it.copy(toast = ShopToast(++toastSeq, kind)) }
+    private fun showToast(kind: ShopToast.Kind, image: String? = null) = _state.update { it.copy(toast = ShopToast(++toastSeq, kind, image)) }
 
     companion object {
         const val KEY_SELECTED = "shop.selected"

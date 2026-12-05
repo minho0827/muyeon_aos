@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,6 +54,9 @@ data class MuyeonToastData(
     val message: String,
     val actionLabel: String? = null,
     val onAction: (() -> Unit)? = null,
+    /** 왼쪽 작은 사진(28dp) — 없으면 글자만. [imageRound] 면 동그랗게(브랜드 로고), 아니면 둥근 네모(상품). */
+    val imageUrl: String? = null,
+    val imageRound: Boolean = false,
 )
 
 object MuyeonToastTimings {
@@ -92,12 +96,20 @@ fun MuyeonToastHost(
                     .shadow(6.dp, RoundedCornerShape(12.dp))
                     .clip(RoundedCornerShape(12.dp))
                     .background(AppColors.TextHead.copy(alpha = 0.94f))
-                    .padding(start = 16.dp, end = 8.dp)
+                    .padding(start = if (t.imageUrl != null) 10.dp else 16.dp, end = 8.dp)
                     .semantics { liveRegion = LiveRegionMode.Polite }
                     .testTag("muyeon.toast"),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                if (t.imageUrl != null) {
+                    val shape = if (t.imageRound) androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(4.dp)
+                    RemoteImage(
+                        t.imageUrl,
+                        Modifier.size(28.dp).clip(shape).background(AppColors.Surface).testTag("muyeon.toast.image"),
+                        thumbnail = true,
+                    )
+                }
                 Text(t.message, style = AppTypography.Body14, color = AppColors.Surface, modifier = Modifier.weight(1f).padding(vertical = 12.dp))
                 if (t.actionLabel != null && t.onAction != null) {
                     Text(

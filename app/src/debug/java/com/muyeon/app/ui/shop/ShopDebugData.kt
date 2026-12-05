@@ -72,7 +72,8 @@ class FakeShopRepository : ShopRepository {
         "5th Avenue Dance" to null,
     )
     private val brands: MutableList<ShopBrandRow> = brandSeeds.mapIndexed { i, (en, ko) ->
-        ShopBrandRow((i + 1).toLong(), en, ko, null, verified = i % 4 == 0, scrapCount = (i * 37) % 500, scrapped = false, productCount = 0)
+        ShopBrandRow((i + 1).toLong(), en, ko, if (i % 2 == 0) "https://picsum.photos/seed/muyeonbrand$i/120/120" else null, // 반은 로고 있음 · 반은 글자 자리표시
+             verified = i % 4 == 0, scrapCount = (i * 37) % 500, scrapped = false, productCount = 0)
     }.toMutableList()
 
     private val products: List<P>
