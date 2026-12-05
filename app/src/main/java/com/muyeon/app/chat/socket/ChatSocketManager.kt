@@ -214,6 +214,17 @@ object ChatSocketManager {
             ChatEventBus.emit(ChatEvent.RoomRefresh(roomId))
         }
         s.on("notification") { ChatEventBus.emit(ChatEvent.ServerNotification) }
+        // ★ 2026-12-05 메시지 요청 · 나만 삭제(STYLE_DM_BRIEF 6).
+        s.on("chat-request") { args ->
+            val json = asJson(args.firstOrNull()) ?: return@on
+            ChatEventBus.emit(ChatEvent.ChatRequest(json.optInt("roomId", 0), json.optInt("requestCount", 0)))
+        }
+        s.on("message-hidden") { args ->
+            val json = asJson(args.firstOrNull()) ?: return@on
+            val roomId = json.optInt("roomId", 0).takeIf { it > 0 } ?: return@on
+            val messageId = json.optInt("messageId", 0).takeIf { it > 0 } ?: return@on
+            ChatEventBus.emit(ChatEvent.MessageHidden(roomId, messageId))
+        }
 
         // ★ 2026-12-04 커뮤니티 오픈채팅 — 방 이벤트({roomId, ...})와 나에게만 오는 목록·퇴장 신호.
         s.on(EV_ROOM_NOTICE) { args ->

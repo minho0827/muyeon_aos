@@ -9,15 +9,19 @@ import com.muyeon.domain.common.CursorState
 import com.muyeon.domain.common.TokenStore
 import com.muyeon.domain.common.fetchCursorPages
 import com.muyeon.domain.common.mergeCursorPage
+import com.muyeon.domain.model.community.CommentMention
+import com.muyeon.domain.model.community.CommentMentions
 import com.muyeon.domain.model.community.CommunityAuthor
 import com.muyeon.domain.model.community.CommunityComment
 import com.muyeon.domain.usecase.style.StyleCommentUseCase
 import com.muyeon.domain.usecase.style.StyleUserPageUseCase
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
@@ -28,6 +32,10 @@ import kotlinx.coroutines.launch
  *   서버(바꾸지 않음): GET /style/posts/{id}/comments(본댓글) · GET …/comments/{parentId}/replies(오래된 순)
  *   POST /style/posts/{id}/comments { body, parentId? } → 만든 댓글(답글의 답글은 서버가 본댓글 아래로 평탄화, 1단)
  *   PATCH·DELETE /style/comments/{id} · POST /style/comments/{id}/like → { liked, likeCount }
+ *
+ *   ★ 12-05 태그(@): 보낼 때 고른 사람을 mentions:[{id,name}] 로 함께(본문에 "@이름" 이 남은 것만, [CommentMentions.keep]),
+ *   응답 댓글의 mentions 를 그대로 저장. 후보는 기존(글쓴이+댓글 단 사람) 아래에 GET /style/mention-search 결과를 붙인다
+ *   (1글자부터 · 0.25초 디바운스 · 비로그인은 부르지 않음 · 실패면 기존 후보만).
  *
  *   상태는 Compose 스냅숏 상태(mutableStateOf)라 iOS @Observable 처럼 읽는 화면이 바로 다시 그린다.
  */
@@ -73,6 +81,13 @@ class StyleCommentsModel(
     var sending by mutableStateOf(false); private set
     /** 입력칸 커서 요청(답글 달기·"첫 댓글을 남겨 보세요") — 입력칸이 받아 키보드를 띄우고 false 로 내린다. */
     var focusRequest by mutableStateOf(false)
+    /** ★ 12-05 이번 글에 고른 태그(답글이면 그 사람, 수정이면 그 댓글의 mentions 로 시작). 보낼 때 본문에 남은 것만 간다. */
+    var picked by mutableStateOf<List<CommentMention>>(emptyList()); private set
+    /** ★ 12-05 서버 태그 찾기 결과 — [mentionRemoteQuery] 글자에 대한 것. 받는 중이면 [mentionSearching]. */
+    var mentionRemote by mutableStateOf<List<CommunityAuthor>>(emptyList()); private set
+    var mentionRemoteQuery by mutableStateOf<String?>(null); private set
+    var mentionSearching by mutableStateOf(false); private set
+    private var mentionJob: Job? = null
     /** 입력줄 내 사진(로그인이면 한 번 받는다). */
     var myImage by mutableStateOf<String?>(null); private set
 
@@ -194,22 +209,65 @@ class StyleCommentsModel(
             return all.filter { a -> val n = a.name; !n.isNullOrEmpty() && (me == null || a.id != me) && seen.add(n) }
         }
 
+    /**
+     * ★ 12-05 지금 "@글자" 에 보여 줄 후보 — 기존 후보(이름 부분 일치) 아래에 서버 결과(같은 글자로 받은 것만)를 붙인다.
+     *   같은 id·나 자신은 빼고, 이름이 같은 사람은 기존 후보 쪽을 남긴다.
+     */
+    fun mentionOptions(q: String): List<CommunityAuthor> {
+        val local = mentionCandidates(mentionPeople, q)
+        val remote = if (q.isNotBlank() && mentionRemoteQuery == q.trim()) mentionRemote else emptyList()
+        return mergeMentionCandidates(local, remote, myUserId)
+    }
+
+    /**
+     * ★ 12-05 서버 태그 찾기 — 입력 끝 "@글자"(null = 후보 닫힘)가 바뀔 때마다 부른다. 0.25초 안에 또 바뀌면 앞의 것은 버린다.
+     *   빈 글자·비로그인은 부르지 않는다. 실패하면 서버 결과 없음(기존 후보만).
+     */
+    fun searchMentions(q: String?) {
+        val k = q?.trim().orEmpty()
+        mentionJob?.cancel()
+        if (k.isEmpty() || !isLoggedIn) {
+            mentionJob = null; mentionSearching = false
+            if (k.isEmpty()) { mentionRemote = emptyList(); mentionRemoteQuery = null }
+            return
+        }
+        if (k == mentionRemoteQuery) { mentionSearching = false; return }
+        mentionSearching = true
+        mentionJob = scope.launch {
+            delay(MENTION_DEBOUNCE_MILLIS)
+            val found = comment.searchMentions(k, postId)
+            if (!isActive) return@launch
+            mentionRemote = found.orEmpty()
+            mentionRemoteQuery = k
+            mentionSearching = false
+        }
+    }
+
+    /** ★ 12-05 후보 하나 고르기 — 입력 끝 "@글자" 를 "@이름 " 으로 바꾸고 태그 목록에 넣는다. */
+    fun pick(a: CommunityAuthor) {
+        text = pickMention(text, a)
+        val id = a.id; val name = a.name
+        if (id != null && id > 0 && !name.isNullOrBlank() && picked.none { it.id == id }) picked = picked + CommentMention(id, name)
+    }
+
     // ── 입력 — 답글 · 수정 · 보내기 ──
 
     fun startReply(to: CommunityComment) {
         if (!requireLogin()) return
         replyingTo = to; editing = null
         text = to.author.name?.let { "@$it " } ?: ""
+        // 답글은 그 사람을 태그한 것으로 둔다(서버가 답글 알림과 겹치면 하나만 보낸다).
+        picked = to.author.id?.let { id -> to.author.name?.takeIf { it.isNotBlank() }?.let { listOf(CommentMention(id, it)) } } ?: emptyList()
         focusRequest = true
     }
-    fun cancelReply() { replyingTo = null; text = "" }
+    fun cancelReply() { replyingTo = null; text = ""; picked = emptyList() }
 
     fun startEdit(c: CommunityComment) {
         if (c.deleted || !c.isMine) return
         menuTarget = null
-        editing = c; replyingTo = null; text = c.body; focusRequest = true
+        editing = c; replyingTo = null; text = c.body; picked = c.mentions; focusRequest = true
     }
-    fun cancelEdit() { editing = null; text = "" }
+    fun cancelEdit() { editing = null; text = ""; picked = emptyList() }
 
     /** 보내기 — 연타 막기(sending). 성공하면 본댓글은 맨 위·답글은 그 본댓글 답글 끝에 넣고 그 자리로 내려간다. */
     fun submit() {
@@ -219,26 +277,29 @@ class StyleCommentsModel(
         sending = true
         val editingNow = editing
         val replyNow = replyingTo
+        val pickedNow = picked
         scope.launch {
             try {
                 if (editingNow != null) {
-                    when (val r = comment.update(editingNow.id, body)) {
+                    when (val r = comment.update(editingNow.id, body, pickedNow)) {
                         null -> Unit
                         is ApiResult.Error -> fail(r)
                         is ApiResult.Success -> {
                             val b = body.take(StyleCommentUseCaseMax)
-                            replace(editingNow.id) { it.copy(body = b) }
-                            editing = null; text = ""
+                            // 서버가 고친 댓글을 주면 그 mentions, 못 읽으면 보낸 것(본문에 남은 것만).
+                            val ms = r.data?.mentions ?: CommentMentions.keep(b, pickedNow)
+                            replace(editingNow.id) { it.copy(body = r.data?.body?.takeIf { s -> s.isNotEmpty() } ?: b, mentions = ms) }
+                            editing = null; text = ""; picked = emptyList()
                         }
                     }
                     return@launch
                 }
                 val parent = replyNow?.let { it.parentId ?: it.id }
-                when (val r = comment.add(postId, body, parent)) {
+                when (val r = comment.add(postId, body, parent, pickedNow)) {
                     null -> Unit
                     is ApiResult.Error -> fail(r)
                     is ApiResult.Success -> {
-                        text = ""; replyingTo = null
+                        text = ""; replyingTo = null; picked = emptyList()
                         _events.tryEmit(Event.CountDelta(1))
                         val made = r.data
                         if (made == null) { load(reset = true); return@launch }
@@ -396,5 +457,18 @@ class StyleCommentsModel(
 
     private companion object {
         val StyleCommentUseCaseMax = StyleCommentUseCase.COMMENT_MAX
+        /** ★ 12-05 태그 찾기 디바운스(PACERA MentionSearchService 와 같은 0.25초). */
+        const val MENTION_DEBOUNCE_MILLIS = 250L
     }
+}
+
+/** ★ 12-05 후보 합치기 — 기존 후보 그대로 두고, 서버 결과 중 id·이름이 겹치지 않고 내가 아닌 사람만 아래에 붙인다. */
+internal fun mergeMentionCandidates(local: List<CommunityAuthor>, remote: List<CommunityAuthor>, me: Long?): List<CommunityAuthor> {
+    val ids = local.mapNotNullTo(HashSet()) { it.id }
+    val names = local.mapNotNullTo(HashSet()) { it.name }
+    val extra = remote.filter { a ->
+        val id = a.id; val n = a.name
+        id != null && !n.isNullOrEmpty() && id != me && ids.add(id) && names.add(n)
+    }
+    return local + extra
 }

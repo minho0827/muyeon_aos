@@ -205,8 +205,15 @@ sealed class Screen(val route: String) {
         fun parse(route: String): Long? = PATTERN.find(route)?.groupValues?.get(1)?.toLongOrNull()
     }
     /** 앱 안 브라우저(바깥 쇼핑몰) — 브리지 없는 깨끗한 웹 화면. */
-    data object InAppBrowser : Screen("browser?url={url}") {
+    data object InAppBrowser : Screen("browser?url={url}&postId={postId}&tagId={tagId}") {
         const val ARG_URL = "url"
-        fun build(url: String) = "browser?url=${android.net.Uri.encode(url)}"
+        /** ★ 12-05 선택 — 스타일 글·태그 상품에서 열 때만 채운다(아래 글쓴이 줄 · 메시지 보내기). */
+        const val ARG_POST_ID = "postId"
+        const val ARG_TAG_ID = "tagId"
+        fun build(url: String, postId: Long? = null, tagId: Long? = null) = buildString {
+            append("browser?url=").append(android.net.Uri.encode(url))
+            postId?.takeIf { it > 0 }?.let { append("&postId=").append(it) }
+            tagId?.takeIf { it > 0 }?.let { append("&tagId=").append(it) }
+        }
     }
 }

@@ -69,7 +69,14 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
@@ -95,6 +102,8 @@ import com.muyeon.app.ui.components.SheetAction
 import com.muyeon.app.ui.format.timeAgo
 import com.muyeon.app.ui.theme.AppColors
 import com.muyeon.app.ui.theme.AppFonts
+import com.muyeon.domain.model.community.CommentMention
+import com.muyeon.domain.model.community.CommentMentions
 import com.muyeon.domain.model.community.CommunityAuthor
 import com.muyeon.domain.model.community.CommunityComment
 import com.muyeon.domain.usecase.style.StyleCommentUseCase
@@ -146,6 +155,9 @@ import kotlinx.coroutines.flow.first
  *   알림 댓글: 시트를 열고 그 댓글로(접힌 답글이면 펴고) 내려가 1.5초 Primary 14% 칠하기, 못 찾으면 "삭제된 댓글이에요." 토스트
  *   (i): 말풍선(13 Normal 흰 글, 바탕 0xFF383838, 모서리 12, 안쪽 12/10, 최대 폭 230, 위 20 · 오른쪽 54) — 3초 뒤·아무 데나 누르면 닫힘
  *   비로그인: 입력줄·하트·답글 달기를 누르면 로그인. 쓰던 글은 시트를 닫았다 열어도 이 글 안에서 남는다.
+ *
+ *   ★ 12-05 태그: 글 안 @이름 중 그 댓글 mentions 에 있는 것만 눌림 → 상대 스타일 페이지. 후보 목록은 기존 후보 아래 서버 찾기 결과
+ *     (받는 중이면 맨 아래 작은 도는 표시 + "찾는 중이에요"). 줄 모양은 기존 후보 줄과 같다.
  *
  *   ── iOS 와 다르게 한 곳 ─ (i) 아이콘: SF Symbol "info"(동그라미 없는 i)에 맞는 Material 아이콘이 없어 같은 크기·굵기의 글자 "i" 로 그렸다.
  *   보내는 중 도는 표시: iOS ProgressView(.small, 약 16) → CircularProgressIndicator 16dp·선 2dp.
@@ -237,9 +249,12 @@ fun StyleCommentsSheet(model: StyleCommentsModel, postCommentCount: Int?, onAuth
                 CommentsList(model, onAuthor, onEmptyTap = { if (model.requireLogin()) model.focusRequest = true })
             }
             val q = mentionQuery(model.text, focused)
+            // ★ 12-05 "@글자" 가 바뀌면 서버 찾기(0.25초 디바운스는 모델이). 후보가 닫히면 null 로 멈춘다.
+            LaunchedEffect(q) { model.searchMentions(q) }
             if (q != null) {
-                val people = mentionCandidates(model.mentionPeople, q)
-                if (people.isNotEmpty()) MentionList(people) { a -> model.text = pickMention(model.text, a) }
+                val people = model.mentionOptions(q)
+                val searching = model.mentionSearching && q.isNotBlank()
+                if (people.isNotEmpty() || searching) MentionList(people, searching) { a -> model.pick(a) }
             }
             model.replyingTo?.let { r ->
                 Indicator(stringResource(R.string.style_cmt_replying, r.author.name.orEmpty()), AppColors.TextSub, stringResource(R.string.style_cmt_cancel_reply)) { model.cancelReply() }
@@ -449,13 +464,7 @@ private fun ParentRow(c: CommunityComment, model: StyleCommentsModel, names: Lis
                 )
                 Text(timeAgo(c.createdAt), style = M.timeText, color = AppColors.TextHint)
             }
-            Text(
-                mentionColored(bodyOf(c), names), style = M.bodyText, color = if (c.deleted) AppColors.TextHint else AppColors.TextHead,
-                modifier = Modifier.fillMaxWidth().combinedClickable(
-                    interactionSource = remember { MutableInteractionSource() }, indication = null,
-                    onClick = { if (!c.deleted) model.startReply(c) }, onLongClick = menu,
-                ),
-            )
+            CommentBody(c, M.bodyText, names, onAuthor, onTap = { if (!c.deleted) model.startReply(c) }, onLong = menu)
             ActionLine(c, model, M.replyButtonText, AppColors.TextHint, menu)
         }
         StyleCommentHeart(c, M.heart, model)
@@ -484,13 +493,7 @@ private fun ReplyRow(r: CommunityComment, model: StyleCommentsModel, names: List
                 Text("·", style = M.replyTimeText, color = AppColors.TextSub)
                 Text(timeAgo(r.createdAt), style = M.replyTimeText, color = AppColors.TextSub)
             }
-            Text(
-                mentionColored(bodyOf(r), names), style = M.replyBodyText, color = if (r.deleted) AppColors.TextHint else AppColors.TextHead,
-                modifier = Modifier.fillMaxWidth().combinedClickable(
-                    interactionSource = remember { MutableInteractionSource() }, indication = null,
-                    onClick = { if (!r.deleted) model.startReply(r) }, onLongClick = menu,
-                ),
-            )
+            CommentBody(r, M.replyBodyText, names, onAuthor, onTap = { if (!r.deleted) model.startReply(r) }, onLong = menu)
             ActionLine(r, model, M.replyButtonSmall, AppColors.TextSub, menu)
         }
         StyleCommentHeart(r, M.replyHeart, model)
@@ -500,6 +503,47 @@ private fun ReplyRow(r: CommunityComment, model: StyleCommentsModel, names: List
 @Composable
 private fun bodyOf(c: CommunityComment): String =
     if (c.deleted && c.body.isBlank()) stringResource(R.string.style_cmt_gone) else c.body
+
+/**
+ * ★ 12-05 댓글 글 — @이름 색칠은 지금처럼(후보 이름 + 이 댓글 mentions). 이 댓글 mentions 에 있는 @이름만 눌리고
+ *   누르면 그 사람 스타일 페이지([onAuthor], 작성자 사진·이름과 같은 길). 나머지 자리는 지금처럼 누르면 답글·길게 누르면 메뉴.
+ *   mentions 가 없는 옛 댓글은 색만. TalkBack 은 태그마다 "{이름}님 스타일 보기" 동작.
+ */
+@Composable
+private fun CommentBody(c: CommunityComment, style: TextStyle, names: List<String>, onAuthor: (Long) -> Unit, onTap: () -> Unit, onLong: () -> Unit) {
+    val body = bodyOf(c)
+    val links = if (c.deleted) emptyList() else c.mentions
+    val text = remember(body, names, links) { mentionColored(body, names + links.map { it.name }, links = links) }
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val haptic = LocalHapticFeedback.current
+    val tap by rememberUpdatedState(onTap)
+    val long by rememberUpdatedState(onLong)
+    val open by rememberUpdatedState(onAuthor)
+    val actions = links.distinctBy { it.id }.map { m ->
+        val label = stringResource(R.string.style_mention_profile, m.name)
+        CustomAccessibilityAction(label) { open(m.id); true }
+    }
+    Text(
+        text, style = style, color = if (c.deleted) AppColors.TextHint else AppColors.TextHead,
+        onTextLayout = { layout = it },
+        modifier = Modifier.fillMaxWidth()
+            .pointerInput(text) {
+                detectTapGestures(
+                    onTap = { pos -> layout?.let { mentionLinkAt(text, it, pos) }?.let(open) ?: tap() },
+                    onLongPress = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); long() },
+                )
+            }
+            .then(if (actions.isEmpty()) Modifier else Modifier.semantics { customActions = actions }),
+    )
+}
+
+/** 누른 자리가 태그(@이름) 글자 위면 그 사람 id. 줄 끝 빈 곳은 태그가 아니다(글자 칸 안인지 본다). */
+private fun mentionLinkAt(text: AnnotatedString, layout: TextLayoutResult, pos: Offset): Long? {
+    val o = layout.getOffsetForPosition(pos)
+    return listOf(o, o - 1).firstNotNullOfOrNull { i ->
+        if (i < 0 || i >= text.length || !layout.getBoundingBox(i).contains(pos)) null else mentionLinkAt(text, i)
+    }
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 private fun Modifier.authorTap(c: CommunityComment, onAuthor: (Long) -> Unit, onLong: () -> Unit): Modifier = composedNoRipple { src ->
@@ -616,8 +660,11 @@ private fun Bar(modifier: Modifier, alpha: Float) {
 
 // ── 글 안 @이름 칠하기 · 멘션 후보 ──
 
-/** 글 안 "@이름"(멘션 후보에 있는 이름)을 브랜드색으로. 긴 이름부터 — 짧은 이름이 긴 이름 일부를 먼저 칠하지 않게. */
-internal fun mentionColored(s: String, names: List<String>, color: Color = AppColors.Primary): AnnotatedString {
+/**
+ * 글 안 "@이름"(멘션 후보에 있는 이름)을 브랜드색으로. 긴 이름부터 — 짧은 이름이 긴 이름 일부를 먼저 칠하지 않게.
+ * ★ 12-05 [links](댓글 mentions) 자리에는 [MENTION_TAG] 표(값 = 사람 id)를 단다 — [mentionLinkAt] 이 읽는다.
+ */
+internal fun mentionColored(s: String, names: List<String>, color: Color = AppColors.Primary, links: List<CommentMention> = emptyList()): AnnotatedString {
     val taken = BooleanArray(s.length)
     val spans = mutableListOf<IntRange>()
     for (name in names.filter { it.isNotEmpty() }.sortedByDescending { it.length }) {
@@ -634,8 +681,15 @@ internal fun mentionColored(s: String, names: List<String>, color: Color = AppCo
     return buildAnnotatedString {
         append(s)
         spans.forEach { addStyle(SpanStyle(color = color), it.first, it.last + 1) }
+        CommentMentions.spans(s, links).forEach { (r, id) -> addStringAnnotation(MENTION_TAG, id.toString(), r.first, r.last + 1) }
     }
 }
+
+internal const val MENTION_TAG = "mention"
+
+/** ★ 12-05 글자 자리 [offset] 이 눌리는 태그 안이면 그 사람 id. */
+internal fun mentionLinkAt(text: AnnotatedString, offset: Int): Long? =
+    text.getStringAnnotations(MENTION_TAG, offset, offset + 1).firstOrNull()?.item?.toLongOrNull()
 
 /** 입력 끝의 "@글자"(빈칸 없음, @ 앞은 처음이거나 빈칸) — 아니면 null. */
 internal fun mentionQuery(text: String, focused: Boolean): String? {
@@ -658,11 +712,11 @@ internal fun pickMention(text: String, a: CommunityAuthor): String {
 }
 
 @Composable
-private fun MentionList(people: List<CommunityAuthor>, onPick: (CommunityAuthor) -> Unit) {
+private fun MentionList(people: List<CommunityAuthor>, searching: Boolean, onPick: (CommunityAuthor) -> Unit) {
     Column(Modifier.fillMaxWidth().background(AppColors.Surface)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(AppColors.Divider))
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = M.mentionMaxHeight)) {
-            items(people.size) { i ->
+            items(people.size, key = { i -> people[i].id ?: -i.toLong() - 1 }) { i ->
                 val a = people[i]
                 Row(
                     Modifier.fillMaxWidth()
@@ -673,6 +727,19 @@ private fun MentionList(people: List<CommunityAuthor>, onPick: (CommunityAuthor)
                 ) {
                     StyleCommentAvatar(a.image, M.mentionAvatar)
                     Text(a.name.orEmpty(), style = M.mentionText, color = AppColors.TextHead, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            // ★ 12-05 서버에서 더 찾는 중 — 후보 아래 작은 도는 표시 + "찾는 중이에요".
+            if (searching) item(key = "searching") {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = M.rowPadH, vertical = M.mentionPadV),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(M.mentionGap),
+                ) {
+                    Box(Modifier.size(M.mentionAvatar), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = AppColors.TextHint, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                    }
+                    Text(stringResource(R.string.style_mention_searching), style = M.mentionText, color = AppColors.TextHint)
                 }
             }
         }
@@ -718,7 +785,7 @@ private fun InputBar(model: StyleCommentsModel, onFocus: (Boolean) -> Unit) {
     // 글은 모델(임시저장)이 주인 — 바깥에서 바뀌면(답글 "@이름 "·보낸 뒤 비움) 커서를 끝으로.
     var value by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(model.text, TextRange(model.text.length))) }
     if (value.text != model.text) value = TextFieldValue(model.text, TextRange(model.text.length))
-    val names = model.mentionPeople.mapNotNull { it.name }
+    val names = (model.mentionPeople.mapNotNull { it.name } + model.picked.map { it.name }).distinct()
     val transformation = remember(names) { MentionTransformation(names) }
     val canSend = model.text.isNotBlank() && !model.sending
 

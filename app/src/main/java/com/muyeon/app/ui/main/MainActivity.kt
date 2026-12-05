@@ -125,6 +125,8 @@ class MainActivity : ComponentActivity(), ResultHost {
                         onRightButtonClick = { showExit = false; finish() },
                         showPopup = showExit,
                     )
+                    // ★ 2026-12-05 앱 전체 위 배너 — 보낸 뒤 "○○님에게 보냈어요 [보기]" · 앱 쓰는 중 채팅 푸시(ChatActivity 와 상태 하나).
+                    com.muyeon.app.ui.common.banner.TopBannerHost()
                 }
             }
         }
@@ -203,7 +205,7 @@ class MainActivity : ComponentActivity(), ResultHost {
             intent.removeExtra(EXTRA_NOTIFICATION_URL)
             return
         }
-        // ★ 2026-12-05 스타일 알림(STYLE_LIKE·STYLE_COMMENT·STYLE_REPLY) — data.stylePostId 로 앱 스타일 상세(주소가 없어도).
+        // ★ 2026-12-05 스타일 알림(STYLE_LIKE·STYLE_COMMENT·STYLE_REPLY·STYLE_MENTION 태그) — data.stylePostId 로 앱 스타일 상세(주소가 없어도).
         val stylePostId = intent.getStringExtra("stylePostId")?.toLongOrNull()
         if (stylePostId != null && stylePostId > 0 && intent.getStringExtra("type") in STYLE_PUSH_TYPES) {
             intent.removeExtra("stylePostId")
@@ -318,7 +320,7 @@ class MainActivity : ComponentActivity(), ResultHost {
         /** 푸시·링크 목적지(기존 WebViewActivity 와 같은 키 — SplashActivity·FCM 이 이 키로 싣는다). */
         const val EXTRA_NOTIFICATION_URL = "notification_url"
         /** ★ 2026-12-05 스타일 알림 data.type(서버 style.service notifySafe). */
-        val STYLE_PUSH_TYPES = setOf("STYLE_LIKE", "STYLE_COMMENT", "STYLE_REPLY")
+        val STYLE_PUSH_TYPES = setOf("STYLE_LIKE", "STYLE_COMMENT", "STYLE_REPLY", "STYLE_MENTION")
 
         @Volatile private var liveCount = 0
         val isAlive: Boolean get() = liveCount > 0

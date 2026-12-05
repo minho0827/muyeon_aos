@@ -59,7 +59,7 @@ sealed interface StylePostEvent {
     data class Edit(val id: Long) : StylePostEvent
     data class Insights(val id: Long) : StylePostEvent
     /** 칩 누름 — 앱 안 브라우저로 그 주소. */
-    data class OpenUrl(val url: String) : StylePostEvent
+    data class OpenUrl(val url: String, val postId: Long? = null, val tagId: Long? = null) : StylePostEvent
     data class ReportDone(val ok: Boolean, val message: String?) : StylePostEvent
 }
 
@@ -156,7 +156,8 @@ class StylePostViewModel(
      *  ★ 12-05 서버 나가기 주소(goUrl)로 연다 — 쇼핑몰에 이름표(utm·클릭번호)가 붙는다. 없으면 원래 주소. */
     fun openTag(tag: StyleTag) {
         tag.id?.let { id -> viewModelScope.launch { runCatching { posts.tagClick(id) } } }
-        tag.openUrl?.let { _events.tryEmit(StylePostEvent.OpenUrl(it)) }
+        // ★ 12-05 글·태그 번호를 같이 넘긴다 — 쇼핑몰 화면 아래 글쓴이 줄(메시지 보내기).
+        tag.openUrl?.let { _events.tryEmit(StylePostEvent.OpenUrl(it, postId, tag.id)) }
     }
 
     private inline fun requireLogin(block: () -> Unit) {

@@ -122,7 +122,13 @@ object ChatMessageRules {
         canDelete = canDelete(m, mine),
         canReport = !mine && canAddress(m),
         canBlock = !mine && canBlock,
+        // ★ 2026-12-05 전달(링크 카드) · 나만 삭제(내 기기들에서만) — 잠긴 방에서도 된다(보내는 게 아니라서).
+        canForward = canForward(m),
+        canHide = canAddress(m) && hasActionSheet(m),
     )
+
+    /** ★ 12-05 전달 — 상품 링크 카드(서버 POST /chat/messages/:id/forward). */
+    fun canForward(m: ChatMessage): Boolean = canAddress(m) && !m.isDeleted && m.type == com.muyeon.app.ui.shopdm.ChatLinkCardContent.TYPE
 }
 
 /** 시트에 띄울 행동 — 화면이 [ChatMessageRules.actions] 로 채운다. */
@@ -135,6 +141,8 @@ data class ChatMessageActions(
     val canDelete: Boolean,
     val canReport: Boolean,
     val canBlock: Boolean,
+    val canForward: Boolean = false,
+    val canHide: Boolean = false,
 )
 
 /**

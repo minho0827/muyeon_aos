@@ -3,6 +3,9 @@ package com.muyeon.domain.usecase.style
 import com.muyeon.domain.common.ApiResult
 import com.muyeon.domain.common.CursorPage
 import com.muyeon.domain.common.CursorPaging
+import com.muyeon.domain.model.community.CommentMention
+import com.muyeon.domain.model.community.CommentMentions
+import com.muyeon.domain.model.community.CommunityAuthor
 import com.muyeon.domain.model.community.CommunityComment
 import com.muyeon.domain.model.community.LikeResult
 import com.muyeon.domain.model.style.StyleCard
@@ -117,11 +120,24 @@ class StyleCommentUseCase(private val repo: StyleRepository) {
         repo.comments(postId, parentId, cursor)
 
     /** ★ 12-05 댓글 시트 — 만든 댓글(서버 응답)을 돌려준다. 빈 글이면 null(보내지 않음). 서버 한도 [COMMENT_MAX] 로 자른다(iOS 같음). */
-    suspend fun add(postId: Long, body: String, parentId: Long?): ApiResult<CommunityComment?>? =
-        body.trim().take(COMMENT_MAX).takeIf { it.isNotEmpty() }?.let { repo.addComment(postId, it, parentId) }
+    /** ★ 12-05 태그 — [picked] 중 자른 본문에 "@이름" 이 남은 사람만 보낸다([CommentMentions.keep]). */
+    suspend fun add(postId: Long, body: String, parentId: Long?, picked: List<CommentMention> = emptyList()): ApiResult<CommunityComment?>? =
+        body.trim().take(COMMENT_MAX).takeIf { it.isNotEmpty() }?.let { repo.addComment(postId, it, parentId, CommentMentions.keep(it, picked)) }
 
-    suspend fun update(commentId: Long, body: String): ApiResult<Unit>? =
-        body.trim().take(COMMENT_MAX).takeIf { it.isNotEmpty() }?.let { repo.updateComment(commentId, it) }
+    /** ★ 12-05 고친 댓글(서버 응답)을 돌려준다 — 못 읽으면 성공 + null. */
+    suspend fun update(commentId: Long, body: String, picked: List<CommentMention> = emptyList()): ApiResult<CommunityComment?>? =
+        body.trim().take(COMMENT_MAX).takeIf { it.isNotEmpty() }?.let { repo.updateComment(commentId, it, CommentMentions.keep(it, picked)) }
+
+    /**
+     * ★ 12-05 태그 사람 찾기 — 1글자 이상일 때만(빈 글자는 부르지 않고 빈 목록). 실패하면 null(화면은 기존 후보만).
+     */
+    suspend fun searchMentions(q: String, postId: Long?): List<CommunityAuthor>? {
+        val k = q.trim().takeIf { it.isNotEmpty() } ?: return emptyList()
+        return when (val r = repo.mentionSearch(k, postId)) {
+            is ApiResult.Success -> r.data
+            is ApiResult.Error -> null
+        }
+    }
 
     suspend fun delete(commentId: Long): ApiResult<Unit> = repo.deleteComment(commentId)
     suspend fun like(commentId: Long): ApiResult<LikeResult> = repo.likeComment(commentId)

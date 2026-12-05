@@ -1,5 +1,6 @@
 package com.muyeon.network.dto.style
 
+import com.muyeon.domain.model.community.CommentMention
 import com.muyeon.domain.model.community.CommunityAuthor
 import com.muyeon.domain.model.community.CommunityComment
 import com.muyeon.domain.model.style.StyleAuthor
@@ -188,6 +189,8 @@ data class StyleCommentDto(
     val deleted: Boolean? = null,
     val createdAt: String? = null,
     val replyCount: Int? = null,
+    /** ★ 12-05 태그된 사람(없으면 [] · 옛 서버는 칸 없음). */
+    val mentions: List<StyleMentionDto>? = null,
 ) {
     fun toDomain(): CommunityComment? {
         val cid = id ?: return null
@@ -203,9 +206,37 @@ data class StyleCommentDto(
             replyCount = replyCount ?: 0,
             isAnonymous = false,
             isMine = isMine == true,
+            mentions = mentions.orEmpty().mapNotNull { it.toDomain() },
         )
     }
 }
+
+/** ★ 12-05 댓글 태그 한 사람 — 보낼 때·받을 때 같은 모양 { id, name }. */
+@JsonClass(generateAdapter = true)
+data class StyleMentionDto(val id: Long? = null, val name: String? = null) {
+    fun toDomain(): CommentMention? {
+        val i = id?.takeIf { it > 0 } ?: return null
+        val n = name?.takeIf { it.isNotBlank() } ?: return null
+        return CommentMention(i, n)
+    }
+
+    companion object {
+        fun of(m: List<CommentMention>): List<StyleMentionDto>? = m.takeIf { it.isNotEmpty() }?.map { StyleMentionDto(it.id, it.name) }
+    }
+}
+
+/** ★ 12-05 태그 사람 찾기 GET /style/mention-search → { items: [{ id, name, image }] }. */
+@JsonClass(generateAdapter = true)
+data class StyleMentionSearchDto(val items: List<StyleMentionUserDto>? = null) {
+    fun toDomain(): List<CommunityAuthor> = items.orEmpty().mapNotNull { u ->
+        val i = u.id?.takeIf { it > 0 } ?: return@mapNotNull null
+        val n = u.name?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+        CommunityAuthor(i, n, u.image?.takeIf { it.isNotBlank() }, false)
+    }
+}
+
+@JsonClass(generateAdapter = true)
+data class StyleMentionUserDto(val id: Long? = null, val name: String? = null, val image: String? = null)
 
 // ── ★ 12-05 보관·쇼핑몰 주소 확인 ──
 
@@ -284,10 +315,11 @@ data class StylePostBody(val body: String?, val images: List<StyleImageBody>) {
 }
 
 @JsonClass(generateAdapter = true)
-data class StyleCommentBody(val body: String, val parentId: Long? = null)
+data class StyleCommentBody(val body: String, val parentId: Long? = null, val mentions: List<StyleMentionDto>? = null)
 
+/** ★ 12-05 수정 — mentions 를 보내면 서버가 그 목록으로 바꾼다(앱은 늘 보낸다, [] = 태그 비우기). */
 @JsonClass(generateAdapter = true)
-data class StyleCommentEditBody(val body: String)
+data class StyleCommentEditBody(val body: String, val mentions: List<StyleMentionDto>? = null)
 
 // ── 통계 ──
 

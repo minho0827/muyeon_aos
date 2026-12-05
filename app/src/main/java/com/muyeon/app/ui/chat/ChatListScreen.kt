@@ -62,6 +62,8 @@ fun ChatListScreen(
     /** ★ 2026-12-04 '커뮤니티' 칩 — 안 읽은 수(알림 끈 방 제외)와 칩 화면. null 이면 칩을 보이지 않는다. */
     communityUnread: Int = 0,
     communityContent: (@Composable () -> Unit)? = null,
+    /** ★ 2026-12-05 맨 위 "메시지 요청 N" → 요청함. */
+    onOpenRequests: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -101,6 +103,10 @@ fun ChatListScreen(
             )
         }
 
+        // ★ 2026-12-05 메시지 요청 줄 — 1:1 목록 칩에서만(커뮤니티·상담 칩은 제외). 0 이면 그리지 않는다.
+        if (state.filter != ChatRoomFilter.COMMUNITY && state.filter != ChatRoomFilter.SUPPORT) {
+            ChatRequestsRow(state.requestCount, onClick = onOpenRequests)
+        }
         when {
             communityContent != null && state.filter == ChatRoomFilter.COMMUNITY -> communityContent()
             support != null && showSupport && state.filter == ChatRoomFilter.SUPPORT -> SupportChatList(support, onOpenWebPath)
@@ -369,7 +375,7 @@ fun chatListTime(iso: String?): String {
 
 /** 최초 로딩 스켈레톤 — 아바타+2줄 8행(카톡식). */
 @Composable
-private fun ChatListSkeleton() {
+internal fun ChatListSkeleton() {
     Column(Modifier.fillMaxSize()) {
         repeat(8) {
             Row(
@@ -388,7 +394,7 @@ private fun ChatListSkeleton() {
 }
 
 @Composable
-private fun LoadFailed(onRetry: () -> Unit) {
+internal fun LoadFailed(onRetry: () -> Unit) {
     // 공용 빈 목록 안내 + 다시 시도 — 탭 줄 아래 목록 맨 위.
     EmptyView(
         stringResource(R.string.chat_list_failed), content = stringResource(R.string.common_try_later),

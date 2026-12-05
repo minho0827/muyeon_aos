@@ -135,6 +135,27 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         val isSurveyResponse = pushType == "survey_response"
         val opensChat = chatRoomId != null &&
             (isSurveyResponse || pushType == null || pushType in CHAT_PUSH_TYPES)
+        // ★ 2026-12-05 채팅 푸시 — 앱 쓰는 중이면 위 배너(TopBanner), 보고 있는 방이면 아무것도, 뒤에 있으면 방마다 묶은 채팅 알림.
+        val isChat = !isSurveyResponse && com.muyeon.app.service.ChatNotifier.isChatPush(pushType, chatRoomId)
+        val route = com.muyeon.app.ui.common.banner.TopBannerRules.routeChatPush(
+            foreground = com.muyeon.app.ui.common.banner.TopBannerCenter.appForeground,
+            isChat = isChat, roomId = chatRoomId,
+            viewingRoomId = com.muyeon.app.ui.common.banner.TopBannerCenter.viewingRoomId,
+        )
+        when (route) {
+            com.muyeon.app.ui.common.banner.TopBannerRules.PushRoute.SKIP -> return
+            com.muyeon.app.ui.common.banner.TopBannerRules.PushRoute.BANNER -> {
+                val item = com.muyeon.app.ui.common.banner.TopBannerItem(
+                    image = customData["senderImage"] ?: customData["image"],
+                    name = title, title = title, body = body,
+                    actionLabel = getString(R.string.shopdm_banner_view),
+                    roomId = chatRoomId, roomTitle = if (pushType == "chat_message") title else null,
+                )
+                android.os.Handler(android.os.Looper.getMainLooper()).post { com.muyeon.app.ui.common.banner.TopBannerCenter.show(item) }
+                return
+            }
+            com.muyeon.app.ui.common.banner.TopBannerRules.PushRoute.SYSTEM -> Unit
+        }
         val intent = if (opensChat && chatRoomId != null) {
             com.muyeon.app.ui.chat.ChatActivity.roomIntent(
                 this, chatRoomId,
@@ -162,6 +183,11 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        if (isChat && chatRoomId != null) {
+            com.muyeon.app.service.ChatNotifier.notify(this, chatRoomId, title, body, pendingIntent)
+            return
+        }
+
         val notification = NotificationCompat.Builder(this, com.muyeon.app.utils.Constants.CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_ic_launcher_foreground)
             .setContentTitle(title)
@@ -182,7 +208,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
     private companion object {
         /** 네이티브 채팅방으로 여는 푸시 type — iOS CustomAppDelegate chatPushTypes 와 같은 목록. */
         val CHAT_PUSH_TYPES = setOf(
-            "chat_message", "QUOTE_NEW", "QUOTE_REQUEST", "quote_request", "new_message",
+            "chat_message", "chat_request", "QUOTE_NEW", "QUOTE_REQUEST", "quote_request", "new_message",
             "QUOTE_ACCEPTED", "LESSON_CONFIRM_NUDGE",
             "LESSON_PROPOSAL", "LESSON_PROPOSAL_DECLINED",
             "LESSON_COMPLETE_CANCELED",

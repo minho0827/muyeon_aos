@@ -86,6 +86,13 @@ class ChatRoomViewModel(
     var contact by mutableStateOf(ChatContact.HIDDEN)
     // ★ 2026-11-16 이 방에 걸린 대타 건(지원 번호 단위) — 상단 대타 카드
     var subContexts by mutableStateOf<List<ChatSubContext>>(emptyList())
+    // ★ 2026-12-05 메시지 요청 — PENDING 이면 입력칸 대신 [수락]·[삭제]·[차단]. 방 출처(스타일 글) — 맨 위 상대 묶음·안전 안내.
+    var myRequestState by mutableStateOf(com.muyeon.app.ui.shopdm.ChatRequestStates.NONE)
+    var origin by mutableStateOf<com.muyeon.app.ui.shopdm.ChatRoomOrigin?>(null)
+    var requestBusy by mutableStateOf(false)
+    /** 요청 대기 중 보내기 한도 안내(strings_shopdm) — 화면이 넣는다. */
+    var styleDmLimitText: String? = null
+    val isRequestPending: Boolean get() = myRequestState == com.muyeon.app.ui.shopdm.ChatRequestStates.PENDING
 
     /** 대타만 걸린 방(레슨·견적 없음) — 잠금 문구를 대타 말로. */
     val isSubOnlyRoom: Boolean get() = subContexts.isNotEmpty() && lessonCycles.isEmpty() && quoteContext == null
@@ -355,6 +362,8 @@ class ChatRoomViewModel(
             myRole = d.myRole
             contact = d.contact
             subContexts = d.subContexts
+            myRequestState = d.myRequestState
+            origin = d.origin
         }
     }
 
@@ -526,6 +535,8 @@ class ChatRoomViewModel(
                     is ChatEvent.Reconnected -> viewModelScope.launch { fillGap("reconnect") }
                     // 방 상태 변경(잠금·번호 공개) — 상세를 다시 읽고 최신 메시지를 다시 받아 교체한다(마스킹 해제 반영).
                     is ChatEvent.RoomRefresh -> if (e.roomId == roomId) viewModelScope.launch { reloadRoom() }
+                    // ★ 12-05 나만 삭제(내 다른 기기에서) — 이 기기에서도 뺀다.
+                    is ChatEvent.MessageHidden -> if (e.roomId == roomId) removeLocally(e.messageId)
                     else -> Unit
                 }
             }
@@ -605,6 +616,7 @@ class ChatRoomViewModel(
     private fun advanceContiguousSeq() {
         if (contiguousSeq <= 0) return
         val seqs = messages.mapNotNullTo(HashSet()) { it.seq }
+        seqs.addAll(hiddenSeqs)
         while (seqs.contains(contiguousSeq + 1)) contiguousSeq++
     }
 
@@ -664,6 +676,7 @@ class ChatRoomViewModel(
                 merge(res.messages)
                 after = res.messages.lastOrNull()?.seq ?: after
                 if (res.hasMore != true) {
+                    // ★ 12-05 '나만 삭제'로 숨긴 메시지도 순번 빈칸이 된다 — 서버 lastSeq 는 방 전체 순번이라 여기서 한 번에 건너뛴다(재요청 반복 없음).
                     // 끝까지 받았다 — 화면에 노출되지 않는 순번(나가기 이전 등)으로 생긴 빈칸은 건너뛴다.
                     contiguousSeq = maxOf(contiguousSeq, res.lastSeq ?: 0)
                     break
@@ -882,6 +895,8 @@ class ChatRoomViewModel(
         "EMPTY" -> "빈 메시지는 보낼 수 없어요."
         "ACCOUNT_RESTRICTED" -> "이용이 제한된 계정이에요."
         "FORBIDDEN", "INVALID_ROOM" -> "이 채팅방에는 메시지를 보낼 수 없어요."
+        // ★ 2026-12-05 요청 대기 중 5개를 넘음(소켓 ack) — 화면이 문구 파일 글을 넣어 둔다.
+        "STYLE_DM_LIMIT" -> styleDmLimitText ?: "메시지를 보내지 못했어요."
         else -> "메시지를 보내지 못했어요."
     }
 
@@ -892,6 +907,53 @@ class ChatRoomViewModel(
     }
 
     fun deleteMessage(m: ChatMessage) = ChatSocketManager.deleteMessage(roomId, m.id)
+
+    // ── ★ 2026-12-05 나만 삭제 · 메시지 요청 수락·삭제 ──
+
+    /** 나만 삭제로 뺀 메시지 순번 — 받은 것으로 친다(빈칸을 '빠진 메시지'로 보고 다시 부르지 않게, iOS 와 같다). */
+    private val hiddenSeqs = HashSet<Int>()
+
+    private fun removeLocally(messageId: Int) {
+        messages.firstOrNull { it.id == messageId }?.seq?.let { hiddenSeqs.add(it) }
+        messages.removeAll { it.id == messageId }
+        if (replyingTo?.id == messageId) replyingTo = null
+    }
+
+    /** 나만 삭제 — 화면에서 먼저 빼고, 실패하면 되돌린다(상대에게는 그대로). */
+    fun hideMessage(m: ChatMessage, failText: String) {
+        val snapshot = messages.toList()
+        removeLocally(m.id)
+        viewModelScope.launch {
+            api.hideMessage(m.id).onFailure {
+                messages.clear(); messages.addAll(snapshot)
+                toast = failText
+            }
+        }
+    }
+
+    /** [수락] — 이제 입력칸이 보인다. */
+    fun acceptRequest(failText: String) {
+        if (requestBusy) return
+        requestBusy = true
+        viewModelScope.launch {
+            api.acceptRequest(roomId)
+                .onSuccess { myRequestState = com.muyeon.app.ui.shopdm.ChatRequestStates.ACCEPTED }
+                .onFailure { toast = failText }
+            requestBusy = false
+        }
+    }
+
+    /** [삭제] — 요청을 거절하고 방을 닫는다. */
+    fun declineRequest(failText: String, onDone: () -> Unit) {
+        if (requestBusy) return
+        requestBusy = true
+        viewModelScope.launch {
+            api.declineRequest(roomId)
+                .onSuccess { myRequestState = com.muyeon.app.ui.shopdm.ChatRequestStates.DECLINED; onDone() }
+                .onFailure { toast = failText }
+            requestBusy = false
+        }
+    }
 
     /** 약속 제안 수락/거절/취소 후 — 진행 카드·일정 배너가 바뀌므로 상세를 다시 읽는다. */
     fun reloadContext() { viewModelScope.launch { loadDetail() } }

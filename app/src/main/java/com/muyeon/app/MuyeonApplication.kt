@@ -15,6 +15,8 @@ import com.muyeon.app.ui.membership.MembershipBilling
 class MuyeonApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        // ★ 2026-12-05 앱 앞·뒤 — 앱 쓰는 중 채팅 푸시는 위 배너(TopBanner), 뒤에 있으면 시스템 알림.
+        com.muyeon.app.ui.common.banner.TopBannerCenter.attachProcessLifecycle()
         // ★ 2026-11-07 탭 네이티브 전환 — Koin(:network → :data → :domain → :app). docs/ARCHITECTURE.md
         org.koin.core.context.startKoin {
             androidContext(this@MuyeonApplication)

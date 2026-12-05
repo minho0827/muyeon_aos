@@ -40,6 +40,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.muyeon.app.R
+import com.muyeon.app.ui.shopdm.reservesSpace
 import com.muyeon.app.ui.theme.AppColors
 import com.muyeon.app.ui.theme.AppTypography
 
@@ -65,8 +67,17 @@ import com.muyeon.app.ui.theme.AppTypography
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun InAppBrowserScreen(url: String, onClose: () -> Unit) {
+fun InAppBrowserScreen(
+    url: String,
+    onClose: () -> Unit,
+    /** ★ 12-05 스타일 글·태그 상품에서 연 때만 — 아래 글쓴이 줄(StyleDmBar)과 메시지 보내기. 없으면 예전 그대로. */
+    postId: Long? = null,
+    tagId: Long? = null,
+    /** 비로그인이 [메시지 보내기]를 눌렀을 때. */
+    onLogin: () -> Unit = {},
+) {
     val context = LocalContext.current
+    val styleDm = com.muyeon.app.ui.shopdm.rememberStyleDmModel(postId, tagId)
     var title by remember { mutableStateOf("") }
     var current by remember { mutableStateOf(url) }
     var progress by remember { mutableFloatStateOf(0f) }
@@ -157,7 +168,23 @@ fun InAppBrowserScreen(url: String, onClose: () -> Unit) {
         Box(Modifier.fillMaxWidth().height(2.dp)) {
             if (loading) LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(2.dp), color = AppColors.Primary, trackColor = AppColors.Divider)
         }
-        AndroidView(factory = { web }, modifier = Modifier.weight(1f).fillMaxWidth())
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            // 줄(또는 같은 크기 뼈대)이 보이는 동안은 웹 내용 아래에 그만큼 자리를 비운다 — 줄이 내용을 가리지 않게.
+            val dmBar = styleDm?.state?.collectAsState()?.value?.bar
+            val reserve = dmBar?.reservesSpace() == true
+            AndroidView(
+                factory = { web },
+                modifier = Modifier.fillMaxSize().padding(bottom = if (reserve) com.muyeon.app.ui.shopdm.StyleDmTimings.BAR_SLOT_DP.dp else 0.dp),
+            )
+            if (styleDm != null) {
+                com.muyeon.app.ui.shopdm.StyleDmLayer(
+                    model = styleDm,
+                    currentUrl = current,
+                    onLogin = onLogin,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
+        }
         HorizontalDivider(color = AppColors.Divider)
         Row(
             Modifier.fillMaxWidth().background(AppColors.Surface).navigationBarsPadding().height(48.dp).padding(horizontal = 12.dp),
