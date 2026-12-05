@@ -57,6 +57,19 @@ object FloatingState {
         currentRoute = next
     }
     fun updateFloatingHidden(hidden: Boolean) { floatingHidden = hidden }
+
+    /**
+     * ★ 12-05 앱 탭 셸 위에 떠 있는 상세 화면 경로(탭 첫 화면이면 null) — AppNavHost 가 알린다.
+     *  탭 셸이 상태가 바뀔 때마다 탭 경로를 다시 알리면서 상세 화면 경로를 덮던 것을 막는다
+     *  (플로팅이 MY·홈·레슨 탭 첫 화면에서만 뜨게 되어, 상세 위에 버튼이 다시 생기면 안 된다).
+     */
+    var shellDetailRoute: String? = null
+
+    /** 탭 셸의 현재 경로를 알린다 — 상세가 떠 있으면 상세 경로, 아니면 탭 경로. */
+    fun syncShellRoute(tabWebPath: String?) {
+        val route = shellDetailRoute ?: tabWebPath ?: return
+        updateRoute(route)
+    }
     fun updateHideChatFloat(hidden: Boolean) { hideChatFloat = hidden }
     fun requestRefresh() { refreshTick += 1 }
 

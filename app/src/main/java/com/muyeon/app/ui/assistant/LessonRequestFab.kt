@@ -52,6 +52,32 @@ object FloatingButtonKind {
 }
 
 /**
+ * ★ 2026-12-05 어느 화면에 어느 플로팅을 띄우나(사용자 결정) — iOS FloatingPlacement 와 같은 규칙.
+ *  - 돋보기(빠른 메뉴): MY 화면(/mypage)에서만, 모든 회원·비회원.
+ *  - 종이비행기(레슨 요청): 홈(/home)·레슨 목록(/lessons)에서만, 레슨 요청 대상 회원([FloatingButtonKind])만.
+ *  - 그 밖의 화면(스타일·공연·채용·공간·상세·네이티브 전체 화면)에는 없다.
+ *  경로는 앱 탭 셸이 알리는 MainTab.webPath 와 웹 routeChanged 경로(useTabMenus 의 탭 주소)가 같다.
+ */
+object FloatingPlacement {
+    enum class Kind { NONE, ASSISTANT, LESSON_REQUEST }
+
+    const val HOME = "/home"
+    const val LESSONS = "/lessons"
+    const val MY = "/mypage"
+
+    /** @param route 탭 셸·웹 화면의 현재 경로(FloatingState.currentRoute). 네이티브 전체 화면이면 null. */
+    fun kind(route: String?, loggedIn: Boolean, activeType: String?, held: List<String>?): Kind {
+        val path = route?.substringBefore('?')?.substringBefore('#')?.trimEnd('/') ?: return Kind.NONE
+        return when (path) {
+            MY -> Kind.ASSISTANT
+            HOME, LESSONS ->
+                if (FloatingButtonKind.isLessonRequester(loggedIn, activeType, held)) Kind.LESSON_REQUEST else Kind.NONE
+            else -> Kind.NONE
+        }
+    }
+}
+
+/**
  * 레슨 요청 플로팅(시안 A2 채운 종이비행기). 탭 = 레슨 요청 · 길게 = 빠른 메뉴 / 이번에는 숨기기.
  *  돋보기 버튼(AssistantFab)과 따로 만든 컴포넌트 — 자리·끌기·빨간 점 규칙은 같다.
  */

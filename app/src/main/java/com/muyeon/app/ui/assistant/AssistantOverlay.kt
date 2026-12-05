@@ -266,21 +266,29 @@ private fun AssistantLayer(activity: Activity) {
     // ★ 2026-11-04 비회원도 빠른 메뉴 버튼을 보인다(iOS 와 같게) — 목록은 서버가 로그인 없이 볼 수 있는 화면만 준다.
     // 예약금 결제 창 위에는 띄우지 않는다 — 결제 중 다른 화면으로 나가면 결제 창이 닫히지 않은 채 남는다(iOS 와 같다).
     val inPayment = activity is com.muyeon.app.ui.lesson.LessonPaymentActivity
-    // ★ 12-04 일반회원·학원원장은 레슨 요청(종이비행기), 나머지·비회원은 빠른 메뉴(돋보기). 유형을 바꾸면 바로 따라간다.
+    // ★ 12-05 화면별 버튼(사용자 결정) — 돋보기는 MY 에서만(모두), 종이비행기는 홈·레슨에서만(일반회원·학원원장).
+    //  그 밖의 화면·네이티브 전체 화면에는 없다. 판정은 FloatingPlacement 하나 — 탭·유형을 바꾸면 바로 따라간다.
     val activeType by com.muyeon.app.webview.ActiveRole.type.collectAsState()
-    val lessonMode = FloatingButtonKind.isLessonRequester(loggedIn, activeType, com.muyeon.app.webview.ActiveRole.heldTypes())
+    val placement = FloatingPlacement.kind(
+        route = if (onWeb) FloatingState.currentRoute else null,
+        loggedIn = loggedIn, activeType = activeType, held = com.muyeon.app.webview.ActiveRole.heldTypes(),
+    )
     // 레슨 요청 위저드 위에서는 레슨 요청 버튼을 숨긴다 — 두 번 열리지 않게.
     val inQuoteWizard = activity is com.muyeon.app.ui.quote.QuoteWizardActivity
-    val show = !inPayment && !AssistantOverlay.hiddenThisRun && !AssistantOverlay.writeMenuOpen && !AssistantOverlay.coveringSheetOpen && !imeVisible && !open && AssistantOverlay.chatRooms == 0 &&
-        !(onWeb && (FloatingState.isAuthRoute || FloatingState.floatingHidden)) && !(lessonMode && inQuoteWizard)
+    // 두 버튼 공통 숨김 조건(키보드·시트·글쓰기 메뉴·채팅방·결제·웹 인증 경로·웹 모달·이번에는 숨기기).
+    val hiddenByState = inPayment || AssistantOverlay.hiddenThisRun || AssistantOverlay.writeMenuOpen || AssistantOverlay.coveringSheetOpen || imeVisible || open || AssistantOverlay.chatRooms != 0 ||
+        (onWeb && (FloatingState.isAuthRoute || FloatingState.floatingHidden))
+    val showAssistant = !hiddenByState && placement == FloatingPlacement.Kind.ASSISTANT
+    val showLessonRequest = !hiddenByState && placement == FloatingPlacement.Kind.LESSON_REQUEST && !inQuoteWizard
 
     Box(Modifier.fillMaxSize()) {
         val fabModifier = Modifier.align(Alignment.BottomEnd).then(if (onWeb && !tabShell) Modifier else Modifier.navigationBarsPadding())
-        if (show && lessonMode) {
+        if (showLessonRequest) {
             LessonRequestFab(fabModifier, onWeb = onWeb,
                 onLessonRequest = { com.muyeon.app.ui.quote.QuoteWizardActivity.start(activity, null, null) },
                 onQuickMenu = { open = true })
-        } else if (show) {
+        }
+        if (showAssistant) {
             AssistantFab(fabModifier, onWeb = onWeb, onOpen = { open = true })
         }
     }

@@ -139,8 +139,8 @@ class MainActivity : ComponentActivity(), ResultHost {
                 launch {
                     viewModel.state.collect { s ->
                         // 플로팅(채팅 버튼) 표시 판정은 웹 라우트 기준이다 — 앱 탭도 같은 주소를 알린다.
-                        if (!FloatingState.currentRoute.startsWith("/community/post") && !FloatingState.currentRoute.startsWith("/performance/") && !FloatingState.currentRoute.startsWith("/stage/"))
-                            MainTab.fromKey(s.selectedKey)?.let { FloatingState.updateRoute(it.webPath) }
+                        //  ★ 12-05 상세 화면이 떠 있으면 상세 경로를 그대로 둔다(AppNavHost 가 알린 값).
+                        FloatingState.syncShellRoute(MainTab.fromKey(s.selectedKey)?.webPath)
                     }
                 }
             }
@@ -183,8 +183,7 @@ class MainActivity : ComponentActivity(), ResultHost {
         viewModel.detectRegionIfNeeded { DeviceLocation.lastKnown(this) }
         FloatingState.requestRefresh()
         ActiveRole.syncFromServer(this)
-        if (!FloatingState.currentRoute.startsWith("/community/post") && !FloatingState.currentRoute.startsWith("/performance/") && !FloatingState.currentRoute.startsWith("/stage/"))
-            MainTab.fromKey(viewModel.state.value.selectedKey)?.let { FloatingState.updateRoute(it.webPath) }
+        FloatingState.syncShellRoute(MainTab.fromKey(viewModel.state.value.selectedKey)?.webPath)
     }
 
     override fun onDestroy() {

@@ -46,12 +46,9 @@ fun AppNavHost(
     androidx.compose.runtime.LaunchedEffect(navController) {
         navController.currentBackStackEntryFlow.collect { entry ->
             val route = entry.destination.route
-            if (route == Screen.Main.route) {
-                com.muyeon.app.ui.main.MainTab.fromKey(mainViewModel.state.value.selectedKey)
-                    ?.let { com.muyeon.app.ui.floating.FloatingState.updateRoute(it.webPath) }
-            } else {
-                com.muyeon.app.ui.floating.FloatingState.updateRoute("/" + (route ?: "detail"))
-            }
+            val fs = com.muyeon.app.ui.floating.FloatingState
+            fs.shellDetailRoute = if (route == Screen.Main.route) null else "/" + (route ?: "detail")
+            fs.syncShellRoute(com.muyeon.app.ui.main.MainTab.fromKey(mainViewModel.state.value.selectedKey)?.webPath)
         }
     }
     // 화면 전환 — PaceERA AppNavHost 와 같다(들어갈 때·나올 때 모두 페이드 + 가로 밀기 300ms).
