@@ -312,7 +312,11 @@ fun MainScreen(
         val hintType = com.muyeon.domain.model.member.MyTypeHintRules.bubbleType(
             state.isLoggedIn, state.activeType, state.switchableTypes, state.myHintDismissed,
         )
-        if (hintType != null && selectedTab.mode == BarMode.MAIN) {
+        // ★ 12-06 실행 기준 처음 3번만(MyTypeHintCounter).
+        val hintContext = androidx.compose.ui.platform.LocalContext.current
+        val hintAllowed = androidx.compose.runtime.remember { MyTypeHintCounter.allowed(hintContext) }
+        if (hintType != null && hintAllowed && selectedTab.mode == BarMode.MAIN) {
+            androidx.compose.runtime.LaunchedEffect(Unit) { MyTypeHintCounter.markShown(hintContext) }
             MyTypeHintBubble(
                 text = com.muyeon.domain.model.member.MyTypeHintRules.text(hintType),
                 onOpen = onMyLongPress,

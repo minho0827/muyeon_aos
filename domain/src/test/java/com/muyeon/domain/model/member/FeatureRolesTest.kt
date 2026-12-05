@@ -101,6 +101,12 @@ class MyTypeHintRulesTest {
     @Test fun `전문 유형을 가졌는데 일반 — 강사 원장 무용수 공연기획 순 첫째`() {
         assertEquals("ACADEMY", MyTypeHintRules.bubbleType(true, "GENERAL", listOf("GENERAL", "TEAM", "ACADEMY"), false))
         assertEquals("강사 유형도 있어요. MY를 두 번 누르면 바뀌어요", MyTypeHintRules.text("TEACHER"))
+        // 실행 기준 처음 3번만(이번 실행에서 센 3번째는 그 실행 동안 계속).
+        assertTrue(MyTypeHintRules.allowed(0, false))
+        assertTrue(MyTypeHintRules.allowed(2, false))
+        assertFalse(MyTypeHintRules.allowed(3, false))
+        assertTrue(MyTypeHintRules.allowed(3, true))
+        assertFalse(MyTypeHintRules.allowed(4, true))
     }
 
     @Test fun `안 띄우는 경우 — 일반 아님·닫음·비회원·전문 유형 없음`() {
