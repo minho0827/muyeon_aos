@@ -273,4 +273,20 @@ object ApiEndpoints {
         const val USER_PRODUCTS = "$API/style/users/{id}/products"                 // GET cursor·limit → { items: [{ tagId, postId, brand, brandLogo, name, url, productImage, price, cover }], nextCursor } (12-05)
         const val HAS_NEW = "$API/style/has-new"                                   // GET since(ISO) → { hasNew, latestAt } (12-06 탭 새 글 점, 로그인 선택)
     }
+
+    /** ★ 2026-12-06 쇼핑 카테고리 · 브랜드(shop 모듈, SHOP_CONTRACT.md). 관심은 로그인 필수, 나머지는 로그인 선택. */
+    object Shop {
+        const val CATEGORIES = "$API/shop/categories"                              // GET → { items: [{ id, name, imageUrl, children }] }
+        const val CATEGORY_HOME = "$API/shop/categories/{id}/home"                 // GET → { category, children, brands, popular }
+        const val PRODUCTS = "$API/shop/products"                                  // GET 필터·sort·cursor·limit → { items, nextCursor, total }
+        const val PRODUCT_COUNT = "$API/shop/products/count"                       // GET 같은 조건 → { total }
+        const val PRODUCT = "$API/shop/products/{id}"                              // GET 상세
+        const val PRODUCT_SCRAP = "$API/shop/products/{id}/scrap"                  // POST·DELETE → { scrapped, scrapCount }
+        const val FILTERS = "$API/shop/filters"                                    // GET category·sub·brand(브랜드 상세) → { sizes, brands, price, colors }
+        const val BRANDS = "$API/shop/brands"                                      // GET tab·lang·q·cursor·limit → { items, nextCursor, total }
+        const val BRAND_INDEX = "$API/shop/brands/index"                           // GET tab·lang·q → { letters: [{ letter, offset }] }
+        const val BRAND = "$API/shop/brands/{id}"                                  // GET 상세
+        const val BRAND_PRODUCTS = "$API/shop/brands/{id}/products"                // GET /shop/products 와 같은 필터(브랜드 고정)
+        const val BRAND_SCRAP = "$API/shop/brands/{id}/scrap"                      // POST·DELETE → { scrapped, scrapCount }
+    }
 }
