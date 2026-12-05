@@ -232,3 +232,39 @@ internal suspend fun loadStyleCategories(repo: StyleRepository): List<StyleCateg
     val items = r.data.mapNotNull { c -> StyleCategories.normalize(c.code)?.let { StyleCategory(it, c.label.trim()) } }.distinctBy { it.code }
     return items.ifEmpty { StyleCategories.DEFAULT }
 }
+
+/**
+ * ★ 2026-12-06 하단 [스타일] 칸 새 글 점 — 서버 `GET /style/has-new` + 기기에 저장한 '마지막으로 본 시각'(계정마다).
+ *   실패(옛 서버 404 포함)면 점 없음. 규칙은 [com.muyeon.domain.model.style.StyleNewDotRules].
+ */
+class StyleNewDotUseCase(
+    private val repo: StyleRepository,
+    private val store: com.muyeon.domain.common.KeyValueStore,
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
+    private fun key() = com.muyeon.domain.model.style.StyleNewDotRules.seenKey(com.muyeon.domain.common.SessionEvents.state.value.userKey)
+
+    /** @return 점을 켤지. [onTab] 이면 본 것으로 저장하고 false. null = 물어보지 못함(실패·계정 바뀜) — 점은 그대로 둔다. */
+    suspend fun check(onTab: Boolean): Boolean? {
+        val key = key()
+        val seen = store.getString(key)
+        val r = repo.hasNew(seen).getOrNull()
+        // 응답을 기다리는 사이 계정이 바뀌었으면 버린다(앞 계정 결과로 새 계정 점·저장값을 건드리지 않게).
+        if (key != key()) return null
+        if (r == null && seen != null) return null
+        val now = com.muyeon.domain.model.style.StyleNewDotRules.iso(clock())
+        val d = com.muyeon.domain.model.style.StyleNewDotRules.decide(r, seen, onTab, now)
+        d.saveSeen?.let { store.putString(key, it) }
+        return d.dot
+    }
+
+    /** 스타일 탭을 봤다(들어옴·새로고침 끝) — 그때 최신 글 시각(없거나 실패면 지금)을 본 것으로. */
+    suspend fun markSeen() {
+        val key = key()
+        val seen = store.getString(key)
+        val latest = repo.hasNew(seen).getOrNull()?.latestAt
+        if (key != key()) return
+        val now = com.muyeon.domain.model.style.StyleNewDotRules.iso(clock())
+        com.muyeon.domain.model.style.StyleNewDotRules.seenValue(latest, store.getString(key), now)?.let { store.putString(key, it) }
+    }
+}

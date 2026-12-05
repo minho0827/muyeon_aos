@@ -66,6 +66,8 @@ fun MainScreen(
     val context = androidx.compose.ui.platform.LocalContext.current
     val state by viewModel.state.collectAsStateWithLifecycle()
     val tabNav = rememberNavController()
+    // ★ 2026-12-06 하단 [스타일] 칸 새 글 점(앱 전체 소켓·has-new). 스타일 탭을 보고 있으면 안 그린다.
+    val styleDot by org.koin.compose.koinInject<com.muyeon.app.ui.style.realtime.StyleNewDot>().dot.collectAsStateWithLifecycle()
 
     // ★ 2026-12-04 로그인 뒤 첫 화면에서 알림 허용을 아직 묻지 않았으면 한 번 묻는다.
     //  견적 요청 완료·강사 유형 추가 때만 묻다 보니 강사 절반 이상이 '안 물어봄'으로 새 요청 푸시를 못 받았다.
@@ -225,7 +227,9 @@ fun MainScreen(
                 selected = selectedTab.barItem,
                 label = { item, mode -> barLabel(item, mode, state.isLoggedIn, state.activeType) },
                 icon = { item -> barIcon(item) },
-                dotOn = { item -> (item == BarItem.MY && state.myDot) || (item == BarItem.PERFORMANCE && state.perfDot) },
+                dotOn = { item -> (item == BarItem.MY && state.myDot) || (item == BarItem.PERFORMANCE && state.perfDot) ||
+                    (item == BarItem.STYLE && styleDot && selectedTab != MainTab.STYLE) },
+                dotDescription = { item -> if (item == BarItem.STYLE) stringResource(R.string.tab_style_new_dot) else null },
                 onItemClick = viewModel::onBarItem,
                 onItemLongClick = { item -> if (item == BarItem.MY && state.isLoggedIn) onMyLongPress() },
                 onItemDoubleClick = if (state.switchableTypes.size >= 2) ({ _ -> viewModel.onMyDoubleTap() }) else null,

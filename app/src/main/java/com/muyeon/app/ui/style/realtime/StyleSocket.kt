@@ -41,20 +41,26 @@ sealed interface StyleRealtimeEvent {
     }
 }
 
-/** 스타일 탭이 쓰는 실시간 창구 — 시험에서는 가짜로 바꾼다. */
+/**
+ * 스타일 실시간 창구(앱에 하나) — 시험에서는 가짜로 바꾼다.
+ *   ★ 12-06 쓰는 곳이 둘(스타일 탭 화면 · 앱 전체 [스타일] 칸 점)이라 [owner] 마다 잡고 놓는다.
+ *   잡은 곳이 하나라도 있으면 연결, 모두 놓으면 끊는다 — 탭 화면이 끊어도 앱 전체 듣기는 이어진다.
+ */
 interface StyleRealtimeSource {
     val events: SharedFlow<StyleRealtimeEvent>
-    /** 연결(이미 연결돼 있으면 아무 일 없음). 실패는 조용히 넘어간다. */
-    fun start()
-    /** 끊기(화면이 안 보이거나 앱이 백그라운드). */
-    fun stop()
+    /** [owner] 가 잡음 — 처음 잡히면 연결(이미 연결돼 있으면 아무 일 없음). 실패는 조용히 넘어간다. 같은 owner 를 두 번 잡아도 하나. */
+    fun start(owner: String)
+    /** [owner] 가 놓음 — 아무도 안 잡고 있으면 끊는다. 안 잡은 owner 는 무시. */
+    fun stop(owner: String)
+    /** 계정이 바뀌었다 — 연결 중이면 새 토큰으로 다시 잇는다. */
+    fun restart() {}
 }
 
 /**
  * ★ 12-05 3차 `/style` 소켓 — 로그인 없이도 연결된다(토큰이 있으면 같이 보낸다).
  *   채팅 소켓(ChatSocketManager)과 같은 함정 회피: 인터셉터 없는 따로 된 OkHttp · readTimeout 0 · 새로 만들기 전 off()+disconnect().
  *   서버가 아직 이 네임스페이스를 안 열었으면 connect_error 만 나고 화면은 그대로다(로그만, 세션 확인·알림 없음).
- *   다시 연결은 소켓이 스스로(2초 간격, 최대 [MAX_RECONNECT] 번) — 탭이 안 보이면 [stop] 으로 멈춘다.
+ *   다시 연결은 소켓이 스스로(2초 간격, 최대 [MAX_RECONNECT] 번) — 잡은 곳이 모두 [stop] 하면(앱 백그라운드) 멈춘다.
  */
 class StyleSocket(private val tokens: TokenStore) : StyleRealtimeSource {
     private val _events = MutableSharedFlow<StyleRealtimeEvent>(extraBufferCapacity = 32)
@@ -67,9 +73,28 @@ class StyleSocket(private val tokens: TokenStore) : StyleRealtimeSource {
         .build()
 
     @Volatile private var socket: Socket? = null
+    private val owners = HashSet<String>()
 
     @Synchronized
-    override fun start() {
+    override fun start(owner: String) {
+        owners += owner
+        connect()
+    }
+
+    @Synchronized
+    override fun stop(owner: String) {
+        if (!owners.remove(owner)) return
+        if (owners.isEmpty()) disconnect()
+    }
+
+    @Synchronized
+    override fun restart() {
+        if (socket == null) return
+        disconnect()
+        if (owners.isNotEmpty()) connect()
+    }
+
+    private fun connect() {
         if (socket != null) return
         val s = runCatching { IO.socket(URI.create(BuildConfig.API_BASE_URL.trimEnd('/') + NAMESPACE), options()) }
             .onFailure { Log.w(TAG, "만들기 실패 — ${it.message}") }
@@ -82,8 +107,7 @@ class StyleSocket(private val tokens: TokenStore) : StyleRealtimeSource {
         runCatching { s.connect() }.onFailure { Log.w(TAG, "connect 실패 — ${it.message}") }
     }
 
-    @Synchronized
-    override fun stop() {
+    private fun disconnect() {
         socket?.also { runCatching { it.off(); it.disconnect() } }
         socket = null
     }
@@ -107,7 +131,7 @@ class StyleSocket(private val tokens: TokenStore) : StyleRealtimeSource {
         const val NAMESPACE = "/style"
         const val EV_NEW = "style:new"
         const val EV_REMOVED = "style:removed"
-        /** 서버가 아직 없을 때 끝없이 두드리지 않게. 탭을 다시 보면 [start] 로 새로 시작한다. */
+        /** 서버가 아직 없을 때 끝없이 두드리지 않게. 앱이 앞으로 다시 오면 [start] 로 새로 시작한다. */
         const val MAX_RECONNECT = 10
     }
 }

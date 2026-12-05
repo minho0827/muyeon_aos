@@ -108,6 +108,8 @@ class StyleRepositoryImpl(
         safeApiCall(moshi) { api.popularSearches() }.map { it.toDomain() }
 
     override suspend fun chips(): ApiResult<com.muyeon.domain.model.style.StyleChips> = safeApiCall(moshi) { api.chips() }.map { it.toDomain() }
+    override suspend fun hasNew(since: String?): ApiResult<com.muyeon.domain.model.style.StyleHasNew> =
+        safeApiCall(moshi) { api.hasNew(since?.trim()?.takeIf { it.isNotEmpty() }) }.map { it.toDomain() }
 
     override suspend fun userPage(userId: Long): ApiResult<com.muyeon.domain.model.style.StyleUserPage> =
         safeApiCall(moshi) { api.user(userId) }.map { it.toDomain(userId) }

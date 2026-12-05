@@ -1435,6 +1435,8 @@
 
     <!-- ★ 2026-12-05 스타일 탭 — 문구는 iOS·웹과 같다(STYLE_BRIEF 공통 문구) -->
     <string name="tab_style">스타일</string>
+    <!-- ★ 2026-12-06 하단 [스타일] 칸 빨간 점 접근성 이름 -->
+    <string name="tab_style_new_dot">새 글이 있어요</string>
     <string name="my_shortcut_space_rent">공간 대관</string>
     <string name="style_sort_recent">최신</string>
     <string name="style_sort_popular">인기</string>

@@ -122,4 +122,8 @@ interface StyleApi {
         @Query("limit") limit: Int,
         @Query("category") category: String? = null,
     ): Response<com.muyeon.network.dto.style.StyleUserProductsDto>
+
+    // ── ★ 12-06 하단 [스타일] 칸 새 글 점 ──
+    @GET(ApiEndpoints.Style.HAS_NEW)
+    suspend fun hasNew(@Query("since") since: String?): Response<com.muyeon.network.dto.style.StyleHasNewDto>
 }
