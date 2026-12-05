@@ -97,6 +97,7 @@ class StyleCommentsModel(
 
     private var started = false
     private val likeBusy = HashSet<Long>()
+    private val deleteBusy = HashSet<Long>()
 
     val isLoggedIn: Boolean get() = tokens.isLoggedIn
     private val myUserId: Long? get() = tokens.myUserId()
@@ -203,7 +204,11 @@ class StyleCommentsModel(
     }
     fun cancelReply() { replyingTo = null; text = "" }
 
-    fun startEdit(c: CommunityComment) { editing = c; replyingTo = null; text = c.body; focusRequest = true }
+    fun startEdit(c: CommunityComment) {
+        if (c.deleted || !c.isMine) return
+        menuTarget = null
+        editing = c; replyingTo = null; text = c.body; focusRequest = true
+    }
     fun cancelEdit() { editing = null; text = "" }
 
     /** 보내기 — 연타 막기(sending). 성공하면 본댓글은 맨 위·답글은 그 본댓글 답글 끝에 넣고 그 자리로 내려간다. */
@@ -293,7 +298,15 @@ class StyleCommentsModel(
     fun confirmDelete() {
         val c = deleteTarget ?: return
         deleteTarget = null
+        // 연타 막기 — 같은 댓글을 지우는 중이면 다시 보내지 않는다.
+        if (!deleteBusy.add(c.id)) return
         scope.launch {
+            try { deleteNow(c) } finally { deleteBusy -= c.id }
+        }
+    }
+
+    private suspend fun deleteNow(c: CommunityComment) {
+        run {
             when (val r = comment.delete(c.id)) {
                 is ApiResult.Error -> fail(r)
                 is ApiResult.Success -> {

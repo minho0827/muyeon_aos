@@ -39,6 +39,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material3.CircularProgressIndicator
@@ -139,6 +140,8 @@ import kotlinx.coroutines.flow.first
  *   ── 동작 ─ 작성자 사진·이름 → 상대 스타일 페이지(시트째로 덮고, 뒤로 오면 시트 그대로) · 글 누르기·"답글 달기" → 답글
  *   답글: 입력줄 위 "{이름}님에게 답글 남기는 중 ✕" + 입력칸 "@{이름} " + 커서 · 답글의 답글은 본댓글 아래로(서버 1단)
  *   길게 누르기: 내 댓글 수정·삭제("이 댓글을 지울까요?" → "지웠어요") / 남의 댓글 신고·차단 → 바로 숨김
+ *   ★ 12-05 내 댓글 "답글 달기" 줄 오른쪽 끝: "수정"(답글 달기와 같은 글자) · 빨간 휴지통 16(칸 28, AppColors.Danger)
+ *     — PACERA iOS CommentRow 기준. 길게 누르기만으론 못 찾아서 바로 보이게 했다. 밀어서 지우기는 iOS 만.
  *   하트: 바로 바꾸고 실패하면 되돌림 · 보내기: 연타 막기, 본댓글은 맨 위·답글은 그 본댓글 끝에 넣고 그 자리로
  *   알림 댓글: 시트를 열고 그 댓글로(접힌 답글이면 펴고) 내려가 1.5초 Primary 14% 칠하기, 못 찾으면 "삭제된 댓글이에요." 토스트
  *   (i): 말풍선(13 Normal 흰 글, 바탕 0xFF383838, 모서리 12, 안쪽 12/10, 최대 폭 230, 위 20 · 오른쪽 54) — 3초 뒤·아무 데나 누르면 닫힘
@@ -161,7 +164,7 @@ object StyleCommentsMetrics {
     val rowPadH = 16.dp; val rowPadV = 12.dp; val avatar = 40.dp; val avatarGap = 10.dp
     val nameText = style(14.sp, FontWeight.SemiBold); val timeText = style(12.sp, FontWeight.Medium); val nameTimeGap = 6.dp
     val lineGap = 4.dp; val bodyText = style(15.sp, FontWeight.Normal); val replyButtonText = style(12.sp, FontWeight.Medium)
-    val touchMin = 28.dp; val heart = 16.dp; val heartCount = style(11.sp, FontWeight.Medium); val heartCountGap = 2.dp
+    val touchMin = 28.dp; val trashIcon = 16.dp; val actionGap = 6.dp; val heart = 16.dp; val heartCount = style(11.sp, FontWeight.Medium); val heartCountGap = 2.dp
     // 답글 줄
     val replyIndent = (16 + 40 + 10).dp; val replyPadV = 8.dp; val replyAvatar = 28.dp; val replyAvatarGap = 8.dp
     val replyNameText = style(12.sp, FontWeight.SemiBold); val replyTimeText = style(11.sp, FontWeight.Medium); val replyLineGap = 2.dp
@@ -453,7 +456,7 @@ private fun ParentRow(c: CommunityComment, model: StyleCommentsModel, names: Lis
                     onClick = { if (!c.deleted) model.startReply(c) }, onLongClick = menu,
                 ),
             )
-            ReplyButton(M.replyButtonText, AppColors.TextHint, c.deleted, menu) { model.startReply(c) }
+            ActionLine(c, model, M.replyButtonText, AppColors.TextHint, menu)
         }
         StyleCommentHeart(c, M.heart, model)
     }
@@ -488,7 +491,7 @@ private fun ReplyRow(r: CommunityComment, model: StyleCommentsModel, names: List
                     onClick = { if (!r.deleted) model.startReply(r) }, onLongClick = menu,
                 ),
             )
-            ReplyButton(M.replyButtonSmall, AppColors.TextSub, r.deleted, menu) { model.startReply(r) }
+            ActionLine(r, model, M.replyButtonSmall, AppColors.TextSub, menu)
         }
         StyleCommentHeart(r, M.replyHeart, model)
     }
@@ -505,6 +508,36 @@ private fun Modifier.authorTap(c: CommunityComment, onAuthor: (Long) -> Unit, on
 
 private fun Modifier.composedNoRipple(block: Modifier.(MutableInteractionSource) -> Modifier): Modifier =
     composed { block(remember { MutableInteractionSource() }) }
+
+/**
+ * "답글 달기" 줄 — 내 댓글이면 오른쪽 끝에 [수정 글자][빨간 휴지통 16(누름 칸 28)] (PACERA CommentRow 와 같은 자리).
+ *   남의 댓글·지운 댓글은 빈칸. 줄 높이는 늘 최소 28 이라 내 댓글이든 아니든 높이가 같다.
+ */
+@Composable
+private fun ActionLine(c: CommunityComment, model: StyleCommentsModel, style: TextStyle, color: Color, onLong: () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = M.touchMin), verticalAlignment = Alignment.CenterVertically) {
+        ReplyButton(style, color, c.deleted, onLong) { model.startReply(c) }
+        Spacer(Modifier.weight(1f))
+        if (c.isMine && !c.deleted) {
+            Box(
+                Modifier.heightIn(min = M.touchMin).padding(horizontal = M.actionGap)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { model.startEdit(c) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(stringResource(R.string.style_cmt_edit), style = style, color = color)
+            }
+            val deleteLabel = stringResource(R.string.style_cmt_delete)
+            Box(
+                Modifier.size(M.touchMin)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { model.askDelete(c) }
+                    .semantics { contentDescription = deleteLabel },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Filled.Delete, null, tint = AppColors.Danger, modifier = Modifier.size(M.trashIcon))
+            }
+        }
+    }
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
