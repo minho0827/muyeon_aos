@@ -1526,7 +1526,7 @@
     <string name="style_cmt_report">신고</string>
     <string name="style_cmt_block">차단</string>
     <string name="style_cmt_delete_q">이 댓글을 지울까요?</string>
-    <string name="style_cmt_deleted">지웠어요</string>
+    <string name="style_cmt_deleted">삭제되었습니다.</string>
     <string name="style_cmt_gone">삭제된 댓글이에요.</string>
     <string name="style_cmt_info">서로 존중하는 댓글을 남겨 주세요. 신고가 쌓이면 가려질 수 있어요</string>
     <string name="style_cmt_info_label">안내</string>
