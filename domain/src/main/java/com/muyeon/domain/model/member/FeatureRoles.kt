@@ -142,4 +142,11 @@ object MyTypeHintRules {
     }
 
     fun text(type: String): String = "${FeatureRoles.label(type)} 유형도 있어요. MY를 두 번 누르면 바뀌어요"
+
+    /** ★ 2026-12-06 실행(앱을 켠 번) 기준 처음 3번만 — 웹 · iOS 와 같다. */
+    const val MAX_RUNS = 3
+
+    /** 이번 실행에 띄워도 되는지 — 이번 실행에서 이미 셌으면 그 수까지, 아니면 아직 3번이 안 됐을 때만. */
+    fun allowed(seenRuns: Int, countedThisRun: Boolean): Boolean =
+        if (countedThisRun) seenRuns <= MAX_RUNS else seenRuns < MAX_RUNS
 }
