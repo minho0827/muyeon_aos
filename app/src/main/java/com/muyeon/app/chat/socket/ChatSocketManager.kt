@@ -61,6 +61,9 @@ object ChatSocketManager {
     private const val EV_COMMUNITY_ROOM_INFO = "community-room-info"
     private const val EV_COMMUNITY_ROOM_REMOVED = "community-room-removed"
     private const val EV_COMMUNITY_ROOM_UPDATED = "community-room-updated"
+    // ★ 2026-12-05 커뮤니티 읽음 숫자 · 투표 집계.
+    private const val EV_COMMUNITY_READ = "community-read"
+    private const val EV_POLL_UPDATED = "poll-updated"
 
     /** 클라 → 서버 (@SubscribeMessage). */
     /** 한 번이라도 연결된 적이 있는지 — 최초 연결과 재연결을 구분한다. */
@@ -250,6 +253,18 @@ object ChatSocketManager {
             val json = asJson(args.firstOrNull()) ?: return@on
             val update = com.muyeon.app.ui.chat.community.CommunityRoomUpdate.from(json) ?: return@on
             ChatEventBus.emit(ChatEvent.CommunityRoomUpdated(update))
+        }
+        s.on(EV_COMMUNITY_READ) { args ->
+            val json = asJson(args.firstOrNull()) ?: return@on
+            val roomId = json.optInt("roomId", 0).takeIf { it > 0 } ?: return@on
+            val memberId = json.optInt("memberId", 0).takeIf { it > 0 } ?: return@on
+            ChatEventBus.emit(ChatEvent.CommunityRead(roomId, memberId, json.optInt("seq", 0)))
+        }
+        s.on(EV_POLL_UPDATED) { args ->
+            val json = asJson(args.firstOrNull()) ?: return@on
+            val roomId = json.optInt("roomId", 0).takeIf { it > 0 } ?: return@on
+            val poll = json.optJSONObject("poll")?.let { runCatching { com.muyeon.app.ui.chat.community.poll.CommunityPoll.from(it) }.getOrNull() } ?: return@on
+            ChatEventBus.emit(ChatEvent.CommunityPollUpdated(roomId, poll))
         }
         // ★ 2026-10-30 강제 로그아웃 — 서버는 ack 를 받고 소켓을 끊는다(최대 2초). newSessionId 가 내 세션이면
         //  방금 이 기기에서 로그인하며 보낸 신호라 무시한다(iOS FloatingSocketManager·PACERA 와 같은 규칙).
@@ -512,15 +527,25 @@ object ChatSocketManager {
     /**
      * ★ 2026-12-04 커뮤니티 방 글 보내기 — 같은 send-message {roomId, type:'TEXT', content, clientMsgId} + ack.
      *  clientMsgId 는 다시 보내도 같은 값(서버가 중복 저장을 막는다).
+     *  ★ 2026-12-05 사진(type IMAGE, content "", imageUrl 쉼표 주소 최대 10) · 답장(replyToId).
      */
-    suspend fun sendCommunityMessage(roomId: Int, content: String, clientMsgId: String): CommunitySendResult {
+    suspend fun sendCommunityMessage(
+        roomId: Int,
+        content: String,
+        clientMsgId: String,
+        type: String = "TEXT",
+        imageUrl: String? = null,
+        replyToId: Int? = null,
+    ): CommunitySendResult {
         val s = socket
         if (s?.connected() != true) return CommunitySendResult.NotConnected
         val payload = JSONObject()
             .put("roomId", roomId)
-            .put("type", "TEXT")
+            .put("type", type)
             .put("content", content)
             .put("clientMsgId", clientMsgId)
+        imageUrl?.takeIf { it.isNotBlank() }?.let { payload.put("imageUrl", it) }
+        replyToId?.takeIf { it > 0 }?.let { payload.put("replyToId", it) }
         return suspendCancellableCoroutine { cont ->
             val ack = object : AckWithTimeout(SEND_ACK_TIMEOUT_MS) {
                 override fun onSuccess(vararg args: Any?) {

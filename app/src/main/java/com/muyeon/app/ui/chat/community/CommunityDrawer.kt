@@ -1,69 +1,54 @@
 package com.muyeon.app.ui.chat.community
 
 import androidx.activity.compose.BackHandler
-import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.muyeon.app.R
-import com.muyeon.app.theme.customFontFamily
 import com.muyeon.app.ui.common.MuyeonColors
-import com.muyeon.app.ui.common.MuyeonList
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 /**
- * ★ 2026-12-04 방 정보 화면(오른쪽에서 전체 폭) — iOS `CommunityDrawer.swift`.
- *  방 정보 · 참여자(커서 페이징, 방장 먼저, 방장·나 꼬리표, 방장은 사람마다 [내보내기]) · 알림 끄기/켜기 · 방 신고 ·
- *  (방장) 방 정보 수정·방 없애기 · 나가기.
+ * ★ 2026-12-04 방 정보 서랍 — iOS `CommunityDrawer.swift`.
+ * ★ 2026-12-05 PACERA 서랍(ChatRoomInfoSheet)으로 바꿨다 — 오른쪽 일부 폭 min(화면 × 0.86, 420) · 뒤를 검정 35% 로 깔기 ·
+ *  깔린 곳 누르면 닫힘 · 오른쪽으로 60 넘게 밀면 닫힘 · 0.28초 · 열면 키보드 내림 · 뒤로 가기는 서랍부터 닫는다.
+ *  구성(카드는 [CommunityDrawerSections]): 위 아이콘 줄 · 방 머리 · 사진/링크/투표/공지 · 참여자 · 방 주소 복사/신고/없애기/나가기 · 만든 날.
  */
 class CommunityMembersViewModel(val roomId: Int, private val api: CommunityChatApi) : ViewModel() {
     var state by mutableStateOf<CommunityUiState>(CommunityUiState.Loading)
@@ -75,6 +60,14 @@ class CommunityMembersViewModel(val roomId: Int, private val api: CommunityChatA
     var loadingMore by mutableStateOf(false)
         private set
     var pageFailed by mutableStateOf(false)
+        private set
+    /** ★ 12-05 전체 참여자 수(서버 total — 없으면 null). */
+    var total by mutableStateOf<Int?>(null)
+        private set
+    /** ★ 12-05 내보내는 중(연타 막기). */
+    var kicking by mutableStateOf(false)
+        private set
+    var error by mutableStateOf<CommunityError?>(null)
         private set
 
     private val pager = CommunityCursorPager()
@@ -90,6 +83,7 @@ class CommunityMembersViewModel(val roomId: Int, private val api: CommunityChatA
                 .onSuccess { page ->
                     if (gen != generation) return@onSuccess
                     members = page.items.distinctBy { it.memberId }
+                    total = page.total
                     pager.reset(page.nextCursor, page.hasMore)
                     sync()
                     state = if (members.isEmpty()) CommunityUiState.Empty else CommunityUiState.Content
@@ -122,6 +116,21 @@ class CommunityMembersViewModel(val roomId: Int, private val api: CommunityChatA
         }
     }
 
+    /** ★ 12-05 내보내기(방장, 전체 참여자 화면) — 끝나면 목록을 다시. */
+    fun kick(member: CommunityMember) {
+        if (kicking) return
+        kicking = true
+        error = null
+        viewModelScope.launch {
+            runCatching { api.kick(roomId, member.memberId) }
+                .onSuccess { refresh() }
+                .onFailure { error = it.asCommunityError() }
+            kicking = false
+        }
+    }
+
+    fun consumeError() { error = null }
+
     private fun sync() {
         loadingMore = pager.loading
         pageFailed = pager.failed
@@ -135,12 +144,21 @@ sealed interface CommunityDrawerAction {
     data object Leave : CommunityDrawerAction
     /** onDone — 내보낸 뒤 참여자 목록을 다시 읽는다. */
     data class Kick(val member: CommunityMember, val onDone: () -> Unit) : CommunityDrawerAction
+    // ★ 12-05 PACERA 서랍 줄들.
+    data object OpenMedia : CommunityDrawerAction
+    data object OpenLinks : CommunityDrawerAction
+    data object OpenPolls : CommunityDrawerAction
+    data object OpenMembers : CommunityDrawerAction
+    /** 서랍을 닫고 공지 바를 펼친다. */
+    data object ShowNotice : CommunityDrawerAction
+    data object CopyLink : CommunityDrawerAction
 }
 
-/**
- * ★ 2026-12-04 방 정보 화면 — 화면 일부 서랍 대신 전체 폭 화면이 오른쪽에서 0.3초에 밀려 들어온다(어둡게 깔지 않음).
- *  뒤 화면의 30% 따라 밀림은 방 화면(CommunityRoomScreen)이 같은 0.3초로 맞춘다.
- */
+/** PACERA 서랍 폭·시간. */
+private const val DRAWER_ANIM_MS = 280
+private val DRAWER_MAX_WIDTH = 420.dp
+private val DRAWER_CLOSE_DRAG = 60.dp
+
 @Composable
 fun CommunityDrawerOverlay(
     visible: Boolean,
@@ -149,161 +167,91 @@ fun CommunityDrawerOverlay(
     onAction: (CommunityDrawerAction) -> Unit,
 ) {
     BackHandler(enabled = visible, onBack = onClose)
-    AnimatedVisibility(
-        visible,
-        enter = slideInHorizontally(tween(300)) { it },
-        exit = slideOutHorizontally(tween(300)) { it },
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        CommunityDrawerPanel(vm, onAction, onClose, Modifier.fillMaxSize())
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focus = LocalFocusManager.current
+    // 열면 키보드를 내린다(서랍이 키보드 밑에 깔리지 않게).
+    LaunchedEffect(visible) { if (visible) { focus.clearFocus(); keyboard?.hide() } }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val width = minOf(maxWidth * 0.86f, DRAWER_MAX_WIDTH)
+        AnimatedVisibility(visible, enter = fadeIn(tween(DRAWER_ANIM_MS)), exit = fadeOut(tween(DRAWER_ANIM_MS))) {
+            Box(
+                Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f))
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)
+                    .testTag("community.drawer.dim"),
+            )
+        }
+        AnimatedVisibility(
+            visible,
+            enter = slideInHorizontally(tween(DRAWER_ANIM_MS)) { it },
+            exit = slideOutHorizontally(tween(DRAWER_ANIM_MS)) { it },
+            modifier = Modifier.align(Alignment.CenterEnd),
+        ) {
+            val closePx = with(LocalDensity.current) { DRAWER_CLOSE_DRAG.toPx() }
+            var dragged by remember { mutableFloatStateOf(0f) }
+            CommunityDrawerPanel(
+                vm, onAction, onClose,
+                Modifier.width(width).fillMaxHeight()
+                    .pointerInput(Unit) {
+                        detectHorizontalDragGestures(
+                            onDragStart = { dragged = 0f },
+                            onDragEnd = { if (dragged > closePx) onClose(); dragged = 0f },
+                            onDragCancel = { dragged = 0f },
+                        ) { _, dx -> dragged += dx }
+                    },
+            )
+        }
     }
 }
 
 @Composable
 private fun CommunityDrawerPanel(vm: CommunityRoomViewModel, onAction: (CommunityDrawerAction) -> Unit, onClose: () -> Unit, modifier: Modifier) {
     val members: CommunityMembersViewModel = koinViewModel(key = "communityMembers-${vm.roomId}") { parametersOf(vm.roomId) }
-    // 열 때 · 참여자가 바뀌면(들어옴·나감·내보냄) 목록을 다시.
+    val media: CommunityMediaViewModel = koinViewModel(key = "communityMediaPreview-${vm.roomId}") { parametersOf(vm.roomId) }
+    // 열 때 · 참여자가 바뀌면(들어옴·나감·내보냄) 목록을 다시. 사진 줄은 열 때마다 최근 것으로.
     LaunchedEffect(vm.room?.memberCount) { members.refresh() }
+    LaunchedEffect(Unit) { media.refresh() }
+    val guard = remember { CommunityTapGuard() }
+    val act: (CommunityDrawerAction) -> Unit = { a -> if (guard.pass()) onAction(a) }
 
     Column(
-        modifier.background(MuyeonColors.surface)
+        modifier.background(MuyeonColors.groupedBg)
             // 판 안의 누름이 바깥(닫기)으로 새지 않게.
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
             .testTag("community.drawer"),
     ) {
-        // 위 줄(52) — 처음부터 같은 자리에 그린다.
-        Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).clickable(onClick = onClose).testTag("community.drawer.back"), Alignment.Center) { CommunityBackIcon() }
-            Text(
-                stringResource(R.string.community_menu), fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 17.sp,
-                color = MuyeonColors.textHead, maxLines = 1,
-            )
-        }
-        vm.room?.let { r ->
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CommunityRoomCover(r.name, r.topic, r.coverUrl, 44.dp)
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(r.name, fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = MuyeonColors.textHead, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            stringResource(r.topic.title) + " · " + stringResource(r.entryMode.title),
-                            fontFamily = customFontFamily, fontSize = 12.sp, color = MuyeonColors.textSub,
-                        )
-                    }
-                }
-                r.intro?.takeIf { it.isNotEmpty() }?.let {
-                    Text(it, fontFamily = customFontFamily, fontSize = 13.sp, color = MuyeonColors.textSub, maxLines = 4, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            HorizontalDivider(color = MuyeonList.ink200)
-            Text(
-                stringResource(R.string.community_members_title, r.memberCount, r.maxMembers),
-                fontFamily = customFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = MuyeonColors.textHead,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
-            )
-        }
-        CommunityMemberList(members, amOwner = vm.amOwner, modifier = Modifier.weight(1f)) { m ->
-            onAction(CommunityDrawerAction.Kick(m) { members.refresh() })
-        }
-        HorizontalDivider(color = MuyeonList.ink200)
-        Column(Modifier.padding(bottom = 24.dp)) {
-            val enabled = !vm.busy
-            CommunityDrawerRow(
-                if (vm.muted) R.drawable.ic_chat_bell else R.drawable.ic_chat_bell_off,
-                stringResource(if (vm.muted) R.string.community_unmute else R.string.community_mute),
-                MuyeonColors.textHead, enabled, "community.drawer.mute", vm::toggleMute,
-            )
-            CommunityDrawerRow(R.drawable.ic_chat_report, stringResource(R.string.community_report_room), MuyeonColors.textHead, enabled, "community.drawer.report") {
-                onAction(CommunityDrawerAction.Report)
-            }
-            if (vm.amOwner) {
-                CommunityDrawerRow(R.drawable.ic_edit, stringResource(R.string.community_edit_title), MuyeonColors.textHead, enabled, "community.drawer.edit") {
-                    onAction(CommunityDrawerAction.Edit)
-                }
-                CommunityDrawerRow(R.drawable.ic_web_close, stringResource(R.string.community_close_room), MuyeonColors.danger, enabled, "community.drawer.close") {
-                    onAction(CommunityDrawerAction.Close)
-                }
-            }
-            CommunityDrawerRow(R.drawable.ic_chat_leave, stringResource(R.string.community_leave), MuyeonColors.danger, enabled, "community.drawer.leave") {
-                onAction(CommunityDrawerAction.Leave)
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun CommunityMemberList(vm: CommunityMembersViewModel, amOwner: Boolean, modifier: Modifier, onKick: (CommunityMember) -> Unit) {
-    Box(modifier.fillMaxWidth()) {
-        when (val s = vm.state) {
-            CommunityUiState.Loading -> Box(Modifier.fillMaxSize(), Alignment.Center) {
-                CircularProgressIndicator(Modifier.size(24.dp), color = MuyeonColors.primary, strokeWidth = 2.dp)
-            }
-            is CommunityUiState.Error -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Text(s.error.serverMessage ?: stringResource(CommunityError.textRes(s.error.code)), fontFamily = customFontFamily, fontSize = 13.sp, color = MuyeonColors.textSub)
-                TextButton(onClick = vm::retry) { Text(stringResource(R.string.common_retry), fontFamily = customFontFamily, color = MuyeonColors.primary) }
-            }
-            CommunityUiState.Empty, CommunityUiState.Content -> PullToRefreshBox(
-                isRefreshing = vm.refreshing, onRefresh = { vm.refresh(pull = true) }, modifier = Modifier.fillMaxSize(),
-            ) {
-                val list = rememberLazyListState()
-                LaunchedEffect(list) {
-                    snapshotFlow {
-                        val info = list.layoutInfo
-                        (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - 3
-                    }.distinctUntilChanged().collect { near -> if (near) vm.loadMore() }
-                }
-                LazyColumn(Modifier.fillMaxSize().testTag("community.members"), state = list) {
-                    items(vm.members, key = { it.memberId }) { m ->
-                        // 내보내서 줄이 빠지면 아래 줄이 0.25초 미끄러져 올라온다.
-                        Box(Modifier.animateItem(fadeInSpec = null, placementSpec = tween(250), fadeOutSpec = null)) {
-                            CommunityMemberRow(m, canKick = amOwner && !m.isOwner && !m.isMe) { onKick(m) }
-                        }
-                    }
-                    if (vm.loadingMore || vm.pageFailed) item(key = "footer") { CommunityPageFooter(vm.loadingMore, vm::loadMore) }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun CommunityMemberRow(member: CommunityMember, canKick: Boolean, onKick: () -> Unit) {
-    Row(
-        // 참여자 줄 46 고정 · 얼굴 34.
-        Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        CommunityAvatar(member, 34.dp, stringResource(R.string.community_unknown_member))
-        Text(
-            member.name.ifBlank { stringResource(R.string.community_unknown_member) }, fontFamily = customFontFamily,
-            fontWeight = FontWeight.Medium, fontSize = 14.sp, color = MuyeonColors.textHead, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
+        DrawerHeaderBar(
+            muted = vm.muted, amOwner = vm.amOwner, enabled = !vm.busy,
+            onClose = onClose, onMute = vm::toggleMute, onEdit = { act(CommunityDrawerAction.Edit) },
         )
-        if (member.isOwner) CommunityTag(stringResource(R.string.community_owner), MuyeonColors.primary)
-        if (member.isMe) CommunityTag(stringResource(R.string.community_me), CommunityTagGray)
-        Spacer(Modifier.weight(1f))
-        if (canKick) {
-            Text(
-                stringResource(R.string.community_kick), fontFamily = customFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp,
-                color = MuyeonColors.danger,
-                modifier = Modifier.border(1.dp, MuyeonColors.danger.copy(alpha = 0.4f), CircleShape)
-                    .clickable(onClick = onKick).padding(horizontal = 10.dp, vertical = 5.dp)
-                    .testTag("community.kick.${member.memberId}"),
+        val room = vm.room ?: return@Column
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            DrawerRoomHeader(room)
+            DrawerContentCard(
+                photos = media.recent,
+                notice = room.notice,
+                onPhotos = { act(CommunityDrawerAction.OpenMedia) },
+                onLinks = { act(CommunityDrawerAction.OpenLinks) },
+                onPolls = { act(CommunityDrawerAction.OpenPolls) },
+                onNotice = { act(CommunityDrawerAction.ShowNotice) },
             )
+            DrawerMembersCard(
+                members = members,
+                count = members.total ?: room.memberCount,
+                amOwner = vm.amOwner,
+                onAll = { act(CommunityDrawerAction.OpenMembers) },
+                onKick = { m -> onAction(CommunityDrawerAction.Kick(m) { members.refresh() }) },
+            )
+            DrawerActionsCard(
+                amOwner = vm.amOwner, enabled = !vm.busy,
+                onCopy = { act(CommunityDrawerAction.CopyLink) },
+                onReport = { act(CommunityDrawerAction.Report) },
+                onCloseRoom = { act(CommunityDrawerAction.Close) },
+                onLeave = { act(CommunityDrawerAction.Leave) },
+            )
+            DrawerFooter(room.createdAt)
         }
-    }
-}
-
-@Composable
-private fun CommunityDrawerRow(@DrawableRes icon: Int, title: String, tint: Color, enabled: Boolean, tag: String, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().height(48.dp).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 16.dp).testTag(tag),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(painterResource(icon), null, tint = tint, modifier = Modifier.size(20.dp))
-        Text(title, fontFamily = customFontFamily, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = tint)
     }
 }

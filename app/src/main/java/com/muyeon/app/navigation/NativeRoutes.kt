@@ -28,6 +28,8 @@ object NativeRoutes {
     private val SUB = Regex("^/subs/(\\d+)/?$")
     private val TEACHER = Regex("^/teachers/(\\d+)/?$")
     private val LESSON = Regex("^/lessons/(\\d+)/?$")
+    /** ★ 12-05 커뮤니티 방 링크 — /chat/:id(1:1 방)보다 먼저 본다("community"를 방 번호로 읽지 않게). */
+    private val COMMUNITY_ROOM = Regex("^/chat/community/(\\d+)/?$")
     private val CHAT_ROOM = Regex("^/chat/(\\d+)/?$")
     private val TRANSFER = Regex("^/studio-transfers/(\\d+)/?$")
     private val MEMBERSHIP = Regex("^/membership/[A-Za-z_]+/?$")
@@ -175,6 +177,7 @@ object NativeRoutes {
         // 캐스팅 공고 상세 — 앱 캐스팅·무대 화면(지원 내역·찜에서 연다).
         CASTING.find(p)?.let { return Target.Action("openCastingStage", mapOf("castingId" to it.groupValues[1])) }
         MEMBERSHIP.find(p)?.let { return Target.Action("openMembership") }
+        COMMUNITY_ROOM.find(p)?.let { return Target.Action("openCommunityRoom", mapOf("roomId" to it.groupValues[1])) }
         CHAT_ROOM.find(p)?.let { return Target.Action("openChatRoom", mapOf("roomId" to it.groupValues[1])) }
         TRANSFER.find(p)?.let { return Target.Action("openStudioTransferDetail", mapOf("id" to it.groupValues[1])) }
         // ★ 2026-11-08 레슨 예약 상세 — 앱 화면(openLessonReservationDetail)이 있다(결제 완료 뒤 이동 등).

@@ -2,6 +2,7 @@ package com.muyeon.app.ui.chat.community
 
 import androidx.annotation.StringRes
 import com.muyeon.app.R
+import com.muyeon.app.ui.chat.community.poll.CommunityPoll
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -192,6 +193,14 @@ data class CommunityRoomState(
     val lastSeq: Int,
     val me: CommunityMember,
     val notice: CommunityMessage?,
+    /** ★ 12-05 방장(서버가 아직 안 주면 null). */
+    val owner: CommunityMember? = null,
+    /** ★ 12-05 방을 만든 때(ISO) — 서랍 맨 아래 "…에 만든 방이에요". */
+    val createdAt: String? = null,
+    /** ★ 12-05 이 순번까지는 안 보인다(입장 경계). 들어온 뒤 afterSeq 로 채우는 기준. */
+    val visibleFromSeq: Int? = null,
+    /** ★ 12-05 참여자별 마지막 읽은 순번(memberId → seq) — 읽음 숫자 시작값. 서버가 안 주면 비어 숫자를 보이지 않는다. */
+    val reads: Map<Int, Int> = emptyMap(),
 ) {
     val amOwner: Boolean get() = me.isOwner
 
@@ -210,6 +219,13 @@ data class CommunityRoomState(
                 lastSeq = o.lenientInt("lastSeq") ?: 0,
                 me = me,
                 notice = o.optJSONObject("notice")?.let { CommunityMessage.from(it) },
+                owner = o.optJSONObject("owner")?.let { CommunityMember.from(it) },
+                createdAt = o.lenientStr("createdAt"),
+                visibleFromSeq = o.optJSONObject("me")?.lenientInt("visibleFromSeq") ?: o.lenientInt("visibleFromSeq"),
+                reads = o.optJSONArray("reads").lenientMap { r ->
+                    val mid = r.lenientInt("memberId") ?: return@lenientMap null
+                    mid to (r.lenientInt("seq") ?: 0)
+                }.toMap(),
             )
         }
     }
@@ -230,10 +246,25 @@ data class CommunityMessage(
     val hidden: Boolean = false,
     /** 내가 차단한(또는 나를 차단한) 사람의 글 — 서버가 내용을 비운다. */
     val blocked: Boolean = false,
-    val replyName: String? = null,
-    val replyContent: String? = null,
+    /** ★ 12-05 답장 원문(서버 replyTo). */
+    val replyTo: CommunityReplyRef? = null,
+    /** ★ 12-05 반응 칩 — 수와 내 것만(누가 눌렀는지는 오지 않는다). */
+    val reactions: List<com.muyeon.app.ui.chat.ChatReaction> = emptyList(),
+    /** ★ 12-05 투표 메시지(type POLL)의 투표. */
+    val poll: CommunityPoll? = null,
+    /** ★ 12-05 보내는 중 사진 말풍선의 내 기기 사진(content Uri 글자). 저장되면 비어 있다. */
+    val localUris: List<String> = emptyList(),
 ) {
     val isSystem: Boolean get() = type == "SYSTEM"
+    val isImage: Boolean get() = type == "IMAGE"
+    val isPoll: Boolean get() = type == "POLL"
+
+    /** IMAGE 의 쉼표 주소(최대 10장). */
+    val imageUrls: List<String>
+        get() = imageUrl.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.take(CommunityAttach.MAX_IMAGES)
+
+    val replyName: String? get() = replyTo?.senderName
+    val replyContent: String? get() = replyTo?.content
 
     /** 보내는 중·실패(서버 저장 전) 말풍선 — 음수 id. */
     val isPending: Boolean get() = id < 0
@@ -257,17 +288,22 @@ data class CommunityMessage(
                 deleted = o.lenientStr("deletedAt") != null,
                 hidden = o.lenientBool("hidden") ?: false,
                 blocked = o.lenientBool("blocked") ?: false,
-                replyName = reply?.lenientStr("senderName"),
-                replyContent = reply?.lenientStr("content"),
+                replyTo = reply?.let { CommunityReplyRef.from(it) },
+                reactions = o.optJSONArray("reactions").lenientMap { r ->
+                    com.muyeon.app.ui.chat.ChatReaction.from(r).takeIf { it.emoji.isNotEmpty() && it.count > 0 }
+                },
+                poll = o.optJSONObject("poll")?.let { CommunityPoll.from(it) },
             )
         }
 
-        /** 낙관적 전송 말풍선(서버 응답 전). */
-        fun pending(pendingId: Int, roomId: Int, content: String, me: CommunityMember, clientMsgId: String, nowIso: String) =
-            CommunityMessage(
-                id = pendingId, roomId = roomId, content = content, createdAt = nowIso,
-                clientMsgId = clientMsgId, sender = me,
-            )
+        /** 낙관적 전송 말풍선(서버 응답 전). 사진이면 type IMAGE + 내 기기 사진. */
+        fun pending(
+            pendingId: Int, roomId: Int, content: String, me: CommunityMember, clientMsgId: String, nowIso: String,
+            type: String = "TEXT", localUris: List<String> = emptyList(), replyTo: CommunityReplyRef? = null,
+        ) = CommunityMessage(
+            id = pendingId, roomId = roomId, type = type, content = content, createdAt = nowIso,
+            clientMsgId = clientMsgId, sender = me, localUris = localUris, replyTo = replyTo,
+        )
 
         /** 보이는 순서 — 순번, 순번이 없으면 보내는 중(음수 id)은 맨 아래. */
         val displayOrder: Comparator<CommunityMessage> = Comparator { a, b ->
@@ -282,13 +318,14 @@ data class CommunityMessage(
     }
 }
 
-/** 커서 목록 한 쪽(둘러보기·참여자). */
-data class CommunityPage<T>(val items: List<T>, val hasMore: Boolean, val nextCursor: String?) {
+/** 커서 목록 한 쪽(둘러보기·참여자). total = 전체 수(참여자, 12-05 서버부터 — 없으면 null). */
+data class CommunityPage<T>(val items: List<T>, val hasMore: Boolean, val nextCursor: String?, val total: Int? = null) {
     companion object {
         fun <T> from(o: JSONObject, parse: (JSONObject) -> T?): CommunityPage<T> = CommunityPage(
             items = o.optJSONArray("items").lenientMap(parse),
             hasMore = o.lenientBool("hasMore") ?: false,
             nextCursor = o.lenientStr("nextCursor")?.takeIf { it.isNotBlank() },
+            total = o.lenientInt("total"),
         )
     }
 }
@@ -361,7 +398,22 @@ class CommunityError(val code: String, val serverMessage: String? = null) : Exce
         const val NOT_FOUND = "COMMUNITY_NOT_FOUND"
         const val NOT_MEMBER = "COMMUNITY_NOT_MEMBER"
         const val NETWORK = "NETWORK"
-        val KNOWN = setOf(FULL, KICKED, CLOSED, NOT_FOUND, NOT_MEMBER)
+        // ★ 12-05 사진·투표·고치기 거절(서버 CONTRACT_DELTAS) — 사유마다 앱 문구.
+        const val IMAGE_INVALID = "COMMUNITY_IMAGE_INVALID"
+        const val POLL_INVALID = "COMMUNITY_POLL_INVALID"
+        const val POLL_IMAGE_INVALID = "COMMUNITY_POLL_IMAGE_INVALID"
+        const val POLL_VOTE_INVALID = "COMMUNITY_POLL_VOTE_INVALID"
+        const val POLL_CLOSED = "COMMUNITY_POLL_CLOSED"
+        const val POLL_ADD_NOT_ALLOWED = "COMMUNITY_POLL_ADD_NOT_ALLOWED"
+        const val POLL_OPTION_DUPLICATE = "COMMUNITY_POLL_OPTION_DUPLICATE"
+        const val POLL_CLOSE_FORBIDDEN = "COMMUNITY_POLL_CLOSE_FORBIDDEN"
+        const val POLL_NOT_FOUND = "COMMUNITY_POLL_NOT_FOUND"
+        const val EDIT_NOT_ALLOWED = "COMMUNITY_EDIT_NOT_ALLOWED"
+        val KNOWN = setOf(
+            FULL, KICKED, CLOSED, NOT_FOUND, NOT_MEMBER, IMAGE_INVALID,
+            POLL_INVALID, POLL_IMAGE_INVALID, POLL_VOTE_INVALID, POLL_CLOSED, POLL_ADD_NOT_ALLOWED,
+            POLL_OPTION_DUPLICATE, POLL_CLOSE_FORBIDDEN, POLL_NOT_FOUND, EDIT_NOT_ALLOWED,
+        )
 
         /** 비2xx 응답 → 거절. 알려진 사유는 앱 문구로(서버 문구가 바뀌어도 화면이 같게), 4xx 그 밖은 서버 문구, 5xx 는 연결 실패. */
         fun from(status: Int, body: String?): CommunityError {
@@ -385,6 +437,16 @@ class CommunityError(val code: String, val serverMessage: String? = null) : Exce
             NOT_MEMBER, "NOT_MEMBER" -> R.string.community_err_not_member
             "RATE_LIMITED" -> R.string.community_err_rate
             "SEND_FAILED" -> R.string.community_err_send
+            IMAGE_INVALID -> R.string.community_err_image_invalid
+            POLL_INVALID -> R.string.community_err_poll_invalid
+            POLL_IMAGE_INVALID -> R.string.community_err_poll_image_invalid
+            POLL_VOTE_INVALID -> R.string.community_err_poll_vote_invalid
+            POLL_CLOSED -> R.string.community_err_poll_closed
+            POLL_ADD_NOT_ALLOWED -> R.string.community_err_poll_add_not_allowed
+            POLL_OPTION_DUPLICATE -> R.string.community_err_poll_option_duplicate
+            POLL_CLOSE_FORBIDDEN -> R.string.community_err_poll_close_forbidden
+            POLL_NOT_FOUND -> R.string.community_err_poll_not_found
+            EDIT_NOT_ALLOWED -> R.string.community_err_edit_not_allowed
             else -> R.string.community_err_network
         }
     }

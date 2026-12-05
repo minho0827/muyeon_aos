@@ -90,6 +90,80 @@ class CommunityChatApi(private val token: () -> String?) {
         call("/reports", "POST", body)
     }
 
+    // ───────── ★ 2026-12-05 PACERA 채팅방 옮기기(사진·링크·반응·투표) ─────────
+
+    /** 사진 모아보기 — 최근 것부터 30개씩. before = 지금까지 받은 가장 오래된 메시지 id. */
+    suspend fun media(roomId: Int, before: Int?): CommunityMediaPage {
+        val b = before?.let { "&before=$it" } ?: ""
+        return parse(call("/community-chats/$roomId/media?limit=30$b")) { CommunityMediaPage.from(it) }
+    }
+
+    /** 링크 모아보기 — 최근 것부터 30개씩. */
+    suspend fun links(roomId: Int, beforeSeq: Int?): CommunityLinkPage {
+        val b = beforeSeq?.let { "&beforeSeq=$it" } ?: ""
+        return parse(call("/community-chats/$roomId/links?limit=30$b")) { CommunityLinkPage.from(it) }
+    }
+
+    /** 반응 켜고 끄기(1:1 과 같은 API). 이모지 6개만 쓴다. */
+    suspend fun toggleReaction(roomId: Int, messageId: Int, emoji: String) {
+        call("/chat/rooms/$roomId/messages/$messageId/reactions", "POST", JSONObject().put("emoji", emoji))
+    }
+
+    /** 사진 올리기(POST /uploads/image, field "file") → 주소. 커뮤니티 IMAGE 는 이 주소만 받는다(본인 업로드 검사). */
+    suspend fun uploadImage(bytes: ByteArray): String = withContext(Dispatchers.IO) {
+        val body = okhttp3.MultipartBody.Builder().setType(okhttp3.MultipartBody.FORM)
+            .addFormDataPart("file", "image.jpg", bytes.toRequestBody("image/jpeg".toMediaType()))
+            .build()
+        val req = Request.Builder().url("$apiBase/uploads/image").post(body)
+            .apply { token()?.takeIf { it.isNotEmpty() }?.let { addHeader("Authorization", "Bearer $it") } }
+            .build()
+        val (status, text) = try {
+            client.newCall(req).execute().use { it.code to it.body?.string().orEmpty() }
+        } catch (e: java.io.IOException) {
+            throw CommunityError(CommunityError.NETWORK)
+        }
+        if (status !in 200..299) throw CommunityError.from(status, text)
+        runCatching { JSONObject(text).let { it.lenientStr("url") ?: it.optJSONObject("data")?.lenientStr("url") } }.getOrNull()
+            ?.takeIf { it.isNotBlank() } ?: throw CommunityError("DECODE")
+    }
+
+    suspend fun polls(roomId: Int, cursor: String?): com.muyeon.app.ui.chat.community.poll.CommunityPollPage {
+        val c = cursor?.let { "?cursor=" + enc(it) } ?: ""
+        return parse(call("/community-chats/$roomId/polls$c")) { com.muyeon.app.ui.chat.community.poll.CommunityPollPage.from(it) }
+    }
+
+    suspend fun poll(roomId: Int, pollId: Int): com.muyeon.app.ui.chat.community.poll.CommunityPoll =
+        parse(call("/community-chats/$roomId/polls/$pollId")) { pollOf(it) }
+
+    suspend fun createPoll(roomId: Int, body: JSONObject): com.muyeon.app.ui.chat.community.poll.CommunityPollCreated =
+        parse(call("/community-chats/$roomId/polls", "POST", body)) { o ->
+            val poll = o.optJSONObject("poll")?.let { com.muyeon.app.ui.chat.community.poll.CommunityPoll.from(it) } ?: return@parse null
+            com.muyeon.app.ui.chat.community.poll.CommunityPollCreated(poll, o.optJSONObject("message")?.let { CommunityMessage.from(it) })
+        }
+
+    /** 투표하기 — 빈 목록이면 내 표 취소. */
+    suspend fun vote(roomId: Int, pollId: Int, optionIds: Collection<Int>): com.muyeon.app.ui.chat.community.poll.CommunityPoll {
+        val arr = org.json.JSONArray().apply { optionIds.sorted().forEach { put(it) } }
+        return parse(call("/community-chats/$roomId/polls/$pollId/votes", "PUT", JSONObject().put("optionIds", arr))) { pollOf(it) }
+    }
+
+    /** 항목 추가 — { text } | { date } | { imageUrl }. */
+    suspend fun addPollOption(roomId: Int, pollId: Int, body: JSONObject): com.muyeon.app.ui.chat.community.poll.CommunityPoll =
+        parse(call("/community-chats/$roomId/polls/$pollId/options", "POST", body)) { pollOf(it) }
+
+    suspend fun closePoll(roomId: Int, pollId: Int): com.muyeon.app.ui.chat.community.poll.CommunityPoll =
+        parse(call("/community-chats/$roomId/polls/$pollId/close", "POST")) { pollOf(it) }
+
+    /** 투표한 사람 — 방 안 모습(memberView)만. 익명은 캐릭터. */
+    suspend fun pollVoters(roomId: Int, pollId: Int, optionId: Int): List<CommunityMember> =
+        parse(call("/community-chats/$roomId/polls/$pollId/voters?optionId=$optionId")) { o ->
+            o.optJSONArray("items").lenientMap { CommunityMember.from(it) }
+        }
+
+    /** PollView 가 바로 오거나 { poll } 로 싸여 와도 읽는다. */
+    private fun pollOf(o: JSONObject) =
+        com.muyeon.app.ui.chat.community.poll.CommunityPoll.from(o.optJSONObject("poll") ?: o)
+
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
     /** 응답 모양이 아니면 연결 실패로(서버 문구 대신 앱 문구). */

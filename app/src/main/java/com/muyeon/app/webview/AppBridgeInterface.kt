@@ -423,6 +423,11 @@ object NativeActionRouter {
                 val app = d.optString("applicationId").toIntOrNull() ?: return true
                 com.muyeon.app.ui.resume.ResumeActivity.startApplicant(activity, posting, app, kind)
             }
+            // ★ 12-05 커뮤니티 방 링크 — 참여 중이면 방, 아니면 소개(입장) 시트.
+            "openCommunityRoom" -> {
+                val roomId = d.optString("roomId").toIntOrNull()?.takeIf { it > 0 } ?: return true
+                com.muyeon.app.ui.chat.ChatActivity.startCommunity(activity, roomId)
+            }
             "openChatRoom" -> {
                 val roomId = d.optString("roomId").toIntOrNull() ?: return true
                 // proposalId 가 오면 방에 들어간 뒤 그 약속 제안 카드로 스크롤(iOS presentChatRoom 과 같은 키).

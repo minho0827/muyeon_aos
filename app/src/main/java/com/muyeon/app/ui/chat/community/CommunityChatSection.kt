@@ -80,6 +80,9 @@ fun CommunityChatSection(
     /** 방 열기(연타·중복 이동은 부르는 쪽도 막는다). */
     onOpenRoom: (roomId: Int, title: String, muted: Boolean) -> Unit,
     onCreate: () -> Unit,
+    /** ★ 12-05 링크(/chat/community/{id})로 연 방 — 참여 중이면 방, 아니면 소개 시트. 처리하면 [onLinkConsumed]. */
+    linkRoomId: Int? = null,
+    onLinkConsumed: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val pager = rememberPagerState { 2 }
@@ -88,6 +91,15 @@ fun CommunityChatSection(
     val browseList = rememberLazyListState()
     val guard = remember { CommunityTapGuard() }
     var coverRoomId by rememberSaveable { mutableStateOf<Int?>(null) }
+    // 링크로 연 소개 시트 — 읽어 보니 이미 참여 중이면 시트 대신 방으로.
+    var coverFromLink by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(linkRoomId) {
+        val rid = linkRoomId ?: return@LaunchedEffect
+        onLinkConsumed()
+        val joined = mine.rooms.firstOrNull { it.roomId == rid }
+        if (joined != null) onOpenRoom(joined.roomId, joined.name, joined.muted)
+        else { coverFromLink = true; coverRoomId = rid }
+    }
 
     LaunchedEffect(Unit) {
         mine.start()
@@ -124,9 +136,15 @@ fun CommunityChatSection(
         val preview = browse.rooms.firstOrNull { it.roomId == rid } ?: CommunityRoomCard(roomId = rid, name = "")
         CommunityCoverSheet(
             preview = preview,
-            onDismiss = { coverRoomId = null },
+            onDismiss = { coverRoomId = null; coverFromLink = false },
+            onAlreadyJoined = if (coverFromLink) ({ card ->
+                coverRoomId = null
+                coverFromLink = false
+                onOpenRoom(card.roomId, card.name, mine.mutedOf(card.roomId))
+            }) else null,
             onJoined = { s ->
                 coverRoomId = null
+                coverFromLink = false
                 mine.upsert(s)
                 browse.markJoined(s)
                 onOpenRoom(s.roomId, s.name, false)

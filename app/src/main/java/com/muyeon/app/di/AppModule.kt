@@ -158,9 +158,15 @@ val viewModelModule = module {
     // 인자: 미리 받은 방 카드
     viewModel { p -> com.muyeon.app.ui.chat.community.CommunityCoverViewModel(p.get(), get()) }
     // 인자: roomId, title, muted(자리로 읽는다)
-    viewModel { p -> com.muyeon.app.ui.chat.community.CommunityRoomViewModel(p[0], p[1], p[2], get()) }
+    viewModel { p -> com.muyeon.app.ui.chat.community.CommunityRoomViewModel(p[0], p[1], p[2], get(), androidContext()) }
     // 인자: 고칠 방 상태 또는 없음(만들기)
     viewModel { p -> com.muyeon.app.ui.chat.community.CommunityCreateViewModel(p.getOrNull(), get(), get()) }
     // 인자: roomId
     viewModel { p -> com.muyeon.app.ui.chat.community.CommunityMembersViewModel(p.get(), get()) }
+    // ★ 2026-12-05 커뮤니티 방 PACERA 옮기기 — 사진 모아보기 · 링크 · 투표 목록 · 투표 상세 · 투표 만들기(인자: roomId[, pollId]).
+    viewModel { p -> com.muyeon.app.ui.chat.community.CommunityMediaViewModel(p.get(), get()) }
+    viewModel { p -> com.muyeon.app.ui.chat.community.CommunityLinksViewModel(p.get(), get()) }
+    viewModel { p -> com.muyeon.app.ui.chat.community.poll.CommunityPollListViewModel(p.get(), get()) }
+    viewModel { p -> com.muyeon.app.ui.chat.community.poll.CommunityPollDetailViewModel(p[0], p[1], get()) }
+    viewModel { p -> com.muyeon.app.ui.chat.community.poll.CommunityPollComposeViewModel(p.get(), get(), androidContext()) }
 }

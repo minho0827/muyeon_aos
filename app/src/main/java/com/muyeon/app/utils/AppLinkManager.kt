@@ -39,7 +39,9 @@ object AppLinkManager {
     private fun saveWebLink(uri: Uri): Boolean {
         val path = (uri.path ?: "").replaceFirst(Regex("^/app(?=/|$)"), "").ifEmpty { "/home" }
         val target = path + (uri.encodedQuery?.let { "?$it" } ?: "")
-        val roomId = Regex("^/chat/(\\d+)$").find(path)?.groupValues?.get(1)
+        // ★ 12-05 커뮤니티 방(/chat/community/:id)은 1:1 방 규칙에 걸리지 않게 먼저 거른다 — 일반 링크로 넘겨 NativeRoutes 가 연다.
+        val community = Regex("^/chat/community/\\d+/?$").matches(path)
+        val roomId = if (community) null else Regex("^/chat/(\\d+)$").find(path)?.groupValues?.get(1)
         pending = if (roomId != null) {
             mapOf("type" to "chat_message", "path" to target, "roomId" to roomId)
         } else {
