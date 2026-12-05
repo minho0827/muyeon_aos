@@ -532,3 +532,9 @@ data class StylePopularSearchesDto(val baseAt: String? = null, val items: List<S
         },
     )
 }
+
+/** ★ 2026-12-06 GET /style/has-new — 하단 [스타일] 칸 새 글 점. */
+@JsonClass(generateAdapter = true)
+data class StyleHasNewDto(val hasNew: Boolean? = null, val latestAt: String? = null) {
+    fun toDomain() = com.muyeon.domain.model.style.StyleHasNew(hasNew == true, latestAt?.trim()?.takeIf { it.isNotEmpty() })
+}

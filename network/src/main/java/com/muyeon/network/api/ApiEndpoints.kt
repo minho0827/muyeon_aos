@@ -271,5 +271,6 @@ object ApiEndpoints {
         const val CHIPS = "$API/style/chips"                                       // GET → { items: [{ chipKey, label, kind, value }], defaultKey } (12-05, 로그인 불필요)
         const val USER = "$API/style/users/{id}"                                   // GET → { user: { id, name, profileImage }, postCount, productCount, isMe, blockedByMe } · 404 = 볼 수 없음 (12-05)
         const val USER_PRODUCTS = "$API/style/users/{id}/products"                 // GET cursor·limit → { items: [{ tagId, postId, brand, brandLogo, name, url, productImage, price, cover }], nextCursor } (12-05)
+        const val HAS_NEW = "$API/style/has-new"                                   // GET since(ISO) → { hasNew, latestAt } (12-06 탭 새 글 점, 로그인 선택)
     }
 }

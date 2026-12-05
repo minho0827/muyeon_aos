@@ -44,6 +44,8 @@ class StyleFeedViewModel(
     private val userPage: StyleUserPageUseCase,
     private val tokens: TokenStore,
     private val realtime: StyleRealtimeSource,
+    /** ★ 12-06 하단 [스타일] 칸 새 글 점 — 탭이 보이는 동안은 점을 끄고 본 시각을 맞춘다. */
+    private val newDot: com.muyeon.app.ui.style.realtime.StyleNewDot,
 ) : ViewModel() {
     private val _chips = MutableStateFlow(StyleChips.FALLBACK)
     val chips: StateFlow<StyleChips> = _chips.asStateFlow()
@@ -130,6 +132,8 @@ class StyleFeedViewModel(
         firstJobs[key] = viewModelScope.launch {
             val fetch = fetchCursorPages(null, emptySet<Long>(), { it.id }) { cur -> feed.feed(chip, cur) }
             setPage(key) { StyleFeedRules.firstLoaded(it, gen, fetch) }
+            // ★ 12-06 보고 있는 중 새로 받았다 — 본 시각을 맞춘다(하단 [스타일] 칸 점).
+            if (visible) newDot.markSeen()
         }
     }
 
@@ -167,7 +171,8 @@ class StyleFeedViewModel(
     fun onVisible() {
         if (visible) return
         visible = true
-        realtime.start()
+        realtime.start(REALTIME_OWNER)
+        newDot.onStyleVisible(true)
         refreshHeader()
         if (everHidden) catchUp(_selected.value)
     }
@@ -176,7 +181,8 @@ class StyleFeedViewModel(
         if (!visible) return
         visible = false
         everHidden = true
-        realtime.stop()
+        realtime.stop(REALTIME_OWNER)
+        newDot.onStyleVisible(false)
     }
 
     private fun catchUp(key: String) {
@@ -204,6 +210,8 @@ class StyleFeedViewModel(
     // ── 실시간 · 결과 ──
 
     private fun onRealtime(e: StyleRealtimeEvent) {
+        // ★ 12-06 소켓이 앱 전체에서 이어져 있다 — 탭이 안 보일 때 온 것은 넘긴다(돌아오면 catchUp 이 맞춘다. 예전과 같은 동작).
+        if (!visible) return
         when (e) {
             is StyleRealtimeEvent.New -> insertNew(e.postId, e.categories, e.brands, card = null)
             is StyleRealtimeEvent.Removed -> removeEverywhere(e.postId)
@@ -271,12 +279,15 @@ class StyleFeedViewModel(
     }
 
     override fun onCleared() {
-        realtime.stop()
+        realtime.stop(REALTIME_OWNER)
+        if (visible) newDot.onStyleVisible(false)
         super.onCleared()
     }
 
     private companion object {
         /** 알약 누를 때 하나씩 받는 최대 수 — 넘으면 첫 쪽을 다시 받는다. */
         const val PENDING_FETCH_MAX = 10
+        /** ★ 12-06 소켓을 잡는 이름 — 앱 전체 [스타일] 칸 점(StyleNewDot)도 같은 소켓을 잡는다. */
+        const val REALTIME_OWNER = "styleFeed"
     }
 }

@@ -73,6 +73,9 @@ interface StyleRepository {
     /** ★ 12-05 [category] = 종류 코드(null 이면 전체). 첫 쪽엔 categories 가 온다. */
     suspend fun userProducts(userId: Long, category: String?, cursor: String?, limit: Int): ApiResult<com.muyeon.domain.model.style.StyleUserProductsPage>
 
+    /** ★ 2026-12-06 하단 [스타일] 칸 새 글 점 — GET /style/has-new?since=(로그인 선택). */
+    suspend fun hasNew(since: String?): ApiResult<com.muyeon.domain.model.style.StyleHasNew>
+
     suspend fun postInsights(id: Long): ApiResult<StylePostInsights>
     suspend fun myInsights(): ApiResult<StyleMyInsights>
 }
