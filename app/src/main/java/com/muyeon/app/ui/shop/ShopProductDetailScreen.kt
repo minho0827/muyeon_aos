@@ -63,9 +63,10 @@ fun ShopProductDetailScreen(actions: ShopActions, vm: ShopProductDetailViewModel
             when (val d = ui.detail) {
                 ShopUiState.Loading -> ShopProductDetailSkeleton()
                 is ShopUiState.Content -> ShopProductDetailContent(d.data, ui.scrapBusy, Modifier.weight(1f),
-                    onBrand = { guard { actions.openBrand(d.data.card.brand.id) } },
+                    onBrand = { guard { actions.openBrand(d.data.card.brand.id, "product") } },
                     onScrap = { if (!vm.toggleScrap()) actions.login() },
-                    onMall = { d.data.url?.let { u -> guard { actions.openUrl(u) } } },
+                    // ★ 12-06 서버 나가기 주소로 연다(기록·이름표). 옛 서버면 원래 주소.
+                    onMall = { d.data.outboundUrl(vm.from)?.let { u -> guard { actions.openUrl(u) } } },
                 )
                 ShopUiState.Empty -> ShopProductDetailSkeleton()
                 is ShopUiState.Error -> ShopError(d.message, onRetry = vm::load)

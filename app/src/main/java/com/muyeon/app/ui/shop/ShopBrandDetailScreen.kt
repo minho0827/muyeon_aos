@@ -228,7 +228,7 @@ private fun ShopBrandDetailContent(d: ShopBrandDetail, ui: ShopBrandDetailUi, vm
                             onRefresh = { vm.refresh(key) },
                             onRetry = { vm.retry(key) },
                             onLoadMore = { if (key != ShopBrandTabKey.Home) vm.loadMore(key) },
-                            onOpen = { c -> guard { actions.openProduct(c.id) } },
+                            onOpen = { c -> guard { actions.openProduct(c.id, "brand") } },
                             onScrap = { c -> if (!vm.toggleProductScrap(c)) actions.login() },
                             emptyTitle = stringResource(R.string.shop_empty_products),
                             columns = if (key == ShopBrandTabKey.Home) 3 else 2,

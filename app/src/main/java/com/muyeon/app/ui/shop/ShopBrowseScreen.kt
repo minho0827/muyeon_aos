@@ -156,8 +156,8 @@ private fun ShopCategoryTabContent(ui: ShopBrowseUi, vm: ShopBrowseViewModel, ac
         ShopCategoryPageActions(
             onSeeAll = { c -> guard { actions.openProducts(c.id, null, c.name) } },
             onChild = { p, c -> guard { actions.openProducts(p.id, c.id, p.name) } },
-            onBrand = { b -> guard { actions.openBrand(b.id) } },
-            onProduct = { p -> guard { actions.openProduct(p.id) } },
+            onBrand = { b -> guard { actions.openBrand(b.id, "category") } },
+            onProduct = { p -> guard { actions.openProduct(p.id, "category") } },
             onScrap = { p -> if (!vm.toggleScrap(p)) actions.login() },
             onRetry = { c -> vm.loadHome(c.id, force = true) },
             onPrev = vm::prev,
@@ -196,7 +196,8 @@ private fun ShopBrandTabHost(ui: ShopBrandTabUi, vm: ShopBrandTabViewModel, acti
             onRetry = { vm.reload() },
             onVisible = vm::onVisible,
             onTopRow = vm::onTopRow,
-            onOpen = { b -> guard { actions.openBrand(b.id) } },
+            // 검색어가 있으면 '검색해서 눌렀다'
+            onOpen = { b -> guard { actions.openBrand(b.id, if (vm.state.value.input.isBlank()) "brand_list" else "search") } },
             onScrap = { b -> if (!vm.toggleScrap(b)) actions.login() },
             onLogin = actions.login,
         )

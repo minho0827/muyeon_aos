@@ -22,8 +22,8 @@ internal fun NavGraphBuilder.shopGraph(
         back = { navController.popBackStack() },
         login = { onLogin(loginPath) },
         openProducts = { cat, sub, title -> navController.navigate(Screen.ShopProducts.build(cat, sub, title)) },
-        openBrand = { id -> navController.navigate(Screen.ShopBrand.build(id)) },
-        openProduct = { id -> navController.navigate(Screen.ShopProduct.build(id)) },
+        openBrand = { id, from -> navController.navigate(Screen.ShopBrand.build(id, from)) },
+        openProduct = { id, from -> navController.navigate(Screen.ShopProduct.build(id, from)) },
         openUrl = { url -> navController.navigate(Screen.InAppBrowser.build(url)) },
         openSavedBrands = { navController.openShopSavedBrands() },
         openSavedProducts = { navController.navigate(Screen.Likes.route) },
@@ -53,11 +53,23 @@ internal fun NavGraphBuilder.shopGraph(
         val cat = e.arguments?.getString(com.muyeon.app.ui.shop.ShopProductListViewModel.ARG_CATEGORY)
         com.muyeon.app.ui.shop.ShopProductListScreen(actions = actions(e, "/style/shop/category/$cat/products"))
     }
-    composable(Screen.ShopBrand.route, arguments = listOf(navArgument("id") { type = NavType.StringType })) { e ->
+    composable(
+        Screen.ShopBrand.route,
+        arguments = listOf(
+            navArgument("id") { type = NavType.StringType },
+            navArgument("from") { type = NavType.StringType; nullable = true; defaultValue = null },
+        ),
+    ) { e ->
         val id = e.arguments?.getString("id")
         com.muyeon.app.ui.shop.ShopBrandDetailScreen(actions = actions(e, "/style/shop/brand/$id"))
     }
-    composable(Screen.ShopProduct.route, arguments = listOf(navArgument("id") { type = NavType.StringType })) { e ->
+    composable(
+        Screen.ShopProduct.route,
+        arguments = listOf(
+            navArgument("id") { type = NavType.StringType },
+            navArgument("from") { type = NavType.StringType; nullable = true; defaultValue = null },
+        ),
+    ) { e ->
         val id = e.arguments?.getString("id")
         com.muyeon.app.ui.shop.ShopProductDetailScreen(actions = actions(e, "/style/shop/product/$id"))
     }

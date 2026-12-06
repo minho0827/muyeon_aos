@@ -47,8 +47,8 @@ class ShopRepositoryImpl(
     override suspend fun filters(category: Long?, sub: Long?, brandId: Long?): ApiResult<ShopFilterOptions> =
         safeApiCall(moshi) { api.filters(category, sub, brandId) }.map { it.toDomain() }
 
-    override suspend fun product(id: Long): ApiResult<ShopProductDetail> =
-        safeApiCall(moshi) { api.product(id) }.flatMapNull { it.toDomain() }
+    override suspend fun product(id: Long, from: String?): ApiResult<ShopProductDetail> =
+        safeApiCall(moshi) { api.product(id, from) }.flatMapNull { it.toDomain() }
 
     override suspend fun brands(tab: ShopBrandTabKind, lang: ShopBrandLang, q: String?, cursor: String?, limit: Int): ApiResult<ShopPage<ShopBrandRow>> =
         safeApiCall(moshi) { api.brands(tab.code, lang.code, q?.trim()?.takeIf { it.isNotEmpty() }, cursor, limit.coerceIn(1, 60)) }
@@ -57,8 +57,8 @@ class ShopRepositoryImpl(
     override suspend fun brandIndex(tab: ShopBrandTabKind, lang: ShopBrandLang, q: String?): ApiResult<List<ShopIndexLetter>> =
         safeApiCall(moshi) { api.brandIndex(tab.code, lang.code, q?.trim()?.takeIf { it.isNotEmpty() }) }.map { it.toDomain() }
 
-    override suspend fun brand(id: Long): ApiResult<ShopBrandDetail> =
-        safeApiCall(moshi) { api.brand(id) }.flatMapNull { it.toDomain() }
+    override suspend fun brand(id: Long, from: String?): ApiResult<ShopBrandDetail> =
+        safeApiCall(moshi) { api.brand(id, from) }.flatMapNull { it.toDomain() }
 
     override suspend fun scrapBrand(id: Long, on: Boolean): ApiResult<ShopScrapResult> =
         safeApiCall(moshi) { if (on) api.scrapBrand(id) else api.unscrapBrand(id) }.map { it.toDomain() }
