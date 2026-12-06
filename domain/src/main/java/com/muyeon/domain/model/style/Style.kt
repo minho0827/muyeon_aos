@@ -81,7 +81,14 @@ data class StyleCard(
     val createdAt: String?,
     /** ★ 12-05 보관한 글(나만 보기) — 보관함 목록에서만 true. */
     val archived: Boolean = false,
-)
+    /** ★ 12-06 올리기 흐름 새 칸 — 옛 서버면 null·빈 목록. */
+    val title: String? = null,
+    val heightCm: Int? = null,
+    val weightKg: Int? = null,
+) {
+    /** ★ 12-06 사진 위 "172cm/78kg" 이름표(둘 다 없으면 null). */
+    val bodyLabel: String? get() = StyleBody.label(heightCm, weightKg)
+}
 
 /** 작성자에게만 오는 숫자. */
 data class StyleStats(val viewCount: Int, val clickCount: Int)
@@ -101,7 +108,16 @@ data class StylePost(
     val stats: StyleStats?,
     /** ★ 12-05 보관한 글 — 작성자만 상세를 본다(남에게는 404). */
     val archived: Boolean = false,
+    /** ★ 12-06 제목(최대 20자)·유형 코드·스타일 코드·글에 박아 둔 키·몸무게. 옛 서버면 null·빈 목록. */
+    val title: String? = null,
+    val genre: String? = null,
+    val styles: List<String> = emptyList(),
+    val heightCm: Int? = null,
+    val weightKg: Int? = null,
 ) {
+    /** ★ 12-06 사진 왼쪽 위 "172cm/78kg"(하나만 있으면 그것만, 둘 다 없으면 null). */
+    val bodyLabel: String? get() = StyleBody.label(heightCm, weightKg)
+
     val allTags: List<StyleTag> get() = images.flatMap { it.tags }
 
     /** ★ 12-05 상세 사진 아래 상품 줄 — 같은 상품은 한 칸(처음 나온 태그, [StyleProducts]). */
@@ -125,6 +141,9 @@ data class StylePost(
         author = author,
         createdAt = createdAt,
         archived = archived,
+        title = title,
+        heightCm = heightCm,
+        weightKg = weightKg,
     )
 
     companion object {
@@ -133,8 +152,19 @@ data class StylePost(
     }
 }
 
-/** 글쓰기·고치기 본문. */
-data class StyleDraft(val body: String, val images: List<StyleImage>)
+/**
+ * 글쓰기·고치기 본문.
+ *   ★ 12-06 [title](최대 20, 빈 값 = 없음) · [genre](유형 코드 하나) · [styles](스타일 코드 최대 5) · [heightCm]·[weightKg](글에 박아 두는 체형).
+ */
+data class StyleDraft(
+    val body: String,
+    val images: List<StyleImage>,
+    val title: String? = null,
+    val genre: String? = null,
+    val styles: List<String> = emptyList(),
+    val heightCm: Int? = null,
+    val weightKg: Int? = null,
+)
 
 data class StyleTotals(
     val postCount: Int = 0,
@@ -201,6 +231,8 @@ data class StyleLinkCheck(val status: StyleLinkStatus, val message: String?) {
 /** 글쓰기 한도 — 서버 CreateStylePostDto 와 같다. */
 object StyleLimits {
     const val PHOTOS_MAX = 10
+    /** ★ 12-06 제목 한도(서버 STYLE_TITLE_MAX). */
+    const val TITLE_MAX = 20
     const val TAGS_PER_PHOTO = 5
     const val BODY_MAX = 2000
     const val BRAND_MAX = 60

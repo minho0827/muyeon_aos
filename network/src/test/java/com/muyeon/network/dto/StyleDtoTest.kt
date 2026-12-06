@@ -120,4 +120,43 @@ class StyleDtoTest {
         val old = moshi.adapter(com.muyeon.network.dto.style.StyleUserProductsDto::class.java).fromJson("""{"items":[],"nextCursor":null}""")!!.toDomain()
         assertNull(old.categories); assertNull(old.nextCursor)
     }
+
+    // ── ★ 12-06 올리기 흐름 새 칸 ──
+
+    @Test fun `새 칸 — 받기, 옛 서버면 null`() {
+        val json = """{"id":1,"body":"b","title":" 연습복 ","genre":"BALLET","styles":["practice","x","stage"],"heightCm":172,"weightKg":78}"""
+        val p = moshi.adapter(StylePostDto::class.java).fromJson(json)!!.toDomain()!!
+        assertEquals("연습복", p.title)
+        assertEquals("ballet", p.genre)
+        assertEquals(listOf("practice", "stage"), p.styles)
+        assertEquals("172cm/78kg", p.bodyLabel)
+        val old = moshi.adapter(StylePostDto::class.java).fromJson("""{"id":2,"body":"b"}""")!!.toDomain()!!
+        assertNull(old.title); assertNull(old.genre); assertTrue(old.styles.isEmpty()); assertNull(old.bodyLabel)
+        val card = moshi.adapter(com.muyeon.network.dto.style.StyleCardDto::class.java).fromJson("""{"id":3,"heightCm":172}""")!!.toDomain()!!
+        assertEquals("172cm", card.bodyLabel)
+    }
+
+    @Test fun `새 칸 — 보내기(빈 값은 빈 글자·빈 목록, 키·몸무게는 있을 때만)`() {
+        val a = moshi.adapter(StylePostBody::class.java)
+        val empty = a.toJson(StylePostBody.of(StyleDraft("b", emptyList())))
+        assertTrue(empty.contains("\"title\":\"\""))
+        assertTrue(empty.contains("\"genre\":\"\""))
+        assertTrue(empty.contains("\"styles\":[]"))
+        assertFalse(empty.contains("heightCm"))
+        val full = a.toJson(StylePostBody.of(StyleDraft("b", emptyList(), title = " 제목 ", genre = "kpop", styles = listOf("daily"), heightCm = 172, weightKg = 78)))
+        assertTrue(full.contains("\"title\":\"제목\""))
+        assertTrue(full.contains("\"genre\":\"kpop\""))
+        assertTrue(full.contains("\"heightCm\":172"))
+        assertTrue(full.contains("\"weightKg\":78"))
+    }
+
+    @Test fun `체형·목록 DTO`() {
+        val b = moshi.adapter(com.muyeon.network.dto.style.StyleBodyDto::class.java).fromJson("""{"heightCm":172,"weightKg":999,"consent":true}""")!!.toDomain()
+        assertEquals(172, b.heightCm); assertNull(b.weightKg); assertTrue(b.consent)
+        val o = moshi.adapter(com.muyeon.network.dto.style.StyleComposeOptionsDto::class.java)
+            .fromJson("""{"genres":[{"code":"ballet","label":"발레"},{"label":"x"}],"styles":[]}""")!!.toDomain()
+        val clean = com.muyeon.domain.model.style.StyleComposeOptions.sanitize(o)
+        assertEquals(1, clean.genres.size)
+        assertEquals(9, clean.styles.size)
+    }
 }

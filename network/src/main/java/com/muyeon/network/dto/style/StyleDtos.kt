@@ -4,7 +4,10 @@ import com.muyeon.domain.model.community.CommentMention
 import com.muyeon.domain.model.community.CommunityAuthor
 import com.muyeon.domain.model.community.CommunityComment
 import com.muyeon.domain.model.style.StyleAuthor
+import com.muyeon.domain.model.style.StyleBody
 import com.muyeon.domain.model.style.StyleCard
+import com.muyeon.domain.model.style.StyleComposeOption
+import com.muyeon.domain.model.style.StyleComposeOptions
 import com.muyeon.domain.model.style.StyleCategories
 import com.muyeon.domain.model.style.StyleCategory
 import com.muyeon.domain.model.style.StylePopularSearch
@@ -116,6 +119,9 @@ data class StyleCardDto(
     val author: StyleAuthorDto? = null,
     val createdAt: String? = null,
     val archived: Boolean? = null, // ★ 12-05 보관(없으면 false)
+    val title: String? = null, // ★ 12-06 올리기 흐름 새 칸(옛 서버면 없음)
+    val heightCm: Int? = null,
+    val weightKg: Int? = null,
 ) {
     fun toDomain(): StyleCard? {
         val pid = id ?: return null
@@ -132,6 +138,9 @@ data class StyleCardDto(
             author = author?.toDomain() ?: StyleAuthor(null, null, null),
             createdAt = createdAt,
             archived = archived == true,
+            title = title?.trim()?.takeIf { it.isNotEmpty() },
+            heightCm = heightCm?.takeIf { it in StyleBody.HEIGHT_RANGE },
+            weightKg = weightKg?.takeIf { it in StyleBody.WEIGHT_RANGE },
         )
     }
 }
@@ -155,6 +164,12 @@ data class StylePostDto(
     val updatedAt: String? = null,
     val stats: StyleStatsDto? = null,
     val archived: Boolean? = null, // ★ 12-05 보관(없으면 false)
+    // ★ 12-06 올리기 흐름 새 칸 — 옛 서버면 없음(null·빈 목록)
+    val title: String? = null,
+    val genre: String? = null,
+    val styles: List<String>? = null,
+    val heightCm: Int? = null,
+    val weightKg: Int? = null,
 ) {
     fun toDomain(): StylePost? {
         val pid = id ?: return null
@@ -172,6 +187,11 @@ data class StylePostDto(
             createdAt = createdAt,
             stats = stats?.let { StyleStats(it.viewCount ?: 0, it.clickCount ?: 0) },
             archived = archived == true,
+            title = title?.trim()?.takeIf { it.isNotEmpty() },
+            genre = StyleComposeOptions.normalizeGenre(genre),
+            styles = StyleComposeOptions.normalizeStyles(styles),
+            heightCm = heightCm?.takeIf { it in StyleBody.HEIGHT_RANGE },
+            weightKg = weightKg?.takeIf { it in StyleBody.WEIGHT_RANGE },
         )
     }
 }
@@ -280,14 +300,31 @@ data class StyleTagBody(
 @JsonClass(generateAdapter = true)
 data class StyleImageBody(val url: String, val width: Int, val height: Int, val tags: List<StyleTagBody>)
 
+/**
+ * ★ 12-06 [title]·[genre]·[styles] 는 늘 보낸다(빈 글자 = 서버가 null 로, [] = 비우기 — 고치기에서 지운 값도 지워진다).
+ *   [heightCm]·[weightKg] 는 값이 있을 때만(Moshi 는 null 칸을 빼고 보낸다). 옛 서버는 모르는 칸을 조용히 버린다.
+ */
 @JsonClass(generateAdapter = true)
-data class StylePostBody(val body: String?, val images: List<StyleImageBody>) {
+data class StylePostBody(
+    val body: String?,
+    val images: List<StyleImageBody>,
+    val title: String? = null,
+    val genre: String? = null,
+    val styles: List<String>? = null,
+    val heightCm: Int? = null,
+    val weightKg: Int? = null,
+) {
     companion object {
         /** 좌표는 소수 넷째 자리까지(iOS·웹 같음). */
         fun round4(v: Float): Double = Math.round(v.coerceIn(0f, 1f).toDouble() * 10000.0) / 10000.0
 
         fun of(d: StyleDraft) = StylePostBody(
             body = d.body,
+            title = com.muyeon.domain.model.style.cleanStyleTitle(d.title).orEmpty(),
+            genre = StyleComposeOptions.normalizeGenre(d.genre).orEmpty(),
+            styles = StyleComposeOptions.normalizeStyles(d.styles),
+            heightCm = d.heightCm?.takeIf { it in StyleBody.HEIGHT_RANGE },
+            weightKg = d.weightKg?.takeIf { it in StyleBody.WEIGHT_RANGE },
             images = d.images.map { img ->
                 StyleImageBody(
                     url = img.photo.url,
@@ -537,4 +574,32 @@ data class StylePopularSearchesDto(val baseAt: String? = null, val items: List<S
 @JsonClass(generateAdapter = true)
 data class StyleHasNewDto(val hasNew: Boolean? = null, val latestAt: String? = null) {
     fun toDomain() = com.muyeon.domain.model.style.StyleHasNew(hasNew == true, latestAt?.trim()?.takeIf { it.isNotEmpty() })
+}
+
+// ── ★ 2026-12-06 올리기 흐름 — 유형·스타일 목록 · 내 체형 정보 ──
+
+@JsonClass(generateAdapter = true)
+data class StyleComposeOptionDto(val code: String? = null, val label: String? = null)
+
+/** GET /style/compose-options → { genres, styles }. 정리(모르는 코드 버리기·빈 목록 기본값)는 [StyleComposeOptions.sanitize]. */
+@JsonClass(generateAdapter = true)
+data class StyleComposeOptionsDto(val genres: List<StyleComposeOptionDto>? = null, val styles: List<StyleComposeOptionDto>? = null) {
+    fun toDomain() = StyleComposeOptions(
+        genres.orEmpty().mapNotNull { o -> o.code?.let { StyleComposeOption(it, o.label.orEmpty()) } },
+        styles.orEmpty().mapNotNull { o -> o.code?.let { StyleComposeOption(it, o.label.orEmpty()) } },
+    )
+}
+
+/** GET·PUT /style/me/body — 받을 때·보낼 때 같은 모양. 범위 밖 값은 null 로 본다. */
+@JsonClass(generateAdapter = true)
+data class StyleBodyDto(val heightCm: Int? = null, val weightKg: Int? = null, val consent: Boolean? = null) {
+    fun toDomain() = StyleBody(
+        heightCm?.takeIf { it in StyleBody.HEIGHT_RANGE },
+        weightKg?.takeIf { it in StyleBody.WEIGHT_RANGE },
+        consent == true,
+    )
+
+    companion object {
+        fun of(b: StyleBody) = StyleBodyDto(b.heightCm, b.weightKg, b.consent)
+    }
 }

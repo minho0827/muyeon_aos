@@ -76,6 +76,13 @@ interface StyleRepository {
     /** ★ 2026-12-06 하단 [스타일] 칸 새 글 점 — GET /style/has-new?since=(로그인 선택). */
     suspend fun hasNew(since: String?): ApiResult<com.muyeon.domain.model.style.StyleHasNew>
 
+    /** ★ 12-06 올리기 흐름 — 유형·스타일 목록(GET /style/compose-options). */
+    suspend fun composeOptions(): ApiResult<com.muyeon.domain.model.style.StyleComposeOptions>
+    /** ★ 12-06 내 체형 정보(GET /style/me/body). 옛 서버는 404. */
+    suspend fun myBody(): ApiResult<com.muyeon.domain.model.style.StyleBody>
+    /** ★ 12-06 내 체형 정보 저장(PUT /style/me/body) — 범위가 틀리면 400(서버 문구). */
+    suspend fun saveMyBody(body: com.muyeon.domain.model.style.StyleBody): ApiResult<com.muyeon.domain.model.style.StyleBody>
+
     suspend fun postInsights(id: Long): ApiResult<StylePostInsights>
     suspend fun myInsights(): ApiResult<StyleMyInsights>
 }

@@ -196,7 +196,12 @@ class WriteStylePostUseCase(private val repo: StyleRepository) {
     suspend fun categories(): List<StyleCategory> = loadStyleCategories(repo)
 
     suspend fun save(editId: Long?, draft: StyleDraft): ApiResult<StylePost> {
-        val clean = draft.copy(body = draft.body.trim())
+        val clean = draft.copy(
+            body = draft.body.trim(),
+            title = com.muyeon.domain.model.style.cleanStyleTitle(draft.title),
+            genre = com.muyeon.domain.model.style.StyleComposeOptions.normalizeGenre(draft.genre),
+            styles = com.muyeon.domain.model.style.StyleComposeOptions.normalizeStyles(draft.styles),
+        )
         return if (editId == null) repo.create(clean) else repo.update(editId, clean)
     }
 
@@ -266,5 +271,39 @@ class StyleNewDotUseCase(
         if (key != key()) return
         val now = com.muyeon.domain.model.style.StyleNewDotRules.iso(clock())
         com.muyeon.domain.model.style.StyleNewDotRules.seenValue(latest, store.getString(key), now)?.let { store.putString(key, it) }
+    }
+}
+
+/**
+ * ★ 2026-12-06 스타일 올리기 흐름 — 유형·스타일 목록 · 추천 해시태그 · 내 체형 정보.
+ *   옛 서버와도 돌아간다: 목록을 못 받으면 앱 기본 목록, 체형 GET 이 404·실패면 빈 값.
+ */
+class StyleComposeUseCase(private val repo: StyleRepository) {
+    /** 못 받으면 [com.muyeon.domain.model.style.StyleComposeOptions.DEFAULT]. */
+    suspend fun options(): com.muyeon.domain.model.style.StyleComposeOptions =
+        com.muyeon.domain.model.style.StyleComposeOptions.sanitize(repo.composeOptions().getOrNull())
+
+    /** 추천 해시태그 — 스타일 탭 칩 중 브랜드·키워드·종류(전체·인기는 뺀다). 실패면 빈 목록. 이름이 빈 칩은 화면이 채운다. */
+    suspend fun hashtagChips(): List<StyleChip> {
+        val r = repo.chips().getOrNull() ?: return emptyList()
+        return r.items.filter { it.kind != com.muyeon.domain.model.style.StyleChipKind.LATEST && it.kind != com.muyeon.domain.model.style.StyleChipKind.POPULAR }
+            .distinctBy { it.key }
+    }
+
+    /** 내 체형 — 404(옛 서버)·실패면 빈 값. */
+    suspend fun myBody(): com.muyeon.domain.model.style.StyleBody =
+        repo.myBody().getOrNull() ?: com.muyeon.domain.model.style.StyleBody.EMPTY
+
+    suspend fun saveBody(body: com.muyeon.domain.model.style.StyleBody): ApiResult<com.muyeon.domain.model.style.StyleBody> = repo.saveMyBody(body)
+
+    /** ★ 상품 찾기 시트 "내가 태그한 상품" — 내 [태그 상품] 첫 쪽. 비회원·실패면 빈 목록. 같은 상품은 한 줄. */
+    suspend fun myProducts(myId: Long?): List<com.muyeon.domain.model.style.StyleUserProduct> {
+        val id = myId ?: return emptyList()
+        val items = repo.userProducts(id, null, null, MY_PRODUCTS_LIMIT).getOrNull()?.items.orEmpty()
+        return items.distinctBy { listOf(it.brand?.lowercase(), it.name?.lowercase(), it.url).joinToString("\n") }
+    }
+
+    companion object {
+        const val MY_PRODUCTS_LIMIT = 30
     }
 }

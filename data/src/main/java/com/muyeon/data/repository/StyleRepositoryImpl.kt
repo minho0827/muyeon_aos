@@ -117,6 +117,15 @@ class StyleRepositoryImpl(
     override suspend fun userProducts(userId: Long, category: String?, cursor: String?, limit: Int): ApiResult<com.muyeon.domain.model.style.StyleUserProductsPage> =
         safeApiCall(moshi) { api.userProducts(userId, cursor, limit, com.muyeon.domain.model.style.StyleCategories.normalize(category)) }.map { it.toDomain() }
 
+    override suspend fun composeOptions(): ApiResult<com.muyeon.domain.model.style.StyleComposeOptions> =
+        safeApiCall(moshi) { api.composeOptions() }.map { it.toDomain() }
+
+    override suspend fun myBody(): ApiResult<com.muyeon.domain.model.style.StyleBody> =
+        safeApiCall(moshi) { api.myBody() }.map { it.toDomain() }
+
+    override suspend fun saveMyBody(body: com.muyeon.domain.model.style.StyleBody): ApiResult<com.muyeon.domain.model.style.StyleBody> =
+        safeApiCall(moshi) { api.saveMyBody(com.muyeon.network.dto.style.StyleBodyDto.of(body)) }.map { it.toDomain() }
+
     override suspend fun postInsights(id: Long): ApiResult<StylePostInsights> = safeApiCall(moshi) { api.postInsights(id) }.map { it.toDomain(id) }
 
     override suspend fun myInsights(): ApiResult<StyleMyInsights> = safeApiCall(moshi) { api.myInsights() }.map { it.toDomain() }

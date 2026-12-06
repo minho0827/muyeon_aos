@@ -126,6 +126,7 @@ val domainModule = module {
     factory { com.muyeon.domain.usecase.style.StyleCommentUseCase(get()) }
     factory { com.muyeon.domain.usecase.style.WriteStylePostUseCase(get()) }
     factory { com.muyeon.domain.usecase.style.StyleInsightsUseCase(get()) }
+    factory { com.muyeon.domain.usecase.style.StyleComposeUseCase(get()) } // ★ 12-06 올리기 흐름
     factory { com.muyeon.domain.usecase.style.StyleUserPageUseCase(get()) }
     // ★ 2026-12-06 하단 [스타일] 칸 새 글 점
     factory { com.muyeon.domain.usecase.style.StyleNewDotUseCase(get(), get()) }

@@ -123,6 +123,16 @@ interface StyleApi {
         @Query("category") category: String? = null,
     ): Response<com.muyeon.network.dto.style.StyleUserProductsDto>
 
+    // ── ★ 12-06 올리기 흐름 — 유형·스타일 목록 · 내 체형 정보 ──
+    @GET(ApiEndpoints.Style.COMPOSE_OPTIONS)
+    suspend fun composeOptions(): Response<com.muyeon.network.dto.style.StyleComposeOptionsDto>
+
+    @GET(ApiEndpoints.Style.ME_BODY)
+    suspend fun myBody(): Response<com.muyeon.network.dto.style.StyleBodyDto>
+
+    @retrofit2.http.PUT(ApiEndpoints.Style.ME_BODY)
+    suspend fun saveMyBody(@Body body: com.muyeon.network.dto.style.StyleBodyDto): Response<com.muyeon.network.dto.style.StyleBodyDto>
+
     // ── ★ 12-06 하단 [스타일] 칸 새 글 점 ──
     @GET(ApiEndpoints.Style.HAS_NEW)
     suspend fun hasNew(@Query("since") since: String?): Response<com.muyeon.network.dto.style.StyleHasNewDto>
