@@ -89,6 +89,62 @@ internal fun toImageRatio(rect: ImageRect, px: Float, py: Float, boxW: Float, bo
     return x to y
 }
 
+/** 점·선·말풍선 자리(px). 말풍선은 **사진이 실제로 보이는 사각형** 안에 둔다(레터박스 띠·틀 밖 금지). */
+internal data class StyleTagPlacement(
+    val dotX: Float, val dotY: Float, val right: Boolean, val stemX: Float,
+    val bubbleX: Float, val bubbleY: Float, val bubbleW: Float, val bubbleH: Float,
+)
+
+/** 틀(box)과 사진(rect)이 겹치는 곳 — 말풍선이 놓일 수 있는 영역. */
+internal fun visiblePhotoRect(boxW: Float, boxH: Float, rect: ImageRect): ImageRect {
+    val l = maxOf(rect.left, 0f)
+    val t = maxOf(rect.top, 0f)
+    val r = minOf(rect.left + rect.width, boxW)
+    val b = minOf(rect.top + rect.height, boxH)
+    return ImageRect(l, t, (r - l).coerceAtLeast(0f), (b - t).coerceAtLeast(0f))
+}
+
+/**
+ * ★ 12-06 태그 자리 계산(화면 그리기와 단위 시험이 같은 함수를 쓴다).
+ *   예전엔 말풍선을 틀 전체 안으로만 밀어, 4:3 사진이 레터박스로 들어가면 말풍선이 위·아래 검은 띠에 걸렸다.
+ *   이제 사진이 보이는 사각형 안으로 민다. 폭은 사진 폭의 52%(minW~maxW), 고른 쪽 자리가 모자라면 넓은 쪽,
+ *   그래도 모자라면 shrinkMinW 까지 줄인다. 보이는 사진이 말풍선보다 작으면 그 폭에 맞춘다.
+ */
+internal fun styleTagPlacement(
+    boxW: Float, boxH: Float, rect: ImageRect, x: Float, y: Float, bubbleOnRight: Boolean,
+    dot: Float, stem: Float, bubbleH: Float, minW: Float, maxW: Float, shrinkMinW: Float,
+): StyleTagPlacement {
+    val vis = visiblePhotoRect(boxW, boxH, rect)
+    val px = rect.left + x * rect.width
+    val py = rect.top + y * rect.height
+    val half = dot / 2f
+    val bw0 = (rect.width * BUBBLE_THUMB_WIDTH_RATIO).coerceIn(minW, maxW)
+    val roomRight = vis.left + vis.width - (px + half + stem)
+    val roomLeft = px - half - stem - vis.left
+    val right = when {
+        bubbleOnRight && roomRight >= bw0 -> true
+        !bubbleOnRight && roomLeft >= bw0 -> false
+        else -> roomRight >= roomLeft
+    }
+    val bw = minOf(bw0, maxOf(if (right) roomRight else roomLeft, shrinkMinW), vis.width).coerceAtLeast(0f)
+    val bh = minOf(bubbleH, vis.height).coerceAtLeast(0f)
+    val stemX = if (right) px + half else px - half - stem
+    val rawX = if (right) px + half + stem else px - half - stem - bw
+    val bx = rawX.coerceIn(vis.left, (vis.left + vis.width - bw).coerceAtLeast(vis.left))
+    val by = (py - bh / 2f).coerceIn(vis.top, (vis.top + vis.height - bh).coerceAtLeast(vis.top))
+    return StyleTagPlacement(px, py, right, stemX, bx, by, bw, bh)
+}
+
+/** 화면에서 쓰는 실제 크기(dp → px)로 [styleTagPlacement] 를 부른다. */
+internal fun styleTagPlacement(
+    boxW: Float, boxH: Float, rect: ImageRect, x: Float, y: Float, bubbleOnRight: Boolean, density: Float,
+): StyleTagPlacement = styleTagPlacement(
+    boxW, boxH, rect, x, y, bubbleOnRight,
+    dot = DotSize.value * density, stem = StemLength.value * density,
+    bubbleH = BubbleThumbHeight.value * density, minW = BubbleThumbMinWidth.value * density,
+    maxW = BubbleThumbMaxWidth.value * density, shrinkMinW = BubbleMinWidth.value * density,
+)
+
 private val DotSize = 10.dp
 private val StemLength = 10.dp
 private val BubbleHeight = 40.dp
@@ -213,27 +269,13 @@ fun StyleTagOverlay(
                     ) { measurables, c ->
                         val dot = measurables[0].measure(Constraints())
                         val stem = measurables[1].measure(Constraints())
-                        // ★ 12-05 사진·가격이 없어도 말풍선 크기는 늘 같다(자리 고정)
-                        val bw0 = (rect.width * BUBBLE_THUMB_WIDTH_RATIO).coerceIn(BubbleThumbMinWidth.toPx(), BubbleThumbMaxWidth.toPx())
-                        val half = dot.width / 2f
-                        // 점 오른쪽·왼쪽에 들어갈 수 있는 폭 — 고른 쪽에 다 안 들어가면 더 넓은 쪽으로, 그래도 좁으면 말풍선을 그만큼 줄인다(점을 덮지 않게)
-                        val roomRight = c.maxWidth - (px + half + stem.width)
-                        val roomLeft = px - half - stem.width
-                        val right = when {
-                            tag.bubbleOnRight && roomRight >= bw0 -> true
-                            !tag.bubbleOnRight && roomLeft >= bw0 -> false
-                            else -> roomRight >= roomLeft
-                        }
-                        val bw = minOf(bw0, maxOf(if (right) roomRight else roomLeft, BubbleMinWidth.toPx())).roundToInt()
-                        val bubble = measurables[2].measure(Constraints.fixed(bw, BubbleThumbHeight.roundToPx()))
+                        val pl = styleTagPlacement(c.maxWidth.toFloat(), c.maxHeight.toFloat(), rect, tag.x, tag.y, tag.bubbleOnRight, density)
+                        val bubble = measurables[2].measure(Constraints.fixed(pl.bubbleW.roundToInt(), pl.bubbleH.roundToInt()))
                         layout(c.maxWidth, c.maxHeight) {
-                            dot.place((px - half).roundToInt(), (py - dot.height / 2f).roundToInt())
-                            val stemX = if (right) px + half else px - half - stem.width
-                            stem.place(stemX.roundToInt(), py.roundToInt())
-                            var bx = if (right) px + half + stem.width else px - half - stem.width - bubble.width
-                            var by = py - bubble.height / 2f
-                            bx = bx.coerceIn(0f, (c.maxWidth - bubble.width).toFloat().coerceAtLeast(0f))
-                            by = by.coerceIn(0f, (c.maxHeight - bubble.height).toFloat().coerceAtLeast(0f))
+                            dot.place((pl.dotX - dot.width / 2f).roundToInt(), (pl.dotY - dot.height / 2f).roundToInt())
+                            stem.place(pl.stemX.roundToInt(), pl.dotY.roundToInt())
+                            val bx = pl.bubbleX
+                            val by = pl.bubbleY
                             bubble.place(bx.roundToInt(), by.roundToInt())
                         }
                     }

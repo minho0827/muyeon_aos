@@ -39,6 +39,8 @@ import com.muyeon.domain.model.style.StyleCard
 /** 썸네일 주소 — 서버 약속대로 cover.url 뒤에 &variant=thumb(이미 붙어 있으면 그대로). */
 fun styleThumb(url: String?): String? {
     if (url.isNullOrBlank()) return null
+    // ★ 12-06 기기 안 사진(file://·content://)은 썸네일 변형이 없다
+    if (url.startsWith("file:") || url.startsWith("content:")) return url
     if (url.contains("variant=")) return url
     return url + (if (url.contains('?')) "&" else "?") + "variant=thumb"
 }
