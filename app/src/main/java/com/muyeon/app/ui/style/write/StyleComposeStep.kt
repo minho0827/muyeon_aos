@@ -75,7 +75,7 @@ fun StyleComposeStep(
 ) {
     Column(Modifier.fillMaxSize().background(AppColors.Surface).navigationBarsPadding().imePadding()) {
         StyleFlowTopBar(
-            leftIcon = R.drawable.ic_web_arrow, leftLabel = stringResource(R.string.common_back), onLeft = onBack,
+            leftIcon = null, leftLabel = stringResource(R.string.common_back), onLeft = onBack,
             center = { Text(stringResource(if (isEdit) R.string.style_edit_title else R.string.style_write_title), style = AppTypography.Section16, color = AppColors.TextHead) },
             right = { StyleFlowPill(stringResource(R.string.style_post_submit), dark = true, enabled = s.images.isNotEmpty(), loading = s.submitting, tag = "style.compose.submit", onClick = onSubmit) },
         )

@@ -86,19 +86,7 @@ fun StylePhotoPager(
     val toggle = { byToggle = true; onToggleTags() }
     val scrolling = pager.isScrollInProgress
     LaunchedEffect(scrolling) { if (scrolling) byToggle = false }
-    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth().aspectRatio(frame).background(AppColors.ImagePlaceholder)) {
-        // ★ 12-06 이름표·태그 버튼이 지금 사진의 점·말풍선과 겹치면 35% 로 흐리게(자리는 그대로)
-        val density = androidx.compose.ui.platform.LocalDensity.current.density
-        val bw = constraints.maxWidth.toFloat()
-        val bh = constraints.maxHeight.toFloat()
-        var badgeSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
-        val cur = images.getOrNull(pager.currentPage)
-        val badgeRect = ImageRect(12f * density, 12f * density, badgeSize.width.toFloat(), badgeSize.height.toFloat())
-        val dimBadge = showTags && cur != null && badgeSize.width > 0 &&
-            tagsHitControl(badgeRect, bw, bh, cur.photo.aspect, cur.tags, density)
-        val badgeAlpha by androidx.compose.animation.core.animateFloatAsState(
-            if (dimBadge) CONTROL_DIM_ALPHA else 1f, androidx.compose.animation.core.tween(CONTROL_DIM_MS), label = "badgeDim",
-        )
+    Box(modifier.fillMaxWidth().aspectRatio(frame).background(AppColors.ImagePlaceholder)) {
         HorizontalPager(pager, Modifier.fillMaxSize(), key = { it }) { page ->
             val img = images[page]
             // 사진마다 태그 기본 보이기 — 넘기는 동안엔 숨기고, 그 사진에 닿자마자 나타난다.
@@ -114,22 +102,38 @@ fun StylePhotoPager(
                 Modifier.fillMaxSize().clickable(
                     interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = toggle,
                 ),
+                contentAlignment = Alignment.Center,
             ) {
-                RemoteImage(img.photo.url, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                StyleTagOverlay(
-                    img.tags, visible = showTags && onThis, imageAspect = img.photo.aspect, contentScale = ContentScale.Crop,
-                    onTagClick = onTagClick, animMillis = anim,
-                )
-                val dimIndicator = showTags && tagsHitControl(tagIndicatorRect(bh, density), bw, bh, img.photo.aspect, img.tags, density)
-                if (img.tags.isNotEmpty()) StyleTagIndicator(showTags, Modifier.align(Alignment.BottomStart), dimmed = dimIndicator, onClick = toggle)
+                // ★ 12-06 iOS 와 같게 — 틀 높이는 첫 사진이 정하고, 비율이 다른 사진은 틀 안에 맞춰(양옆·위아래 여백) 통째로 보인다.
+                //   이름표(첫 장)·태그·태그 버튼은 틀이 아니라 그 사진 위에 놓는다(잘린 곳에 태그가 숨지 않게).
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.aspectRatio(img.photo.aspect)) {
+                    val density = androidx.compose.ui.platform.LocalDensity.current.density
+                    val bw = constraints.maxWidth.toFloat()
+                    val bh = constraints.maxHeight.toFloat()
+                    RemoteImage(img.photo.url, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    if (page == 0 && badge != null) {
+                        // 이름표·태그 버튼이 이 사진의 점·말풍선과 겹치면 35% 로 흐리게(자리·누르기 그대로)
+                        var badgeSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+                        val badgeRect = ImageRect(12f * density, 12f * density, badgeSize.width.toFloat(), badgeSize.height.toFloat())
+                        val dimBadge = showTags && onThis && badgeSize.width > 0 &&
+                            tagsHitControl(badgeRect, bw, bh, img.photo.aspect, img.tags, density)
+                        val badgeAlpha by androidx.compose.animation.core.animateFloatAsState(
+                            if (dimBadge) CONTROL_DIM_ALPHA else 1f, androidx.compose.animation.core.tween(CONTROL_DIM_MS), label = "badgeDim",
+                        )
+                        StyleBodyBadge(
+                            badge,
+                            Modifier.align(Alignment.TopStart).padding(12.dp)
+                                .onSizeChanged { sz -> badgeSize = sz }.graphicsLayer { alpha = badgeAlpha },
+                        )
+                    }
+                    StyleTagOverlay(
+                        img.tags, visible = showTags && onThis, imageAspect = img.photo.aspect, contentScale = ContentScale.Crop,
+                        onTagClick = onTagClick, animMillis = anim,
+                    )
+                    val dimIndicator = showTags && tagsHitControl(tagIndicatorRect(bh, density), bw, bh, img.photo.aspect, img.tags, density)
+                    if (img.tags.isNotEmpty()) StyleTagIndicator(showTags, Modifier.align(Alignment.BottomStart), dimmed = dimIndicator, onClick = toggle)
+                }
             }
-        }
-        badge?.let {
-            StyleBodyBadge(
-                it,
-                Modifier.align(Alignment.TopStart).padding(12.dp)
-                    .onSizeChanged { sz -> badgeSize = sz }.graphicsLayer { alpha = badgeAlpha },
-            )
         }
         if (images.size > 1) {
             Text(

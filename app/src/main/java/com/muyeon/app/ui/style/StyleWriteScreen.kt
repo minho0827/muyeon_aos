@@ -146,7 +146,7 @@ fun StyleWriteScreen(
                         s, onClose = tryBack, onAddPhotos = openPicker, onTap = vm::tapPick, onMulti = vm::setMulti, onRatio = vm::setRatio, onNext = vm::pickNext,
                     )
                     StyleWriteStep.TAG -> StyleTagStep(
-                        s, pager, backIcon = if (vm.isEdit) R.drawable.ic_web_close else R.drawable.ic_web_arrow, onBack = tryBack, onNext = vm::toCompose,
+                        s, pager, backIcon = if (vm.isEdit) R.drawable.ic_web_close else null, onBack = tryBack, onNext = vm::toCompose,
                         onTapAt = vm::startTag, onAddTag = { vm.startTag(it) }, onDrag = vm::dragTag, onRelease = vm::releaseTag,
                         onEditTag = vm::editTag, onRemoveTag = vm::removeTag,
                     )

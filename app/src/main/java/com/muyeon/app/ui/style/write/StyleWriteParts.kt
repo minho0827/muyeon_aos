@@ -1,5 +1,8 @@
 package com.muyeon.app.ui.style.write
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,7 +38,8 @@ import com.muyeon.domain.model.style.StyleComposeOption
 /** ★ 12-06 올리기 흐름 위 바 — 왼쪽 동그란 아이콘(✕·←) · 가운데 · 오른쪽 알약. 높이 52. */
 @Composable
 fun StyleFlowTopBar(
-    leftIcon: Int,
+    /** 왼쪽 단추 그림. null 이면 뒤로(←, 상세 화면과 같은 ArrowBack). */
+    leftIcon: Int?,
     leftLabel: String,
     onLeft: () -> Unit,
     modifier: Modifier = Modifier,
@@ -49,7 +53,10 @@ fun StyleFlowTopBar(
         Box(
             Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onLeft).testTag("style.flow.left"),
             contentAlignment = Alignment.Center,
-        ) { Icon(painterResource(leftIcon), leftLabel, tint = AppColors.TextHead, modifier = Modifier.size(22.dp)) }
+        ) {
+            if (leftIcon != null) Icon(painterResource(leftIcon), leftLabel, tint = AppColors.TextHead, modifier = Modifier.size(22.dp))
+            else Icon(Icons.AutoMirrored.Filled.ArrowBack, leftLabel, tint = AppColors.TextHead, modifier = Modifier.size(24.dp))
+        }
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically, content = center)
         Box(Modifier.heightIn(min = 40.dp), contentAlignment = Alignment.CenterEnd) { right() }
     }

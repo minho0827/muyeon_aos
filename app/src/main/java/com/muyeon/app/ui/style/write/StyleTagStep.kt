@@ -74,7 +74,8 @@ import com.muyeon.domain.model.style.formatStylePrice
 fun StyleTagStep(
     s: StyleWriteUiState,
     pager: PagerState,
-    backIcon: Int,
+    /** 고치기면 ✕, 새 글이면 null(뒤로 ←). */
+    backIcon: Int?,
     onBack: () -> Unit,
     onNext: () -> Unit,
     onTapAt: (Int, Float, Float) -> Unit,
@@ -98,10 +99,12 @@ fun StyleTagStep(
             val bh = constraints.maxHeight.toFloat()
             val cur = s.images.getOrNull(pager.currentPage)
             val dimIndicator = showTags && cur != null &&
-                tagsHitControl(tagIndicatorRect(bh, density), bw, bh, cur.photo.aspect, cur.tags, density)
+                tagsHitControl(tagIndicatorRect(bh, density), bw, bh, cur.photo.aspect, cur.tags, density, ContentScale.Fit)
             HorizontalPager(pager, Modifier.fillMaxSize(), key = { it }) { p ->
                 val img = s.images.getOrNull(p) ?: return@HorizontalPager
-                BoxWithConstraints(Modifier.fillMaxSize()) {
+                // ★ 12-06 iOS 와 같게 — 틀은 첫 사진 비율, 비율이 다른 사진(고치기에서 섞인 글)은 틀 안에 맞춰 통째로 보인다.
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                BoxWithConstraints(Modifier.aspectRatio(img.photo.aspect)) {
                     val w = constraints.maxWidth.toFloat()
                     val h = constraints.maxHeight.toFloat()
                     val latest by rememberUpdatedState(img)
@@ -124,6 +127,7 @@ fun StyleTagStep(
                             ),
                         )
                     }
+                }
                 }
             }
             StyleTagIndicator(showTags, Modifier.align(Alignment.BottomStart), dimmed = dimIndicator) { showTags = !showTags }

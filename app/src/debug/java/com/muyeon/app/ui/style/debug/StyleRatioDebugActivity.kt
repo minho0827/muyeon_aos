@@ -53,6 +53,7 @@ import kotlin.math.roundToInt
  *   adb shell am start -n com.muyeon.app/.ui.style.debug.StyleRatioDebugActivity
  *     --es ratio 4:3      한 비율만(없으면 세 비율 모두 한 화면에 축소)
  *     --ei width 360      흉내 낼 화면 폭 dp(없으면 이 기기 폭)
+ *     --ez mixed true     상세 페이저에 비율이 다른 두 장(첫 장 4:3, 둘째 3:4) — 옆으로 넘겨 둘째 장 확인
  *
  *   사진은 코드로 만든다: 10% 격자 + 태그 자리 십자표(빨강). 말풍선 점이 십자표 한가운데 있으면 맞다.
  */
@@ -67,6 +68,22 @@ class StyleRatioDebugActivity : ComponentActivity() {
         val only = intent.getStringExtra("ratio")
         val widthDp = intent.getIntExtra("width", 0).takeIf { it > 0 }
         val photos = samples.filter { only == null || it.label == only }.map { it to StylePhoto(sampleFile(it).toURI().toString(), it.w, it.h) }
+        if (intent.getBooleanExtra("mixed", false)) {
+            val wide = samples.first { it.label == "4:3" }.let { StylePhoto(sampleFile(it).toURI().toString(), it.w, it.h) }
+            val tall = samples.first { it.label == "3:4" }.let { StylePhoto(sampleFile(it).toURI().toString(), it.w, it.h) }
+            setContent {
+                MuyeonTheme {
+                    Column(Modifier.fillMaxSize().background(Color(0xFFEDEDED)).statusBarsPadding().padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("섞인 비율 상세: 첫 장 4:3 · 둘째 장 3:4 (옆으로 넘기기)", fontSize = 14.sp, color = Color.Black)
+                        StylePhotoPager(
+                            listOf(StyleImage(wide, tags()), StyleImage(tall, tags())),
+                            showTags = true, onToggleTags = {}, onTagClick = {}, badge = "165cm/50kg",
+                        )
+                    }
+                }
+            }
+            return
+        }
         setContent {
             MuyeonTheme {
                 Column(
