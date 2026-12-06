@@ -459,6 +459,8 @@ fun StyleTagIndicator(
     on: Boolean, modifier: Modifier = Modifier,
     /** ★ 12-06 태그 점·말풍선과 겹치면 35% 로 흐리게(누르기는 그대로). */
     dimmed: Boolean = false,
+    /** 28 동그라미 바깥 여백. 사진 위는 10, 태그 단계 회색 띠(높이 36)는 가로 8·세로 4. */
+    padding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(10.dp),
     onClick: (() -> Unit)? = null,
 ) {
     val label = stringResource(if (on) R.string.style_tag_a11y_hide else R.string.style_tag_a11y_show)
@@ -466,7 +468,7 @@ fun StyleTagIndicator(
         if (dimmed) CONTROL_DIM_ALPHA else 1f, androidx.compose.animation.core.tween(CONTROL_DIM_MS), label = "tagIndicatorDim",
     )
     Box(
-        modifier.graphicsLayer { this.alpha = alpha }.padding(10.dp).size(28.dp).clip(CircleShape).background(ControlBg)
+        modifier.graphicsLayer { this.alpha = alpha }.padding(padding).size(28.dp).clip(CircleShape).background(ControlBg)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .then(if (on) Modifier.border(1.dp, Color.White, CircleShape) else Modifier)
             .semantics { contentDescription = label },

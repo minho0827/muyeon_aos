@@ -52,9 +52,6 @@ import com.muyeon.app.ui.style.StyleWriteUiState
 import com.muyeon.app.ui.style.components.StyleBrandLogo
 import com.muyeon.app.ui.style.components.StyleTagEditHooks
 import com.muyeon.app.ui.style.components.StyleTagIndicator
-import com.muyeon.app.ui.style.components.tagIndicatorRect
-import com.muyeon.app.ui.style.components.tagsHitControl
-import androidx.compose.ui.platform.LocalDensity
 import com.muyeon.app.ui.style.components.StyleTagOverlay
 import com.muyeon.app.ui.style.components.imageRect
 import com.muyeon.app.ui.style.components.styleThumb
@@ -86,20 +83,12 @@ fun StyleTagStep(
     onRemoveTag: (Int, Int) -> Unit,
 ) {
     val page = pager.currentPage.coerceIn(0, (s.images.size - 1).coerceAtLeast(0))
-    var showTags by remember { mutableStateOf(true) }
     Column(Modifier.fillMaxSize().background(AppColors.Surface).navigationBarsPadding()) {
         StyleFlowTopBar(
             leftIcon = backIcon, leftLabel = stringResource(R.string.common_back), onLeft = onBack,
             right = { StyleFlowPill(stringResource(R.string.style_next), dark = false, enabled = s.images.isNotEmpty(), loading = false, tag = "style.tag.next", onClick = onNext) },
         )
-        BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(s.frame).background(AppColors.ImagePlaceholder)) {
-            // ★ 12-06 왼쪽 아래 태그 버튼이 지금 사진의 점·말풍선과 겹치면 흐리게
-            val density = LocalDensity.current.density
-            val bw = constraints.maxWidth.toFloat()
-            val bh = constraints.maxHeight.toFloat()
-            val cur = s.images.getOrNull(pager.currentPage)
-            val dimIndicator = showTags && cur != null &&
-                tagsHitControl(tagIndicatorRect(bh, density), bw, bh, cur.photo.aspect, cur.tags, density, ContentScale.Fit)
+        Box(Modifier.fillMaxWidth().aspectRatio(s.frame).background(AppColors.ImagePlaceholder)) {
             HorizontalPager(pager, Modifier.fillMaxSize(), key = { it }) { p ->
                 val img = s.images.getOrNull(p) ?: return@HorizontalPager
                 // ★ 12-06 iOS 와 같게 — 틀은 첫 사진 비율, 비율이 다른 사진(고치기에서 섞인 글)은 틀 안에 맞춰 통째로 보인다.
@@ -118,7 +107,7 @@ fun StyleTagStep(
                     ) {
                         RemoteImage(img.photo.url, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                         StyleTagOverlay(
-                            img.tags, visible = showTags, imageAspect = img.photo.aspect, contentScale = ContentScale.Crop, animMillis = 200,
+                            img.tags, visible = true, imageAspect = img.photo.aspect, contentScale = ContentScale.Crop, animMillis = 200,
                             edit = StyleTagEditHooks(
                                 onDrag = { ti, x, y -> onDrag(p, ti, x, y) },
                                 onTap = { ti -> onEditTag(p, ti) },
@@ -130,14 +119,18 @@ fun StyleTagStep(
                 }
                 }
             }
-            StyleTagIndicator(showTags, Modifier.align(Alignment.BottomStart), dimmed = dimIndicator) { showTags = !showTags }
         }
         // 사진 아래 회색 띠 — 막대 모양 장 표시
-        Box(Modifier.fillMaxWidth().height(22.dp).background(AppColors.SurfaceMuted), contentAlignment = Alignment.Center) {
+        // ★ 12-06 영상 36~52초·iOS 와 같게 — 태그 표시는 사진 위가 아니라 이 띠 왼쪽. 이 사진에 태그가 없으면 숨김.
+        Box(Modifier.fillMaxWidth().height(36.dp).background(AppColors.SurfaceMuted), contentAlignment = Alignment.Center) {
             if (s.images.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 repeat(s.images.size) { i ->
                     Box(Modifier.width(14.dp).height(2.dp).clip(RoundedCornerShape(1.dp)).background(if (i == page) AppColors.TextHead else AppColors.DividerStrong))
                 }
+            }
+            if (s.images.getOrNull(page)?.tags.orEmpty().isNotEmpty()) {
+                StyleTagIndicator(on = true, modifier = Modifier.align(Alignment.CenterStart).padding(start = 2.dp).testTag("style.tag.indicator"),
+                    padding = PaddingValues(horizontal = 8.dp, vertical = 4.dp))
             }
         }
         Box(
