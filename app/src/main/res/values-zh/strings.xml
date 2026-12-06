@@ -46,4 +46,10 @@
     <string name="perm_location_desc">查找附近课程和练习室并自动设置所在地区的权限。</string>
     <string name="perm_optional_notice">即使不授予可选权限，您仍然可以使用该服务，但需要这些权限的功能可能会受到限制。</string>
     <string name="option">(可选)</string>
+    <!-- ★ 12-06 스타일 글쓰기 미리보기 · 태그 사진 안내 -->
+    <string name="style_preview">预览</string>
+    <string name="style_preview_tab_list">列表</string>
+    <string name="style_preview_tab_detail">详情</string>
+    <string name="style_preview_me">我</string>
+    <string name="style_tag_photo_hint">请添加标签中显示的图片。</string>
 </resources>

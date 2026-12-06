@@ -6,6 +6,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -81,6 +84,8 @@ fun StyleWriteScreen(
     val scope = rememberCoroutineScope()
     // 쓰던 내용이 있으면 나가기 전에 묻는다(iOS style_leave_q 와 같다).
     var askLeave by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    // ★ 12-06 미리보기 — 열려 있는 동안은 다시 열지 않는다(연타 방지). 사진이 0장이 되면 닫는다.
+    var showPreview by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     val tryBack = { if (vm.isEdit || s.images.isNotEmpty() || s.body.isNotBlank()) askLeave = true else onBack() }
     BackHandler(onBack = tryBack)
     LaunchedEffect(vm) {
@@ -166,6 +171,19 @@ fun StyleWriteScreen(
                 stringResource(R.string.b3_cwrite_count, s.body.length, StyleLimits.BODY_MAX), style = AppTypography.Caption12, color = AppColors.TextHint,
                 textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth(),
             )
+            // ★ 12-06 [미리보기] — 글자 수 줄 바로 밑, 전체 폭 테두리 버튼. 사진이 없으면 비활성.
+            OutlinedButton(
+                onClick = { if (!showPreview) showPreview = true },
+                enabled = s.images.isNotEmpty(),
+                shape = RoundedCornerShape(Dimensions.spacingS),
+                border = BorderStroke(1.dp, AppColors.ChipBorder),
+                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("style.preview"),
+            ) {
+                Text(
+                    stringResource(R.string.style_preview), style = AppTypography.Body15Medium,
+                    color = if (s.images.isNotEmpty()) AppColors.TextBody else AppColors.TextHint,
+                )
+            }
             (s.error ?: s.errorRes?.let { stringResource(it) })?.let { Text(it, style = AppTypography.Body14, color = AppColors.Danger) }
         }
         MuyeonBottomButton(
@@ -181,6 +199,9 @@ fun StyleWriteScreen(
         onDismiss = { askLeave = false }, onLeftButtonClick = { askLeave = false },
         onRightButtonClick = { askLeave = false; onBack() }, showPopup = askLeave,
     )
+    if (showPreview && s.images.isNotEmpty()) {
+        StylePreviewScreen(body = s.body, images = s.images, onClose = { showPreview = false })
+    }
     s.editorIndex?.let { idx ->
         StyleTagEditor(
             images = s.images, index = idx, frame = frame,

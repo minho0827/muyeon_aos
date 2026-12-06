@@ -149,6 +149,7 @@ val viewModelModule = module {
     viewModel { com.muyeon.app.ui.style.search.StyleSearchViewModel(get(), get(), get()) }
     viewModel { com.muyeon.app.ui.style.StylePostViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     viewModel { p -> com.muyeon.app.ui.style.StyleWriteViewModel(p.getOrNull(), get(), get()) }
+    viewModel { com.muyeon.app.ui.style.StylePreviewViewModel(get(), get()) } // ★ 12-06 글쓰기 미리보기의 나
     viewModel { p -> com.muyeon.app.ui.style.StyleInsightsViewModel(p.getOrNull(), get()) }
     viewModel { com.muyeon.app.ui.style.MyStyleViewModel(get(), get(), get()) }
     viewModel { com.muyeon.app.ui.style.StyleUserViewModel(get(), get(), get(), get(), get(), get()) } // ★ 12-05 상대 스타일 페이지

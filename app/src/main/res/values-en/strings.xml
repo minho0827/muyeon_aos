@@ -253,4 +253,10 @@
     <string name="community_err_poll_close_forbidden">Only the creator or host can end this poll.</string>
     <string name="community_err_poll_not_found">This poll isn\'t available.</string>
     <string name="community_err_edit_not_allowed">Only text messages can be edited.</string>
+    <!-- ★ 12-06 스타일 글쓰기 미리보기 · 태그 사진 안내 -->
+    <string name="style_preview">Preview</string>
+    <string name="style_preview_tab_list">Feed</string>
+    <string name="style_preview_tab_detail">Post</string>
+    <string name="style_preview_me">Me</string>
+    <string name="style_tag_photo_hint">Add the image shown on the tag.</string>
 </resources>

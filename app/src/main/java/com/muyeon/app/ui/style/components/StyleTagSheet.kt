@@ -28,6 +28,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -130,7 +132,18 @@ fun StyleTagSheet(
             FormTextField(state.name, onName, stringResource(R.string.style_tag_name), max = StyleLimits.NAME_MAX, tag = "style.tag.name")
             // ★ 12-05 상품 사진(선택)·가격(선택)
             OptionalHeader(stringResource(R.string.style_product_image))
-            ImageSlot(state.productImage, state.productUploading, stringResource(R.string.style_product_image_add), onPickProduct, onRemoveProduct, "style.tag.product")
+            // ★ 12-06 사진 칸 오른쪽 — 안내 한 줄 + 지금 입력값으로 그린 말풍선 미리보기(실제 말풍선 부품)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ImageSlot(state.productImage, state.productUploading, stringResource(R.string.style_product_image_add), onPickProduct, onRemoveProduct, "style.tag.product")
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(stringResource(R.string.style_tag_photo_hint), style = AppTypography.Caption12, color = AppColors.TextSub, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    StyleTagBubble(
+                        com.muyeon.app.ui.style.StylePreviewMapper.sheetTag(state, logo),
+                        Modifier.height(56.dp).widthIn(max = 240.dp).fillMaxWidth().testTag("style.tag.preview"),
+                    )
+                }
+            }
             OptionalHeader(stringResource(R.string.style_price))
             // ★ 12-05 입력하는 동안 쉼표 자동(2,599,000), "원"은 칸 안 오른쪽에 늘 고정
             FormTextField(
