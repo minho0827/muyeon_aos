@@ -164,10 +164,10 @@ internal fun styleTagPlacement(
 /**
  * ★ 12-06 말풍선끼리 겹치면 뒤에 붙인 것(목록 뒤쪽)을 위아래로 옮긴다 — iOS StyleTagGeometry.resolve 와 같은 규칙.
  *   - 먼저 놓인 말풍선은 움직이지 않는다. 점도 그대로.
- *   - 후보: 가로로 겹치는 앞 말풍선마다 그 바로 아래(+gap) · 바로 위(-gap).
- *   - 아래쪽 후보 중 가장 가까운 곳 → 없으면 위쪽 후보 중 가장 가까운 곳.
- *   - 원래 자리에서 [cap](말풍선 한 칸 = 높이 + gap) 넘게는 안 간다. 그 안에 빈자리가 없으면
- *     그 안에서 겹치는 넓이가 가장 작은 곳(조금 겹쳐도 점에서 멀리 떨어지지 않게).
+ *   - 후보: 원래 자리 · 가로로 겹치는 앞 말풍선마다 그 바로 아래(+gap) · 바로 위(-gap).
+ *   - 원래 자리에서 [cap](말풍선 높이 56) 넘게는 안 간다. 옮길 수 있는 위아래 끝도 후보.
+ *   - 빈자리 중 아래쪽 가장 가까운 곳 → 없으면 위쪽 가장 가까운 곳.
+ *   - 빈자리가 없으면 그 안에서 겹치는 넓이가 가장 작은 곳(조금 겹쳐도 점에서 멀리 떨어지지 않게).
  *   - 보이는 사진 사각형 안에서만. null(안 그리는 태그)은 건너뛴다.
  */
 internal fun resolveBubbleCollisions(
@@ -185,20 +185,23 @@ internal fun resolveBubbleCollisions(
         val maxY = minOf(vis.top + vis.height - p.bubbleH, y0 + cap)
         if (maxY < minY) { done += p; continue }
         val eps = 0.01f
-        val cands = before.filter { it.bubbleX < p.bubbleX + p.bubbleW && it.bubbleX + it.bubbleW > p.bubbleX }
-            .flatMap { listOf(it.bubbleY + it.bubbleH + gap, it.bubbleY - gap - p.bubbleH) }
-            .filter { it >= minY - eps && it <= maxY + eps }
-        val ok = cands.filter { clear(it) }
-        val y = ok.filter { it >= y0 }.minOrNull()
-            ?: ok.filter { it < y0 }.maxOrNull()
-            // 한 칸 안에 빈자리가 없으면 겹치는 넓이가 가장 작은 곳(같으면 덜 움직이고, 아래 먼저)
-            ?: (cands + listOf(y0, minY, maxY)).map { it.coerceIn(minY, maxY) }.minWithOrNull(
-                compareBy<Float>(
-                    { yy -> before.sumOf { overlapArea(it.bubbleRect, at(yy)).toDouble() } },
-                    { kotlin.math.abs(it - y0) },
-                    { if (it >= y0) 0 else 1 },
-                ),
-            )!!
+        fun overlap(y: Float) = before.sumOf { overlapArea(it.bubbleRect, at(y)).toDouble() }
+        // 후보: 원래 자리·옮길 수 있는 위아래 끝 + 가로로 겹치는 앞 말풍선마다 바로 아래·바로 위
+        val cands = (listOf(y0, minY, maxY) + before.filter { it.bubbleX < p.bubbleX + p.bubbleW && it.bubbleX + it.bubbleW > p.bubbleX }
+            .flatMap { listOf(it.bubbleY + it.bubbleH + gap, it.bubbleY - gap - p.bubbleH) })
+            .filter { it >= minY - eps && it <= maxY + eps }.map { it.coerceIn(minY, maxY) }
+        val scored = cands.map { it to overlap(it) }
+        val free = scored.filter { it.second == 0.0 }.map { it.first }
+        val y = free.filter { it >= y0 }.minOrNull()
+            ?: free.filter { it < y0 }.maxOrNull()
+            // 한 칸 안에 빈자리가 없으면 가장 덜 겹치는 곳(넓이 차이 0.5 안이면 같다고 보고 아래 먼저 · 가까운 쪽)
+            ?: scored.reduce { best, c ->
+                when {
+                    kotlin.math.abs(c.second - best.second) > 0.5 -> if (c.second < best.second) c else best
+                    (c.first >= y0) != (best.first >= y0) -> if (c.first >= y0) c else best
+                    else -> if (kotlin.math.abs(c.first - y0) < kotlin.math.abs(best.first - y0)) c else best
+                }
+            }.first
         done += if (y == y0) p else p.copy(bubbleY = y)
     }
     return done
@@ -211,8 +214,7 @@ internal fun styleTagLayout(boxW: Float, boxH: Float, rect: ImageRect, tags: Lis
         val py = rect.top + t.y * rect.height
         if (px in 0f..boxW && py in 0f..boxH) styleTagPlacement(boxW, boxH, rect, t.x, t.y, t.bubbleOnRight, density) else null
     }
-    val gap = BubbleGap.value * density
-    return resolveBubbleCollisions(raw, visiblePhotoRect(boxW, boxH, rect), gap = gap, cap = BubbleThumbHeight.value * density + gap)
+    return resolveBubbleCollisions(raw, visiblePhotoRect(boxW, boxH, rect), gap = BubbleGap.value * density, cap = BubbleThumbHeight.value * density)
 }
 
 /** ★ 12-06 이름표·태그 버튼 같은 사진 위 표시가 점·말풍선과 겹치는가 — 겹치면 흐리게(35%) 한다. */
@@ -252,8 +254,8 @@ private val BubbleThumbMinWidth = 170.dp
 private val BubbleThumbMaxWidth = 240.dp
 private const val BUBBLE_THUMB_WIDTH_RATIO = 0.52f
 private val BubbleMinWidth = 120.dp
-/** ★ 12-06 겹침을 풀 때 말풍선 사이 간격(iOS bubbleGap 2 와 같음). */
-private val BubbleGap = 2.dp
+/** ★ 12-06 겹침을 풀 때 말풍선 사이 간격 — iOS bubbleGap 과 같이 0(한 칸 56 안에서 바로 붙여 놓을 수 있게). */
+private val BubbleGap = 0.dp
 private const val SHIFTED_STEM_ALPHA = 0.6f
 private val BubbleMaxWidth = 180.dp
 private const val BUBBLE_WIDTH_RATIO = 0.4f

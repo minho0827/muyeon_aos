@@ -148,9 +148,9 @@ class StyleTagCollisionAndDimTest {
     private val ratios = listOf(1f, 0.75f, 4f / 3f)
     private val widthsDp = listOf(360f, 412f, 480f)
     private val corners = listOf(0.05f to 0.05f, 0.95f to 0.05f, 0.5f to 0.5f, 0.05f to 0.95f, 0.95f to 0.95f)
-    private val gap = 2f * density
-    /** 한 칸 = 말풍선 높이 56 + 간격 2. */
-    private val cap = 56f * density + gap
+    /** iOS StyleTagGeometry 와 같은 값 — 간격 0, 한 칸 = 말풍선 높이 56. */
+    private val gap = 0f
+    private val cap = 56f * density
 
     private fun tag(x: Float, y: Float) = com.muyeon.domain.model.style.StyleTag(null, "n", "b", "https://x", x, y)
 
@@ -252,10 +252,25 @@ class StyleTagCollisionAndDimTest {
             val y0 = out[0].bubbleY
             assertEquals(y0 + out[0].bubbleH + gap, out[1].bubbleY, 0.01f)
             assertTrue("$a ${wdp}dp 셋째가 한 칸 넘게 감", out[2].bubbleY - y0 <= cap + 0.01f)
-            // 한 칸 안 어디든 겹침 넓이가 같으면(첫째·둘째가 붙어 있음) 덜 움직인 원래 자리
+            // 한 칸 안 어디든 겹침 넓이가 같으면(첫째·둘째가 붙어 있음) 아래 먼저 · 원래 자리에서 가까운 곳
             val overlap = out.take(2).sumOf { overlapArea(it.bubbleRect, out[2].bubbleRect).toDouble() }
             val atStart = out.take(2).sumOf { overlapArea(it.bubbleRect, out[2].bubbleRect.copy(top = y0)).toDouble() }
             assertTrue(overlap <= atStart + 1.0)
+        }
+    }
+
+    @Test
+    fun `같은 자리 네 개 - 둘째 아래 한 칸, 셋째 위 한 칸, 넷째는 한 칸 안에서 조금 겹침(iOS 와 같음)`() {
+        for (a in ratios) for (wdp in widthsDp) {
+            val (w, h) = box(a, wdp)
+            val rect = imageRect(w, h, a, ContentScale.Crop)
+            val out = styleTagLayout(w, h, rect, List(4) { tag(0.3f, 0.5f) }, density).map { it!! }
+            val y0 = out[0].bubbleY
+            assertEquals("$a ${wdp}dp 둘째", y0 + cap, out[1].bubbleY, 0.01f)
+            assertEquals("$a ${wdp}dp 셋째", y0 - cap, out[2].bubbleY, 0.01f)
+            assertTrue("$a ${wdp}dp 넷째", kotlin.math.abs(out[3].bubbleY - y0) <= cap + 0.01f)
+            assertTrue(!out[1].bubbleRect.intersects(out[0].bubbleRect) && !out[2].bubbleRect.intersects(out[0].bubbleRect))
+            assertTrue(out[1].shifted && out[2].shifted && out[1].drawsStem && out[2].drawsStem)
         }
     }
 
