@@ -46,8 +46,18 @@ data class StyleUserList<T>(
     val firstLoading: Boolean get() = items.isEmpty() && (loading || !cursor.loaded && error == null)
 }
 
+/**
+ * ★ 12-07 내 페이지인가 — 머리를 받기 전에도 로그인한 내 번호로 바로 안다.
+ *   받기 전 false 였다가 받은 뒤 true 로 바뀌면 버튼 줄이 [빈 자리][프로필 공유] 반칸 → [프로필 공유] 한 칸으로 바뀌어
+ *   [프로필 공유]가 들어오자마자 움직였다. 받은 뒤에는 서버 값.
+ */
+fun styleUserIsMe(page: StyleUserPage?, userId: Long, myUserId: Long?): Boolean =
+    page?.isMe ?: (myUserId != null && myUserId > 0 && myUserId == userId)
+
 data class StyleUserUiState(
     val page: StyleUserPage? = null,
+    /** 내 페이지인가 — [styleUserIsMe]. 버튼 줄 모양이 받기 전후로 같도록. */
+    val isMe: Boolean = false,
     val loading: Boolean = true,
     val failed: Boolean = false,
     /** 404 — 나를 차단·탈퇴·없는 사람. */
@@ -86,7 +96,7 @@ class StyleUserViewModel(
 ) : ViewModel() {
     val userId: Long = savedState.get<String>(Screen.StyleUser.ARG_ID)?.toLongOrNull() ?: 0L
 
-    private val _state = MutableStateFlow(StyleUserUiState())
+    private val _state = MutableStateFlow(StyleUserUiState(isMe = styleUserIsMe(null, userId, tokens.myUserId())))
     val state: StateFlow<StyleUserUiState> = _state.asStateFlow()
 
     private val _events = MutableSharedFlow<StyleUserEvent>(extraBufferCapacity = 8)
@@ -121,7 +131,7 @@ class StyleUserViewModel(
         _state.update { it.copy(loading = it.page == null, failed = false) }
         when (val r = useCase.page(userId)) {
             is ApiResult.Success -> {
-                _state.update { it.copy(page = r.data, loading = false, notFound = false) }
+                _state.update { it.copy(page = r.data, isMe = styleUserIsMe(r.data, userId, tokens.myUserId()), loading = false, notFound = false) }
                 if (r.data.blockedByMe) {
                     postsJob?.cancel(); productJobs.values.forEach { it.cancel() }; productJobs.clear()
                     _state.update { it.copy(posts = StyleUserList(), products = StyleUserProducts()) }

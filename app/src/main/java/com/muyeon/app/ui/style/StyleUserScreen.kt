@@ -255,7 +255,7 @@ private fun Body(
             Head(page)
             if (page?.blockedByMe != true) {
                 Spacer(Modifier.height(HeadGap))
-                Buttons(isMe = page?.isMe == true, onShare = share)
+                Buttons(isMe = state.isMe, onShare = share)
                 Spacer(Modifier.height(HeadGap))
             }
         }
