@@ -50,12 +50,18 @@ fun StyleFlowTopBar(
         modifier.fillMaxWidth().height(52.dp).padding(horizontal = Dimensions.spacingS),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // ★ 12-06 참고 영상·iOS StyleCircleButton 과 같게 — 흰 동그라미 36 + 연한 테두리 1, 누르는 자리 44
         Box(
-            Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onLeft).testTag("style.flow.left"),
+            Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onLeft).testTag("style.flow.left"),
             contentAlignment = Alignment.Center,
         ) {
-            if (leftIcon != null) Icon(painterResource(leftIcon), leftLabel, tint = AppColors.TextHead, modifier = Modifier.size(22.dp))
-            else Icon(Icons.AutoMirrored.Filled.ArrowBack, leftLabel, tint = AppColors.TextHead, modifier = Modifier.size(24.dp))
+            Box(
+                Modifier.size(36.dp).clip(CircleShape).background(AppColors.Surface).border(1.dp, AppColors.Divider, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (leftIcon != null) Icon(painterResource(leftIcon), leftLabel, tint = AppColors.TextHead, modifier = Modifier.size(20.dp))
+                else Icon(Icons.AutoMirrored.Filled.ArrowBack, leftLabel, tint = AppColors.TextHead, modifier = Modifier.size(20.dp))
+            }
         }
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically, content = center)
         Box(Modifier.heightIn(min = 40.dp), contentAlignment = Alignment.CenterEnd) { right() }
@@ -82,15 +88,17 @@ fun StyleFlowPill(text: String, dark: Boolean, enabled: Boolean, loading: Boolea
 /** 칩 하나 — 고르면 검정 바탕 흰 글자, 아니면 테두리(영상의 유형·스타일 칩). */
 @Composable
 fun StyleSelectChip(text: String, on: Boolean, tag: String, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
+    // ★ 12-06 참고 영상·iOS 와 같게 — 테두리 없는 채운 알약(높이 30): 안 고름 = 연회색 바탕 + 진한 글자, 고름 = 검정 바탕 + 흰 굵은 글자
     Box(
-        Modifier.height(32.dp).clip(shape)
-            .background(if (on) AppColors.ChipSelectedBg else AppColors.Surface)
-            .border(1.dp, if (on) AppColors.ChipSelectedBg else AppColors.ChipBorder, shape)
+        Modifier.height(30.dp).clip(CircleShape)
+            .background(if (on) AppColors.ChipSelectedBg else AppColors.SurfaceMuted)
             .clickable(onClick = onClick).padding(horizontal = 12.dp).testTag(tag),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = AppTypography.Sub13, color = if (on) AppColors.TextOnPrimary else AppColors.ChipText, maxLines = 1)
+        Text(
+            text, style = if (on) AppTypography.Sub13SemiBold else AppTypography.Sub13,
+            color = if (on) AppColors.TextOnPrimary else AppColors.TextBody, maxLines = 1,
+        )
     }
 }
 

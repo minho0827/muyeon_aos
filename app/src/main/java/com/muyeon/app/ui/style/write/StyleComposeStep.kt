@@ -142,7 +142,7 @@ fun StyleComposeStep(
 private fun Section(title: String, chips: @Composable () -> Unit) {
     Column(Modifier.padding(horizontal = Dimensions.gutter).padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(title, style = AppTypography.Body14SemiBold, color = AppColors.TextHead)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { chips() }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { chips() }
     }
 }
 
