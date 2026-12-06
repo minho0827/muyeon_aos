@@ -110,7 +110,8 @@ class StyleUploader(
                 is ApiResult.Success -> {
                     StyleResults.publishCreated(r.data.id)
                     _state.value = _state.value?.copy(phase = StyleUploadState.Phase.DONE)
-                    files.deleteUpload(dir)
+                    // 폴더를 옮기지 못했으면(dir == null) 쓰던 글 자리에 남아 있다 — 이어 쓰기로 다시 묻지 않게 지운다.
+                    if (dir == null) files.deleteDraft() else files.deleteUpload(dir)
                     draft = null
                     dir = null
                     delay(doneHoldMs)
