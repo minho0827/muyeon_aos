@@ -13,7 +13,16 @@ internal object NativeRoutesStyle {
     private val USER = Regex("^/style/u/(\\d+)$")
 
     /** [p] = 끝 / 를 뗀 경로, [query] = 쿼리. */
+    private val SHOP_PRODUCTS = Regex("^/style/shop/category/(\\d+)/products$")
+    private val SHOP_BRAND = Regex("^/style/shop/brand/(\\d+)$")
+    private val SHOP_PRODUCT = Regex("^/style/shop/product/(\\d+)$")
+
     fun resolve(p: String, query: Map<String, String>): NativeRoutes.Target? {
+        // ★ 12-06 쇼핑 카테고리 · 브랜드(웹 shopNav.js 와 같은 주소 — 브랜드 공유 링크도 여기).
+        if (p == "/style/shop") return NativeRoutes.Target.Route(Screen.ShopBrowse.build(query["tab"]))
+        SHOP_PRODUCTS.find(p)?.let { return NativeRoutes.Target.Route(Screen.ShopProducts.build(it.groupValues[1].toLong(), query["sub"]?.toLongOrNull())) }
+        SHOP_BRAND.find(p)?.let { return NativeRoutes.Target.Route(Screen.ShopBrand.build(it.groupValues[1].toLong())) }
+        SHOP_PRODUCT.find(p)?.let { return NativeRoutes.Target.Route(Screen.ShopProduct.build(it.groupValues[1].toLong())) }
         // ★ 12-05 ?commentId= — 알림으로 온 댓글(댓글 시트를 열고 그 댓글로). iOS NativeRoutes+Style 과 같다.
         POST.find(p)?.let { return NativeRoutes.Target.Route(Screen.StylePost.build(it.groupValues[1].toLong(), query["commentId"]?.toLongOrNull()?.takeIf { id -> id > 0 })) }
         POST_EDIT.find(p)?.let { return NativeRoutes.Target.Route(Screen.StyleWrite.build(it.groupValues[1].toLong()), auth = true) }

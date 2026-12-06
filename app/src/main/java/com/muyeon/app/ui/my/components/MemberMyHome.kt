@@ -46,6 +46,9 @@ fun MemberMyHome(
     onSettings: () -> Unit,
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
+    /** ★ 2026-12-06 내 브랜드 상품 관리 — 관리할 브랜드가 있을 때만(GET /shop/manage/brands 가 비지 않음). */
+    shopManage: Boolean = false,
+    onShopManage: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val str: (Int) -> String = context::getString
@@ -92,6 +95,14 @@ fun MemberMyHome(
                 )
                 MyMenuList(items.map { MyMenuRow(it.path!!, it.title, MyIcons.of(it.icon), it.desc) }, onClick = { r -> items.first { it.path == r.key }.let(onMenu) }, topPadding = false)
             }
+            // ★ 12-06 내 브랜드 상품 관리 — /shop/manage/brands 가 1개 이상일 때만(iOS MyShopManageRow 와 같은 자리 · 아이콘).
+            if (shopManage) {
+                MyMenuList(
+                    listOf(MyMenuRow(KEY_SHOP_MANAGE, stringResource(R.string.shop_manage_menu), MyIcons.of("filled-building"), stringResource(R.string.shop_manage_menu_desc))),
+                    onClick = { onShopManage() },
+                    topPadding = false,
+                )
+            }
             MySubMenu(
                 listOf(
                     MySubMenuItem("settings", stringResource(R.string.my_app_settings), R.drawable.ic_web_gear),
@@ -114,3 +125,4 @@ internal fun withEuro(name: String): String {
     return name + if (jong == 0 || jong == 8) "로" else "으로"
 }
 
+private const val KEY_SHOP_MANAGE = "shopManage"

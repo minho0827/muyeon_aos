@@ -216,4 +216,35 @@ sealed class Screen(val route: String) {
             tagId?.takeIf { it > 0 }?.let { append("&tagId=").append(it) }
         }
     }
+
+    // === ★ 2026-12-06 쇼핑 카테고리 · 브랜드(스타일 탭 위 바 [카테고리] 아이콘) — AppNavGraphShop ===
+    /** 카테고리 | 브랜드. [tab] = brand(브랜드 탭) · saved(브랜드 탭 관심 브랜드 칩). */
+    data object ShopBrowse : Screen("shop?tab={tab}") {
+        const val ARG_TAB = "tab"
+        const val TAB_BRAND = "brand"
+        const val TAB_SAVED = "saved"
+        fun build(tab: String? = null) = if (tab.isNullOrBlank()) "shop" else "shop?tab=$tab"
+    }
+    /** 상품 목록 — 1단 id 꼭, 2단·제목은 선택(제목은 받기 전에 먼저 그린다). */
+    data object ShopProducts : Screen("shop/category/{category}?sub={sub}&title={title}") {
+        fun build(category: Long, sub: Long? = null, title: String? = null) = buildString {
+            append("shop/category/").append(category)
+            val q = listOfNotNull(sub?.takeIf { it > 0 }?.let { "sub=$it" }, title?.takeIf { it.isNotBlank() }?.let { "title=" + android.net.Uri.encode(it) })
+            if (q.isNotEmpty()) append('?').append(q.joinToString("&"))
+        }
+    }
+    data object ShopBrand : Screen("shop/brand/{id}") {
+        fun build(id: Long) = "shop/brand/$id"
+    }
+    data object ShopProduct : Screen("shop/product/{id}") {
+        fun build(id: Long) = "shop/product/$id"
+    }
+    /** ★ 12-06 내 브랜드 상품 관리 — [brand] 를 주면 그 브랜드부터(브랜드 상세 [상품 관리]). */
+    data object ShopManageList : Screen("shop/manage?brand={brand}") {
+        fun build(brand: Long? = null) = if (brand == null) "shop/manage" else "shop/manage?brand=$brand"
+    }
+    /** 등록(product 없음)·수정. */
+    data object ShopManageEdit : Screen("shop/manage/edit?brand={brand}&product={product}") {
+        fun build(brand: Long?, product: Long?) = "shop/manage/edit?" + listOfNotNull(brand?.let { "brand=$it" }, product?.let { "product=$it" }).joinToString("&")
+    }
 }

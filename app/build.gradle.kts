@@ -224,6 +224,8 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // 위저드 payload(JSONObject) 단위 테스트 — 안드로이드 스텁 대신 실제 org.json 구현.
     testImplementation("org.json:json:20240303")
+    // ★ 2026-12-06 쇼핑 ViewModel 시험 — 가상 시간(debounce 0.3초)·Main 바꾸기. 런타임 coroutines(1.10.2)와 같은 판.
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
     androidTestImplementation("androidx.test.ext:junit:1.1.5")
     // 실기기 UI 테스트(알림 허용 안내 등) — 시스템 허용 창까지 누른다.
     androidTestImplementation("androidx.test:runner:1.5.0")
