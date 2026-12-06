@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.style.write
 
+import com.muyeon.domain.model.style.StyleBody
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -131,14 +133,14 @@ fun StyleBodySheet(
                 )
                 NumberField(
                     stringResource(R.string.style_body_height), state.height, stringResource(R.string.style_body_height_hint), "cm", onHeight,
-                    error = if (state.heightError) stringResource(R.string.style_body_height_error) else null,
+                    error = if (state.heightError) stringResource(R.string.style_body_height_error, StyleBody.HEIGHT_RANGE.first, StyleBody.HEIGHT_RANGE.last) else null,
                     imeAction = ImeAction.Next, onIme = { focus.moveFocus(FocusDirection.Down) },
                     modifier = Modifier.focusRequester(heightFocus), tag = "style.body.height",
                 )
                 Spacer(Modifier.height(16.dp))
                 NumberField(
                     stringResource(R.string.style_body_weight), state.weight, stringResource(R.string.style_body_weight_hint), "kg", onWeight,
-                    error = if (state.weightError) stringResource(R.string.style_body_weight_error) else null,
+                    error = if (state.weightError) stringResource(R.string.style_body_weight_error, StyleBody.WEIGHT_RANGE.first, StyleBody.WEIGHT_RANGE.last) else null,
                     imeAction = ImeAction.Done, onIme = { focus.clearFocus() }, tag = "style.body.weight",
                 )
                 ConsentRow(state.consent, onConsent) { onConsentDoc(true) }

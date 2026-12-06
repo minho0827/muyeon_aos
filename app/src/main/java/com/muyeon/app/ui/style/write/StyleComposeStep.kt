@@ -97,7 +97,7 @@ fun StyleComposeStep(
                 }
             }
             PlainField(
-                s.title, onTitle, stringResource(R.string.style_compose_title_hint), AppTypography.Body15.copy(fontSize = 17.sp),
+                s.title, onTitle, stringResource(R.string.style_compose_title_hint, com.muyeon.domain.model.style.StyleLimits.TITLE_MAX), AppTypography.Body15.copy(fontSize = 17.sp),
                 singleLine = true, tag = "style.compose.title", modifier = Modifier.padding(horizontal = Dimensions.gutter, vertical = 8.dp),
             )
             PlainField(
