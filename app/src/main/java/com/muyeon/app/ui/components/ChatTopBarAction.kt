@@ -30,7 +30,7 @@ fun ChatTopBarAction(tint: Color) {
     val context = LocalContext.current
     if (TokenManager.getAccessToken(context).isNullOrEmpty()) return
     Box(Modifier.size(36.dp).clickable { ChatActivity.startList(context, "") }, contentAlignment = Alignment.Center) {
-        Icon(painterResource(R.drawable.ic_chat_bubble), stringResource(R.string.home_chat), tint = tint, modifier = Modifier.size(23.dp))
+        Icon(painterResource(R.drawable.ic_chat_bubble), stringResource(R.string.home_chat), tint = tint, modifier = Modifier.size(25.dp))
         if (FloatingState.chatUnread > 0) Box(
             Modifier.align(Alignment.TopEnd).offset(x = (-3).dp, y = 4.dp).size(7.dp)
                 .background(if (tint == AppColors.TextOnPrimary) Color.White else AppColors.Danger, CircleShape),
