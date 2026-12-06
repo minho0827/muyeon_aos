@@ -77,12 +77,16 @@ fun StyleCardView(
                     modifier = Modifier.align(Alignment.TopStart).padding(8.dp).size(if (compact) 14.dp else 18.dp),
                 )
             }
-            if (card.status == "HIDDEN") {
-                Text(
-                    stringResource(R.string.style_hidden_badge), style = AppTypography.Pill11, color = Color.White,
-                    modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).clip(RoundedCornerShape(4.dp))
-                        .background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 6.dp, vertical = 2.dp),
-                )
+            // ★ 12-06 왼쪽 아래 — 숨김 표시 위에 체형 이름표 "172cm/78kg"(참고 영상 격자 카드와 같은 자리)
+            Column(Modifier.align(Alignment.BottomStart).padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                card.bodyLabel?.let { StyleBodyBadge(it) }
+                if (card.status == "HIDDEN") {
+                    Text(
+                        stringResource(R.string.style_hidden_badge), style = AppTypography.Pill11, color = Color.White,
+                        modifier = Modifier.clip(RoundedCornerShape(4.dp))
+                            .background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
             }
         }
         if (!compact) {
@@ -107,6 +111,11 @@ fun StyleCardView(
                 )
                 Spacer(Modifier.width(3.dp))
                 Text("${card.likeCount}", style = AppTypography.Caption12, color = AppColors.TextHint)
+            }
+            // ★ 12-06 제목이 있으면 본문 위 한 줄(굵게)
+            card.title?.let {
+                Text(it, style = AppTypography.Sub13SemiBold, color = AppColors.TextHead, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 2.dp))
             }
             if (card.bodyPreview.isNotBlank()) {
                 Text(

@@ -159,7 +159,10 @@ fun StylePostScreen(
             else -> {
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState) {
                     item(key = "photos") {
-                        StylePhotoPager(post.images, showTags = state.showTags, onToggleTags = viewModel::toggleTags, onTagClick = viewModel::openTag)
+                        StylePhotoPager(
+                            post.images, showTags = state.showTags, onToggleTags = viewModel::toggleTags, onTagClick = viewModel::openTag,
+                            badge = post.bodyLabel, // ★ 12-06 사진 왼쪽 위 "172cm/78kg"
+                        )
                     }
                     val tags = post.productTags  // ★ 12-05 같은 상품은 한 칸(사진 위 태그는 그대로)
                     if (tags.isNotEmpty()) item(key = "products") {
@@ -189,9 +192,20 @@ fun StylePostScreen(
                     }
                     item(key = "author") { AuthorRow(post, onAuthor = onOpenUser) }
                     // ★ 12-05 조회·상품 클릭 줄은 화면에서 빼고 ⋯ 메뉴의 "통계 보기" 줄로 옮겼다
+                    // ★ 12-06 제목(본문 위) · 본문 · 유형·스타일 칩(본문 아래)
+                    post.title?.let { t ->
+                        item(key = "title") {
+                            Text(t, style = AppTypography.CardTitle16, color = AppColors.TextHead,
+                                modifier = Modifier.padding(horizontal = Dimensions.gutter).padding(bottom = Dimensions.spacingS))
+                        }
+                    }
                     if (post.body.isNotBlank()) item(key = "body") {
                         Text(post.body, style = AppTypography.Body15, color = AppColors.TextBody,
                             modifier = Modifier.padding(horizontal = Dimensions.gutter).padding(bottom = Dimensions.spacingL))
+                    }
+                    if (post.genre != null || post.styles.isNotEmpty()) item(key = "composeChips") {
+                        com.muyeon.app.ui.style.write.StylePostChips(post.genre, post.styles,
+                            Modifier.padding(horizontal = Dimensions.gutter).padding(bottom = Dimensions.spacingL))
                     }
                     // ★ 12-05 본문 아래 댓글 한 줄 — 누르면 댓글 시트(0개면 시트 + 입력 커서). 높이 고정 44(iOS StyleCommentsSummaryRow).
                     item(key = "commentsSummary") {

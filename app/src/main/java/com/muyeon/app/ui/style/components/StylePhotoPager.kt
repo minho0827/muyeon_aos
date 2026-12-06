@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.muyeon.app.ui.components.RemoteImage
 import com.muyeon.app.ui.theme.AppColors
@@ -45,10 +46,13 @@ object StyleFrame {
     const val SQUARE = 1f
     const val FOUR_FIVE = 0.8f
     const val THREE_FOUR = 0.75f
+    /** ★ 12-06 올리기 비율 알약 4:3(가로). */
+    const val FOUR_THREE = 4f / 3f
     val ALL = listOf(SQUARE, FOUR_FIVE, THREE_FOUR)
 
     fun nearest(aspect: Float): Float = ALL.minBy { kotlin.math.abs(it - aspect) }
-    fun pager(photo: StylePhoto?): Float = (photo?.aspect ?: FOUR_FIVE).coerceIn(THREE_FOUR, SQUARE)
+    /** ★ 12-06 4:3 가로 글도 그대로 보이게 위 한도를 4:3 으로. */
+    fun pager(photo: StylePhoto?): Float = (photo?.aspect ?: FOUR_FIVE).coerceIn(THREE_FOUR, FOUR_THREE)
     fun card(photo: StylePhoto?): Float = (photo?.aspect ?: FOUR_FIVE).coerceAtLeast(THREE_FOUR)
 }
 
@@ -69,6 +73,8 @@ fun StylePhotoPager(
     onToggleTags: () -> Unit,
     onTagClick: (StyleTag) -> Unit,
     modifier: Modifier = Modifier,
+    /** ★ 12-06 사진 왼쪽 위 이름표 "172cm/78kg"(없으면 null). */
+    badge: String? = null,
 ) {
     if (images.isEmpty()) return
     val frame = StyleFrame.pager(images.first().photo)
@@ -103,6 +109,7 @@ fun StylePhotoPager(
                 if (img.tags.isNotEmpty()) StyleTagIndicator(showTags, Modifier.align(Alignment.BottomStart), onClick = toggle)
             }
         }
+        badge?.let { StyleBodyBadge(it, Modifier.align(Alignment.TopStart).padding(12.dp)) }
         if (images.size > 1) {
             Text(
                 "${pager.currentPage + 1}/${images.size}",
@@ -120,4 +127,14 @@ fun StylePhotoPager(
             }
         }
     }
+}
+
+/** ★ 12-06 체형 이름표 — 어두운 반투명 작은 알약 "172cm/78kg"(상세 사진 왼쪽 위 · 카드 표지). */
+@Composable
+fun StyleBodyBadge(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text, style = AppTypography.Pill11, color = Color.White, maxLines = 1,
+        modifier = modifier.clip(RoundedCornerShape(4.dp)).background(Color.Black.copy(alpha = 0.45f)).padding(horizontal = 6.dp, vertical = 3.dp)
+            .then(Modifier.testTag("style.bodyBadge")),
+    )
 }

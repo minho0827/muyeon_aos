@@ -111,3 +111,24 @@ fun StyleComposeOption.displayLabel(): String {
     }
     return res?.let { stringResource(it) } ?: label.ifBlank { code }
 }
+
+/** ★ 12-06 상세 본문 아래 유형·스타일 칩(보기 전용, 회색 테두리). 모르는 코드는 빼고 보낸다(DTO 가 이미 거름). */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun StylePostChips(genre: String?, styles: List<String>, modifier: Modifier = Modifier) {
+    val opts = com.muyeon.domain.model.style.StyleComposeOptions.DEFAULT
+    val items = listOfNotNull(genre?.let { g -> opts.genres.firstOrNull { it.code == g } }) +
+        styles.mapNotNull { c -> opts.styles.firstOrNull { it.code == c } }
+    if (items.isEmpty()) return
+    androidx.compose.foundation.layout.FlowRow(
+        modifier.testTag("style.post.chips"),
+        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        items.forEach { o ->
+            Box(
+                Modifier.height(28.dp).clip(RoundedCornerShape(14.dp)).border(1.dp, AppColors.ChipBorder, RoundedCornerShape(14.dp)).padding(horizontal = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(o.displayLabel(), style = AppTypography.Caption12, color = AppColors.ChipText) }
+        }
+    }
+}
