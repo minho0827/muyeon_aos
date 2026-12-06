@@ -22,7 +22,8 @@ import androidx.compose.ui.platform.LocalDensity
  * 손을 뗄 때 시트는 "닫혀도 되나"(confirmValueChange)를 묻는데, 여기서 PACERA 기준으로 다시 판단한다.
  *  - 닫는다: 시트 높이의 30% 넘게 내렸거나, 초당 700dp 넘게 아래로 튕겼을 때
  *  - 그 밖에는 원래 자리로 되돌아간다
- * X·뒤로 가기·바깥 누르기(hide())는 다 내려간 뒤에 같은 질문을 받으므로(이동량 = 시트 높이) 그대로 닫힌다.
+ * X·뒤로 가기(hide())는 다 내려간 뒤에 같은 질문을 받으므로(이동량 = 시트 높이) 그대로 닫힌다.
+ * 바깥 누르기는 시트가 제자리일 때 먼저 묻는다 — 이동량이 0(1dp 안)이면 닫는다([SheetDismissRules.isAtRest]).
  *
  * 쓰는 법: rememberModalBottomSheetState(...) 자리에 rememberMuyeonSheetState(...) — 매개변수 같음.
  */
@@ -33,6 +34,9 @@ object SheetDismissRules {
     /** moved·height 는 px, velocityDp 는 dp/초(아래가 +). */
     fun shouldDismiss(moved: Float, height: Float, velocityDp: Float): Boolean =
         moved > height * FRACTION || velocityDp > VELOCITY_DP
+
+    /** 시트가 멈춘 자리 그대로인가(1dp 안) — 바깥 누르기·뒤로 가기 같은 닫기 요청. 끌다 놓은 것이 아니다. */
+    fun isAtRest(movedPx: Float, density: Float): Boolean = kotlin.math.abs(movedPx) < 1f * density
 }
 
 /** 시트 위치를 지켜보며 "어디서 멈춰 있었나 · 얼마나 빨리 내려가나"를 기억한다. */
@@ -90,6 +94,9 @@ internal class SheetDragGuard {
         val bottom = maxOf(hiddenOffset, minHiddenOffset)
         val height = bottom - restOffset
         if (height <= 0f) return true
+        // ★ 12-06 실기기: 바깥(어두운 곳) 누르기는 시트가 제자리에 있을 때 hide() 전에 먼저 묻는다(material3 animateToDismiss).
+        //   그때 이동량 0 → "되돌아감"으로 판정돼 바깥을 눌러도 안 닫혔다. 손으로 끌지 않은(제자리) 요청은 닫기로 본다.
+        if (SheetDismissRules.isAtRest(offset - restOffset, density)) return true
         return SheetDismissRules.shouldDismiss(offset - restOffset, height, velocityDp())
     }
 
