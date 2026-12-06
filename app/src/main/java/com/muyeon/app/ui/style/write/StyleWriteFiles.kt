@@ -18,7 +18,15 @@ import java.io.File
  *   - [등록]하면 글 폴더를 upload/<시각>/ 로 옮긴다(새 글을 바로 시작해도 올리는 사진이 지워지지 않게).
  *   계정이 바뀌면 그 계정 폴더는 그대로 두고 다른 폴더를 쓴다(로그아웃한 사람의 글이 다음 사람에게 보이지 않게).
  */
-class StyleWriteFiles(private val context: Context) {
+class StyleWriteFiles internal constructor(
+    private val context: Context?,
+    /** cacheDir — 시험에서는 임시 폴더. */
+    private val baseDir: () -> File,
+    /** 기기 사진 주소(file://) → 파일 경로. */
+    private val pathOf: (String) -> String,
+) {
+    constructor(context: Context) : this(context, { context.cacheDir }, { Uri.parse(it).path.orEmpty() })
+
     /** 쓰던 글 저장·지우기는 한 줄로 차례대로(늦게 시작한 저장이 먼저 끝나 옛 값으로 덮지 않게). 화면이 닫혀도 끝난다. */
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private val serial = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
@@ -26,30 +34,31 @@ class StyleWriteFiles(private val context: Context) {
     fun saveLater(d: StyleDraftSnapshot) { serial.launch { saveDraft(d) } }
     fun deleteLater() { serial.launch { deleteDraft() } }
 
-    private fun root() = File(context.cacheDir, "style_draft/" + (SessionEvents.state.value.userKey ?: "guest"))
+    private fun root() = File(baseDir(), "style_draft/" + (SessionEvents.state.value.userKey ?: "guest"))
     private fun draftDir() = File(root(), "draft").apply { mkdirs() }
     private fun draftJson() = File(draftDir(), "draft.json")
 
-    fun hasDraft(): Boolean = runCatching { StyleDraftCodec.decode(draftJson().takeIf { it.exists() }?.readText())?.hasContent == true }.getOrDefault(false)
+    /** ★ 12-06 넘긴 사진 파일이 하나라도 남아 있어야 쓰던 글이 있는 것으로 본다(빈 쓰던 글로 이어 쓰기를 묻지 않게). */
+    fun hasDraft(): Boolean = readDraft() != null
 
-    suspend fun loadDraft(): StyleDraftSnapshot? = withContext(Dispatchers.IO) {
-        val d = StyleDraftCodec.decode(runCatching { draftJson().takeIf { it.exists() }?.readText() }.getOrNull()) ?: return@withContext null
-        // cacheDir 는 OS 가 지울 수 있다 — 사라진 사진은 뺀다.
-        val picks = d.picks.filter { File(it.path).exists() }
-        val keep = d.images.indices.filter { i -> d.images[i].photo.url.let { u -> !isLocalPhoto(u) || File(Uri.parse(u).path.orEmpty()).exists() } }
-        d.copy(
-            picks = picks,
-            selection = d.selection.copy(
-                selected = d.selection.selected.filter { id -> picks.any { it.id == id } },
-                preview = d.selection.preview?.takeIf { id -> picks.any { it.id == id } } ?: picks.firstOrNull()?.id,
-            ),
-            images = keep.map { d.images[it] },
-            sources = keep.mapNotNull { d.sources.getOrNull(it) },
-        ).let { if (it.images.isEmpty() && it.step != StyleWriteStep.PICK) it.copy(step = StyleWriteStep.PICK) else it }
+    suspend fun loadDraft(): StyleDraftSnapshot? = withContext(Dispatchers.IO) { readDraft() }
+
+    /**
+     * 쓰던 글 읽기. JSON 이 깨졌거나 남은 사진 파일이 0장이면 없는 글로 보고 폴더째 지운다(iOS a4b8a61 과 같게).
+     *   JSON 이 아예 없으면 지우지 않는다 — 고르기 화면이 아직 저장 전 사진 파일을 쓰고 있을 수 있다.
+     */
+    private fun readDraft(): StyleDraftSnapshot? {
+        val json = draftJson()
+        if (!json.exists()) return null
+        val d = runCatching { StyleDraftCodec.decode(json.readText()) }.getOrNull()
+            ?.withoutMissing({ File(it).exists() }, { runCatching { File(pathOf(it)).exists() }.getOrDefault(false) })
+        if (d == null) runCatching { draftDir().deleteRecursively() }
+        return d
     }
 
+    /** ★ 12-06 넘긴 사진이 0장인 쓰던 글은 저장하지 않는다(있던 JSON 도 지운다). */
     suspend fun saveDraft(d: StyleDraftSnapshot) = withContext(Dispatchers.IO) {
-        runCatching { if (d.hasContent) draftJson().writeText(StyleDraftCodec.encode(d)) else draftJson().delete() }
+        runCatching { if (d.hasPhotos) draftJson().writeText(StyleDraftCodec.encode(d)) else draftJson().delete() }
     }
 
     /** 쓰던 글 지우기 — JSON 과 사진 파일 모두. */
@@ -57,7 +66,7 @@ class StyleWriteFiles(private val context: Context) {
 
     /** 시스템 고르기 사진 → 줄여서 src_*.jpg. 실패면 null. */
     suspend fun import(uri: Uri, id: String): StylePick? {
-        val bytes = UploadImagePreparer.prepare(context, uri) ?: return null
+        val bytes = UploadImagePreparer.prepare(context ?: return null, uri) ?: return null
         return withContext(Dispatchers.IO) {
             runCatching {
                 val f = File(draftDir(), "src_$id.jpg")

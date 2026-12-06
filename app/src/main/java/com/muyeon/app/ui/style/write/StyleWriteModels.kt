@@ -110,6 +110,34 @@ data class StyleDraftSnapshot(
     val hasContent: Boolean
         get() = picks.isNotEmpty() || images.isNotEmpty() || title.isNotBlank() || body.isNotBlank()
 
+    /**
+     * [다음]으로 넘긴 사진(잘라 둔 사진)이 하나라도 있나 — ★ 12-06 iOS a4b8a61 과 같게, 이것이 0장이면
+     *   쓰던 글을 저장하지 않고(있던 것도 지움), 읽을 때도 없는 것으로 본다. 고르기만 한 사진(picks)은 세지 않는다.
+     */
+    val hasPhotos: Boolean get() = images.isNotEmpty()
+
+    /** [나가기]로 쓰던 글을 남길 수 있나 — 새 글이고 넘긴 사진이 있을 때만. 아니면 "작성 중인 내용이 사라져요" 창. */
+    fun canKeepDraft(isEdit: Boolean): Boolean = !isEdit && hasPhotos
+
+    /**
+     * 기기에서 사라진 사진(cacheDir 는 OS 가 지울 수 있다)을 뺀 쓰던 글. 넘긴 사진이 하나도 안 남으면 null(= 쓰던 글 없음).
+     *   [pickExists] 는 고른 사진 파일 경로, [localImageExists] 는 기기 사진 주소(file://)를 받는다.
+     */
+    fun withoutMissing(pickExists: (String) -> Boolean, localImageExists: (String) -> Boolean): StyleDraftSnapshot? {
+        val keptPicks = picks.filter { pickExists(it.path) }
+        val keep = images.indices.filter { i -> images[i].photo.url.let { u -> !isLocalPhoto(u) || localImageExists(u) } }
+        val d = copy(
+            picks = keptPicks,
+            selection = selection.copy(
+                selected = selection.selected.filter { id -> keptPicks.any { it.id == id } },
+                preview = selection.preview?.takeIf { id -> keptPicks.any { it.id == id } } ?: keptPicks.firstOrNull()?.id,
+            ),
+            images = keep.map { images[it] },
+            sources = keep.mapNotNull { sources.getOrNull(it) },
+        ).let { if (it.images.isEmpty() && it.step != StyleWriteStep.PICK) it.copy(step = StyleWriteStep.PICK) else it }
+        return d.takeIf { it.hasPhotos }
+    }
+
     fun toDraft() = StyleDraft(body, images, title.ifBlank { null }, genre, styles, heightCm, weightKg)
 }
 
@@ -203,4 +231,37 @@ object StyleDraftCodec {
 
     private fun JSONArray?.objects(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
     private fun JSONArray?.strings(): List<String> = if (this == null) emptyList() else (0 until length()).mapNotNull { optString(it).takeIf { s -> s.isNotEmpty() } }
+}
+
+/**
+ * ★ 12-06 쓰던 글 저장 문지기 — [삭제하고 나가기] 뒤에 늦게 오는 저장(화면 닫힘 중 ON_STOP, 끝나지 않은 사진 작업)이
+ *   지운 글을 다시 만들지 않게 한다. 나간 뒤에는 어떤 저장도 하지 않는다.
+ *   [owned] 는 프로세스가 죽었다 살아나도 이어지도록 밖(SavedStateHandle)에 둔다.
+ */
+class StyleDraftGate(private val readOwned: () -> Boolean, private val writeOwned: (Boolean) -> Unit) {
+    enum class Action { SAVE, DELETE, NONE }
+
+    var owned: Boolean
+        get() = readOwned()
+        set(v) = writeOwned(v)
+
+    /** 나갔나 — 한 번 나가면 이 화면에서는 다시 저장하지 않는다. */
+    var closed: Boolean = false
+        private set
+
+    /**
+     * 백그라운드로 갈 때·단계 바꿀 때 저장. SAVE 는 saveDraft 로 — 넘긴 사진이 없으면 JSON 만 지운다
+     *   (고르기 사진 파일은 지금 쓰는 중이라 폴더는 두고).
+     */
+    fun persistAction(isEdit: Boolean, @Suppress("UNUSED_PARAMETER") snap: StyleDraftSnapshot): Action =
+        if (isEdit || closed || !owned) Action.NONE else Action.SAVE
+
+    /** [나가기](keep) · [삭제하고 나가기]. 두 번째부터는 아무것도 하지 않는다. */
+    fun leaveAction(isEdit: Boolean, keep: Boolean, snap: StyleDraftSnapshot): Action {
+        if (closed) return Action.NONE
+        closed = true
+        if (isEdit || !owned) return Action.NONE
+        owned = false
+        return if (keep && snap.hasPhotos) Action.SAVE else Action.DELETE
+    }
 }

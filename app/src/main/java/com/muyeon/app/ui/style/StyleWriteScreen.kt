@@ -191,7 +191,8 @@ fun StyleWriteScreen(
         )
     }
     if (askLeave) {
-        if (vm.isEdit) {
+        // ★ 12-06 고치기 · 넘긴 사진이 아직 없는 새 글(고르기만 함) — 남길 쓰던 글이 없으니 "작성 중인 내용이 사라져요" [취소] [나가기].
+        if (!vm.canKeepDraft) {
             com.muyeon.app.common_components.dialog.CustomDialog(
                 title = stringResource(R.string.style_leave_q), content = null,
                 leftButtonText = stringResource(R.string.common_cancel), rightButtonText = stringResource(R.string.style_leave_ok),

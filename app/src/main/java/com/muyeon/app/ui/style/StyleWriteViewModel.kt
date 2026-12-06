@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.muyeon.app.R
+import com.muyeon.app.ui.style.write.StyleDraftGate
 import com.muyeon.app.ui.style.write.StyleDraftSnapshot
 import com.muyeon.app.ui.style.write.StylePick
 import com.muyeon.app.ui.style.write.StylePickSelection
@@ -193,6 +194,8 @@ class StyleWriteViewModel(
     private val uploader: StyleUploader,
 ) : ViewModel() {
     val isEdit = editId != null
+    /** ★ 12-06 쓰던 글 저장 문지기 — init 보다 먼저 만든다. */
+    private val gate = StyleDraftGate({ saved.get<Boolean>(KEY_OWNED) == true }, { saved[KEY_OWNED] = it })
     private val _state = MutableStateFlow(StyleWriteUiState(loading = editId != null || resume || saved.get<Boolean>(KEY_ACTIVE) == true))
     val state: StateFlow<StyleWriteUiState> = _state.asStateFlow()
     private val _events = MutableSharedFlow<StyleWriteEvent>(extraBufferCapacity = 4)
@@ -259,27 +262,41 @@ class StyleWriteViewModel(
 
     val hasContent: Boolean get() = _state.value.snapshot().hasContent
 
+    /** ★ 12-06 [나가기]로 남길 쓰던 글이 있나 — 넘긴 사진이 없으면 "작성 중인 내용이 사라져요" 창(iOS 와 같게). */
+    val canKeepDraft: Boolean get() = _state.value.snapshot().canKeepDraft(isEdit)
+
     /**
      * 이 화면이 기기의 쓰던 글을 맡았나 — 이어 쓰기로 열었거나 사진을 하나라도 받았을 때부터.
      *   맡기 전에는 저장·지우기를 하지 않는다(다른 길로 열었다가 바로 닫아도 남겨 둔 쓰던 글을 지우지 않게).
      */
     private var owned: Boolean
-        get() = saved.get<Boolean>(KEY_OWNED) == true
-        set(v) { saved[KEY_OWNED] = v }
+        get() = gate.owned
+        set(v) { gate.owned = v }
 
-    /** 기기에 쓰던 글 저장 — 백그라운드로 갈 때·나가기·단계 바꿀 때. 고치기는 두지 않는다. */
+    /** 기기에 쓰던 글 저장 — 백그라운드로 갈 때·나가기·단계 바꿀 때. 고치기는 두지 않는다. 나간 뒤에는 하지 않는다. */
     fun persist() {
-        if (isEdit || !owned) return
-        files.saveLater(_state.value.snapshot())
+        val snap = _state.value.snapshot()
+        when (gate.persistAction(isEdit, snap)) {
+            StyleDraftGate.Action.SAVE -> files.saveLater(snap)
+            StyleDraftGate.Action.DELETE -> files.deleteLater()
+            StyleDraftGate.Action.NONE -> Unit
+        }
     }
 
-    /** [나가기] — 쓰던 글을 남긴다. [삭제하고 나가기] — 지운다. */
+    /**
+     * [나가기] — 쓰던 글을 남긴다. [삭제하고 나가기] — 지운다.
+     *   ★ 12-06 나간 뒤 화면이 내려가는 0.4초 사이에 ON_STOP 이 오면 persist() 가 지운 글을 다시 써서(사진 파일은 지워진 JSON)
+     *   다음 [+]에 빈 글로 이어 쓰기를 물었다. 문지기가 나간 뒤 저장을 막는다.
+     */
     fun leave(keep: Boolean) {
         saved[KEY_ACTIVE] = false
-        if (isEdit || !owned) return
         val snap = _state.value.snapshot()
         // 화면이 닫혀도 끝나도록 파일 쪽 범위(한 줄로 차례대로)에서.
-        if (keep && snap.hasContent) files.saveLater(snap) else files.deleteLater()
+        when (gate.leaveAction(isEdit, keep, snap)) {
+            StyleDraftGate.Action.SAVE -> files.saveLater(snap)
+            StyleDraftGate.Action.DELETE -> files.deleteLater()
+            StyleDraftGate.Action.NONE -> Unit
+        }
     }
 
     // ── 사진 고르기 ──
