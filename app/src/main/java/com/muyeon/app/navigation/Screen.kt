@@ -186,9 +186,15 @@ sealed class Screen(val route: String) {
         const val ARG_COMMENT = "commentId"
         fun build(id: Long, commentId: Long? = null) = if (commentId == null) "style/post/$id" else "style/post/$id?commentId=$commentId"
     }
-    data object StyleWrite : Screen("style/write?edit={edit}") {
+    data object StyleWrite : Screen("style/write?edit={edit}&resume={resume}") {
         const val ARG_EDIT = "edit"
-        fun build(editId: Long? = null) = if (editId == null) "style/write" else "style/write?edit=$editId"
+        /** ★ 12-06 쓰던 글 이어 쓰기(기기에 둔 글). */
+        const val ARG_RESUME = "resume"
+        fun build(editId: Long? = null, resume: Boolean = false) = when {
+            editId != null -> "style/write?edit=$editId"
+            resume -> "style/write?resume=true"
+            else -> "style/write"
+        }
     }
     /** 통계 — id 가 비면 내 스타일 전체. */
     data object StyleInsights : Screen("style/insights?id={id}") {

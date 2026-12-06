@@ -10,6 +10,8 @@ import com.muyeon.app.BuildConfig
 object ImageUrls {
     fun resolve(path: String?): String? {
         if (path.isNullOrBlank()) return null
+        // ★ 12-06 스타일 올리기 — 아직 안 올린 기기 사진(file://·content://)은 그대로.
+        if (path.startsWith("file:") || path.startsWith("content:")) return path
         return if (path.startsWith("http")) path else BuildConfig.API_BASE_URL.trimEnd('/') + "/" + path.trimStart('/')
     }
 

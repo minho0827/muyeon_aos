@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -56,13 +57,18 @@ import org.koin.androidx.compose.koinViewModel
 fun StyleFeedScreen(
     onOpenPost: (Long) -> Unit,
     onOpenUser: (Long) -> Unit,
-    onWrite: () -> Unit,
+    /** ★ 12-06 글쓰기 열기 — resume = 쓰던 글 이어 쓰기. 비회원이면 부르는 쪽이 로그인으로. */
+    onWrite: (resume: Boolean) -> Unit,
     onMyStyle: () -> Unit,
     onBell: () -> Unit,
     /** ★ 12-06 위 바 [카테고리] — 쇼핑 카테고리 · 브랜드. */
     onShop: () -> Unit = {},
+    /** ★ 12-06 로그인 상태 — 비회원이면 [+] 가 바로 [onWrite](로그인으로 간다). */
+    canWrite: Boolean = true,
     viewModel: StyleFeedViewModel = koinViewModel(),
     search: StyleSearchViewModel = koinViewModel(),
+    uploader: com.muyeon.app.ui.style.write.StyleUploader = org.koin.compose.koinInject(),
+    files: com.muyeon.app.ui.style.write.StyleWriteFiles = org.koin.compose.koinInject(),
 ) {
     val chips by viewModel.chips.collectAsStateWithLifecycle()
     val pages by viewModel.pages.collectAsStateWithLifecycle()
@@ -88,6 +94,19 @@ fun StyleFeedScreen(
         owner.lifecycle.addObserver(obs)
         onDispose { owner.lifecycle.removeObserver(obs); viewModel.onHidden() }
     }
+    // ★ 12-06 [+] → (쓰던 글이 있으면 이어 쓸지 묻고) → 아래 시트 "스타일 올리기" [사진] → 올리기 흐름.
+    var uploadSheet by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    var askResume by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val startWrite: () -> Unit = {
+        if (!canWrite) onWrite(false)
+        else scope.launch {
+            val has = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { files.hasDraft() }
+            if (has) askResume = true else uploadSheet = true
+        }
+    }
+    val upload by uploader.state.collectAsStateWithLifecycle()
+
     TabReselectEffect(MainTab.STYLE) { if (s.open) search.cancel() else viewModel.onTabReselect() }
     BackHandler(enabled = s.open) { search.cancel() }
 
@@ -96,11 +115,15 @@ fun StyleFeedScreen(
         StyleTopBar(
             searchMode = s.open, query = s.input, header = header,
             onQuery = search::onInput, onSubmit = { search.submit() }, onOpenSearch = search::open, onCancel = search::cancel,
-            onWrite = { guard(onWrite) }, onBell = { guard(onBell) }, onMe = { guard(onMyStyle) }, onShop = { guard(onShop) },
+            onWrite = { guard(startWrite) }, onBell = { guard(onBell) }, onMe = { guard(onMyStyle) }, onShop = { guard(onShop) },
         )
+        // ★ 12-06 올리는 중 띠(썸네일 · 사진 올리는 중 → 게시 중 → 완료 · 진행 막대 · ✕ · 실패면 [다시 시도])
+        AnimatedVisibility(upload != null, enter = androidx.compose.animation.expandVertically(tween(200)), exit = androidx.compose.animation.shrinkVertically(tween(200))) {
+            upload?.let { com.muyeon.app.ui.style.write.StyleUploadBanner(it, onRetry = uploader::retry, onDismiss = uploader::dismiss) }
+        }
         Box(Modifier.weight(1f).fillMaxSize()) {
             // 피드는 검색 중에도 그대로 둔다(닫으면 떠나기 전 칩·스크롤 자리 그대로).
-            StyleFeedPager(chips.items, pages, selected, viewModel, openPost, openUser, onWrite = { guard(onWrite) }, bottom = bottom)
+            StyleFeedPager(chips.items, pages, selected, viewModel, openPost, openUser, onWrite = { guard(startWrite) }, bottom = bottom)
             SearchLayer(s.open) {
                 Box(Modifier.fillMaxSize().background(AppColors.Surface)) {
                     val q = s.submitted
@@ -123,6 +146,15 @@ fun StyleFeedScreen(
             }
         }
     }
+    if (uploadSheet) com.muyeon.app.ui.style.write.StyleUploadSheet(
+        onPhoto = { uploadSheet = false; guard { onWrite(false) } },
+        onDismiss = { uploadSheet = false },
+    )
+    if (askResume) com.muyeon.app.ui.style.write.StyleResumeDialog(
+        onResume = { askResume = false; guard { onWrite(true) } },
+        onNew = { askResume = false; scope.launch { files.deleteDraft(); uploadSheet = true } },
+        onCancel = { askResume = false },
+    )
 }
 
 /** 검색 덮개 — 피드 위에 0.15초 교차 흐림으로 겹친다(Column 범위 밖 함수라 범위 없는 AnimatedVisibility 를 쓴다). */

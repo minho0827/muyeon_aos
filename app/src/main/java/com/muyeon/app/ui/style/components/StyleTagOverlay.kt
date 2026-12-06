@@ -3,7 +3,6 @@ package com.muyeon.app.ui.style.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
@@ -24,6 +23,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -102,13 +108,23 @@ private val ThumbSize = 40.dp
 private val ThumbEmptyBg = AppColors.TextSub
 private val ControlBg = Color.Black.copy(alpha = 0.55f)
 
-/** 편집기 전용 — 끌기·누르기. [index] 는 그 사진 안 태그 순서. */
+/**
+ * 편집 전용 — 끌기·누르기. [index] 는 그 사진 안 태그 순서.
+ *   ★ 12-06 참고 영상(sh_d): 누르는 순간 말풍선·선이 0.15초 만에 흐려지고 점만 손가락을 따라간다(사진 안으로 가둠).
+ *   손을 떼면 [onRelease](자리가 넓은 쪽으로 다시 붙이기) 뒤 0.2초 동안 다시 나타난다. 움직이지 않고 떼면 [onTap].
+ */
 class StyleTagEditHooks(
     val onDrag: (index: Int, x: Float, y: Float) -> Unit,
     val onTap: (index: Int) -> Unit,
-    /** 끌기 시작 — 지금 말풍선이 오른쪽인가(편집기가 left/right 로 고정한다). */
-    val onLift: (index: Int, isRight: Boolean) -> Unit = { _, _ -> },
+    val onRelease: (index: Int) -> Unit = {},
+    /** 방금 붙인 태그 — 0.2초 흐림 → 또렷. */
+    val freshIndex: Int? = null,
 )
+
+/** ★ 12-06 끌기 흐림 시간(영상 0.1초 간격 분석). */
+private const val PRESS_FADE_OUT_MS = 150
+private const val RELEASE_FADE_IN_MS = 200
+private const val FRESH_FADE_IN_MS = 200
 
 /**
  * 사진 위 칩 전체.
@@ -143,31 +159,53 @@ fun StyleTagOverlay(
                 val px = rect.left + tag.x * rect.width
                 val py = rect.top + tag.y * rect.height
                 if (px in 0f..boxW && py in 0f..boxH) {
+                    var pressed by remember { mutableStateOf(false) }
+                    val bubbleAlpha by androidx.compose.animation.core.animateFloatAsState(
+                        if (pressed) 0f else 1f, androidx.compose.animation.core.tween(if (pressed) PRESS_FADE_OUT_MS else RELEASE_FADE_IN_MS), label = "tagBubble",
+                    )
+                    val fresh = edit?.freshIndex == index
+                    val appear = remember { androidx.compose.animation.core.Animatable(if (fresh) 0f else 1f) }
+                    LaunchedEffect(fresh) { if (fresh) appear.animateTo(1f, androidx.compose.animation.core.tween(FRESH_FADE_IN_MS)) else appear.snapTo(1f) }
                     val dragMod = if (edit != null) Modifier.pointerInput(index, rect) {
-                        var x = 0f
-                        var y = 0f
-                        detectDragGestures(onDragStart = { x = latest.x; y = latest.y; edit.onLift(index, latest.bubbleOnRight) }) { change, drag ->
-                            change.consume()
-                            if (rect.width > 0f && rect.height > 0f) {
-                                x = (x + drag.x / rect.width).coerceIn(0f, 1f)
-                                y = (y + drag.y / rect.height).coerceIn(0f, 1f)
-                                edit.onDrag(index, x, y)
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            down.consume()
+                            pressed = true
+                            var x = latest.x
+                            var y = latest.y
+                            var moved = 0f
+                            var dragging = false
+                            while (true) {
+                                val ev = awaitPointerEvent()
+                                val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!ch.pressed) { ch.consume(); break }
+                                val d = ch.positionChange()
+                                moved += d.getDistance()
+                                if (!dragging && moved > viewConfiguration.touchSlop) dragging = true
+                                if (dragging && rect.width > 0f && rect.height > 0f) {
+                                    x = (x + d.x / rect.width).coerceIn(0f, 1f)
+                                    y = (y + d.y / rect.height).coerceIn(0f, 1f)
+                                    edit.onDrag(index, x, y)
+                                }
+                                ch.consume()
                             }
+                            pressed = false
+                            if (dragging) edit.onRelease(index) else edit.onTap(index)
                         }
                     } else Modifier
                     val tapMod = when {
-                        edit != null -> Modifier.clickable { edit.onTap(index) }
+                        edit != null -> Modifier
                         onTagClick != null -> Modifier.clickable { onTagClick(latest) }
                         else -> Modifier
                     }
                     Layout(
                         content = {
                             Box(Modifier.size(DotSize).shadow(2.dp, CircleShape).clip(CircleShape).background(Color.White).then(dragMod))
-                            Box(Modifier.width(StemLength).height(1.dp).background(Color.White.copy(alpha = 0.9f)))
-                            StyleTagBubble(tag, Modifier.then(dragMod).then(tapMod))
+                            Box(Modifier.width(StemLength).height(1.dp).graphicsLayer { alpha = bubbleAlpha }.background(Color.White.copy(alpha = 0.9f)))
+                            StyleTagBubble(tag, Modifier.graphicsLayer { alpha = bubbleAlpha }.then(dragMod).then(tapMod))
                         },
                         modifier = Modifier.fillMaxSize().graphicsLayer {
-                            alpha = progress
+                            alpha = progress * appear.value
                             scaleX = scale
                             scaleY = scale
                             transformOrigin = TransformOrigin((px / boxW).coerceIn(0f, 1f), (py / boxH).coerceIn(0f, 1f))

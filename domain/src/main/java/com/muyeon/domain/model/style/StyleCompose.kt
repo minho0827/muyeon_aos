@@ -84,9 +84,12 @@ data class StyleBody(val heightCm: Int?, val weightKg: Int?, val consent: Boolea
         fun heightValid(text: String): Boolean = text.isEmpty() || text.toIntOrNull()?.let { it in HEIGHT_RANGE } == true
         fun weightValid(text: String): Boolean = text.isEmpty() || text.toIntOrNull()?.let { it in WEIGHT_RANGE } == true
 
-        /** [동의 후 저장하기]를 켤지 — 하나 이상 넣었고, 넣은 값이 모두 범위 안. */
-        fun canSave(height: String, weight: String): Boolean =
-            (height.isNotEmpty() || weight.isNotEmpty()) && heightValid(height) && weightValid(weight)
+        /**
+         * [동의 후 저장하기]를 켤지 — 키는 꼭(30~250), 몸무게는 비우거나 범위 안, 그리고 동의 체크(12-06 사용자 결정).
+         *   서버도 값이 있는데 consent=false 면 400 "개인정보 수집·이용에 동의해 주세요".
+         */
+        fun canSave(height: String, weight: String, consent: Boolean): Boolean =
+            consent && height.isNotEmpty() && heightValid(height) && weightValid(weight)
     }
 }
 

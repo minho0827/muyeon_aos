@@ -148,7 +148,14 @@ val viewModelModule = module {
     viewModel { com.muyeon.app.ui.style.StyleFeedViewModel(get(), get(), get(), get(), get(), get()) }
     viewModel { com.muyeon.app.ui.style.search.StyleSearchViewModel(get(), get(), get()) }
     viewModel { com.muyeon.app.ui.style.StylePostViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
-    viewModel { p -> com.muyeon.app.ui.style.StyleWriteViewModel(p.getOrNull(), get(), get()) }
+    // ★ 12-06 올리기 흐름 — 쓰던 글 파일 · [등록] 뒤 올리기(앱 전체에 하나, 자기 CoroutineScope).
+    single { com.muyeon.app.ui.style.write.StyleWriteFiles(androidContext()) }
+    single { com.muyeon.app.ui.style.write.StyleUploader(get(), get(), get()) }
+    viewModel { p ->
+        com.muyeon.app.ui.style.StyleWriteViewModel(
+            p.getOrNull<Long>(), p.getOrNull<Boolean>() == true, get(), get(), get(), get(), get(), get(), get(),
+        )
+    }
     viewModel { p -> com.muyeon.app.ui.style.StyleInsightsViewModel(p.getOrNull(), get()) }
     viewModel { com.muyeon.app.ui.style.MyStyleViewModel(get(), get(), get()) }
     viewModel { com.muyeon.app.ui.style.StyleUserViewModel(get(), get(), get(), get(), get(), get()) } // ★ 12-05 상대 스타일 페이지

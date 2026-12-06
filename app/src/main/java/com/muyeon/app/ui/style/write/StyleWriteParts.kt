@@ -1,0 +1,113 @@
+package com.muyeon.app.ui.style.write
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.muyeon.app.R
+import com.muyeon.app.ui.theme.AppColors
+import com.muyeon.app.ui.theme.AppTypography
+import com.muyeon.app.ui.theme.Dimensions
+import com.muyeon.domain.model.style.StyleComposeOption
+
+/** ★ 12-06 올리기 흐름 위 바 — 왼쪽 동그란 아이콘(✕·←) · 가운데 · 오른쪽 알약. 높이 52. */
+@Composable
+fun StyleFlowTopBar(
+    leftIcon: Int,
+    leftLabel: String,
+    onLeft: () -> Unit,
+    modifier: Modifier = Modifier,
+    center: @Composable RowScope.() -> Unit = {},
+    right: @Composable () -> Unit = {},
+) {
+    Row(
+        modifier.fillMaxWidth().height(52.dp).padding(horizontal = Dimensions.spacingS),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onLeft).testTag("style.flow.left"),
+            contentAlignment = Alignment.Center,
+        ) { Icon(painterResource(leftIcon), leftLabel, tint = AppColors.TextHead, modifier = Modifier.size(22.dp)) }
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically, content = center)
+        Box(Modifier.heightIn(min = 40.dp), contentAlignment = Alignment.CenterEnd) { right() }
+    }
+}
+
+/**
+ * 오른쪽 알약 — [다음](회색) · [등록](검정). 누를 수 없으면 흐리게, [loading] 이면 안에 도는 표시.
+ */
+@Composable
+fun StyleFlowPill(text: String, dark: Boolean, enabled: Boolean, loading: Boolean, tag: String, onClick: () -> Unit) {
+    val bg = if (dark) AppColors.ChipSelectedBg else AppColors.SurfaceMuted
+    val fg = if (dark) AppColors.TextOnPrimary else AppColors.TextHead
+    Box(
+        Modifier.height(34.dp).clip(RoundedCornerShape(17.dp)).background(bg).alpha(if (enabled || loading) 1f else 0.5f)
+            .clickable(enabled = enabled && !loading, onClick = onClick).padding(horizontal = 16.dp).testTag(tag),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (loading) CircularProgressIndicator(Modifier.size(16.dp), color = fg, strokeWidth = 2.dp)
+        else Text(text, style = AppTypography.Sub13SemiBold, color = fg)
+    }
+}
+
+/** 칩 하나 — 고르면 검정 바탕 흰 글자, 아니면 테두리(영상의 유형·스타일 칩). */
+@Composable
+fun StyleSelectChip(text: String, on: Boolean, tag: String, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    Box(
+        Modifier.height(32.dp).clip(shape)
+            .background(if (on) AppColors.ChipSelectedBg else AppColors.Surface)
+            .border(1.dp, if (on) AppColors.ChipSelectedBg else AppColors.ChipBorder, shape)
+            .clickable(onClick = onClick).padding(horizontal = 12.dp).testTag(tag),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = AppTypography.Sub13, color = if (on) AppColors.TextOnPrimary else AppColors.ChipText, maxLines = 1)
+    }
+}
+
+/** 유형·스타일 칩 이름 — 아는 코드는 앱 문구(나라말), 모르면 서버 이름. */
+@Composable
+fun StyleComposeOption.displayLabel(): String {
+    val res = when (code) {
+        "ballet" -> R.string.style_genre_ballet
+        "contemporary" -> R.string.style_genre_contemporary
+        "korean" -> R.string.style_genre_korean
+        "street" -> R.string.style_genre_street
+        "jazz" -> R.string.style_genre_jazz
+        "kpop" -> R.string.style_genre_kpop
+        "etc" -> R.string.style_genre_etc
+        "practice" -> R.string.style_style_practice
+        "stage" -> R.string.style_style_stage
+        "daily" -> R.string.style_style_daily
+        "minimal" -> R.string.style_style_minimal
+        "colorful" -> R.string.style_style_colorful
+        "layered" -> R.string.style_style_layered
+        "sporty" -> R.string.style_style_sporty
+        "classic" -> R.string.style_style_classic
+        "warmup" -> R.string.style_style_warmup
+        else -> null
+    }
+    return res?.let { stringResource(it) } ?: label.ifBlank { code }
+}

@@ -1,22 +1,40 @@
 package com.muyeon.app.ui.style
 
+import android.net.Uri
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.muyeon.app.R
-import com.muyeon.app.navigation.AppResults
+import com.muyeon.app.ui.style.write.StyleDraftSnapshot
+import com.muyeon.app.ui.style.write.StylePick
+import com.muyeon.app.ui.style.write.StylePickSelection
+import com.muyeon.app.ui.style.write.StyleRatio
+import com.muyeon.app.ui.style.write.StyleUploader
+import com.muyeon.app.ui.style.write.StyleWriteFiles
+import com.muyeon.app.ui.style.write.StyleWriteStep
 import com.muyeon.domain.common.ApiResult
 import com.muyeon.domain.common.ErrorKind
-import com.muyeon.domain.model.style.StyleDraft
+import com.muyeon.domain.common.TokenStore
+import com.muyeon.domain.model.style.StyleBody
+import com.muyeon.domain.model.style.StyleBrand
+import com.muyeon.domain.model.style.StyleChip
+import com.muyeon.domain.model.style.StyleComposeOptions
 import com.muyeon.domain.model.style.StyleImage
 import com.muyeon.domain.model.style.StyleLimits
 import com.muyeon.domain.model.style.StyleLinkCheck
 import com.muyeon.domain.model.style.StyleLinkStatus
 import com.muyeon.domain.model.style.StylePhoto
 import com.muyeon.domain.model.style.StyleTag
+import com.muyeon.domain.model.style.StyleUserProduct
+import com.muyeon.domain.model.style.appendStyleHashtag
+import com.muyeon.domain.model.style.limitStyleTitle
+import com.muyeon.domain.usecase.style.StyleComposeUseCase
 import com.muyeon.domain.usecase.style.StylePostUseCase
 import com.muyeon.domain.usecase.style.WriteStylePostUseCase
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -68,106 +86,497 @@ data class StyleTagSheetState(
  */
 data class StyleLogoSlot(val visible: Boolean, val shown: String?, val readOnly: Boolean, val canChange: Boolean, val canRemove: Boolean)
 
+/** ★ 12-06 상품 찾기 시트 — 태그를 놓을 사진·자리. [closing] 이면 화면이 시트를 내린 뒤 [StyleWriteViewModel.closeSearch]. */
+data class StyleProductSearchState(
+    val photoIndex: Int,
+    val x: Float,
+    val y: Float,
+    val query: String = "",
+    val brands: List<StyleBrand> = emptyList(),
+    val brandsLoading: Boolean = false,
+    val closing: Boolean = false,
+)
+
+/** ★ 12-06 체형 정보 시트 — 칸 글자 그대로(숫자만). */
+data class StyleBodySheetState(
+    val height: String = "",
+    val weight: String = "",
+    val consent: Boolean = false,
+    val saving: Boolean = false,
+    val error: String? = null,
+    val closing: Boolean = false,
+    /** 저장된 값이 있나 — [지우기] 글자 버튼. */
+    val hasSaved: Boolean = false,
+    /** ⓘ "맞춤 정보" 안내 시트 · [보기] 동의 전문(전체 화면). */
+    val infoOpen: Boolean = false,
+    val consentOpen: Boolean = false,
+) {
+    val heightError: Boolean get() = !StyleBody.heightValid(height)
+    val weightError: Boolean get() = !StyleBody.weightValid(weight)
+    val canSave: Boolean get() = !saving && StyleBody.canSave(height, weight, consent)
+}
+
 data class StyleWriteUiState(
-    val body: String = "",
+    val step: StyleWriteStep = StyleWriteStep.PICK,
+    // ── 사진 고르기 ──
+    val picks: List<StylePick> = emptyList(),
+    val selection: StylePickSelection = StylePickSelection.EMPTY,
+    val ratio: StyleRatio = StyleRatio.PORTRAIT,
+    /** 시스템 고르기에서 받은 사진을 줄여 담는 중인 수. */
+    val importing: Int = 0,
+    /** [다음] — 자르는 중. */
+    val cropping: Boolean = false,
+    /** 마지막으로 자른 비율 — 같은 비율·같은 사진이면 태그를 지킨다. */
+    val croppedRatio: StyleRatio? = null,
+    // ── 태그·글쓰기 ──
     val images: List<StyleImage> = emptyList(),
+    /** [images] 와 같은 순서의 고르기 칸 id(고치기면 비어 있다). */
+    val sources: List<String> = emptyList(),
+    val title: String = "",
+    val body: String = "",
+    val genre: String? = null,
+    val styles: List<String> = emptyList(),
+    val heightCm: Int? = null,
+    val weightKg: Int? = null,
     val loading: Boolean = false,
-    val uploading: Boolean = false,
     val submitting: Boolean = false,
     val error: String? = null,
     val errorRes: Int? = null,
-    /** 태그 편집 화면이 열린 사진 번호. */
-    val editorIndex: Int? = null,
     val sheet: StyleTagSheetState? = null,
+    val search: StyleProductSearchState? = null,
+    val bodySheet: StyleBodySheetState? = null,
+    /** 방금 붙인 태그(사진 번호, 태그 번호) — 0.2초 흐림 → 또렷. */
+    val freshTag: Pair<Int, Int>? = null,
     /** ★ 12-05 브랜드 고르기 목록(화면이 열릴 때 한 번). */
-    val brands: List<com.muyeon.domain.model.style.StyleBrand> = emptyList(),
+    val brands: List<StyleBrand> = emptyList(),
     /** ★ 12-05 3차 태그 시트 "종류" 줄(못 받으면 앱 기본 목록). */
     val categories: List<com.muyeon.domain.model.style.StyleCategory> = com.muyeon.domain.model.style.StyleCategories.DEFAULT,
-)
+    /** ★ 12-06 상품 찾기 "내가 태그한 상품". null = 받는 중(뼈대 줄). */
+    val myProducts: List<StyleUserProduct>? = null,
+    val options: StyleComposeOptions = StyleComposeOptions.DEFAULT,
+    val hashtags: List<StyleChip> = emptyList(),
+) {
+    val frame: Float get() = images.firstOrNull()?.photo?.aspect ?: ratio.aspect
+    val previewPick: StylePick? get() = picks.firstOrNull { it.id == selection.preview }
+    val bodyLabel: String? get() = StyleBody.label(heightCm, weightKg)
+
+    fun snapshot() = StyleDraftSnapshot(step, ratio, picks, selection, croppedRatio, sources, images, title, body, genre, styles, heightCm, weightKg)
+}
 
 sealed interface StyleWriteEvent {
     data class ToastRes(val res: Int) : StyleWriteEvent
-    /** 저장 끝 — 새 글이면 그 글 id(상세로 바꾼다). */
+    data class Toast(val text: String) : StyleWriteEvent
+    /** ★ 12-06 위에서 내려오는 알림(체크 아이콘) — 체형 정보 저장. */
+    data class TopToastRes(val res: Int) : StyleWriteEvent
+    /** 고치기 저장 끝 — 그 글 id. */
     data class Done(val postId: Long) : StyleWriteEvent
+    /** ★ 12-06 새 글 [등록] — 흐름을 닫고 스타일 탭으로(띠가 올린다). */
+    data object Posted : StyleWriteEvent
+    /** 처음 시스템 사진 고르기에서 아무것도 안 고름 — 흐름을 닫는다. */
+    data object Abandon : StyleWriteEvent
 }
 
 /**
- * ★ 2026-12-05 스타일 올리기·고치기 — 사진 1~10장(하나씩 /uploads/image 로 올리고 폭·높이와 함께 들고 있는다),
- *   사진마다 상품 태그(누른 자리에 추가 → 시트 → 끌어 옮기기), 본문 2000자. [editId] 가 있으면 고치기(PATCH, 기존 태그 id 그대로).
+ * ★ 2026-12-06 스타일 올리기 흐름(계획: Muyeon/docs/style-upload-flow-plan-2026-12-06.md) — 사진 고르기 → 상품 태그 → 글쓰기 → [등록].
+ *   새 글은 사진을 기기에만 두고(cacheDir), [등록] 뒤 [StyleUploader] 가 한 장씩 올린다. 고치기([editId])는 태그 단계부터, [등록]은 바로 저장.
+ *   쓰던 글은 [StyleWriteFiles] 에 JSON 으로 둔다(나가기·백그라운드·프로세스 종료 뒤 이어 쓰기). 화면 회전은 ViewModel 이 그대로 쥔다.
  */
 class StyleWriteViewModel(
     private val editId: Long?,
+    resume: Boolean,
+    private val saved: SavedStateHandle,
     private val posts: StylePostUseCase,
     private val write: WriteStylePostUseCase,
+    private val compose: StyleComposeUseCase,
+    private val tokens: TokenStore,
+    private val files: StyleWriteFiles,
+    private val uploader: StyleUploader,
 ) : ViewModel() {
     val isEdit = editId != null
-    private val _state = MutableStateFlow(StyleWriteUiState(loading = editId != null))
+    private val _state = MutableStateFlow(StyleWriteUiState(loading = editId != null || resume || saved.get<Boolean>(KEY_ACTIVE) == true))
     val state: StateFlow<StyleWriteUiState> = _state.asStateFlow()
     private val _events = MutableSharedFlow<StyleWriteEvent>(extraBufferCapacity = 4)
     val events: SharedFlow<StyleWriteEvent> = _events.asSharedFlow()
+
+    /** 화면이 처음 시스템 사진 고르기를 열었나(회전·프로세스 종료 뒤 다시 열지 않게). */
+    var autoPickDone: Boolean
+        get() = saved.get<Boolean>(KEY_AUTO_PICK) == true
+        set(v) { saved[KEY_AUTO_PICK] = v }
+
+    private var nextPickId = 0
+
+    /** 서버에 저장된 내 체형이 있나(GET 결과·저장 뒤). */
+    private var bodySaved = false
 
     init {
         // ★ 12-05 브랜드 고르기 목록 — 실패하면 빈 목록(시트는 글자 칸만).
         viewModelScope.launch { val list = write.pickableBrands(); _state.update { it.copy(brands = list) } }
         viewModelScope.launch { val cats = write.categories(); _state.update { it.copy(categories = cats) } }
-        editId?.let { id ->
-            viewModelScope.launch {
-                when (val r = posts.get(id)) {
-                    is ApiResult.Success -> _state.update { it.copy(body = r.data.body, images = r.data.images, loading = false) }
+        viewModelScope.launch { val o = compose.options(); _state.update { it.copy(options = o) } }
+        viewModelScope.launch { val c = compose.hashtagChips(); _state.update { it.copy(hashtags = c) } }
+        viewModelScope.launch { val p = compose.myProducts(tokens.myUserId()); _state.update { it.copy(myProducts = p) } }
+        when {
+            editId != null -> viewModelScope.launch {
+                when (val r = posts.get(editId)) {
+                    is ApiResult.Success -> _state.update {
+                        val p = r.data
+                        it.copy(
+                            step = StyleWriteStep.TAG, images = p.images, title = p.title.orEmpty(), body = p.body, genre = p.genre,
+                            styles = p.styles, heightCm = p.heightCm, weightKg = p.weightKg, loading = false,
+                            ratio = StyleRatio.nearest(p.images.firstOrNull()?.photo?.aspect ?: StyleRatio.PORTRAIT.aspect),
+                        )
+                    }
                     is ApiResult.Error -> _state.update { it.copy(loading = false, error = r.message) }
                 }
+            }
+            _state.value.loading -> viewModelScope.launch {
+                // 이어 쓰기 · 프로세스가 죽었다 다시 열림 — 기기에 둔 쓰던 글.
+                val d = files.loadDraft()
+                nextPickId = d?.picks?.mapNotNull { it.id.toIntOrNull() }?.maxOrNull()?.plus(1) ?: 0
+                _state.update { s ->
+                    if (d == null) s.copy(loading = false)
+                    else s.copy(
+                        loading = false, step = d.step, ratio = d.ratio, picks = d.picks, selection = d.selection, croppedRatio = d.croppedRatio,
+                        sources = d.sources, images = d.images, title = d.title, body = d.body, genre = d.genre, styles = d.styles,
+                        heightCm = d.heightCm, weightKg = d.weightKg,
+                    )
+                }
+                if (d != null) { autoPickDone = true; owned = true }
+                prefillBody()
+            }
+            else -> viewModelScope.launch { prefillBody() }
+        }
+        if (editId == null) saved[KEY_ACTIVE] = true
+    }
+
+    /** 내 체형 정보로 미리 채우기 — 글에 아직 값이 없을 때만. */
+    private suspend fun prefillBody() {
+        val b = compose.myBody()
+        if (b.isEmpty) return
+        bodySaved = true
+        _state.update { s -> if (s.heightCm == null && s.weightKg == null) s.copy(heightCm = b.heightCm, weightKg = b.weightKg) else s }
+    }
+
+    val hasContent: Boolean get() = _state.value.snapshot().hasContent
+
+    /**
+     * 이 화면이 기기의 쓰던 글을 맡았나 — 이어 쓰기로 열었거나 사진을 하나라도 받았을 때부터.
+     *   맡기 전에는 저장·지우기를 하지 않는다(다른 길로 열었다가 바로 닫아도 남겨 둔 쓰던 글을 지우지 않게).
+     */
+    private var owned: Boolean
+        get() = saved.get<Boolean>(KEY_OWNED) == true
+        set(v) { saved[KEY_OWNED] = v }
+
+    /** 기기에 쓰던 글 저장 — 백그라운드로 갈 때·나가기·단계 바꿀 때. 고치기는 두지 않는다. */
+    fun persist() {
+        if (isEdit || !owned) return
+        files.saveLater(_state.value.snapshot())
+    }
+
+    /** [나가기] — 쓰던 글을 남긴다. [삭제하고 나가기] — 지운다. */
+    fun leave(keep: Boolean) {
+        saved[KEY_ACTIVE] = false
+        if (isEdit || !owned) return
+        val snap = _state.value.snapshot()
+        // 화면이 닫혀도 끝나도록 파일 쪽 범위(한 줄로 차례대로)에서.
+        if (keep && snap.hasContent) files.saveLater(snap) else files.deleteLater()
+    }
+
+    // ── 사진 고르기 ──
+
+    /** 시스템 사진 고르기 결과 — 기기 캐시로 줄여 복사하고 격자에 넣는다. */
+    fun onPicked(uris: List<Uri>) {
+        if (uris.isEmpty()) {
+            if (_state.value.picks.isEmpty() && _state.value.images.isEmpty()) _events.tryEmit(StyleWriteEvent.Abandon)
+            return
+        }
+        _state.update { it.copy(importing = it.importing + uris.size) }
+        owned = true
+        viewModelScope.launch {
+            val added = mutableListOf<String>()
+            uris.forEach { u ->
+                val id = (nextPickId++).toString()
+                val p = files.import(u, id)
+                _state.update { s -> s.copy(importing = (s.importing - 1).coerceAtLeast(0), picks = if (p != null) s.picks + p else s.picks) }
+                if (p != null) added += p.id else _events.tryEmit(StyleWriteEvent.ToastRes(R.string.style_upload_failed))
+            }
+            val before = _state.value.selection
+            val next = before.added(added, StyleLimits.PHOTOS_MAX)
+            if (before.selected.size + added.size > StyleLimits.PHOTOS_MAX && before.multi) _events.tryEmit(StyleWriteEvent.ToastRes(R.string.style_pick_max))
+            _state.update { it.copy(selection = next) }
+            if (_state.value.picks.isEmpty()) _events.tryEmit(StyleWriteEvent.Abandon) else persist()
+        }
+    }
+
+    fun tapPick(id: String) {
+        val (next, limited) = _state.value.selection.tap(id, StyleLimits.PHOTOS_MAX)
+        if (limited) _events.tryEmit(StyleWriteEvent.ToastRes(R.string.style_pick_max))
+        _state.update { it.copy(selection = next) }
+    }
+
+    fun setMulti(on: Boolean) = _state.update { it.copy(selection = it.selection.setMulti(on)) }
+    fun setRatio(r: StyleRatio) = _state.update { it.copy(ratio = r) }
+
+    /** [다음] — 고른 비율로 가운데를 잘라 태그 단계로. 같은 비율에 이미 자른 사진은 태그와 함께 그대로 쓴다. */
+    fun pickNext() {
+        val s = _state.value
+        if (s.cropping || s.importing > 0) return
+        val chosen = s.selection.selected.mapNotNull { id -> s.picks.firstOrNull { it.id == id } }
+        if (chosen.isEmpty()) return
+        _state.update { it.copy(cropping = true) }
+        viewModelScope.launch {
+            val keep = s.croppedRatio == s.ratio
+            val images = mutableListOf<StyleImage>()
+            val sources = mutableListOf<String>()
+            for (p in chosen) {
+                val old = if (keep) s.sources.indexOf(p.id).takeIf { it >= 0 }?.let { s.images.getOrNull(it) } else null
+                val img = old ?: files.crop(p, s.ratio)?.let { (url, w, h) -> StyleImage(StylePhoto(url, w, h), emptyList()) }
+                if (img == null) { _events.tryEmit(StyleWriteEvent.ToastRes(R.string.style_upload_failed)); continue }
+                images += img
+                sources += p.id
+            }
+            _state.update {
+                if (images.isEmpty()) it.copy(cropping = false)
+                else it.copy(cropping = false, images = images, sources = sources, croppedRatio = s.ratio, step = StyleWriteStep.TAG, freshTag = null)
+            }
+            persist()
+        }
+    }
+
+    // ── 단계 ──
+
+    fun toCompose() {
+        if (_state.value.images.isEmpty()) return
+        _state.update { it.copy(step = StyleWriteStep.COMPOSE) }
+        persist()
+    }
+
+    /** ← · 시스템 뒤로 — 앞 단계로. 첫 단계면 false(화면이 나가기 확인). */
+    fun stepBack(): Boolean {
+        val s = _state.value
+        val prev = when (s.step) {
+            StyleWriteStep.COMPOSE -> StyleWriteStep.TAG
+            StyleWriteStep.TAG -> if (isEdit || s.picks.isEmpty()) null else StyleWriteStep.PICK
+            StyleWriteStep.PICK -> null
+        } ?: return false
+        _state.update { it.copy(step = prev) }
+        persist()
+        return true
+    }
+
+    // ── ★ 12-06 상품 태그 단계 ──
+
+    /** [상품 태그 추가하기](사진 가운데) · 사진 빈 곳 누르기(그 자리) — 한도(5) 안이면 상품 찾기 시트. */
+    fun startTag(photoIndex: Int, x: Float = 0.5f, y: Float = 0.5f) {
+        val img = _state.value.images.getOrNull(photoIndex) ?: return
+        if (img.tags.size >= StyleLimits.TAGS_PER_PHOTO) { _events.tryEmit(StyleWriteEvent.ToastRes(R.string.style_tag_limit)); return }
+        _state.update { it.copy(search = StyleProductSearchState(photoIndex, x, y)) }
+    }
+
+    private var brandJob: Job? = null
+
+    fun onSearchQuery(q: String) {
+        _state.update { s -> s.copy(search = s.search?.copy(query = q.take(StyleLimits.BRAND_MAX), brandsLoading = q.isNotBlank())) }
+        brandJob?.cancel()
+        val t = q.trim()
+        if (t.isEmpty()) return
+        brandJob = viewModelScope.launch {
+            delay(SEARCH_DEBOUNCE_MS)
+            val list = write.searchBrands(t)
+            _state.update { s ->
+                val sh = s.search ?: return@update s
+                if (sh.query.trim() != t) s
+                else s.copy(search = sh.copy(brands = list ?: s.brands.filter { it.brand.contains(t, ignoreCase = true) }, brandsLoading = false))
             }
         }
     }
 
-    val room: Int get() = StyleLimits.PHOTOS_MAX - _state.value.images.size
-
-    fun onBody(v: String) = _state.update { it.copy(body = v.take(StyleLimits.BODY_MAX)) }
-    fun onUploading(v: Boolean) = _state.update { it.copy(uploading = v) }
-    fun addPhoto(p: StylePhoto) = _state.update {
-        if (it.images.size >= StyleLimits.PHOTOS_MAX) it else it.copy(images = it.images + StyleImage(p, emptyList()), error = null, errorRes = null)
-    }
-    fun removePhoto(i: Int) = _state.update { it.copy(images = it.images.filterIndexed { j, _ -> j != i }) }
-    fun uploadFailed(message: String?) = _state.update { it.copy(error = message, errorRes = if (message == null) R.string.style_upload_failed else null) }
-
-    // ── 태그 편집 ──
-    fun openEditor(i: Int) = _state.update { it.copy(editorIndex = i) }
-    fun closeEditor() {
-        cancelLinkCheck()
-        _state.update { it.copy(editorIndex = null, sheet = null) }
+    /** 시트 [취소]·밖 누르기 — 화면이 내린 뒤 부른다. */
+    fun closeSearch() {
+        brandJob?.cancel()
+        _state.update { it.copy(search = null) }
     }
 
-    /** 사진을 누른 자리 — 한도(5) 안이면 입력 시트. */
-    fun tapAt(photoIndex: Int, x: Float, y: Float) {
-        val img = _state.value.images.getOrNull(photoIndex) ?: return
-        if (img.tags.size >= StyleLimits.TAGS_PER_PHOTO) { _events.tryEmit(StyleWriteEvent.ToastRes(R.string.style_tag_limit)); return }
-        _state.update { it.copy(sheet = StyleTagSheetState(photoIndex, null, x, y, brandCustom = it.brands.isEmpty())) }
+    /** "내가 태그한 상품" 누르기 — 바로 태그(사진 그 자리, 0.2초 흐림 → 또렷)하고 시트를 내린다. */
+    fun pickMyProduct(p: StyleUserProduct) {
+        val sh = _state.value.search ?: return
+        val tag = StyleTag(
+            id = null, name = p.name, brand = p.brand, url = p.url, x = sh.x, y = sh.y, bubbleSide = sideFor(sh.x),
+            brandLogoUrl = p.brandLogo, productImage = p.productImage, price = p.price, category = p.category,
+        )
+        addTag(sh.photoIndex, tag)
+        _state.update { it.copy(search = sh.copy(closing = true)) }
     }
 
+    /** 브랜드 고르기 · "'입력한 말' 직접 입력" — 시트를 내리고 상품 입력 시트(브랜드 채움). */
+    fun pickSearchBrand(brand: String, picked: StyleBrand?) {
+        val sh = _state.value.search ?: return
+        _state.update { s ->
+            val list = if (picked != null && s.brands.none { it.brand.equals(picked.brand, ignoreCase = true) }) s.brands + picked else s.brands
+            s.copy(
+                brands = list,
+                search = sh.copy(closing = true),
+                sheet = StyleTagSheetState(sh.photoIndex, null, sh.x, sh.y, brand = brand.trim().take(StyleLimits.BRAND_MAX), brandCustom = list.isEmpty(), bubbleSide = sideFor(sh.x)),
+            )
+        }
+    }
+
+    private fun addTag(photoIndex: Int, tag: StyleTag) {
+        var idx = -1
+        updateTags(photoIndex) { tags -> idx = tags.size; tags + tag }
+        _state.update { it.copy(freshTag = photoIndex to idx) }
+        persist()
+    }
+
+    /** 상품 줄 [수정] — 입력 시트를 다시 연다. */
     fun editTag(photoIndex: Int, tagIndex: Int) {
         val t = _state.value.images.getOrNull(photoIndex)?.tags?.getOrNull(tagIndex) ?: return
         _state.update {
-            // 목록에 있는 브랜드면(대소문자 무시) 그 이름으로. 목록에 없는 이름도 고르기 칸에 그대로 보인다
-            // (★ 12-05 직접 입력 칸을 따로 열지 않는다 — 목록을 못 받았을 때만 글자 칸).
             val hit = t.brand?.let { b -> it.brands.firstOrNull { x -> x.brand.equals(b.trim(), ignoreCase = true) } }
-            val custom = it.brands.isEmpty()
             it.copy(sheet = StyleTagSheetState(
                 photoIndex, tagIndex, t.x, t.y, hit?.brand ?: t.brand.orEmpty(), t.name.orEmpty(), t.url, t.id, t.bubbleSide,
-                brandCustom = custom, newLogo = t.newBrandLogo,
+                brandCustom = it.brands.isEmpty(), newLogo = t.newBrandLogo,
                 productImage = t.productImage, price = t.price?.toString().orEmpty(),
                 category = t.category,
             ))
         }
     }
 
-    fun dragTag(photoIndex: Int, tagIndex: Int, x: Float, y: Float) = updateTags(photoIndex) { tags ->
-        tags.mapIndexed { i, t -> if (i == tagIndex) t.copy(x = x, y = y) else t }
+    /** 상품 줄 ✕ — 태그 지우기. */
+    fun removeTag(photoIndex: Int, tagIndex: Int) {
+        updateTags(photoIndex) { tags -> tags.filterIndexed { i, _ -> i != tagIndex } }
+        _state.update { it.copy(freshTag = null) }
+        persist()
     }
 
-    /** 끌기 시작 — 지금 보이는 쪽으로 left/right 고정(iOS 같음). */
-    fun lockSide(photoIndex: Int, tagIndex: Int, isRight: Boolean) = updateTags(photoIndex) { tags ->
-        tags.mapIndexed { i, t -> if (i == tagIndex) t.copy(bubbleSide = if (isRight) StyleTag.SIDE_RIGHT else StyleTag.SIDE_LEFT) else t }
+    /** 끄는 동안 — 점만 따라간다(사진 안으로 가둔 값). */
+    fun dragTag(photoIndex: Int, tagIndex: Int, x: Float, y: Float) = updateTags(photoIndex) { tags ->
+        tags.mapIndexed { i, t -> if (i == tagIndex) t.copy(x = x.coerceIn(0f, 1f), y = y.coerceIn(0f, 1f)) else t }
     }
+
+    /** 손을 뗌 — 자리가 넓은 쪽(왼쪽·오른쪽)으로 말풍선을 다시 붙인다. */
+    fun releaseTag(photoIndex: Int, tagIndex: Int) {
+        updateTags(photoIndex) { tags -> tags.mapIndexed { i, t -> if (i == tagIndex) t.copy(bubbleSide = sideFor(t.x)) else t } }
+        persist()
+    }
+
+    private fun sideFor(x: Float) = if (x < 0.5f) StyleTag.SIDE_RIGHT else StyleTag.SIDE_LEFT
+
+    // ── ★ 12-06 글쓰기 ──
+
+    fun onTitle(v: String) = _state.update { it.copy(title = limitStyleTitle(v.replace('\n', ' '))) }
+    fun onBody(v: String) = _state.update { it.copy(body = v.take(StyleLimits.BODY_MAX)) }
+    fun onHashtag(label: String) = _state.update { it.copy(body = appendStyleHashtag(it.body, label)) }
+    fun pickGenre(code: String) = _state.update { it.copy(genre = if (it.genre == code) null else code) }
+
+    fun toggleStyle(code: String) {
+        val (next, ok) = StyleComposeOptions.toggleStyle(_state.value.styles, code)
+        if (!ok) _events.tryEmit(StyleWriteEvent.ToastRes(R.string.style_styles_max))
+        _state.update { it.copy(styles = next) }
+    }
+
+    /** 썸네일 ✕ — 한 장은 남긴다. */
+    fun removePhoto(i: Int) = _state.update { s ->
+        if (s.images.size <= 1) s
+        else s.copy(
+            images = s.images.filterIndexed { j, _ -> j != i },
+            sources = s.sources.filterIndexed { j, _ -> j != i },
+            selection = s.sources.getOrNull(i)?.let { id -> s.selection.copy(selected = s.selection.selected - id) } ?: s.selection,
+            freshTag = null,
+        )
+    }
+
+    fun openBodySheet() = _state.update {
+        val has = it.heightCm != null || it.weightKg != null
+        it.copy(bodySheet = StyleBodySheetState(it.heightCm?.toString().orEmpty(), it.weightKg?.toString().orEmpty(), consent = has, hasSaved = has || bodySaved))
+    }
+
+    fun showBodyInfo(on: Boolean) = _state.update { s -> s.copy(bodySheet = s.bodySheet?.copy(infoOpen = on)) }
+    fun showConsent(on: Boolean) = _state.update { s -> s.copy(bodySheet = s.bodySheet?.copy(consentOpen = on)) }
+
+    /** [지우기] — PUT null·null(동의 없이 된다). 이 글에서도 뺀다. 옛 서버·실패여도 이 글에서는 뺀다. */
+    fun removeBody() {
+        val sh = _state.value.bodySheet ?: return
+        if (sh.saving) return
+        _state.update { it.copy(bodySheet = sh.copy(saving = true, error = null)) }
+        viewModelScope.launch {
+            val r = compose.saveBody(StyleBody(null, null, consent = false))
+            if (r is ApiResult.Error && r.kind == ErrorKind.REJECTED) {
+                _state.update { s -> s.copy(bodySheet = s.bodySheet?.copy(saving = false, error = r.message)) }
+                return@launch
+            }
+            bodySaved = false
+            _state.update { s -> s.copy(heightCm = null, weightKg = null, bodySheet = s.bodySheet?.copy(saving = false, closing = true)) }
+            _events.tryEmit(StyleWriteEvent.TopToastRes(R.string.style_body_removed))
+            persist()
+        }
+    }
+
+    fun onBodyHeight(v: String) = _state.update { s -> s.copy(bodySheet = s.bodySheet?.copy(height = StyleBody.cleanInput(v), error = null)) }
+    fun onBodyWeight(v: String) = _state.update { s -> s.copy(bodySheet = s.bodySheet?.copy(weight = StyleBody.cleanInput(v), error = null)) }
+    fun toggleBodyConsent() = _state.update { s -> s.copy(bodySheet = s.bodySheet?.let { it.copy(consent = !it.consent) }) }
+    fun closeBodySheet() = _state.update { it.copy(bodySheet = null) }
+
+    /**
+     * [동의 후 저장하기] — PUT /style/me/body(키 꼭·동의 꼭). 범위·동의가 틀리면(400) 서버 문구를 시트에.
+     *   옛 서버(404)·네트워크 실패여도 이 글에는 넣는다(글에 박아 두는 값) — 시트를 내리고 위 알림.
+     */
+    fun saveBody() {
+        val sh = _state.value.bodySheet ?: return
+        if (!sh.canSave) return
+        _state.update { it.copy(bodySheet = sh.copy(saving = true, error = null)) }
+        val body = StyleBody(sh.height.toIntOrNull(), sh.weight.toIntOrNull(), consent = true)
+        viewModelScope.launch {
+            val r = compose.saveBody(body)
+            if (r is ApiResult.Error && r.kind == ErrorKind.REJECTED) {
+                _state.update { s -> s.copy(bodySheet = s.bodySheet?.copy(saving = false, error = r.message)) }
+                return@launch
+            }
+            if (r is ApiResult.Success) bodySaved = true
+            _state.update { s -> s.copy(heightCm = body.heightCm, weightKg = body.weightKg, bodySheet = s.bodySheet?.copy(saving = false, closing = true)) }
+            _events.tryEmit(StyleWriteEvent.TopToastRes(R.string.style_body_saved))
+            persist()
+        }
+    }
+
+    /** [등록] — 새 글은 흐름을 닫고 띠가 올린다. 고치기는 바로 저장. */
+    fun submit() {
+        val s = _state.value
+        if (s.submitting || s.loading) return
+        val draft = s.snapshot().toDraft()
+        when (write.validate(draft)) {
+            WriteStylePostUseCase.Invalid.NoPhoto -> { _events.tryEmit(StyleWriteEvent.ToastRes(R.string.style_need_photo)); return }
+            WriteStylePostUseCase.Invalid.TooManyTags -> { _events.tryEmit(StyleWriteEvent.ToastRes(R.string.style_tag_limit)); return }
+            WriteStylePostUseCase.Invalid.BodyTooLong, null -> Unit
+        }
+        if (editId == null) {
+            _state.update { it.copy(submitting = true) }
+            saved[KEY_ACTIVE] = false
+            viewModelScope.launch {
+                val (snap, dir) = files.detachForUpload(s.snapshot())
+                uploader.start(snap.toDraft(), dir)
+                _events.tryEmit(StyleWriteEvent.Posted)
+            }
+            return
+        }
+        _state.update { it.copy(submitting = true, error = null, errorRes = null) }
+        viewModelScope.launch {
+            when (val r = write.save(editId, draft)) {
+                is ApiResult.Success -> {
+                    StyleResults.publishEdited(r.data.id)
+                    _state.update { it.copy(submitting = false) }
+                    _events.tryEmit(StyleWriteEvent.Done(r.data.id))
+                }
+                is ApiResult.Error -> {
+                    _state.update { it.copy(submitting = false) }
+                    if (r.kind == ErrorKind.REJECTED) _events.tryEmit(StyleWriteEvent.Toast(r.message))
+                    else _events.tryEmit(StyleWriteEvent.ToastRes(R.string.style_save_failed))
+                }
+            }
+        }
+    }
+
+    // ── 태그 입력 시트(12-05 그대로) ──
 
     fun onSheet(brand: String? = null, name: String? = null, url: String? = null) {
         val before = _state.value.sheet ?: return
@@ -332,8 +741,10 @@ class StyleWriteViewModel(
             productImage = sh.productImage, price = sh.price.toIntOrNull(),
             category = sh.category,
         )
-        updateTags(sh.photoIndex) { tags -> if (sh.tagIndex == null) tags + tag else tags.mapIndexed { i, t -> if (i == sh.tagIndex) tag else t } }
         _state.update { it.copy(sheet = null) }
+        // ★ 12-06 새 태그는 0.2초 흐림 → 또렷(addTag), 고친 태그는 그 자리 그대로.
+        if (sh.tagIndex == null) addTag(sh.photoIndex, tag)
+        else { updateTags(sh.photoIndex) { tags -> tags.mapIndexed { i, t -> if (i == sh.tagIndex) tag else t } }; persist() }
     }
 
     /** ★ 12-05 3차 종류 고르기 — 같은 것을 다시 누르면 해제. */
@@ -354,30 +765,11 @@ class StyleWriteViewModel(
         s.copy(images = s.images.mapIndexed { i, img -> if (i == photoIndex) img.copy(tags = f(img.tags)) else img })
     }
 
-    // ── 올리기(연타 막기: submitting 동안 무시) ──
-    fun submit() {
-        val s = _state.value
-        if (s.uploading || s.submitting || s.loading) return
-        val draft = StyleDraft(s.body, s.images)
-        when (write.validate(draft)) {
-            WriteStylePostUseCase.Invalid.NoPhoto -> { _state.update { it.copy(errorRes = R.string.style_need_photo, error = null) }; return }
-            WriteStylePostUseCase.Invalid.TooManyTags -> { _events.tryEmit(StyleWriteEvent.ToastRes(R.string.style_tag_limit)); return }
-            else -> Unit
-        }
-        _state.update { it.copy(submitting = true, error = null, errorRes = null) }
-        viewModelScope.launch {
-            when (val r = write.save(editId, draft)) {
-                is ApiResult.Success -> {
-                    // ★ 12-05 3차 새 글 = 목록 맨 앞에 넣기(실시간과 id 로 중복 막음), 고침 = 그 칸만 바꾸기
-                    if (editId == null) StyleResults.publishCreated(r.data.id) else StyleResults.publishEdited(r.data.id)
-                    _state.update { it.copy(submitting = false) }
-                    _events.tryEmit(StyleWriteEvent.Done(r.data.id))
-                }
-                is ApiResult.Error -> _state.update {
-                    it.copy(submitting = false, error = r.message.takeIf { r.kind == ErrorKind.REJECTED },
-                        errorRes = if (r.kind == ErrorKind.REJECTED) null else R.string.style_save_failed)
-                }
-            }
-        }
+
+    private companion object {
+        const val KEY_ACTIVE = "styleWrite.active"
+        const val KEY_AUTO_PICK = "styleWrite.autoPick"
+        const val KEY_OWNED = "styleWrite.owned"
+        const val SEARCH_DEBOUNCE_MS = 250L
     }
 }

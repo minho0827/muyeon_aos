@@ -42,19 +42,28 @@ internal fun NavGraphBuilder.styleGraph(
             onOpenUrl = { url, postId, tagId -> navController.navigate(Screen.InAppBrowser.build(url, postId, tagId)) },
         )
     }
+    // ★ 12-06 올리기 흐름 — 아래에서 올라오고(0.3초) 닫히면 아래로 내려간다(0.4초, 참고 영상 96초).
     composable(
         Screen.StyleWrite.route,
-        arguments = listOf(navArgument(Screen.StyleWrite.ARG_EDIT) { type = NavType.StringType; nullable = true; defaultValue = null }),
+        arguments = listOf(
+            navArgument(Screen.StyleWrite.ARG_EDIT) { type = NavType.StringType; nullable = true; defaultValue = null },
+            navArgument(Screen.StyleWrite.ARG_RESUME) { type = NavType.StringType; nullable = true; defaultValue = null },
+        ),
+        enterTransition = { androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(300)) { it } },
+        exitTransition = { androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(200)) },
+        popEnterTransition = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200)) },
+        popExitTransition = { androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(400)) { it } },
     ) { e ->
         val editId = e.arguments?.getString(Screen.StyleWrite.ARG_EDIT)?.toLongOrNull()
+        val resume = e.arguments?.getString(Screen.StyleWrite.ARG_RESUME) == "true"
         com.muyeon.app.ui.style.StyleWriteScreen(
             editId = editId,
+            resume = resume,
             onBack = { navController.popBackStack() },
-            onDone = { id ->
-                // 고치기 — 상세로 돌아간다(결과 키로 다시 읽는다). 새 글 — 글쓰기를 기록에서 빼고 새 글 상세로.
-                if (editId != null) navController.popBackStack()
-                else navController.navigate(Screen.StylePost.build(id)) { popUpTo(Screen.StyleWrite.route) { inclusive = true } }
-            },
+            // 고치기 — 상세로 돌아간다(결과 키로 다시 읽는다).
+            onDone = { navController.popBackStack() },
+            // 새 글 [등록] — 흐름을 닫고 스타일 탭(맨 위 띠가 올린다).
+            onPosted = { navController.popBackStack() },
         )
     }
     composable(

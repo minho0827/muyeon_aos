@@ -27,11 +27,14 @@ class StyleComposeTest {
         assertFalse(StyleBody.heightValid("251"))
         assertFalse(StyleBody.weightValid("19"))
         assertTrue(StyleBody.weightValid("300"))
-        assertFalse(StyleBody.canSave("", ""))
-        assertFalse(StyleBody.canSave("17", "65"))
-        assertTrue(StyleBody.canSave("172", ""))
-        assertTrue(StyleBody.canSave("", "65"))
-        assertTrue(StyleBody.canSave("172", "78"))
+        assertFalse(StyleBody.canSave("", "", true))
+        assertFalse(StyleBody.canSave("17", "65", true))
+        assertTrue(StyleBody.canSave("172", "", true))
+        // 키는 꼭, 동의도 꼭
+        assertFalse(StyleBody.canSave("", "65", true))
+        assertFalse(StyleBody.canSave("172", "78", false))
+        assertFalse(StyleBody.canSave("172", "19", true))
+        assertTrue(StyleBody.canSave("172", "78", true))
     }
 
     @Test fun 목록_정리_못받으면_기본() {
