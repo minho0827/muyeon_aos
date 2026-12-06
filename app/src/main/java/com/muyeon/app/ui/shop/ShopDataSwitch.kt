@@ -60,10 +60,10 @@ object ShopDataSwitch {
         override suspend fun products(query: ShopQuery, cursor: String?, limit: Int, brandId: Long?) = r.products(query, cursor, limit, brandId)
         override suspend fun productCount(query: ShopQuery, brandId: Long?) = r.productCount(query, brandId)
         override suspend fun filters(category: Long?, sub: Long?, brandId: Long?) = r.filters(category, sub, brandId)
-        override suspend fun product(id: Long) = r.product(id)
+        override suspend fun product(id: Long, from: String?) = r.product(id, from)
         override suspend fun brands(tab: ShopBrandTabKind, lang: ShopBrandLang, q: String?, cursor: String?, limit: Int) = r.brands(tab, lang, q, cursor, limit)
         override suspend fun brandIndex(tab: ShopBrandTabKind, lang: ShopBrandLang, q: String?) = r.brandIndex(tab, lang, q)
-        override suspend fun brand(id: Long) = r.brand(id)
+        override suspend fun brand(id: Long, from: String?) = r.brand(id, from)
         override suspend fun scrapBrand(id: Long, on: Boolean) = r.scrapBrand(id, on)
         override suspend fun scrapProduct(id: Long, on: Boolean) = r.scrapProduct(id, on)
     }

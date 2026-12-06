@@ -40,7 +40,7 @@ interface ShopApi {
     suspend fun productCount(@QueryMap query: Map<String, String>): Response<ShopCountDto>
 
     @GET(ApiEndpoints.Shop.PRODUCT)
-    suspend fun product(@Path("id") id: Long): Response<ShopProductDetailDto>
+    suspend fun product(@Path("id") id: Long, @Query("from") from: String? = null): Response<ShopProductDetailDto>
 
     @GET(ApiEndpoints.Shop.FILTERS)
     suspend fun filters(@Query("category") category: Long?, @Query("sub") sub: Long?, @Query("brand") brand: Long?): Response<ShopFiltersDto>
@@ -58,7 +58,7 @@ interface ShopApi {
     suspend fun brandIndex(@Query("tab") tab: String, @Query("lang") lang: String, @Query("q") q: String?): Response<ShopBrandIndexDto>
 
     @GET(ApiEndpoints.Shop.BRAND)
-    suspend fun brand(@Path("id") id: Long): Response<ShopBrandDetailDto>
+    suspend fun brand(@Path("id") id: Long, @Query("from") from: String? = null): Response<ShopBrandDetailDto>
 
     @POST(ApiEndpoints.Shop.BRAND_SCRAP)
     suspend fun scrapBrand(@Path("id") id: Long): Response<ShopScrapDto>

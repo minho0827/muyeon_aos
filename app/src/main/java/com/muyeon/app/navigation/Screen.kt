@@ -233,11 +233,12 @@ sealed class Screen(val route: String) {
             if (q.isNotEmpty()) append('?').append(q.joinToString("&"))
         }
     }
-    data object ShopBrand : Screen("shop/brand/{id}") {
-        fun build(id: Long) = "shop/brand/$id"
+    // ★ 12-06 from = 어디서 눌렀는지(서버 이용 기록용, 선택). 딥링크는 from 없이 연다.
+    data object ShopBrand : Screen("shop/brand/{id}?from={from}") {
+        fun build(id: Long, from: String? = null) = if (from.isNullOrBlank()) "shop/brand/$id" else "shop/brand/$id?from=$from"
     }
-    data object ShopProduct : Screen("shop/product/{id}") {
-        fun build(id: Long) = "shop/product/$id"
+    data object ShopProduct : Screen("shop/product/{id}?from={from}") {
+        fun build(id: Long, from: String? = null) = if (from.isNullOrBlank()) "shop/product/$id" else "shop/product/$id?from=$from"
     }
     /** ★ 12-06 내 브랜드 상품 관리 — [brand] 를 주면 그 브랜드부터(브랜드 상세 [상품 관리]). */
     data object ShopManageList : Screen("shop/manage?brand={brand}") {

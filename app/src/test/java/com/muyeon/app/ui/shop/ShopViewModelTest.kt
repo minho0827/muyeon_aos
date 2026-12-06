@@ -96,7 +96,7 @@ class ShopViewModelTest {
             filterCalls += Triple(category, sub, brandId)
             return ApiResult.Success(ShopFilterOptions(sizes = listOf("S", "M")))
         }
-        override suspend fun product(id: Long): ApiResult<ShopProductDetail> =
+        override suspend fun product(id: Long, from: String?): ApiResult<ShopProductDetail> =
             ApiResult.Success(ShopProductDetail(card(id), emptyList(), emptyList(), emptyList(), emptyList(), "https://x", null))
 
         override suspend fun brands(tab: ShopBrandTabKind, lang: ShopBrandLang, q: String?, cursor: String?, limit: Int): ApiResult<ShopPage<ShopBrandRow>> {
@@ -110,7 +110,7 @@ class ShopViewModelTest {
         override suspend fun brandIndex(tab: ShopBrandTabKind, lang: ShopBrandLang, q: String?) =
             ApiResult.Success(listOf(ShopIndexLetter("B", 0), ShopIndexLetter("K", 50)))
 
-        override suspend fun brand(id: Long) = ApiResult.Success(ShopBrandDetail(ShopBrandRow(id, "B")))
+        override suspend fun brand(id: Long, from: String?) = ApiResult.Success(ShopBrandDetail(ShopBrandRow(id, "B")))
 
         override suspend fun scrapBrand(id: Long, on: Boolean): ApiResult<ShopScrapResult> {
             delay(latency)

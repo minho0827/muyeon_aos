@@ -137,6 +137,7 @@ data class ShopProductDetailDto(
     val gender: List<String>? = null,
     val url: String? = null,
     val category: ShopCategoryPathDto? = null,
+    val goUrl: String? = null,
 ) {
     fun toDomain(): ShopProductDetail? {
         val card = ShopProductCardDto(id, name, thumbnailUrl, brand, price, salePrice, discountRate, soldOut, scrapCount, scrapped).toDomain() ?: return null
@@ -149,6 +150,7 @@ data class ShopProductDetailDto(
             gender = gender.orEmpty(),
             url = url?.takeIf { it.isNotBlank() },
             category = category?.toDomain(),
+            goUrl = goUrl?.takeIf { it.isNotBlank() },
         )
     }
 }

@@ -183,7 +183,7 @@ class FakeShopRepository : ShopRepository {
         )
     }
 
-    override suspend fun product(id: Long): ApiResult<ShopProductDetail> {
+    override suspend fun product(id: Long, from: String?): ApiResult<ShopProductDetail> {
         delay(300)
         val p = products.firstOrNull { it.id == id } ?: return ApiResult.Error(IllegalStateException("404"), "없는 상품이에요", 404)
         val top = topOf(p.cat)
@@ -228,7 +228,7 @@ class FakeShopRepository : ShopRepository {
         return ApiResult.Success(out.map { ShopIndexLetter(it.key, it.value) })
     }
 
-    override suspend fun brand(id: Long): ApiResult<ShopBrandDetail> {
+    override suspend fun brand(id: Long, from: String?): ApiResult<ShopBrandDetail> {
         delay(300)
         val b = brands.firstOrNull { it.id == id } ?: return ApiResult.Error(IllegalStateException("404"), "없는 브랜드예요", 404)
         val tabs = products.filter { it.brandId == id }.map { topOf(it.cat) }.distinct().sortedBy { it.id }.map { ShopBrandTabRef(it.id, it.name) }

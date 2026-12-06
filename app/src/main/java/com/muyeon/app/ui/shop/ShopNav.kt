@@ -15,8 +15,9 @@ class ShopActions(
     val back: () -> Unit,
     val login: () -> Unit,
     val openProducts: (category: Long, sub: Long?, title: String?) -> Unit,
-    val openBrand: (Long) -> Unit,
-    val openProduct: (Long) -> Unit,
+    /** 두 번째 값 = 어디서 눌렀는지(search·brand_list·category·brand·product, ★ 12-06 이용 기록용). */
+    val openBrand: (Long, String?) -> Unit,
+    val openProduct: (Long, String?) -> Unit,
     val openUrl: (String) -> Unit,
     val openSavedBrands: () -> Unit,
     val openSavedProducts: () -> Unit,

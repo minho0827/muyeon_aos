@@ -60,7 +60,21 @@ data class ShopProductDetail(
     val gender: List<String>,
     val url: String?,
     val category: ShopCategoryPath?,
-)
+    /** ★ 12-06 서버 나가기 주소(/shop/go/:id) — 있으면 url 대신 ?ch=aos&from= 을 붙여 연다(서버가 기록·이름표 후 쇼핑몰로). */
+    val goUrl: String? = null,
+) {
+    /** 쇼핑몰 열 주소 — goUrl 이 있으면 ?ch=aos&from=…, 없으면(옛 서버) url 그대로. 웹 shopOutboundUrl·iOS outboundUrl 과 같은 규칙. */
+    fun outboundUrl(from: String?): String? {
+        if (url == null) return null
+        val go = goUrl ?: return url
+        val sep = if (go.contains('?')) '&' else '?'
+        val q = buildString {
+            append("ch=aos")
+            if (!from.isNullOrBlank()) append("&from=").append(java.net.URLEncoder.encode(from, "UTF-8"))
+        }
+        return go + sep + q
+    }
+}
 
 data class ShopPriceRange(val min: Int, val max: Int)
 

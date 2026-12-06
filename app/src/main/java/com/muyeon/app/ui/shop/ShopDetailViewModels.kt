@@ -51,6 +51,8 @@ class ShopBrandDetailViewModel(
     private val tokens: TokenStore,
 ) : ViewModel() {
     val brandId: Long = savedState.get<String>(ARG_ID)?.toLongOrNull() ?: 0L
+    /** ★ 12-06 어디서 눌렀는지 — 서버 이용 기록용. */
+    val from: String? = savedState.get<String>(ARG_FROM)?.takeIf { it.isNotBlank() }
     private val _state = MutableStateFlow(ShopBrandDetailUi())
     val state: StateFlow<ShopBrandDetailUi> = _state.asStateFlow()
     private val productBusy = HashSet<Long>()
@@ -80,7 +82,7 @@ class ShopBrandDetailViewModel(
     fun load() {
         if (_state.value.detail !is ShopUiState.Content) _state.update { it.copy(detail = ShopUiState.Loading) }
         viewModelScope.launch {
-            when (val r = repo.brand(brandId)) {
+            when (val r = repo.brand(brandId, from)) {
                 is ApiResult.Success -> {
                     _state.update { it.copy(detail = ShopUiState.Content(r.data)) }
                     lists.ensure(ShopBrandTabKey.Home)
@@ -202,6 +204,7 @@ class ShopBrandDetailViewModel(
 
     companion object {
         const val ARG_ID = "id"
+        const val ARG_FROM = "from"
         const val HOME_LIMIT = 12
     }
 }
@@ -220,6 +223,8 @@ class ShopProductDetailViewModel(
     private val tokens: TokenStore,
 ) : ViewModel() {
     val productId: Long = savedState.get<String>(ARG_ID)?.toLongOrNull() ?: 0L
+    /** ★ 12-06 어디서 눌렀는지 — 상세 요청과 쇼핑몰 나가기 주소에 붙인다. */
+    val from: String? = savedState.get<String>(ARG_FROM)?.takeIf { it.isNotBlank() }
     private val _state = MutableStateFlow(ShopProductDetailUi())
     val state: StateFlow<ShopProductDetailUi> = _state.asStateFlow()
     private var toastSeq = 0L
@@ -231,7 +236,7 @@ class ShopProductDetailViewModel(
     fun load() {
         _state.update { it.copy(detail = ShopUiState.Loading) }
         viewModelScope.launch {
-            val r = repo.product(productId)
+            val r = repo.product(productId, from)
             _state.update { it.copy(detail = if (r is ApiResult.Success) ShopUiState.Content(r.data) else ShopUiState.Error((r as ApiResult.Error).message)) }
         }
     }
@@ -262,5 +267,8 @@ class ShopProductDetailViewModel(
         it.copy(detail = ShopUiState.Content(cur.copy(card = cur.card.copy(scrapped = on, scrapCount = count.coerceAtLeast(0)))), scrapBusy = busy)
     }
 
-    companion object { const val ARG_ID = "id" }
+    companion object {
+        const val ARG_ID = "id"
+        const val ARG_FROM = "from"
+    }
 }
