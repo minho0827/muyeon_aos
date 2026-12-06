@@ -19,6 +19,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -84,7 +86,19 @@ fun StylePhotoPager(
     val toggle = { byToggle = true; onToggleTags() }
     val scrolling = pager.isScrollInProgress
     LaunchedEffect(scrolling) { if (scrolling) byToggle = false }
-    Box(modifier.fillMaxWidth().aspectRatio(frame).background(AppColors.ImagePlaceholder)) {
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth().aspectRatio(frame).background(AppColors.ImagePlaceholder)) {
+        // ★ 12-06 이름표·태그 버튼이 지금 사진의 점·말풍선과 겹치면 35% 로 흐리게(자리는 그대로)
+        val density = androidx.compose.ui.platform.LocalDensity.current.density
+        val bw = constraints.maxWidth.toFloat()
+        val bh = constraints.maxHeight.toFloat()
+        var badgeSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+        val cur = images.getOrNull(pager.currentPage)
+        val badgeRect = ImageRect(12f * density, 12f * density, badgeSize.width.toFloat(), badgeSize.height.toFloat())
+        val dimBadge = showTags && cur != null && badgeSize.width > 0 &&
+            tagsHitControl(badgeRect, bw, bh, cur.photo.aspect, cur.tags, density)
+        val badgeAlpha by androidx.compose.animation.core.animateFloatAsState(
+            if (dimBadge) CONTROL_DIM_ALPHA else 1f, androidx.compose.animation.core.tween(CONTROL_DIM_MS), label = "badgeDim",
+        )
         HorizontalPager(pager, Modifier.fillMaxSize(), key = { it }) { page ->
             val img = images[page]
             // 사진마다 태그 기본 보이기 — 넘기는 동안엔 숨기고, 그 사진에 닿자마자 나타난다.
@@ -106,10 +120,17 @@ fun StylePhotoPager(
                     img.tags, visible = showTags && onThis, imageAspect = img.photo.aspect, contentScale = ContentScale.Crop,
                     onTagClick = onTagClick, animMillis = anim,
                 )
-                if (img.tags.isNotEmpty()) StyleTagIndicator(showTags, Modifier.align(Alignment.BottomStart), onClick = toggle)
+                val dimIndicator = showTags && tagsHitControl(tagIndicatorRect(bh, density), bw, bh, img.photo.aspect, img.tags, density)
+                if (img.tags.isNotEmpty()) StyleTagIndicator(showTags, Modifier.align(Alignment.BottomStart), dimmed = dimIndicator, onClick = toggle)
             }
         }
-        badge?.let { StyleBodyBadge(it, Modifier.align(Alignment.TopStart).padding(12.dp)) }
+        badge?.let {
+            StyleBodyBadge(
+                it,
+                Modifier.align(Alignment.TopStart).padding(12.dp)
+                    .onSizeChanged { sz -> badgeSize = sz }.graphicsLayer { alpha = badgeAlpha },
+            )
+        }
         if (images.size > 1) {
             Text(
                 "${pager.currentPage + 1}/${images.size}",

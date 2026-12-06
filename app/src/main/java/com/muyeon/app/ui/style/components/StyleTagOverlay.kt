@@ -93,7 +93,25 @@ internal fun toImageRatio(rect: ImageRect, px: Float, py: Float, boxW: Float, bo
 internal data class StyleTagPlacement(
     val dotX: Float, val dotY: Float, val right: Boolean, val stemX: Float,
     val bubbleX: Float, val bubbleY: Float, val bubbleW: Float, val bubbleH: Float,
-)
+    /** 점 지름(px) — 버튼·이름표와 겹치는지 볼 때 쓴다. */
+    val dot: Float = 0f,
+) {
+    val dotRect: ImageRect get() = ImageRect(dotX - dot / 2f, dotY - dot / 2f, dot, dot)
+    val bubbleRect: ImageRect get() = ImageRect(bubbleX, bubbleY, bubbleW, bubbleH)
+    /** 말풍선이 겹침 때문에 위아래로 밀려 점 높이에서 떨어지면 선은 그리지 않는다. */
+    val stemShown: Boolean get() = dotY in bubbleY..(bubbleY + bubbleH)
+}
+
+internal fun overlapArea(a: ImageRect, b: ImageRect): Float {
+    val w = minOf(a.left + a.width, b.left + b.width) - maxOf(a.left, b.left)
+    val h = minOf(a.top + a.height, b.top + b.height) - maxOf(a.top, b.top)
+    return if (w > 0f && h > 0f) w * h else 0f
+}
+
+/** 두 사각형이 넓이를 두고 겹치는가(맞닿기만 하면 아니다). */
+internal fun ImageRect.intersects(o: ImageRect, eps: Float = 0.5f): Boolean =
+    left < o.left + o.width - eps && o.left < left + width - eps &&
+        top < o.top + o.height - eps && o.top < top + height - eps
 
 /** 틀(box)과 사진(rect)이 겹치는 곳 — 말풍선이 놓일 수 있는 영역. */
 internal fun visiblePhotoRect(boxW: Float, boxH: Float, rect: ImageRect): ImageRect {
@@ -132,8 +150,63 @@ internal fun styleTagPlacement(
     val rawX = if (right) px + half + stem else px - half - stem - bw
     val bx = rawX.coerceIn(vis.left, (vis.left + vis.width - bw).coerceAtLeast(vis.left))
     val by = (py - bh / 2f).coerceIn(vis.top, (vis.top + vis.height - bh).coerceAtLeast(vis.top))
-    return StyleTagPlacement(px, py, right, stemX, bx, by, bw, bh)
+    return StyleTagPlacement(px, py, right, stemX, bx, by, bw, bh, dot)
 }
+
+/**
+ * ★ 12-06 말풍선끼리 겹치면 뒤에 붙인 것(목록 뒤쪽)을 위아래로 가장 적게 민다 — 아래 먼저, 안 되면 위.
+ *   점은 그대로. 보이는 사진 사각형 안에서만 움직이고, 어디로도 못 피하면 원래 자리에 둔다. null(안 그리는 태그)은 건너뛴다.
+ */
+internal fun resolveBubbleCollisions(placements: List<StyleTagPlacement?>, vis: ImageRect): List<StyleTagPlacement?> {
+    val done = ArrayList<StyleTagPlacement?>(placements.size)
+    for (p in placements) {
+        if (p == null) { done += null; continue }
+        val before = done.filterNotNull()
+        fun clear(y: Float) = before.none { it.bubbleRect.intersects(p.bubbleRect.copy(top = y)) }
+        if (clear(p.bubbleY)) { done += p; continue }
+        val minY = vis.top
+        val maxY = vis.top + vis.height - p.bubbleH
+        val candidates = before.flatMap { listOf(it.bubbleY + it.bubbleH, it.bubbleY - p.bubbleH) }
+            .filter { it >= minY - 0.5f && it <= maxY + 0.5f && clear(it) }
+        // 가장 적게 움직이는 곳, 같으면 아래쪽
+        val byMove = compareBy<Float>({ kotlin.math.abs(it - p.bubbleY) }, { if (it >= p.bubbleY) 0 else 1 })
+        val y = candidates.minWithOrNull(byMove)
+            // 빈자리가 전혀 없으면(작은 화면에 태그가 많을 때) 겹치는 넓이가 가장 작은 곳
+            ?: (before.flatMap { listOf(it.bubbleY + it.bubbleH, it.bubbleY - p.bubbleH) }
+                .map { it.coerceIn(minY, maxY.coerceAtLeast(minY)) } + p.bubbleY)
+                .minWithOrNull(compareBy<Float> { y0 -> before.sumOf { overlapArea(it.bubbleRect, p.bubbleRect.copy(top = y0)).toDouble() } }.then(byMove))
+        done += if (y == null) p else p.copy(bubbleY = y.coerceIn(minY, maxY.coerceAtLeast(minY)))
+    }
+    return done
+}
+
+/** 사진 한 장의 태그 전체 자리 — 화면에서 벗어난 태그는 null. 오버레이·상세 버튼 흐리기·시험이 함께 쓴다. */
+internal fun styleTagLayout(boxW: Float, boxH: Float, rect: ImageRect, tags: List<StyleTag>, density: Float): List<StyleTagPlacement?> {
+    val raw = tags.map { t ->
+        val px = rect.left + t.x * rect.width
+        val py = rect.top + t.y * rect.height
+        if (px in 0f..boxW && py in 0f..boxH) styleTagPlacement(boxW, boxH, rect, t.x, t.y, t.bubbleOnRight, density) else null
+    }
+    return resolveBubbleCollisions(raw, visiblePhotoRect(boxW, boxH, rect))
+}
+
+/** ★ 12-06 이름표·태그 버튼 같은 사진 위 표시가 점·말풍선과 겹치는가 — 겹치면 흐리게(35%) 한다. */
+internal fun tagsHitControl(control: ImageRect, placements: List<StyleTagPlacement?>): Boolean =
+    placements.any { p -> p != null && (p.dotRect.intersects(control) || p.bubbleRect.intersects(control)) }
+
+/** 왼쪽 아래 태그 버튼([StyleTagIndicator])의 보이는 동그라미 자리(px) — 바깥 여백 10 · 지름 28. */
+internal fun tagIndicatorRect(boxH: Float, density: Float): ImageRect =
+    ImageRect(10f * density, boxH - 38f * density, 28f * density, 28f * density)
+
+/** 사진 한 장 기준 — 이 표시 자리가 보이는 태그와 겹치는가. */
+internal fun tagsHitControl(
+    control: ImageRect, boxW: Float, boxH: Float, imageAspect: Float?, tags: List<StyleTag>, density: Float,
+    contentScale: ContentScale = ContentScale.Crop,
+): Boolean = tags.isNotEmpty() && tagsHitControl(control, styleTagLayout(boxW, boxH, imageRect(boxW, boxH, imageAspect, contentScale), tags, density))
+
+/** 겹칠 때 표시 투명도·바뀌는 시간. */
+internal const val CONTROL_DIM_ALPHA = 0.35f
+internal const val CONTROL_DIM_MS = 150
 
 /** 화면에서 쓰는 실제 크기(dp → px)로 [styleTagPlacement] 를 부른다. */
 internal fun styleTagPlacement(
@@ -209,12 +282,15 @@ fun StyleTagOverlay(
         val boxW = constraints.maxWidth.toFloat()
         val boxH = constraints.maxHeight.toFloat()
         val rect = imageRect(boxW, boxH, imageAspect, contentScale)
+        val density = androidx.compose.ui.platform.LocalDensity.current.density
+        val placements = remember(tags, boxW, boxH, rect, density) { styleTagLayout(boxW, boxH, rect, tags, density) }
         tags.forEachIndexed { index, tag ->
             key(index) {
                 val latest by rememberUpdatedState(tag)
                 val px = rect.left + tag.x * rect.width
                 val py = rect.top + tag.y * rect.height
-                if (px in 0f..boxW && py in 0f..boxH) {
+                val pl = placements.getOrNull(index)
+                if (pl != null) {
                     var pressed by remember { mutableStateOf(false) }
                     val bubbleAlpha by androidx.compose.animation.core.animateFloatAsState(
                         if (pressed) 0f else 1f, androidx.compose.animation.core.tween(if (pressed) PRESS_FADE_OUT_MS else RELEASE_FADE_IN_MS), label = "tagBubble",
@@ -269,11 +345,10 @@ fun StyleTagOverlay(
                     ) { measurables, c ->
                         val dot = measurables[0].measure(Constraints())
                         val stem = measurables[1].measure(Constraints())
-                        val pl = styleTagPlacement(c.maxWidth.toFloat(), c.maxHeight.toFloat(), rect, tag.x, tag.y, tag.bubbleOnRight, density)
                         val bubble = measurables[2].measure(Constraints.fixed(pl.bubbleW.roundToInt(), pl.bubbleH.roundToInt()))
                         layout(c.maxWidth, c.maxHeight) {
                             dot.place((pl.dotX - dot.width / 2f).roundToInt(), (pl.dotY - dot.height / 2f).roundToInt())
-                            stem.place(pl.stemX.roundToInt(), pl.dotY.roundToInt())
+                            if (pl.stemShown) stem.place(pl.stemX.roundToInt(), pl.dotY.roundToInt())
                             val bx = pl.bubbleX
                             val by = pl.bubbleY
                             bubble.place(bx.roundToInt(), by.roundToInt())
@@ -342,10 +417,18 @@ private fun BubbleThumb(tag: StyleTag) {
 
 /** 칩이 있는 사진 왼쪽 아래 작은 태그 표시 — 칩이 있다는 것만 알린다(누르기는 사진 전체가 받는다). */
 @Composable
-fun StyleTagIndicator(on: Boolean, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+fun StyleTagIndicator(
+    on: Boolean, modifier: Modifier = Modifier,
+    /** ★ 12-06 태그 점·말풍선과 겹치면 35% 로 흐리게(누르기는 그대로). */
+    dimmed: Boolean = false,
+    onClick: (() -> Unit)? = null,
+) {
     val label = stringResource(if (on) R.string.style_tag_a11y_hide else R.string.style_tag_a11y_show)
+    val alpha by androidx.compose.animation.core.animateFloatAsState(
+        if (dimmed) CONTROL_DIM_ALPHA else 1f, androidx.compose.animation.core.tween(CONTROL_DIM_MS), label = "tagIndicatorDim",
+    )
     Box(
-        modifier.padding(10.dp).size(28.dp).clip(CircleShape).background(ControlBg)
+        modifier.graphicsLayer { this.alpha = alpha }.padding(10.dp).size(28.dp).clip(CircleShape).background(ControlBg)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .then(if (on) Modifier.border(1.dp, Color.White, CircleShape) else Modifier)
             .semantics { contentDescription = label },

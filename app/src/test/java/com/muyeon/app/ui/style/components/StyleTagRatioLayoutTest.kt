@@ -140,3 +140,117 @@ class StyleTagRatioLayoutTest {
         assertTrue(!r.right && r.bubbleX + r.bubbleW < r.dotX)
     }
 }
+
+/** ★ 12-06 말풍선끼리 겹침 피하기 · 이름표/태그 버튼 흐리기 판단. */
+class StyleTagCollisionAndDimTest {
+
+    private val density = 2.625f
+    private val ratios = listOf(1f, 0.75f, 4f / 3f)
+    private val widthsDp = listOf(360f, 412f, 480f)
+    private val corners = listOf(0.05f to 0.05f, 0.95f to 0.05f, 0.5f to 0.5f, 0.05f to 0.95f, 0.95f to 0.95f)
+
+    private fun tag(x: Float, y: Float) = com.muyeon.domain.model.style.StyleTag(null, "n", "b", "https://x", x, y)
+
+    private fun box(aspect: Float, wdp: Float): Pair<Float, Float> {
+        val w = wdp * density
+        return w to w / StyleFrame.pager(StylePhoto("x", (aspect * 1000).toInt(), 1000))
+    }
+
+    private fun overlaps(list: List<StyleTagPlacement?>): Int {
+        val ps = list.filterNotNull()
+        var n = 0
+        for (i in ps.indices) for (j in 0 until i) if (ps[i].bubbleRect.intersects(ps[j].bubbleRect)) n++
+        return n
+    }
+
+    @Test
+    fun `같은 줄 두 태그 - 뒤 말풍선을 아래로 말풍선 높이만큼만 민다`() {
+        for (a in ratios) for (wdp in widthsDp) {
+            val (w, h) = box(a, wdp)
+            val rect = imageRect(w, h, a, ContentScale.Crop)
+            val out = styleTagLayout(w, h, rect, listOf(tag(0.05f, 0.05f), tag(0.95f, 0.05f)), density)
+            val first = out[0]!!
+            val second = out[1]!!
+            val raw = styleTagPlacement(w, h, rect, 0.95f, 0.05f, false, density)
+            if (!raw.bubbleRect.intersects(first.bubbleRect)) { assertEquals(raw, second); continue } // 넓은 화면은 안 겹친다
+            assertEquals("$a ${wdp}dp", first.bubbleY + first.bubbleH, second.bubbleY, 0.01f)
+            assertEquals(raw.dotX, second.dotX, 0f); assertEquals(raw.dotY, second.dotY, 0f)
+            assertTrue(!second.bubbleRect.intersects(first.bubbleRect))
+        }
+    }
+
+    @Test
+    fun `아래 끝 두 태그 - 아래로 못 가면 위로 민다`() {
+        for (a in ratios) for (wdp in widthsDp) {
+            val (w, h) = box(a, wdp)
+            val rect = imageRect(w, h, a, ContentScale.Crop)
+            val out = styleTagLayout(w, h, rect, listOf(tag(0.05f, 0.95f), tag(0.95f, 0.95f)), density)
+            val first = out[0]!!
+            val second = out[1]!!
+            if (!styleTagPlacement(w, h, rect, 0.95f, 0.95f, false, density).bubbleRect.intersects(first.bubbleRect)) continue
+            assertEquals("$a ${wdp}dp", first.bubbleY - second.bubbleH, second.bubbleY, 0.01f)
+            assertTrue(!second.bubbleRect.intersects(first.bubbleRect))
+        }
+    }
+
+    @Test
+    fun `세 개 이상 같은 줄 - 차례로 비켜서 서로 안 겹친다`() {
+        for (a in ratios) for (wdp in widthsDp) {
+            val (w, h) = box(a, wdp)
+            val rect = imageRect(w, h, a, ContentScale.Crop)
+            // 4:3(세로 270dp 남짓)은 0.3 높이 위쪽 자리가 말풍선 하나보다 좁아 네 개째는 못 피한다 — 세 개까지 본다
+            val all = listOf(tag(0.1f, 0.3f), tag(0.5f, 0.3f), tag(0.9f, 0.3f), tag(0.3f, 0.3f))
+            val tags = if (a > 1f) all.take(3) else all
+            val out = styleTagLayout(w, h, rect, tags, density)
+            assertEquals("$a ${wdp}dp", 0, overlaps(out))
+            val vis = visiblePhotoRect(w, h, rect)
+            out.filterNotNull().forEach { p ->
+                assertTrue(p.bubbleY >= vis.top - 0.5f && p.bubbleY + p.bubbleH <= vis.top + vis.height + 0.5f)
+            }
+        }
+    }
+
+    @Test
+    fun `모서리 4개 + 가운데 - 점은 그대로, 말풍선은 사진 안, 겹침은 늘지 않는다`() {
+        for (a in ratios) for (wdp in widthsDp) {
+            val (w, h) = box(a, wdp)
+            val rect = imageRect(w, h, a, ContentScale.Crop)
+            val vis = visiblePhotoRect(w, h, rect)
+            val tags = corners.map { (x, y) -> tag(x, y) }
+            val raw = tags.map { styleTagPlacement(w, h, rect, it.x, it.y, it.bubbleOnRight, density) }
+            val out = styleTagLayout(w, h, rect, tags, density)
+            out.forEachIndexed { i, p ->
+                p!!
+                assertEquals(raw[i].dotX, p.dotX, 0f); assertEquals(raw[i].dotY, p.dotY, 0f)
+                assertEquals(raw[i].bubbleX, p.bubbleX, 0f)
+                assertTrue("$a ${wdp}dp #$i", p.bubbleY >= vis.top - 0.5f && p.bubbleY + p.bubbleH <= vis.top + vis.height + 0.5f)
+            }
+            assertTrue("$a ${wdp}dp ${overlaps(out)} vs ${overlaps(raw)}", overlaps(out) <= overlaps(raw))
+            // 세로가 넉넉한 1:1·3:4 는 다 풀린다
+            if (a <= 1f) assertEquals("$a ${wdp}dp", 0, overlaps(out))
+        }
+    }
+
+    @Test
+    fun `이름표 - 왼쪽 위 태그가 있으면 흐리고, 없으면 그대로`() {
+        for (a in ratios) for (wdp in widthsDp) {
+            val (w, h) = box(a, wdp)
+            val badge = ImageRect(12f * density, 12f * density, 70f * density, 18f * density)
+            assertTrue(tagsHitControl(badge, w, h, a, listOf(tag(0.05f, 0.05f)), density))
+            assertTrue("가운데 태그만", !tagsHitControl(badge, w, h, a, listOf(tag(0.5f, 0.5f)), density))
+            assertTrue("오른쪽 아래만", !tagsHitControl(badge, w, h, a, listOf(tag(0.95f, 0.95f)), density))
+            assertTrue("태그 없음", !tagsHitControl(badge, w, h, a, emptyList(), density))
+        }
+    }
+
+    @Test
+    fun `태그 버튼 - 왼쪽 아래 태그가 있으면 흐리고, 없으면 그대로`() {
+        for (a in ratios) for (wdp in widthsDp) {
+            val (w, h) = box(a, wdp)
+            val btn = tagIndicatorRect(h, density)
+            assertTrue(tagsHitControl(btn, w, h, a, listOf(tag(0.05f, 0.95f)), density))
+            assertTrue(!tagsHitControl(btn, w, h, a, listOf(tag(0.5f, 0.5f), tag(0.95f, 0.05f)), density))
+            assertTrue(!tagsHitControl(btn, w, h, a, listOf(tag(0.95f, 0.95f)), density))
+        }
+    }
+}

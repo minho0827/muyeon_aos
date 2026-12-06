@@ -52,6 +52,9 @@ import com.muyeon.app.ui.style.StyleWriteUiState
 import com.muyeon.app.ui.style.components.StyleBrandLogo
 import com.muyeon.app.ui.style.components.StyleTagEditHooks
 import com.muyeon.app.ui.style.components.StyleTagIndicator
+import com.muyeon.app.ui.style.components.tagIndicatorRect
+import com.muyeon.app.ui.style.components.tagsHitControl
+import androidx.compose.ui.platform.LocalDensity
 import com.muyeon.app.ui.style.components.StyleTagOverlay
 import com.muyeon.app.ui.style.components.imageRect
 import com.muyeon.app.ui.style.components.styleThumb
@@ -88,7 +91,14 @@ fun StyleTagStep(
             leftIcon = backIcon, leftLabel = stringResource(R.string.common_back), onLeft = onBack,
             right = { StyleFlowPill(stringResource(R.string.style_next), dark = false, enabled = s.images.isNotEmpty(), loading = false, tag = "style.tag.next", onClick = onNext) },
         )
-        Box(Modifier.fillMaxWidth().aspectRatio(s.frame).background(AppColors.ImagePlaceholder)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(s.frame).background(AppColors.ImagePlaceholder)) {
+            // ★ 12-06 왼쪽 아래 태그 버튼이 지금 사진의 점·말풍선과 겹치면 흐리게
+            val density = LocalDensity.current.density
+            val bw = constraints.maxWidth.toFloat()
+            val bh = constraints.maxHeight.toFloat()
+            val cur = s.images.getOrNull(pager.currentPage)
+            val dimIndicator = showTags && cur != null &&
+                tagsHitControl(tagIndicatorRect(bh, density), bw, bh, cur.photo.aspect, cur.tags, density)
             HorizontalPager(pager, Modifier.fillMaxSize(), key = { it }) { p ->
                 val img = s.images.getOrNull(p) ?: return@HorizontalPager
                 BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -116,7 +126,7 @@ fun StyleTagStep(
                     }
                 }
             }
-            StyleTagIndicator(showTags, Modifier.align(Alignment.BottomStart)) { showTags = !showTags }
+            StyleTagIndicator(showTags, Modifier.align(Alignment.BottomStart), dimmed = dimIndicator) { showTags = !showTags }
         }
         // 사진 아래 회색 띠 — 막대 모양 장 표시
         Box(Modifier.fillMaxWidth().height(22.dp).background(AppColors.SurfaceMuted), contentAlignment = Alignment.Center) {
