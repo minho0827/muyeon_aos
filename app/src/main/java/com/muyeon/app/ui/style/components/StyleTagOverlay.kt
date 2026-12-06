@@ -95,11 +95,19 @@ internal data class StyleTagPlacement(
     val bubbleX: Float, val bubbleY: Float, val bubbleW: Float, val bubbleH: Float,
     /** 점 지름(px) — 버튼·이름표와 겹치는지 볼 때 쓴다. */
     val dot: Float = 0f,
+    /** 겹침을 풀기 전 말풍선 위 끝 — 이것과 다르면 옮겨진 것. */
+    val naturalBubbleY: Float = bubbleY,
 ) {
+    /** 겹침 때문에 위아래로 옮겨졌는가 — 그러면 점과 말풍선을 가는 선(흰 60%)으로 잇는다. */
+    val shifted: Boolean get() = kotlin.math.abs(bubbleY - naturalBubbleY) > 0.5f
+    /** 선: 점 가장자리 → 말풍선 가까운 옆 가장자리(말풍선 세로 가운데). iOS stemFrom/stemTo 와 같다. */
+    val stemFromX: Float get() = if (right) dotX + dot / 2f else dotX - dot / 2f
+    val stemToX: Float get() = if (right) bubbleX else bubbleX + bubbleW
+    val stemToY: Float get() = bubbleY + bubbleH / 2f
+    /** 말풍선이 점 쪽으로 밀려 점을 덮으면 선은 그리지 않는다. */
+    val drawsStem: Boolean get() = if (right) stemToX > stemFromX else stemToX < stemFromX
     val dotRect: ImageRect get() = ImageRect(dotX - dot / 2f, dotY - dot / 2f, dot, dot)
     val bubbleRect: ImageRect get() = ImageRect(bubbleX, bubbleY, bubbleW, bubbleH)
-    /** 말풍선이 겹침 때문에 위아래로 밀려 점 높이에서 떨어지면 선은 그리지 않는다. */
-    val stemShown: Boolean get() = dotY in bubbleY..(bubbleY + bubbleH)
 }
 
 internal fun overlapArea(a: ImageRect, b: ImageRect): Float {
@@ -154,28 +162,44 @@ internal fun styleTagPlacement(
 }
 
 /**
- * ★ 12-06 말풍선끼리 겹치면 뒤에 붙인 것(목록 뒤쪽)을 위아래로 가장 적게 민다 — 아래 먼저, 안 되면 위.
- *   점은 그대로. 보이는 사진 사각형 안에서만 움직이고, 어디로도 못 피하면 원래 자리에 둔다. null(안 그리는 태그)은 건너뛴다.
+ * ★ 12-06 말풍선끼리 겹치면 뒤에 붙인 것(목록 뒤쪽)을 위아래로 옮긴다 — iOS StyleTagGeometry.resolve 와 같은 규칙.
+ *   - 먼저 놓인 말풍선은 움직이지 않는다. 점도 그대로.
+ *   - 후보: 가로로 겹치는 앞 말풍선마다 그 바로 아래(+gap) · 바로 위(-gap).
+ *   - 아래쪽 후보 중 가장 가까운 곳 → 없으면 위쪽 후보 중 가장 가까운 곳.
+ *   - 원래 자리에서 [cap](말풍선 한 칸 = 높이 + gap) 넘게는 안 간다. 그 안에 빈자리가 없으면
+ *     그 안에서 겹치는 넓이가 가장 작은 곳(조금 겹쳐도 점에서 멀리 떨어지지 않게).
+ *   - 보이는 사진 사각형 안에서만. null(안 그리는 태그)은 건너뛴다.
  */
-internal fun resolveBubbleCollisions(placements: List<StyleTagPlacement?>, vis: ImageRect): List<StyleTagPlacement?> {
+internal fun resolveBubbleCollisions(
+    placements: List<StyleTagPlacement?>, vis: ImageRect, gap: Float, cap: Float,
+): List<StyleTagPlacement?> {
     val done = ArrayList<StyleTagPlacement?>(placements.size)
     for (p in placements) {
         if (p == null) { done += null; continue }
         val before = done.filterNotNull()
-        fun clear(y: Float) = before.none { it.bubbleRect.intersects(p.bubbleRect.copy(top = y)) }
-        if (clear(p.bubbleY)) { done += p; continue }
-        val minY = vis.top
-        val maxY = vis.top + vis.height - p.bubbleH
-        val candidates = before.flatMap { listOf(it.bubbleY + it.bubbleH, it.bubbleY - p.bubbleH) }
-            .filter { it >= minY - 0.5f && it <= maxY + 0.5f && clear(it) }
-        // 가장 적게 움직이는 곳, 같으면 아래쪽
-        val byMove = compareBy<Float>({ kotlin.math.abs(it - p.bubbleY) }, { if (it >= p.bubbleY) 0 else 1 })
-        val y = candidates.minWithOrNull(byMove)
-            // 빈자리가 전혀 없으면(작은 화면에 태그가 많을 때) 겹치는 넓이가 가장 작은 곳
-            ?: (before.flatMap { listOf(it.bubbleY + it.bubbleH, it.bubbleY - p.bubbleH) }
-                .map { it.coerceIn(minY, maxY.coerceAtLeast(minY)) } + p.bubbleY)
-                .minWithOrNull(compareBy<Float> { y0 -> before.sumOf { overlapArea(it.bubbleRect, p.bubbleRect.copy(top = y0)).toDouble() } }.then(byMove))
-        done += if (y == null) p else p.copy(bubbleY = y.coerceIn(minY, maxY.coerceAtLeast(minY)))
+        fun at(y: Float) = p.bubbleRect.copy(top = y)
+        fun clear(y: Float) = before.none { it.bubbleRect.intersects(at(y)) }
+        val y0 = p.bubbleY
+        if (clear(y0)) { done += p; continue }
+        val minY = maxOf(vis.top, y0 - cap)
+        val maxY = minOf(vis.top + vis.height - p.bubbleH, y0 + cap)
+        if (maxY < minY) { done += p; continue }
+        val eps = 0.01f
+        val cands = before.filter { it.bubbleX < p.bubbleX + p.bubbleW && it.bubbleX + it.bubbleW > p.bubbleX }
+            .flatMap { listOf(it.bubbleY + it.bubbleH + gap, it.bubbleY - gap - p.bubbleH) }
+            .filter { it >= minY - eps && it <= maxY + eps }
+        val ok = cands.filter { clear(it) }
+        val y = ok.filter { it >= y0 }.minOrNull()
+            ?: ok.filter { it < y0 }.maxOrNull()
+            // 한 칸 안에 빈자리가 없으면 겹치는 넓이가 가장 작은 곳(같으면 덜 움직이고, 아래 먼저)
+            ?: (cands + listOf(y0, minY, maxY)).map { it.coerceIn(minY, maxY) }.minWithOrNull(
+                compareBy<Float>(
+                    { yy -> before.sumOf { overlapArea(it.bubbleRect, at(yy)).toDouble() } },
+                    { kotlin.math.abs(it - y0) },
+                    { if (it >= y0) 0 else 1 },
+                ),
+            )!!
+        done += if (y == y0) p else p.copy(bubbleY = y)
     }
     return done
 }
@@ -187,7 +211,8 @@ internal fun styleTagLayout(boxW: Float, boxH: Float, rect: ImageRect, tags: Lis
         val py = rect.top + t.y * rect.height
         if (px in 0f..boxW && py in 0f..boxH) styleTagPlacement(boxW, boxH, rect, t.x, t.y, t.bubbleOnRight, density) else null
     }
-    return resolveBubbleCollisions(raw, visiblePhotoRect(boxW, boxH, rect))
+    val gap = BubbleGap.value * density
+    return resolveBubbleCollisions(raw, visiblePhotoRect(boxW, boxH, rect), gap = gap, cap = BubbleThumbHeight.value * density + gap)
 }
 
 /** ★ 12-06 이름표·태그 버튼 같은 사진 위 표시가 점·말풍선과 겹치는가 — 겹치면 흐리게(35%) 한다. */
@@ -227,6 +252,9 @@ private val BubbleThumbMinWidth = 170.dp
 private val BubbleThumbMaxWidth = 240.dp
 private const val BUBBLE_THUMB_WIDTH_RATIO = 0.52f
 private val BubbleMinWidth = 120.dp
+/** ★ 12-06 겹침을 풀 때 말풍선 사이 간격(iOS bubbleGap 2 와 같음). */
+private val BubbleGap = 2.dp
+private const val SHIFTED_STEM_ALPHA = 0.6f
 private val BubbleMaxWidth = 180.dp
 private const val BUBBLE_WIDTH_RATIO = 0.4f
 private val BubbleBg = Color.Black.copy(alpha = 0.72f)
@@ -333,7 +361,15 @@ fun StyleTagOverlay(
                     Layout(
                         content = {
                             Box(Modifier.size(DotSize).shadow(2.dp, CircleShape).clip(CircleShape).background(Color.White).then(dragMod))
-                            Box(Modifier.width(StemLength).height(1.dp).graphicsLayer { alpha = bubbleAlpha }.background(Color.White.copy(alpha = 0.9f)))
+                            // 선 — 점 → 말풍선 옆 가장자리. 겹침 때문에 옮겨진 말풍선은 흰 60% 가는 선으로 어느 점 것인지 잇는다.
+                            androidx.compose.foundation.Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = bubbleAlpha }) {
+                                if (pl.drawsStem) drawLine(
+                                    Color.White.copy(alpha = if (pl.shifted) SHIFTED_STEM_ALPHA else 0.9f),
+                                    androidx.compose.ui.geometry.Offset(pl.stemFromX, pl.dotY),
+                                    androidx.compose.ui.geometry.Offset(pl.stemToX, pl.stemToY),
+                                    strokeWidth = 1.dp.toPx(),
+                                )
+                            }
                             StyleTagBubble(tag, Modifier.graphicsLayer { alpha = bubbleAlpha }.then(dragMod).then(tapMod))
                         },
                         modifier = Modifier.fillMaxSize().graphicsLayer {
@@ -344,11 +380,11 @@ fun StyleTagOverlay(
                         },
                     ) { measurables, c ->
                         val dot = measurables[0].measure(Constraints())
-                        val stem = measurables[1].measure(Constraints())
+                        val stem = measurables[1].measure(Constraints.fixed(c.maxWidth, c.maxHeight))
                         val bubble = measurables[2].measure(Constraints.fixed(pl.bubbleW.roundToInt(), pl.bubbleH.roundToInt()))
                         layout(c.maxWidth, c.maxHeight) {
                             dot.place((pl.dotX - dot.width / 2f).roundToInt(), (pl.dotY - dot.height / 2f).roundToInt())
-                            if (pl.stemShown) stem.place(pl.stemX.roundToInt(), pl.dotY.roundToInt())
+                            stem.place(0, 0)
                             val bx = pl.bubbleX
                             val by = pl.bubbleY
                             bubble.place(bx.roundToInt(), by.roundToInt())

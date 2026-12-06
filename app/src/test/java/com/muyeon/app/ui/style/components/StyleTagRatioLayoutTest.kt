@@ -148,6 +148,9 @@ class StyleTagCollisionAndDimTest {
     private val ratios = listOf(1f, 0.75f, 4f / 3f)
     private val widthsDp = listOf(360f, 412f, 480f)
     private val corners = listOf(0.05f to 0.05f, 0.95f to 0.05f, 0.5f to 0.5f, 0.05f to 0.95f, 0.95f to 0.95f)
+    private val gap = 2f * density
+    /** 한 칸 = 말풍선 높이 56 + 간격 2. */
+    private val cap = 56f * density + gap
 
     private fun tag(x: Float, y: Float) = com.muyeon.domain.model.style.StyleTag(null, "n", "b", "https://x", x, y)
 
@@ -173,9 +176,13 @@ class StyleTagCollisionAndDimTest {
             val second = out[1]!!
             val raw = styleTagPlacement(w, h, rect, 0.95f, 0.05f, false, density)
             if (!raw.bubbleRect.intersects(first.bubbleRect)) { assertEquals(raw, second); continue } // 넓은 화면은 안 겹친다
-            assertEquals("$a ${wdp}dp", first.bubbleY + first.bubbleH, second.bubbleY, 0.01f)
+            assertEquals("$a ${wdp}dp", first.bubbleY + first.bubbleH + gap, second.bubbleY, 0.01f)
             assertEquals(raw.dotX, second.dotX, 0f); assertEquals(raw.dotY, second.dotY, 0f)
             assertTrue(!second.bubbleRect.intersects(first.bubbleRect))
+            // 옮겨진 말풍선은 점과 선으로 잇는다
+            assertTrue(second.shifted && second.drawsStem && !first.shifted)
+            assertEquals(second.bubbleX + second.bubbleW, second.stemToX, 0.01f) // 왼쪽으로 펼친 말풍선 → 오른쪽 가장자리
+            assertEquals(second.bubbleY + second.bubbleH / 2f, second.stemToY, 0.01f)
         }
     }
 
@@ -188,25 +195,27 @@ class StyleTagCollisionAndDimTest {
             val first = out[0]!!
             val second = out[1]!!
             if (!styleTagPlacement(w, h, rect, 0.95f, 0.95f, false, density).bubbleRect.intersects(first.bubbleRect)) continue
-            assertEquals("$a ${wdp}dp", first.bubbleY - second.bubbleH, second.bubbleY, 0.01f)
+            assertEquals("$a ${wdp}dp", first.bubbleY - gap - second.bubbleH, second.bubbleY, 0.01f)
             assertTrue(!second.bubbleRect.intersects(first.bubbleRect))
         }
     }
 
     @Test
-    fun `세 개 이상 같은 줄 - 차례로 비켜서 서로 안 겹친다`() {
+    fun `세 개 같은 줄 - 아래 한 칸, 위 한 칸으로 비켜서 안 겹친다 · 네 번째는 한 칸 안에서만`() {
         for (a in ratios) for (wdp in widthsDp) {
             val (w, h) = box(a, wdp)
             val rect = imageRect(w, h, a, ContentScale.Crop)
-            // 4:3(세로 270dp 남짓)은 0.3 높이 위쪽 자리가 말풍선 하나보다 좁아 네 개째는 못 피한다 — 세 개까지 본다
-            val all = listOf(tag(0.1f, 0.3f), tag(0.5f, 0.3f), tag(0.9f, 0.3f), tag(0.3f, 0.3f))
-            val tags = if (a > 1f) all.take(3) else all
-            val out = styleTagLayout(w, h, rect, tags, density)
+            val three = listOf(tag(0.1f, 0.5f), tag(0.5f, 0.5f), tag(0.9f, 0.5f))
+            val out = styleTagLayout(w, h, rect, three, density)
             assertEquals("$a ${wdp}dp", 0, overlaps(out))
             val vis = visiblePhotoRect(w, h, rect)
             out.filterNotNull().forEach { p ->
                 assertTrue(p.bubbleY >= vis.top - 0.5f && p.bubbleY + p.bubbleH <= vis.top + vis.height + 0.5f)
             }
+            // 네 번째 — 한 칸 안엔 빈자리가 없다 → 원래 자리에서 한 칸 넘게 가지 않는다
+            val raw4 = styleTagPlacement(w, h, rect, 0.3f, 0.5f, true, density)
+            val four = styleTagLayout(w, h, rect, three + tag(0.3f, 0.5f), density)
+            assertTrue(kotlin.math.abs(four[3]!!.bubbleY - raw4.bubbleY) <= cap + 0.01f)
         }
     }
 
@@ -223,12 +232,39 @@ class StyleTagCollisionAndDimTest {
                 p!!
                 assertEquals(raw[i].dotX, p.dotX, 0f); assertEquals(raw[i].dotY, p.dotY, 0f)
                 assertEquals(raw[i].bubbleX, p.bubbleX, 0f)
+                assertTrue("$a ${wdp}dp #$i 한 칸 넘게 옮김", kotlin.math.abs(p.bubbleY - raw[i].bubbleY) <= cap + 0.01f)
                 assertTrue("$a ${wdp}dp #$i", p.bubbleY >= vis.top - 0.5f && p.bubbleY + p.bubbleH <= vis.top + vis.height + 0.5f)
             }
             assertTrue("$a ${wdp}dp ${overlaps(out)} vs ${overlaps(raw)}", overlaps(out) <= overlaps(raw))
             // 세로가 넉넉한 1:1·3:4 는 다 풀린다
             if (a <= 1f) assertEquals("$a ${wdp}dp", 0, overlaps(out))
         }
+    }
+
+    @Test
+    fun `한 칸 안에 빈자리가 없으면 멀리 가지 않고 겹침이 가장 작은 곳에 둔다`() {
+        for (a in ratios) for (wdp in widthsDp) {
+            val (w, h) = box(a, wdp)
+            val rect = imageRect(w, h, a, ContentScale.Crop)
+            // 같은 자리 태그 세 개 — 셋째는 아래 한 칸(둘째 자리)도, 위(사진 밖)도 막혀 있다
+            val tags = listOf(tag(0.2f, 0.05f), tag(0.2f, 0.05f), tag(0.2f, 0.05f))
+            val out = styleTagLayout(w, h, rect, tags, density).map { it!! }
+            val y0 = out[0].bubbleY
+            assertEquals(y0 + out[0].bubbleH + gap, out[1].bubbleY, 0.01f)
+            assertTrue("$a ${wdp}dp 셋째가 한 칸 넘게 감", out[2].bubbleY - y0 <= cap + 0.01f)
+            // 한 칸 안 어디든 겹침 넓이가 같으면(첫째·둘째가 붙어 있음) 덜 움직인 원래 자리
+            val overlap = out.take(2).sumOf { overlapArea(it.bubbleRect, out[2].bubbleRect).toDouble() }
+            val atStart = out.take(2).sumOf { overlapArea(it.bubbleRect, out[2].bubbleRect.copy(top = y0)).toDouble() }
+            assertTrue(overlap <= atStart + 1.0)
+        }
+    }
+
+    @Test
+    fun `안 옮긴 말풍선은 shifted 가 아니다`() {
+        val (w, h) = box(1f, 412f)
+        val rect = imageRect(w, h, 1f, ContentScale.Crop)
+        val out = styleTagLayout(w, h, rect, listOf(tag(0.1f, 0.5f), tag(0.9f, 0.1f)), density)
+        assertTrue(out.all { it != null && !it.shifted && it.drawsStem })
     }
 
     @Test
