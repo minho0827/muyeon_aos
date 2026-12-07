@@ -393,6 +393,4 @@
     <string name="style_upload_posting">Posting</string>
     <string name="style_upload_done">Done</string>
     <string name="style_a11y_body">Body %1$s</string>
-    <string name="likes_tab_brand">Brands</string>
-    <string name="likes_tab_product">Products</string>
 </resources>
