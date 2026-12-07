@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -85,7 +86,12 @@ fun ShopManageListScreen(actions: ShopManageActions, vm: ShopManageListViewModel
     val s by vm.state.collectAsStateWithLifecycle()
     val guard = rememberShopGuard()
     ShopManageResultEffect(actions.entry) { vm.applyResult(it) }
-    val msg = s.message?.let { m ->
+    ShopBrandProfileResultEffect(actions.entry) { vm.applyBrandProfileChanged(it) }
+    // 다른 화면에서 돌아오면 화면이 새로 그려져 마지막 알림이 다시 뜬다 — 들어올 때 이미 띄운 알림(seq)은 다시 띄우지 않는다.
+    var seenSeq by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableLongStateOf(s.message?.seq ?: 0L) }
+    val seenAtEntry = remember { seenSeq }
+    LaunchedEffect(s.message?.seq) { s.message?.let { seenSeq = it.seq } }
+    val msg = s.message?.takeIf { it.seq != seenAtEntry }?.let { m ->
         val text = m.text ?: if (m.argRes != null) stringResource(m.res!!, stringResource(m.argRes)) else stringResource(m.res ?: R.string.shop_manage_saved)
         MuyeonToastData(m.seq, text)
     }
@@ -95,7 +101,13 @@ fun ShopManageListScreen(actions: ShopManageActions, vm: ShopManageListViewModel
             ShopTopBar(onBack = actions.back, center = { Text(stringResource(R.string.shop_manage_title), style = AppTypography.Section16.copy(fontSize = 17.sp), color = AppColors.TextHead, maxLines = 1) })
             if (s.brands.size > 1) BrandChips(s, vm::selectBrand)
             StatusTabs(s.status, vm::selectStatus)
-            ShopManageSearchField(s.query, stringResource(R.string.shop_manage_search_hint), "shop.manage.search", vm::setQuery, Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
+            // 검색 칸 + [내 브랜드 정보](브랜드가 있을 때만 — 상태 칩과 같은 둥근 칩).
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ShopManageSearchField(s.query, stringResource(R.string.shop_manage_search_hint), "shop.manage.search", vm::setQuery, Modifier.weight(1f))
+                if (s.brands.isNotEmpty()) ShopManagePill(stringResource(R.string.shop_brand_profile_menu), on = false, tag = "shop.manage.brandProfile") {
+                    vm.brandForProfile()?.let { id -> guard { actions.openBrandProfile(id) } }
+                }
+            }
             // 상태 탭 좌우 밀기 — 화면 왼쪽 끝(뒤로 가기 손짓 자리)에서 시작한 손짓은 무시.
             val status by rememberUpdatedState(s.status)
             val density = LocalDensity.current

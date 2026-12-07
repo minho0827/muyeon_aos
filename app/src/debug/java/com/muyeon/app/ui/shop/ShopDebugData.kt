@@ -28,6 +28,7 @@ import kotlinx.coroutines.delay
 object ShopDebugData {
     fun create(): ShopRepository? = FakeShopRepository()
     fun createManage(): com.muyeon.domain.repository.ShopManageRepository? = FakeShopManageRepository()
+    fun createBrandProfile(): com.muyeon.domain.repository.ShopBrandProfileRepository? = FakeShopBrandProfileRepository()
 }
 
 /**
@@ -236,6 +237,9 @@ class FakeShopRepository : ShopRepository {
             ShopBrandDetail(
                 b, story = "무대 위 움직임을 먼저 생각해 만들어요. 땀이 잘 마르고 오래 입어도 편한 소재를 골라요.",
                 bannerUrl = img(id + 50_000), styleCount = (id * 3 % 40).toInt(), tabs = tabs,
+                // ★ 12-07 자사몰 · 인스타그램 — 짝수 브랜드만 둘 다, 3의 배수는 인스타그램만(버튼 숨김 확인용).
+                shopUrl = if (id % 2 == 0L) "https://brand$id.example.com" else null,
+                instagram = if (id % 2 == 0L || id % 3 == 0L) "muyeon.brand$id" else null,
             ),
         )
     }

@@ -93,6 +93,8 @@
     <string name="shop_brand_save">관심 저장</string>
     <string name="shop_brand_saved">관심 저장됨</string>
     <string name="shop_brand_share">브랜드 공유</string>
+    <string name="shop_brand_shop_url">자사몰</string>
+    <string name="shop_brand_instagram">인스타그램</string>
     <string name="shop_brand_scraps">관심 %1$s</string>
     <string name="shop_brand_styles">스타일 %1$s</string>
     <string name="shop_brand_home">홈</string>

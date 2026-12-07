@@ -80,6 +80,8 @@ internal fun NavGraphBuilder.shopGraph(
         openEdit = { brand, product -> navController.navigate(Screen.ShopManageEdit.build(brand, product)) },
         sendResult = { r -> navController.previousBackStackEntry?.savedStateHandle?.set(com.muyeon.app.ui.shop.manage.ShopManageResult.KEY, r.encode()) },
         entry = entry,
+        openBrandProfile = { brand -> navController.navigate(Screen.ShopBrandProfile.build(brand)) },
+        sendBrandProfileChanged = { brand -> navController.previousBackStackEntry?.savedStateHandle?.set(com.muyeon.app.ui.shop.manage.ShopBrandProfileResult.KEY, brand.toString()) },
     )
     composable(
         Screen.ShopManageList.route,
@@ -92,6 +94,11 @@ internal fun NavGraphBuilder.shopGraph(
             navArgument(com.muyeon.app.ui.shop.manage.ShopManageEditViewModel.ARG_PRODUCT) { type = NavType.StringType; nullable = true; defaultValue = null },
         ),
     ) { e -> com.muyeon.app.ui.shop.manage.ShopManageEditScreen(actions = manageActions(e)) }
+    // ★ 12-07 내 브랜드 정보 — 저장하면 앞 화면(관리 목록) SavedStateHandle 에 바뀐 브랜드 id 를 남긴다.
+    composable(
+        Screen.ShopBrandProfile.route,
+        arguments = listOf(navArgument(com.muyeon.app.ui.shop.manage.ShopBrandProfileViewModel.ARG_BRAND) { type = NavType.StringType }),
+    ) { e -> com.muyeon.app.ui.shop.manage.ShopBrandProfileScreen(actions = manageActions(e)) }
 }
 
 /**

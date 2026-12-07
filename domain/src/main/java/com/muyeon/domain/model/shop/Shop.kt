@@ -94,7 +94,13 @@ data class ShopBrandDetail(
     val bannerUrl: String? = null,
     val styleCount: Int = 0,
     val tabs: List<ShopBrandTabRef> = emptyList(),
-)
+    /** ★ 12-07 브랜드 자사몰 주소(http/https만) · 인스타그램 아이디(@ 없이). 없으면 버튼을 숨긴다. */
+    val shopUrl: String? = null,
+    val instagram: String? = null,
+) {
+    /** 인스타그램 프로필 주소 — 앱이 깔려 있으면 인스타그램 앱으로 열린다. */
+    val instagramUrl: String? get() = instagram?.let { "https://www.instagram.com/$it/" }
+}
 
 data class ShopIndexLetter(val letter: String, val offset: Int)
 

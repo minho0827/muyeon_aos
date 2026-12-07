@@ -184,6 +184,22 @@ class ShopManageListViewModel(
         reload()
     }
 
+    /** ★ 12-07 [내 브랜드 정보] — 고른 브랜드(하나뿐이면 그 브랜드). '전체' 면 위 칩에서 먼저 고르라는 알림을 띄우고 null. */
+    fun brandForProfile(): Long? {
+        val s = _state.value
+        val id = s.brandId ?: s.brands.singleOrNull()?.id
+        if (id == null) _state.update { it.copy(message = ShopManageListState.Message(++msgSeq, res = R.string.shop_brand_profile_pick_brand)) }
+        return id
+    }
+
+    /** ★ 12-07 브랜드 정보 화면에서 저장함 — 브랜드 칩 이름만 새로 읽는다(상품 목록은 그대로). */
+    fun applyBrandProfileChanged(@Suppress("UNUSED_PARAMETER") brandId: Long) {
+        viewModelScope.launch {
+            (repo.brands() as? ApiResult.Success)?.let { r -> if (r.data.isNotEmpty()) _state.update { it.copy(brands = r.data) } }
+            access?.refresh()
+        }
+    }
+
     companion object {
         fun statusRes(s: ShopManageStatus): Int = when (s) {
             ShopManageStatus.ON_SALE -> R.string.shop_manage_status_on_sale
