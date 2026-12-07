@@ -28,7 +28,26 @@ class ShopManageActions(
     /** 수정 화면 → 앞 화면에 결과를 남긴다. */
     val sendResult: (ShopManageResult) -> Unit,
     val entry: NavBackStackEntry? = null,
+    /** ★ 12-07 내 브랜드 정보 화면 열기. */
+    val openBrandProfile: (brandId: Long) -> Unit = {},
+    /** ★ 12-07 브랜드 정보 화면 → 앞 화면에 "이 브랜드 정보가 바뀜" 을 남긴다. */
+    val sendBrandProfileChanged: (brandId: Long) -> Unit = {},
 )
+
+/** ★ 12-07 브랜드 정보 저장 결과(바뀐 브랜드 id) — 앞 화면 SavedStateHandle 에 남기고, 앞 화면은 한 번 읽고 지운다. 안 바뀌면 남기지 않는다. */
+object ShopBrandProfileResult {
+    const val KEY = "shop.manage.brandProfile.changed"
+}
+
+@Composable
+fun ShopBrandProfileResultEffect(entry: NavBackStackEntry?, onChanged: (Long) -> Unit) {
+    val handle = entry?.savedStateHandle ?: return
+    LaunchedEffect(handle) {
+        handle.getStateFlow<String?>(ShopBrandProfileResult.KEY, null).collect { raw ->
+            raw?.toLongOrNull()?.let { onChanged(it); handle[ShopBrandProfileResult.KEY] = null }
+        }
+    }
+}
 
 @Composable
 fun ShopManageResultEffect(entry: NavBackStackEntry?, onResult: (ShopManageResult) -> Unit) {

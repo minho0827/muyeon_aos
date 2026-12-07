@@ -312,7 +312,8 @@ fun ShopManageEditScreen(actions: ShopManageActions, vm: ShopManageEditViewModel
     }
 }
 
-private const val KEY_PHOTO_GUIDE = "photoGuideShown"
+/** 사진 고르기 안내를 한 번 봤는지(브랜드 정보 화면과 함께 쓴다). */
+internal const val KEY_PHOTO_GUIDE = "photoGuideShown"
 private val TILE = 88.dp
 private val TILE_GAP = 8.dp
 
@@ -359,13 +360,13 @@ private fun errorText(e: ShopManageFieldError): String = e.serverMessage ?: stri
     },
 )
 
-/** 테두리 입력 칸(모서리 8 · 15sp · 고른 칸은 검정 선, 오류는 빨강). */
+/** 테두리 입력 칸(모서리 8 · 15sp · 고른 칸은 검정 선, 오류는 빨강). 여러 줄 칸은 위에서부터 쓴다([minHeight] — 브랜드 스토리처럼 큰 칸). */
 @Composable
-private fun ManageField(
+internal fun ManageField(
     value: String, onChange: (String) -> Unit, hint: String, tag: String, border: Color, requester: FocusRequester, onFocus: (Boolean) -> Unit,
     singleLine: Boolean = true, maxLines: Int = 1, keyboard: KeyboardType = KeyboardType.Text, ime: ImeAction = ImeAction.Next, onIme: () -> Unit = {},
     textAlign: TextAlign = TextAlign.Start, transformation: VisualTransformation = VisualTransformation.None, suffix: String? = null,
-    capitalization: KeyboardCapitalization = KeyboardCapitalization.None, height: Int? = 48,
+    capitalization: KeyboardCapitalization = KeyboardCapitalization.None, height: Int? = 48, minHeight: Int = 48,
 ) {
     val readOnly = LocalManageReadOnly.current
     val style = AppTypography.Body15.copy(color = if (readOnly) AppColors.TextSub else AppColors.TextHead, textAlign = textAlign)
@@ -373,13 +374,13 @@ private fun ManageField(
     val bring = remember { BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
     Row(
-        Modifier.bringIntoViewRequester(bring).fillMaxWidth().let { if (singleLine && height != null) it.height(height.dp) else it.heightIn(min = 48.dp) }
+        Modifier.bringIntoViewRequester(bring).fillMaxWidth().let { if (singleLine && height != null) it.height(height.dp) else it.heightIn(min = minHeight.dp) }
             .clip(RoundedCornerShape(8.dp)).border(1.dp, border, RoundedCornerShape(8.dp))
             .padding(horizontal = 14.dp, vertical = if (singleLine) 0.dp else 13.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(Modifier.weight(1f), contentAlignment = if (textAlign == TextAlign.End) Alignment.CenterEnd else Alignment.CenterStart) {
+        Box(Modifier.weight(1f), contentAlignment = if (textAlign == TextAlign.End) Alignment.CenterEnd else if (singleLine) Alignment.CenterStart else Alignment.TopStart) {
             if (value.isEmpty()) Text(hint, style = style.copy(color = AppColors.TextHint), maxLines = 1)
             BasicTextField(
                 value = value, onValueChange = onChange, textStyle = style, enabled = !readOnly, readOnly = readOnly, cursorBrush = SolidColor(AppColors.TextHead),
@@ -503,10 +504,10 @@ private fun PhotoStrip(f: ShopManageForm, onAdd: () -> Unit, onRemove: (String) 
 
 /** 올린 사진(서버 주소)은 RemoteImage, 아직 기기 사진(content://)이면 그 주소를 그대로 읽는다. */
 @Composable
-private fun PhotoImage(src: String?) {
+internal fun PhotoImage(src: String?, thumbnail: Boolean = true) {
     if (src != null && (src.startsWith("content:") || src.startsWith("file:"))) {
         coil3.compose.AsyncImage(model = src, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-    } else RemoteImage(src, Modifier.fillMaxSize(), thumbnail = true, crossfadeMillis = 200)
+    } else RemoteImage(src, Modifier.fillMaxSize(), thumbnail = thumbnail, crossfadeMillis = 200)
 }
 
 /** 색 18개 — 6열, 원 30 + 이름 10sp. 고르면 바깥 고리 + 체크. */

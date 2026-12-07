@@ -283,6 +283,8 @@ object ApiEndpoints {
         const val PRODUCTS = "$API/shop/manage/products"             // GET brandId·status·q·cursor·limit / POST 몸 → { id }
         const val PRODUCT = "$API/shop/manage/products/{id}"         // GET 전체 값 / PUT 전체 바꾸기
         const val STATUS = "$API/shop/manage/products/{id}/status"   // PATCH { status }
+        /** ★ 12-07 내 브랜드 정보 — GET → { id, name, nameKo, logoUrl, story, bannerUrl, shopUrl, instagram } / PUT 같은 칸(name 빼고, 빈 값 = 지우기). */
+        const val BRAND_PROFILE = "$API/shop/manage/brands/{id}/profile"
     }
 
     object Shop {

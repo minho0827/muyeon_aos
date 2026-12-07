@@ -81,4 +81,30 @@
     <string name="shop_manage_next">Next</string>
     <string name="shop_manage_locked">Hidden by admin</string>
     <string name="shop_manage_locked_body">This product was hidden by an admin and cannot be changed. Please contact support.</string>
+    <!-- ★ 2026-12-07 내 브랜드 정보 -->
+    <string name="shop_brand_profile_menu">My brand info</string>
+    <string name="shop_brand_profile_title">My brand info</string>
+    <string name="shop_brand_profile_pick_brand">Pick a brand above first</string>
+    <string name="shop_brand_profile_name">Brand name</string>
+    <string name="shop_brand_profile_name_note">Only admins can change the brand name</string>
+    <string name="shop_brand_profile_logo">Logo</string>
+    <string name="shop_brand_profile_logo_hint">Square images look best</string>
+    <string name="shop_brand_profile_name_ko">Korean name</string>
+    <string name="shop_brand_profile_name_ko_hint">Enter the brand name in Korean</string>
+    <string name="shop_brand_profile_story">Brand story</string>
+    <string name="shop_brand_profile_story_hint">Introduce your brand</string>
+    <string name="shop_brand_profile_banner">Banner</string>
+    <string name="shop_brand_profile_banner_hint">Wide images (3:1) look best</string>
+    <string name="shop_brand_profile_image_pick">Choose photo</string>
+    <string name="shop_brand_profile_shop_url">Brand store URL</string>
+    <string name="shop_brand_profile_instagram">Instagram</string>
+    <string name="shop_brand_profile_instagram_hint">@id or instagram.com/id</string>
+    <string name="shop_brand_profile_count">%1$d/%2$d</string>
+    <string name="shop_brand_profile_empty">No brand is linked to your account</string>
+    <string name="shop_brand_profile_saved">Brand info saved</string>
+    <string name="shop_brand_profile_perm_body">Photo library access is needed to choose your brand logo and banner</string>
+    <string name="shop_brand_profile_err_image">Upload the photo again</string>
+    <string name="shop_brand_profile_err_name_ko_max">Korean name can be up to 60 characters</string>
+    <string name="shop_brand_profile_err_story_max">Brand story can be up to 500 characters</string>
+    <string name="shop_brand_profile_err_instagram">Use an ID of up to 30 letters, numbers, . or _</string>
 </resources>

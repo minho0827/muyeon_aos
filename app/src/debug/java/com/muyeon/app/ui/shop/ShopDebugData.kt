@@ -28,6 +28,7 @@ import kotlinx.coroutines.delay
 object ShopDebugData {
     fun create(): ShopRepository? = FakeShopRepository()
     fun createManage(): com.muyeon.domain.repository.ShopManageRepository? = FakeShopManageRepository()
+    fun createBrandProfile(): com.muyeon.domain.repository.ShopBrandProfileRepository? = FakeShopBrandProfileRepository()
 }
 
 /**

@@ -6,4 +6,5 @@ import com.muyeon.domain.repository.ShopRepository
 object ShopDebugData {
     fun create(): ShopRepository? = null
     fun createManage(): com.muyeon.domain.repository.ShopManageRepository? = null
+    fun createBrandProfile(): com.muyeon.domain.repository.ShopBrandProfileRepository? = null
 }
