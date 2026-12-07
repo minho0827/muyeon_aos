@@ -275,7 +275,7 @@ private fun BrandProfileContent(
         }
         ProfileSection(stringResource(R.string.shop_brand_profile_shop_url), s.errors[ShopBrandProfileField.SHOP_URL], Modifier.at(ShopBrandProfileField.SHOP_URL)) {
             ManageField(
-                f.shopUrl, vm::setShopUrl, stringResource(R.string.shop_manage_url_hint), "shop.brandProfile.shopUrl",
+                f.shopUrl, vm::setShopUrl, stringResource(R.string.shop_brand_profile_shop_url_hint), "shop.brandProfile.shopUrl",
                 border = border(ShopBrandProfileField.SHOP_URL, ProfileInput.SHOP_URL), requester = requesters.getValue(ProfileInput.SHOP_URL),
                 onFocus = focusOf(ProfileInput.SHOP_URL), keyboard = KeyboardType.Uri, ime = ImeAction.Next, onIme = { requesters.getValue(ProfileInput.INSTAGRAM).requestFocus() },
             )
@@ -306,7 +306,7 @@ private fun profileErrorText(e: ShopBrandProfileFieldError): String = e.serverMe
         ShopBrandProfileError.IMAGE_FAILED -> R.string.shop_brand_profile_err_image
         ShopBrandProfileError.NAME_KO_MAX -> R.string.shop_brand_profile_err_name_ko_max
         ShopBrandProfileError.STORY_MAX -> R.string.shop_brand_profile_err_story_max
-        ShopBrandProfileError.SHOP_URL_BAD -> R.string.shop_manage_err_url_bad
+        ShopBrandProfileError.SHOP_URL_BAD -> R.string.shop_brand_profile_err_shop_url
         ShopBrandProfileError.INSTAGRAM_BAD -> R.string.shop_brand_profile_err_instagram
         ShopBrandProfileError.SERVER -> R.string.shop_error
     },
