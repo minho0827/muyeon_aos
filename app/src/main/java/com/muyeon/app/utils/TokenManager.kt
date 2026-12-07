@@ -138,6 +138,22 @@ object TokenManager {
     }
 
     fun clearTokens(context: Context) {
+        // ★ 2026-12-07 로컬 토큰을 지우기 전에 이 기기 푸시 토큰을 서버에서 지우는 요청을 건다(기다리지 않음 · 실패해도 로그아웃 진행).
+        //  모든 로그아웃 길이 여기를 지난다 — 로그아웃한 폰에 그 계정 푸시가 계속 오던 문제(LogoutPushRelease).
+        val prefs = getRegularPrefs(context)
+        com.muyeon.app.auth.LogoutPushRelease.run(
+            loggedIn = prefs.getString(KEY_ACCESS_TOKEN, null) != null,
+            // FCM 토큰은 토큰 저장소가 아니라 fcm_prefs 에 있다(MyFirebaseMessagingService·DeviceInfoViewModel 이 저장).
+            cachedFcmToken = context.getSharedPreferences(com.muyeon.app.utils.Constants.PREFS_NAME, Context.MODE_PRIVATE)
+                .getString(com.muyeon.app.utils.Constants.KEY_FCM_TOKEN, null),
+            release = { token ->
+                org.koin.java.KoinJavaComponent.get<com.muyeon.app.auth.DeviceSync>(com.muyeon.app.auth.DeviceSync::class.java)
+                    .releaseOnLogout(token)
+            },
+        ) { clearLocalTokens(context) }
+    }
+
+    private fun clearLocalTokens(context: Context) {
         getRegularPrefs(context).edit {
             remove(KEY_ACCESS_TOKEN)
                 .remove(KEY_REFRESH_TOKEN)
