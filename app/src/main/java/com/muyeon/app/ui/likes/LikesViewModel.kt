@@ -38,7 +38,7 @@ sealed interface LikesEvent {
 }
 
 /**
- * 찜/관심 — 웹 pages/muyeon/my/Likes.js. 종류 칩(전체·레슨·강사·공연·커뮤니티) · 그리드/목록 · 하트 누르면 해제(목록에서 빠짐).
+ * 찜/관심 — 웹 pages/muyeon/my/Likes.js. 종류 칩(전체·레슨·강사·공연·커뮤니티·브랜드·상품) · 그리드/목록 · 하트 누르면 해제(목록에서 빠짐).
  *   칩·보기 방식은 기억한다(웹 likes.tab · likes.view). 상세에서 찜을 바꾸고 돌아오면 [reload].
  */
 class LikesViewModel(
@@ -46,7 +46,9 @@ class LikesViewModel(
     private val toggleScrap: ToggleScrapUseCase,
     private val prefs: KeyValueStore,
 ) : ViewModel() {
-    val tabs: List<String> = listOf(ALL, ScrapTarget.LESSON.serverType, ScrapTarget.TEACHER.serverType, ScrapTarget.PERFORMANCE.serverType, ScrapTarget.POST.serverType)
+    val tabs: List<String> = listOf(ALL, ScrapTarget.LESSON.serverType, ScrapTarget.TEACHER.serverType, ScrapTarget.PERFORMANCE.serverType, ScrapTarget.POST.serverType,
+        // ★ 2026-12-07 쇼핑 관심(브랜드·상품) 칩.
+        ScrapTarget.BRAND.serverType, ScrapTarget.SHOP_PRODUCT.serverType)
 
     private val _state = MutableStateFlow(
         LikesUiState(tab = prefs.getString(K_TAB)?.takeIf { it in tabs } ?: ALL, grid = prefs.getString(K_VIEW) != "basic"),

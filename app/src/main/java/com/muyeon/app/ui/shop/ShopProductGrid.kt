@@ -56,6 +56,8 @@ fun ShopProductCard(
     onScrap: () -> Unit,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    /** ★ 2026-12-07 찜/관심 화면은 관심 수를 모른다(/me/scraps 요약에 없음) — 그 줄을 뺀다. */
+    showScrapCount: Boolean = !compact,
 ) {
     Column(modifier.fillMaxWidth().clickable(onClick = onOpen).testTag("shop.card.${card.id}"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(6.dp)).background(AppColors.ImagePlaceholder)) {
@@ -72,7 +74,7 @@ fun ShopProductCard(
             TextEllipsis(card.brand.name, AppTypography.Caption12.copy(fontWeight = FontWeight.Bold), AppColors.TextHead)
             TextEllipsis(card.name, AppTypography.Caption12.copy(fontWeight = FontWeight.Normal), AppColors.TextBody, maxLines = if (compact) 1 else 2)
             ShopPriceLine(card.price, card.salePrice, card.discountRate, Modifier.padding(top = 2.dp))
-            if (!compact) Text(shopScrapCount(card.scrapCount), style = AppTypography.Caption12.copy(fontWeight = FontWeight.Normal), color = AppColors.TextHint, maxLines = 1)
+            if (showScrapCount) Text(shopScrapCount(card.scrapCount), style = AppTypography.Caption12.copy(fontWeight = FontWeight.Normal), color = AppColors.TextHint, maxLines = 1)
         }
     }
 }

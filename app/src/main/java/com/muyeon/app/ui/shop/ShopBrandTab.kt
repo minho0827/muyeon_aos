@@ -269,7 +269,7 @@ fun ShopIndexBar(lang: ShopBrandLang, keys: List<ShopRules.IndexKey>, selected: 
 
 /** 브랜드 줄 — 로고 원 · 이름 > (+인증) · "한글명 · 관심 n" · 북마크. */
 @Composable
-fun ShopBrandRow(row: ShopBrandRow, lang: ShopBrandLang, onOpen: () -> Unit, onScrap: () -> Unit) {
+fun ShopBrandRow(row: ShopBrandRow, lang: ShopBrandLang, onOpen: () -> Unit, onScrap: () -> Unit, showCount: Boolean = true) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp).testTag("shop.brandRow.${row.id}"),
         verticalAlignment = Alignment.CenterVertically,
@@ -284,8 +284,14 @@ fun ShopBrandRow(row: ShopBrandRow, lang: ShopBrandLang, onOpen: () -> Unit, onS
             }
             val other = if (lang == ShopBrandLang.KO) row.name.takeIf { row.nameKo != null } else row.nameKo
             val count = ShopRules.groupDigits(row.scrapCount)
-            TextEllipsis(
-                if (other != null) stringResource(R.string.shop_brand_sub, other, count) else stringResource(R.string.shop_brand_sub_count, count),
+            // ★ 2026-12-07 찜/관심 화면은 관심 수를 모른다 — 다른 이름만(없으면 줄 없음).
+            val sub = when {
+                showCount && other != null -> stringResource(R.string.shop_brand_sub, other, count)
+                showCount -> stringResource(R.string.shop_brand_sub_count, count)
+                else -> other
+            }
+            if (sub != null) TextEllipsis(
+                sub,
                 AppTypography.Caption12.copy(fontWeight = FontWeight.Normal), AppColors.TextHint,
                 modifier = Modifier.padding(top = 2.dp),
             )
