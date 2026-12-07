@@ -190,6 +190,9 @@ data class ShopBrandDetailDto(
     val bannerUrl: String? = null,
     val styleCount: Int? = null,
     val tabs: List<ShopTabDto>? = null,
+    /** ★ 12-07 자사몰 주소 · 인스타그램 아이디. 옛 서버는 안 보내므로 없어도 된다. */
+    val shopUrl: String? = null,
+    val instagram: String? = null,
 ) {
     fun toDomain(): ShopBrandDetail? {
         val row = ShopBrandRowDto(id, name, nameKo, logoUrl, verified, scrapCount, scrapped, productCount).toDomain() ?: return null
@@ -199,7 +202,27 @@ data class ShopBrandDetailDto(
             bannerUrl = bannerUrl?.takeIf { it.isNotBlank() },
             styleCount = styleCount ?: 0,
             tabs = tabs.orEmpty().mapNotNull { t -> t.id?.let { ShopBrandTabRef(it, t.name.orEmpty()) } },
+            shopUrl = webUrl(shopUrl),
+            instagram = instagramId(instagram),
         )
+    }
+
+    companion object {
+        private val INSTAGRAM_ID = Regex("[A-Za-z0-9._]{1,30}")
+
+        /** http:// · https:// 로 시작하는 주소만 쓴다. 아니면 null(버튼 숨김). */
+        fun webUrl(s: String?): String? {
+            val t = s?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+            val low = t.lowercase()
+            if (!low.startsWith("http://") && !low.startsWith("https://")) return null
+            return t.takeIf { it.substringAfter("://").substringBefore('/').isNotBlank() }
+        }
+
+        /** 인스타그램 아이디 — 앞뒤 빈칸과 맨 앞 "@" 를 떼고, 영문·숫자·"."·"_" 1~30자만 쓴다. 아니면 null(버튼 숨김). */
+        fun instagramId(s: String?): String? {
+            val t = s?.trim()?.removePrefix("@") ?: return null
+            return t.takeIf { INSTAGRAM_ID.matches(it) }
+        }
     }
 }
 

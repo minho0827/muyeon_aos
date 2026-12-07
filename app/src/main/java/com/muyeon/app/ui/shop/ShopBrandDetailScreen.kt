@@ -196,6 +196,9 @@ private fun ShopBrandDetailContent(d: ShopBrandDetail, ui: ShopBrandDetailUi, vm
                     onScrap = { if (!vm.toggleBrandScrap()) actions.login() },
                     onShare = { shareBrand(context, d) },
                     onStyles = { guard { actions.openPath("/style?brand=" + android.net.Uri.encode(d.row.name)) } },
+                    // ★ 12-07 자사몰은 상품 [판매처 가기] 처럼 앱 안 브라우저, 인스타그램은 밖으로 열어 앱이 있으면 인스타그램 앱으로.
+                    onShopUrl = { u -> guard { actions.openUrl(u) } },
+                    onInstagram = { u -> guard { openExternal(context, u) } },
                 )
             },
             tabs = {
@@ -273,7 +276,10 @@ private fun CollapsingLayout(
 }
 
 @Composable
-private fun BrandHeader(d: ShopBrandDetail, busy: Boolean, canManage: Boolean, onManage: () -> Unit, onNameBottom: (Float) -> Unit, onScrap: () -> Unit, onShare: () -> Unit, onStyles: () -> Unit) {
+private fun BrandHeader(
+    d: ShopBrandDetail, busy: Boolean, canManage: Boolean, onManage: () -> Unit, onNameBottom: (Float) -> Unit, onScrap: () -> Unit, onShare: () -> Unit, onStyles: () -> Unit,
+    onShopUrl: (String) -> Unit, onInstagram: (String) -> Unit,
+) {
     Column(Modifier.fillMaxWidth().background(AppColors.Surface).padding(bottom = 12.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             ShopBrandLogo(d.row.logoUrl, d.row.name, 56.dp)
@@ -306,6 +312,19 @@ private fun BrandHeader(d: ShopBrandDetail, busy: Boolean, canManage: Boolean, o
             )
             HeaderButton(stringResource(R.string.shop_brand_share), R.drawable.ic_shop_share, filled = false, enabled = true, tag = "shop.brand.share", onClick = onShare, modifier = Modifier.weight(1f))
         }
+        // ★ 12-07 [자사몰] [인스타그램] — [브랜드 공유] 와 같은 테두리 버튼(iOS 와 같이 아이콘 없이). 값이 없는 버튼은 숨기고, 둘 다 없으면 줄째 없다.
+        val shopUrl = d.shopUrl
+        val instagramUrl = d.instagramUrl
+        if (shopUrl != null || instagramUrl != null) {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (shopUrl != null) {
+                    HeaderButton(stringResource(R.string.shop_brand_shop_url), null, filled = false, enabled = true, tag = "shop.brand.shopUrl", onClick = { onShopUrl(shopUrl) }, modifier = Modifier.weight(1f))
+                }
+                if (instagramUrl != null) {
+                    HeaderButton(stringResource(R.string.shop_brand_instagram), null, filled = false, enabled = true, tag = "shop.brand.instagram", onClick = { onInstagram(instagramUrl) }, modifier = Modifier.weight(1f))
+                }
+            }
+        }
         // ★ 12-06 내 브랜드(VERIFIED)면 [상품 관리] — 휴대폰으로 상품 등록 · 수정(iOS 와 같이 공유 줄 아래 연회색 버튼).
         if (canManage) {
             Row(
@@ -323,7 +342,7 @@ private fun BrandHeader(d: ShopBrandDetail, busy: Boolean, canManage: Boolean, o
 }
 
 @Composable
-private fun HeaderButton(text: String, icon: Int, filled: Boolean, enabled: Boolean, tag: String, onClick: () -> Unit, modifier: Modifier) {
+private fun HeaderButton(text: String, icon: Int?, filled: Boolean, enabled: Boolean, tag: String, onClick: () -> Unit, modifier: Modifier) {
     Row(
         modifier.height(40.dp).clip(RoundedCornerShape(8.dp))
             .background(if (filled) AppColors.TextHead else AppColors.Surface)
@@ -334,8 +353,8 @@ private fun HeaderButton(text: String, icon: Int, filled: Boolean, enabled: Bool
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val c = if (filled) AppColors.Surface else AppColors.TextHead
-        Icon(painterResource(icon), null, tint = c, modifier = Modifier.size(18.dp))
-        Text(text, style = AppTypography.Sub13SemiBold, color = c, modifier = Modifier.padding(start = 4.dp), maxLines = 1)
+        if (icon != null) Icon(painterResource(icon), null, tint = c, modifier = Modifier.size(18.dp))
+        Text(text, style = AppTypography.Sub13SemiBold, color = c, modifier = Modifier.padding(start = if (icon != null) 4.dp else 0.dp), maxLines = 1)
     }
 }
 
@@ -353,6 +372,11 @@ private fun BrandStory(d: ShopBrandDetail) {
 }
 
 /** 브랜드 공유 — 안드로이드 공유 시트(이름 + 웹 주소, 앱이 있으면 앱 링크로 열린다). */
+/** 밖 앱(인스타그램 앱 · 없으면 브라우저)으로 연다. 열 앱이 없어도 죽지 않게 runCatching. */
+private fun openExternal(context: android.content.Context, url: String) {
+    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+}
+
 private fun shareBrand(context: android.content.Context, d: ShopBrandDetail) {
     val url = "${com.muyeon.app.BuildConfig.API_BASE_URL}/style/shop/brand/${d.row.id}"
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "${d.row.name}\n$url")

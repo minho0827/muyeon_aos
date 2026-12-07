@@ -86,6 +86,8 @@
     <string name="shop_brand_save">Save</string>
     <string name="shop_brand_saved">Saved</string>
     <string name="shop_brand_share">Share brand</string>
+    <string name="shop_brand_shop_url">Online store</string>
+    <string name="shop_brand_instagram">Instagram</string>
     <string name="shop_brand_scraps">Saved %1$s</string>
     <string name="shop_brand_styles">Styles %1$s</string>
     <string name="shop_brand_home">Home</string>
