@@ -35,7 +35,9 @@ import com.muyeon.app.ui.components.HeartButton
 import com.muyeon.app.ui.components.ListRow
 import com.muyeon.app.ui.components.MainTopBar
 import com.muyeon.app.ui.components.ViewModeToggle
+import com.muyeon.app.ui.likes.components.LikedBrandRow
 import com.muyeon.app.ui.likes.components.LikedCard
+import com.muyeon.app.ui.likes.components.LikedProductCard
 import com.muyeon.app.ui.theme.AppColors
 import com.muyeon.app.ui.theme.Dimensions
 import com.muyeon.domain.model.scrap.LikedItem
@@ -70,6 +72,7 @@ fun LikesScreen(onBack: () -> Unit, onOpenPath: (String) -> Unit, onBrowse: () -
     val withdrawn = stringResource(R.string.likes_withdrawn)
     val deleted = stringResource(R.string.likes_deleted_item)
     val open: (LikedItem) -> Unit = { i -> LikesLabels.path(i)?.let(onOpenPath) }
+    val columns = remember(s.items) { LikesLabels.gridColumns(s.items) }
 
     Column(Modifier.fillMaxSize().background(AppColors.Surface).navigationBarsPadding()) {
         MainTopBar(title = stringResource(R.string.likes_title), primary = false, onBack = onBack)
@@ -93,20 +96,29 @@ fun LikesScreen(onBack: () -> Unit, onOpenPath: (String) -> Unit, onBrowse: () -
                         EmptyView(stringResource(R.string.likes_empty), content = stringResource(R.string.likes_empty_desc),
                             buttonText = stringResource(R.string.likes_browse), onButton = onBrowse)
                     }
-                    s.grid -> itemsIndexed(s.items, key = { _, i -> "${i.targetType}-${i.targetId}" }) { idx, i ->
-                        val left = idx % 2 == 0
-                        LikedCard(
-                            title = i.title.ifBlank { deleted }, sub = i.region, corner = LikesLabels.corner(i, context),
-                            image = i.image.takeUnless { i.withdrawn }, fallbackRes = fallback(i),
-                            // ★ 2026-11-19 탈퇴한 강사·무용수는 '마감' 자리에 '탈퇴' 배지 + 흐리게
-                            closedLabel = when { i.withdrawn -> withdrawn; i.closed -> closed; else -> null },
-                            onClick = { open(i) }, onUnlike = { viewModel.unlike(i) },
-                            modifier = Modifier.padding(start = if (left) 20.dp else 5.dp, end = if (left) 5.dp else 20.dp, bottom = 22.dp)
-                                .alpha(if (i.withdrawn) 0.5f else 1f),
-                        )
+                    // ★ 2026-12-07 관심 브랜드는 한 줄 전체(로고 원 줄), 관심 상품은 쇼핑 상품 카드. 좌우 칸은 gridColumns 로.
+                    s.grid -> itemsIndexed(
+                        s.items, key = { _, i -> "${i.targetType}-${i.targetId}" },
+                        span = { _, i -> GridItemSpan(if (LikesLabels.fullSpan(i)) maxLineSpan else 1) },
+                    ) { idx, i ->
+                        val left = columns.getOrNull(idx) != 1
+                        val cellPad = Modifier.padding(start = if (left) 20.dp else 5.dp, end = if (left) 5.dp else 20.dp, bottom = 22.dp)
+                        when (i.targetType) {
+                            "BRAND" -> LikedBrandRow(i, onOpen = { open(i) }, onUnlike = { viewModel.unlike(i) })
+                            "SHOP_PRODUCT" -> LikedProductCard(i, onOpen = { open(i) }, onUnlike = { viewModel.unlike(i) }, modifier = cellPad)
+                            else -> LikedCard(
+                                title = i.title.ifBlank { deleted }, sub = i.region, corner = LikesLabels.corner(i, context),
+                                image = i.image.takeUnless { i.withdrawn }, fallbackRes = fallback(i),
+                                // ★ 2026-11-19 탈퇴한 강사·무용수는 '마감' 자리에 '탈퇴' 배지 + 흐리게
+                                closedLabel = when { i.withdrawn -> withdrawn; i.closed -> closed; else -> null },
+                                onClick = { open(i) }, onUnlike = { viewModel.unlike(i) },
+                                modifier = cellPad.alpha(if (i.withdrawn) 0.5f else 1f),
+                            )
+                        }
                     }
                     else -> itemsIndexed(s.items, key = { _, i -> "${i.targetType}-${i.targetId}" }) { idx, i ->
-                        ListRow(
+                        if (i.targetType == "BRAND") LikedBrandRow(i, onOpen = { open(i) }, onUnlike = { viewModel.unlike(i) })
+                        else ListRow(
                             title = i.title.ifBlank { deleted }, onClick = { open(i) },
                             sub = listOfNotNull(withdrawn.takeIf { i.withdrawn }, i.region, LikesLabels.corner(i, context).ifBlank { null }).joinToString(" · "),
                             thumbUrl = i.image.takeUnless { i.withdrawn }, thumbFallbackRes = fallback(i),

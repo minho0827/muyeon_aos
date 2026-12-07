@@ -18,7 +18,8 @@ data class ScrapEntryDto(
         return com.muyeon.domain.model.scrap.LikedItem(
             targetType = type, targetId = id,
             title = (it.title ?: it.name).orEmpty(),
-            image = it.image?.takeIf { s -> s.isNotBlank() },
+            // ★ 2026-12-07 쇼핑 관심 — 상품은 thumbnailUrl, 브랜드는 logoUrl 이 사진 칸.
+            image = listOf(it.image, it.thumbnailUrl, it.logoUrl).firstOrNull { s -> !s.isNullOrBlank() },
             region = it.region?.takeIf { s -> s.isNotBlank() },
             genre = it.genre?.takeIf { s -> s.isNotBlank() },
             venue = it.venue?.takeIf { s -> s.isNotBlank() },
@@ -32,6 +33,12 @@ data class ScrapEntryDto(
             status = it.status,
             // ★ 2026-11-19 탈퇴한 강사·무용수 — 서버가 이름을 '탈퇴한 회원'으로 바꿔 보낸다.
             withdrawn = it.withdrawn == true && type in setOf("TEACHER", "DANCER"),
+            nameKo = it.nameKo?.takeIf { s -> s.isNotBlank() },
+            verified = it.verified == true,
+            brandName = it.brandName?.takeIf { s -> s.isNotBlank() },
+            salePrice = it.salePrice?.toInt(),
+            discountRate = it.discountRate?.toInt() ?: 0,
+            soldOut = it.soldOut == true,
         )
     }
 }
@@ -44,6 +51,11 @@ data class ScrapSummaryDto(
     val category: String? = null, val status: String? = null,
     /** ★ 2026-11-19 TEACHER·DANCER 대상이 탈퇴했으면 true(사진·장르·경력은 비어 온다). */
     val withdrawn: Boolean? = null,
+    /** ★ 2026-12-07 BRAND 요약(name·nameKo·logoUrl·verified). */
+    val nameKo: String? = null, val logoUrl: String? = null, val verified: Boolean? = null,
+    /** ★ 2026-12-07 SHOP_PRODUCT 요약(name·thumbnailUrl·brandName·price·salePrice·discountRate·soldOut). */
+    val thumbnailUrl: String? = null, val brandName: String? = null, val salePrice: Double? = null,
+    val discountRate: Double? = null, val soldOut: Boolean? = null,
 )
 
 /** `GET /me/scraps` 한 줄(대상 요약이 붙지만 찜 표시는 id 만 쓴다). */

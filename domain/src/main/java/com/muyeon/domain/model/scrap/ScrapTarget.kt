@@ -26,6 +26,13 @@ data class LikedItem(
     val status: String?,
     /** ★ 2026-11-19 탈퇴한 강사·무용수(TEACHER·DANCER 만). 흐리게 + '탈퇴' 배지, 눌러도 상세로 간다. */
     val withdrawn: Boolean = false,
+    /** ★ 2026-12-07 쇼핑 관심(BRAND·SHOP_PRODUCT) — /me/scraps 요약(shop-scrap-summary.service). 브랜드: 한글명·인증. 상품: 브랜드명·할인가·할인율·품절. */
+    val nameKo: String? = null,
+    val verified: Boolean = false,
+    val brandName: String? = null,
+    val salePrice: Int? = null,
+    val discountRate: Int = 0,
+    val soldOut: Boolean = false,
 ) {
     val target: ScrapTarget? get() = ScrapTarget.entries.firstOrNull { it.serverType == targetType }
     /** 공고류(JOB·SUB·CASTING) 마감. */
@@ -46,4 +53,8 @@ enum class ScrapTarget(val serverType: String, val pathSegment: String) {
     POST("POST", "community/posts"),
     /** ★ 2026-12-05 스타일 글(관심) — 경로 `/style/posts/:id/scrap`. */
     STYLE("STYLE", "style/posts"),
+    /** ★ 2026-12-07 관심 브랜드 — 경로 `/shop/brands/:id/scrap`(서버가 scrapCount 도 같이 맞춘다). */
+    BRAND("BRAND", "shop/brands"),
+    /** ★ 2026-12-07 관심 상품 — 경로 `/shop/products/:id/scrap`. */
+    SHOP_PRODUCT("SHOP_PRODUCT", "shop/products"),
 }
