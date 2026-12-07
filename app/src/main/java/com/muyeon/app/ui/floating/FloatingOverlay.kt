@@ -115,7 +115,9 @@ fun FloatingOverlay(
                 is ChatEvent.NewMessage,
                 is ChatEvent.MessagesRead,
                 is ChatEvent.RoomUpdated,
-                is ChatEvent.ChatRoomAdded -> scheduleUnread()
+                is ChatEvent.ChatRoomAdded,
+                // ★ 2026-12-07 받은 메시지 요청이 오거나 줄었다(새 요청·수락·삭제) — 서버가 요청도 채팅 점 숫자(count)에 센다.
+                is ChatEvent.ChatRequest -> scheduleUnread()
 
                 // 타이핑·반응·메시지 수정/삭제는 안읽음 수와 무관.
                 else -> Unit
