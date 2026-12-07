@@ -221,7 +221,9 @@ class ChatActivity : ResultActivity() {
                 onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
             }
 
-            val start = if (startRoomId > 0) "room/$startRoomId" else "list"
+            // ★ 2026-12-07 방 직행은 선언한 경로 그대로 시작하고 방 번호는 인자 기본값으로(ChatRoomStart 참고).
+            //  예전 "room/$startRoomId" 는 방 번호가 화면에 안 넘어가 링크·푸시 탭이 빈 방을 열었다.
+            val start = ChatRoomStart.startDestination(startRoomId)
 
             // ★ 2026-11-04 빠져나올 때만 iOS 내비게이션처럼(오른쪽으로 밀려 나감) — ui/common/nav/MuyeonNav.
             NavHost(
@@ -301,9 +303,14 @@ class ChatActivity : ResultActivity() {
                     nav.ReturnResultKeys(entry, ResultKeys.CHAT_ROOMS)
                     BlockedUsersScreen(api = api, onBack = { nav.popBackStack() })
                 }
-                composable("room/{roomId}") { entry ->
+                composable(
+                    ChatRoomStart.ROOM,
+                    arguments = listOf(
+                        androidx.navigation.navArgument(ChatRoomStart.NAV_ARG) { defaultValue = ChatRoomStart.defaultArg(startRoomId) },
+                    ),
+                ) { entry ->
                     nav.ReturnResultKeys(entry, ResultKeys.CHAT_ROOMS)
-                    val rid = entry.arguments?.getString("roomId")?.toIntOrNull() ?: 0
+                    val rid = ChatRoomStart.roomIdOf(entry.arguments?.getString(ChatRoomStart.NAV_ARG))
                     // ★ 2026-10-30 remember{} 로 만들면 ViewModel.onCleared 가 영영 안 불려 방 입장(join-room)이 풀리지 않았다
                     //  → 나간 방도 서버는 '보는 중'으로 알아 푸시·안읽음이 빠지고, 남은 VM 이 새 메시지를 읽음 처리했다.
                     //  viewModel(key) 는 이 화면(NavBackStackEntry)에 붙어 방을 떠날 때 onCleared → leaveRoom 이 불린다.
