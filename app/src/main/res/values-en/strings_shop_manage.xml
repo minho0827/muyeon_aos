@@ -51,7 +51,7 @@
     <string name="shop_manage_size_add">Add</string>
     <string name="shop_manage_size_sold_out">Sold out</string>
     <string name="shop_manage_size_count">%d/30</string>
-    <string name="shop_manage_url">Shop URL</string>
+    <string name="shop_manage_url">Product URL</string>
     <string name="shop_manage_url_hint">Starts with https://</string>
     <string name="shop_manage_status">Status</string>
     <string name="shop_manage_required">Required</string>
@@ -75,7 +75,7 @@
     <string name="shop_manage_err_colors">Pick the colors again</string>
     <string name="shop_manage_err_sizes_max">Up to 30 sizes</string>
     <string name="shop_manage_err_sizes_dup">The same size is listed twice</string>
-    <string name="shop_manage_err_url">Enter the shop URL</string>
+    <string name="shop_manage_err_url">Enter the product URL</string>
     <string name="shop_manage_err_url_bad">Enter a URL starting with http:// or https://</string>
     <string name="shop_manage_err_status">Pick the status again</string>
     <string name="shop_manage_next">Next</string>

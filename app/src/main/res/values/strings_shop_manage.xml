@@ -51,7 +51,7 @@
     <string name="shop_manage_size_add">추가</string>
     <string name="shop_manage_size_sold_out">품절</string>
     <string name="shop_manage_size_count">%d/30</string>
-    <string name="shop_manage_url">쇼핑몰 주소</string>
+    <string name="shop_manage_url">상품 주소</string>
     <string name="shop_manage_url_hint">https:// 로 시작해요</string>
     <string name="shop_manage_status">상태</string>
     <string name="shop_manage_required">필수</string>
@@ -75,7 +75,7 @@
     <string name="shop_manage_err_colors">색상을 다시 골라요</string>
     <string name="shop_manage_err_sizes_max">사이즈는 30개까지 넣을 수 있어요</string>
     <string name="shop_manage_err_sizes_dup">같은 사이즈가 두 번 들어 있어요</string>
-    <string name="shop_manage_err_url">쇼핑몰 주소를 넣어요</string>
+    <string name="shop_manage_err_url">상품 주소를 넣어요</string>
     <string name="shop_manage_err_url_bad">http:// 또는 https:// 로 시작하는 주소를 넣어요</string>
     <string name="shop_manage_err_status">상태를 다시 골라요</string>
     <string name="shop_manage_next">다음</string>
