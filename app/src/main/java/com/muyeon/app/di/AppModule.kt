@@ -97,7 +97,9 @@ val viewModelModule = module {
     viewModel { com.muyeon.app.ui.dancer.DancerListViewModel(get(), get(), get(), get(), get(), get(), get()) }
     viewModel { p -> com.muyeon.app.ui.dancer.DancerDetailViewModel(p.get(), get(), get(), get(), get(), get(), get(), get()) }
     // ★ 2026-11-08 개인정보 수정
-    viewModel { com.muyeon.app.ui.account.ProfileEditViewModel(get()) }
+    viewModel { com.muyeon.app.ui.account.ProfileEditViewModel(get(), get()) }
+    // ★ 2026-12-08 포인트 화면(고른 탭·칩은 SavedStateHandle)
+    viewModel { com.muyeon.app.ui.points.PointsViewModel(get(), get()) }
     // ★ 2026-11-08 경력·자격 확인
     viewModel { com.muyeon.app.ui.credential.CredentialsViewModel(get()) }
     // ★ 2026-11-08 비밀번호 변경 · 대타 신뢰도

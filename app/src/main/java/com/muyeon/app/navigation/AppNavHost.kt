@@ -298,11 +298,30 @@ fun AppNavHost(
             )
         }
         // ★ 2026-11-08 개인정보 수정(웹 /profileEdit) — 회원유형은 셸의 유형 화면(MY 머리와 같은 길).
-        composable(Screen.ProfileEdit.route) {
+        composable(Screen.ProfileEdit.route) { entry ->
+            // ★ 2026-12-08 포인트 화면에서 돌아오면 잔액을 다시 받는다(포인트 화면이 남긴 결과 키).
+            val pointsReturned by entry.savedStateHandle.getStateFlow(com.muyeon.app.ui.points.PointsResult.KEY_REFRESH, false).collectAsState()
             com.muyeon.app.ui.account.ProfileEditScreen(
                 onClose = { navController.popBackStack() },
                 onOpenPath = onOpenPath,
                 onMemberType = { mainViewModel.onTypePicked(com.muyeon.app.ui.main.MainViewModel.TYPE_MANAGE) },
+                // 화면이 맨 위(RESUMED)일 때만 — 두 번 눌러 두 번 쌓이지 않게.
+                onPoints = {
+                    if (entry.lifecycle.currentState == androidx.lifecycle.Lifecycle.State.RESUMED) navController.navigate(Screen.Points.route)
+                },
+                pointsReturned = pointsReturned,
+                onPointsReturnHandled = { entry.savedStateHandle[com.muyeon.app.ui.points.PointsResult.KEY_REFRESH] = false },
+            )
+        }
+        composable(Screen.Points.route) { entry ->
+            com.muyeon.app.ui.points.PointsScreen(
+                onBack = {
+                    // 이 화면이 맨 위일 때만 닫는다(두 번 눌러 앞 화면까지 닫히지 않게).
+                    if (navController.currentBackStackEntry == entry) {
+                        navController.previousBackStackEntry?.savedStateHandle?.set(com.muyeon.app.ui.points.PointsResult.KEY_REFRESH, true)
+                        navController.popBackStack()
+                    }
+                },
             )
         }
         // ★ 2026-11-08 경력·자격 확인(웹 /my/credentials) — 본인인증 전이면 개인정보 수정(앱 화면)으로.

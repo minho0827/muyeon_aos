@@ -301,4 +301,14 @@ object ApiEndpoints {
         const val BRAND_PRODUCTS = "$API/shop/brands/{id}/products"                // GET /shop/products 와 같은 필터(브랜드 고정)
         const val BRAND_SCRAP = "$API/shop/brands/{id}/scrap"                      // POST·DELETE → { scrapped, scrapCount }
     }
+
+    /**
+     * ★ 2026-12-08 포인트 1단계 — points.controller.ts(서버 미배포, 계약 기준). 로그인 필수.
+     *   서버 스위치가 꺼져 있으면 세 경로 모두 `enabled: false` 만 준다.
+     */
+    object Points {
+        const val ME = "$API/points/me"           // GET → { enabled, earn, spend, balance, totalEarned, totalSpent, totalExpired, debt, expiringSoon: { amount, date } | null }
+        const val HISTORY = "$API/points/history" // GET cursor·limit·type(earn|spend|expire) → { enabled, items: [{ id, amount, reason, balanceAfter, expiresAt, createdAt }], nextCursor: number | null }
+        const val RULES = "$API/points/rules"     // GET → { enabled, earn, spend, expiryYears, minBalance, unit, maxRate }
+    }
 }

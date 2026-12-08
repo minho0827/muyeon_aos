@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ★ 2026-12-08 포인트 1단계(개인정보 수정 '포인트' 줄 · 포인트 화면). 개조식 짧은 문구. -->
+<resources>
+    <string name="points_title">포인트</string>
+    <string name="points_amount">%1$sP</string>
+    <string name="points_balance_label">보유 포인트</string>
+    <string name="points_totals">받은 %1$sP · 쓴 %2$sP · 소멸 %3$sP</string>
+    <string name="points_debt">갚을 포인트 %1$sP</string>
+    <string name="points_expiring">%1$d월 %2$d일 %3$sP 소멸 예정</string>
+    <string name="points_balance_after">잔액 %1$sP</string>
+    <string name="points_tab_history">내역</string>
+    <string name="points_tab_guide">이용 안내</string>
+    <string name="points_filter_all">전체</string>
+    <string name="points_filter_earn">적립</string>
+    <string name="points_filter_spend">사용</string>
+    <string name="points_filter_expire">소멸</string>
+    <string name="points_month">%1$d년 %2$d월</string>
+    <string name="points_history_empty">포인트 내역 없음</string>
+    <string name="points_disabled">포인트 서비스 준비 중</string>
+    <string name="points_error">포인트 정보 불러오기 실패</string>
+    <string name="points_history_error">포인트 내역 불러오기 실패</string>
+    <string name="points_guide_error">이용 안내 불러오기 실패</string>
+    <string name="points_guide_bullet">·</string>
+    <string name="points_guide_expiry">유효기간 %1$d년(적립한 달의 말일 기준)</string>
+    <string name="points_guide_min_balance">보유 %1$sP 이상부터 사용</string>
+    <string name="points_guide_unit">%1$sP 단위 사용</string>
+    <string name="points_guide_max_rate">결제 금액의 %1$s%%까지</string>
+    <string name="points_guide_lesson">레슨 예약금에 사용</string>
+    <string name="points_guide_withdraw">탈퇴 시 소멸</string>
+    <!-- 내역 사유(서버 reason 값) -->
+    <string name="points_reason_style_view">스타일 글 보기</string>
+    <string name="points_reason_admin_grant">포인트 지급</string>
+    <string name="points_reason_admin_revoke">포인트 회수</string>
+    <string name="points_reason_spend_lesson_deposit">레슨 예약금 사용</string>
+    <string name="points_reason_refund_lesson_deposit">레슨 예약 취소 환원</string>
+    <string name="points_reason_expire">유효기간 소멸</string>
+    <string name="points_reason_withdraw_forfeit">탈퇴 소멸</string>
+    <string name="points_reason_unknown">포인트</string>
+</resources>

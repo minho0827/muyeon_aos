@@ -40,6 +40,7 @@ import com.muyeon.app.ui.common.rememberRequiredForm
 import com.muyeon.app.ui.components.Avatar
 import com.muyeon.app.ui.components.EmptyView
 import com.muyeon.app.ui.components.MainTopBar
+import com.muyeon.app.ui.points.components.PointsBalanceRow
 import com.muyeon.app.ui.theme.AppColors
 import com.muyeon.app.ui.theme.AppTypography
 import com.muyeon.app.ui.theme.Dimensions
@@ -55,12 +56,23 @@ fun ProfileEditScreen(
     onClose: () -> Unit,
     onOpenPath: (String) -> Unit,
     onMemberType: () -> Unit,
+    /** ★ 2026-12-08 '포인트' 줄 → 포인트 화면. */
+    onPoints: () -> Unit = {},
+    /** 포인트 화면에서 돌아옴 — true 면 잔액을 다시 받고 [onPointsReturnHandled]. */
+    pointsReturned: Boolean = false,
+    onPointsReturnHandled: () -> Unit = {},
     viewModel: ProfileEditViewModel = koinViewModel(),
 ) {
     val s by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val form = rememberRequiredForm()
     LaunchedEffect(viewModel) { viewModel.events.collect { if (it == ProfileEditEvent.Close) onClose() } }
+    LaunchedEffect(pointsReturned) {
+        if (pointsReturned) {
+            viewModel.loadPoints()
+            onPointsReturnHandled()
+        }
+    }
     val identityUrl = s.identityUrl
     if (identityUrl != null) {
         IdentityWebView(identityUrl, viewModel::onIdentityResult)
@@ -99,6 +111,8 @@ fun ProfileEditScreen(
                                 Text(stringResource(R.string.account_member_change), style = AppTypography.Sub13, color = AppColors.TextSub, modifier = Modifier.padding(start = Dimensions.spacingS))
                             }
                         }
+                        // ★ 2026-12-08 포인트 — 서버가 켜져 있을 때만 줄이 보인다.
+                        s.pointsBalance?.let { balance -> PointsBalanceRow(balance, onClick = onPoints) }
                         FormField(stringResource(R.string.account_name), required = !a.nameLocked, filled = s.name.isNotBlank()) {
                             if (a.nameLocked) FormReadOnlyBox(s.name)
                             else FormTextField(s.name, viewModel::onName, placeholder = stringResource(R.string.account_name_placeholder), max = 30, tag = "account.name")

@@ -6,7 +6,9 @@ import com.muyeon.app.navigation.AppResults
 import com.muyeon.app.result.ResultKeys
 import com.muyeon.domain.common.ApiResult
 import com.muyeon.domain.model.account.MyAccount
+import com.muyeon.domain.repository.PointsRepository
 import com.muyeon.domain.usecase.account.EditAccountUseCase
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -33,6 +35,8 @@ data class ProfileEditUiState(
     val resultMessage: String? = null,
     val savedDone: Boolean = false,
     val confirmLeave: Boolean = false,
+    /** ★ 2026-12-08 포인트 잔액 — null 이면 '포인트' 줄을 숨긴다(서버 꺼짐·실패). */
+    val pointsBalance: Long? = null,
 ) {
     val dirty: Boolean get() = account != null && (name != account.name || (image ?: "") != (account.image ?: ""))
 }
@@ -44,13 +48,30 @@ sealed interface ProfileEditEvent { data object Close : ProfileEditEvent }
  *   사진(보기만 — 이력서·강사프로필 사진과 같아 여기서 바꾸지 않는다, 저장 때 지금 사진을 그대로 보낸다) · 이름(본인확인 회원은 고정) · 휴대폰(본인확인으로만 등록/변경 — 앱 안 웹창으로 NICE 표준창) · 회원유형(유형 화면) ·
  *   비밀번호 변경·회원탈퇴(웹). 저장 전 나가면 확인(웹 useUnsavedGuard).
  */
-class ProfileEditViewModel(private val edit: EditAccountUseCase) : ViewModel() {
+class ProfileEditViewModel(
+    private val edit: EditAccountUseCase,
+    private val points: PointsRepository,
+) : ViewModel() {
     private val _state = MutableStateFlow(ProfileEditUiState())
     val state: StateFlow<ProfileEditUiState> = _state.asStateFlow()
     private val _events = MutableSharedFlow<ProfileEditEvent>(extraBufferCapacity = 2)
     val events: SharedFlow<ProfileEditEvent> = _events.asSharedFlow()
 
-    init { load() }
+    private var pointsJob: Job? = null
+
+    init {
+        load()
+        loadPoints()
+    }
+
+    /** ★ 2026-12-08 '포인트' 줄 — enabled 일 때만 잔액, 꺼짐·실패면 줄을 숨긴다. 다시 부르면 앞 요청은 버린다. */
+    fun loadPoints() {
+        pointsJob?.cancel()
+        pointsJob = viewModelScope.launch {
+            val balance = points.me().getOrNull()?.takeIf { it.enabled }?.balance
+            _state.update { it.copy(pointsBalance = balance) }
+        }
+    }
 
     fun load() {
         _state.update { it.copy(isLoading = true, errorMessage = null) }

@@ -85,6 +85,7 @@ val apiModule = module {
     single<com.muyeon.network.api.ShopApi> { get<Retrofit>().create(com.muyeon.network.api.ShopApi::class.java) } // ★ 12-06 쇼핑 카테고리 · 브랜드
     single<com.muyeon.network.api.ShopManageApi> { get<Retrofit>().create(com.muyeon.network.api.ShopManageApi::class.java) } // ★ 12-06 내 브랜드 상품 관리
     single<com.muyeon.network.api.ShopBrandProfileApi> { get<Retrofit>().create(com.muyeon.network.api.ShopBrandProfileApi::class.java) } // ★ 12-07 내 브랜드 정보
+    single<com.muyeon.network.api.PointsApi> { get<Retrofit>().create(com.muyeon.network.api.PointsApi::class.java) } // ★ 12-08 포인트
 }
 
 fun networkModules(): List<Module> = listOf(networkModule, apiModule)
