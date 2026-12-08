@@ -16,6 +16,10 @@ interface GiftEventsApi {
     @GET(ApiEndpoints.GiftEvents.STYLE_OPEN_INFO)
     suspend fun styleOpenInfo(): Response<GiftEventInfoDto>
 
+    /** ★ 2026-12-08 친구 초대 이벤트 정보(로그인 없이). */
+    @GET(ApiEndpoints.GiftEvents.FRIEND_INVITE_INFO)
+    suspend fun friendInviteInfo(): Response<GiftEventInfoDto>
+
     @POST(ApiEndpoints.GiftEvents.STYLE_OPEN_REQUEST)
     suspend fun request(): Response<GiftEventRequestDto>
 

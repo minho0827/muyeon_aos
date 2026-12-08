@@ -36,6 +36,7 @@ class GiftGoalObserverTest {
         var gate: CompletableDeferred<ApiResult<GiftRequestResult>>? = null
         override suspend fun styleOpen(): ApiResult<GiftEventStatus> { statusCalls++; return ApiResult.Success(status) }
         override suspend fun styleOpenInfo(): ApiResult<GiftEventStatus> { infoCalls++; return ApiResult.Success(status.copy(popup = false)) }
+        override suspend fun friendInviteInfo(): ApiResult<GiftEventStatus> = ApiResult.Success(status.copy(popup = false))
         override suspend fun request(): ApiResult<GiftRequestResult> { requests++; return gate?.await() ?: ApiResult.Success(GiftRequestResult.Requested) }
         override suspend fun popupSeen(): ApiResult<Unit> { seen++; return ApiResult.Success(Unit) }
     }

@@ -32,6 +32,8 @@ class GiftEventsRepositoryImplTest {
         override suspend fun styleOpen(): Response<GiftEventStatusDto> = Response.success(status)
         override suspend fun styleOpenInfo(): Response<GiftEventInfoDto> =
             Response.success(GiftEventInfoDto(code = "style_open", goal = 10, startsAt = "2026-12-08T15:00:00.000Z", endsAt = "2027-03-08T14:59:59.000Z", open = true))
+        override suspend fun friendInviteInfo(): Response<GiftEventInfoDto> =
+            Response.success(GiftEventInfoDto(code = "friend_invite", goal = 3, open = false))
         override suspend fun request(): Response<GiftEventRequestDto> = request
         override suspend fun popupSeen(): Response<GiftEventOkDto> = Response.success(GiftEventOkDto(true))
     }
@@ -39,6 +41,12 @@ class GiftEventsRepositoryImplTest {
     private fun err(code: String) = Response.error<GiftEventRequestDto>(
         400, """{"statusCode":400,"message":"안 됨","code":"$code"}""".toResponseBody("application/json".toMediaType()),
     )
+
+    @Test fun friend_invite_info_maps_open() = runTest {
+        val s = (GiftEventsRepositoryImpl(Api(), moshi).friendInviteInfo() as ApiResult.Success).data
+        assertEquals("friend_invite", s.code)
+        assertFalse(s.open)
+    }
 
     @Test fun status_maps_fields_and_unknown_state_is_off() = runTest {
         val api = Api(GiftEventStatusDto(code = "style_open", goal = 10, open = true, state = "reached", best = GiftEventBestDto(5, 10), phoneMasked = "010-****-1234", popup = true))

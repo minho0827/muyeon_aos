@@ -19,6 +19,9 @@ class GiftEventsRepositoryImpl(
     override suspend fun styleOpenInfo(): ApiResult<GiftEventStatus> =
         safeApiCall(moshi) { api.styleOpenInfo() }.map { it.toDomain() }
 
+    override suspend fun friendInviteInfo(): ApiResult<GiftEventStatus> =
+        safeApiCall(moshi) { api.friendInviteInfo() }.map { it.toDomain() }
+
     override suspend fun request(): ApiResult<GiftRequestResult> =
         when (val r = safeApiCall(moshi) { api.request() }) {
             is ApiResult.Success -> ApiResult.Success(GiftRequestResult.Requested)

@@ -326,5 +326,7 @@ object ApiEndpoints {
         const val STYLE_OPEN_INFO = "$API/gift-events/style-open/info"             // GET(로그인 없이) → { code, title, goal, startsAt, endsAt, open }
         const val STYLE_OPEN_REQUEST = "$API/gift-events/style-open/request"       // POST → { state:'requested', requestedAt } · 400 GIFT_NOT_REACHED | GIFT_PHONE_REQUIRED | GIFT_EVENT_CLOSED
         const val STYLE_OPEN_POPUP_SEEN = "$API/gift-events/style-open/popup-seen" // POST → { ok:true }
+        /** ★ 2026-12-08 친구 초대 이벤트 켜짐(관리자 ON/OFF) — MY '친구 초대' 줄 표시. */
+        const val FRIEND_INVITE_INFO = "$API/gift-events/friend-invite/info"       // GET(로그인 없이) → { code, title, goal, startsAt, endsAt, open }
     }
 }
