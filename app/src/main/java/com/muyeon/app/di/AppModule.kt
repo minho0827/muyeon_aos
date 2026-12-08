@@ -150,7 +150,8 @@ val viewModelModule = module {
     // ★ 12-06 하단 [스타일] 칸 새 글 점 — 앱이 앞에 있는 동안 같은 소켓을 따로 잡아 듣는다.
     single { com.muyeon.app.ui.style.realtime.StyleNewDot(get(), get(), get()) }
     single<com.muyeon.app.ui.style.search.StyleSearchHistory> { com.muyeon.app.ui.style.search.StyleSearchStore(androidContext()) }
-    viewModel { com.muyeon.app.ui.style.StyleFeedViewModel(get(), get(), get(), get(), get(), get(), get()) }
+    single<com.muyeon.app.ui.style.feed.StyleSortStore> { com.muyeon.app.ui.style.feed.StyleSortPrefs(androidContext()) }
+    viewModel { com.muyeon.app.ui.style.StyleFeedViewModel(get(), get(), get(), get(), get(), get(), get(), get()) }
     viewModel { com.muyeon.app.ui.style.search.StyleSearchViewModel(get(), get(), get()) }
     viewModel { com.muyeon.app.ui.style.StylePostViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     // ★ 12-06 올리기 흐름 — 쓰던 글 파일 · [등록] 뒤 올리기(앱 전체에 하나, 자기 CoroutineScope).

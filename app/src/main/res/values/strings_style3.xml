@@ -48,4 +48,8 @@
     <!-- 태그 시트 종류 -->
     <string name="style_tag_category">종류</string>
     <string name="style_tag_category_hint">종류를 고르면 카테고리에 나와요</string>
+    <!-- ★ 2026-12-08 정렬 줄(칩 줄 아래 · 인기 칩·검색에는 없음). iOS Shell.strings 와 같은 키. -->
+    <string name="style_sort_recommend">추천순</string>
+    <string name="style_sort_popular_order">인기순</string>
+    <string name="style_sort_latest">최신순</string>
 </resources>

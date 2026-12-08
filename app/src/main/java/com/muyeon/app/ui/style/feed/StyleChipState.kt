@@ -4,6 +4,8 @@ import com.muyeon.domain.common.CursorFetch
 import com.muyeon.domain.common.CursorState
 import com.muyeon.domain.common.mergeCursorPage
 import com.muyeon.domain.model.style.StyleCard
+import com.muyeon.domain.model.style.StyleChip
+import com.muyeon.domain.model.style.StyleQuery
 
 /**
  * ★ 2026-12-05 3차 칩 한 장(페이지)의 화면 상태 — 4가지 중 하나만(로딩 뼈대 · 내용 · 빈 화면 · 오류).
@@ -31,12 +33,14 @@ sealed interface StyleChipUiState {
  * @param refreshing 당겨서 새로 고치는 중(어느 상태에서나 위에 동그라미만).
  * @param pending 아래로 내려가 있는 동안 온 새 글 id(최근 것이 앞) — "새 스타일 N개" 알약.
  * @param generation 첫 쪽을 다시 받을 때마다 +1 — 늦게 온 이전 응답(이어 받기 포함)을 버리는 표.
+ * @param sort ★ 12-08 이 목록을 받은 sort 값(정렬 줄). 받아 둔 칩 목록의 열쇠 — 지금 정렬과 다르면 다시 받는다. null = 아직 안 받음.
  */
 data class StyleChipPage(
     val ui: StyleChipUiState = StyleChipUiState.Loading,
     val refreshing: Boolean = false,
     val pending: List<Long> = emptyList(),
     val generation: Int = 0,
+    val sort: String? = null,
 ) {
     val items: List<StyleCard> get() = (ui as? StyleChipUiState.Content)?.items.orEmpty()
     fun has(id: Long): Boolean = items.any { it.id == id }
@@ -47,12 +51,30 @@ data class StyleChipPage(
  *   ViewModel 은 요청만 하고, 받은 결과를 여기로 넘겨 다음 상태를 만든다.
  */
 object StyleFeedRules {
-    /** 첫 쪽 요청 시작. 이미 내용이 있으면 그대로 두고(당겨서·조용히) 없으면 뼈대. */
-    fun startFirst(p: StyleChipPage, pull: Boolean): StyleChipPage = p.copy(
-        ui = if (p.ui is StyleChipUiState.Content || p.ui is StyleChipUiState.Empty) p.ui else StyleChipUiState.Loading,
-        refreshing = pull,
-        generation = p.generation + 1,
-    )
+    /**
+     * 첫 쪽 요청 시작. 이미 내용이 있으면 그대로 두고(당겨서·조용히) 없으면 뼈대.
+     *   ★ 12-08 [sort] 가 받아 둔 목록의 정렬과 다르면(정렬 줄을 바꿈) 목록·알약을 비우고 뼈대부터 — 옛 정렬 쪽과 섞이지 않는다.
+     */
+    fun startFirst(p: StyleChipPage, pull: Boolean, sort: String = p.sort ?: StyleQuery.SORT_LATEST): StyleChipPage {
+        if (p.sort != null && p.sort != sort) {
+            return p.copy(ui = StyleChipUiState.Loading, refreshing = false, pending = emptyList(), generation = p.generation + 1, sort = sort)
+        }
+        return p.copy(
+            ui = if (p.ui is StyleChipUiState.Content || p.ui is StyleChipUiState.Empty) p.ui else StyleChipUiState.Loading,
+            refreshing = pull,
+            generation = p.generation + 1,
+            sort = sort,
+        )
+    }
+
+    /** ★ 12-08 받아야 하나 — 아직 안 본 칩이거나, 받아 둔 목록의 정렬이 지금 정렬과 다르다. */
+    fun needsLoad(p: StyleChipPage?, sort: String): Boolean = p == null || p.sort != sort
+
+    /** ★ 12-08 정렬 줄을 보이나 — [인기] 칩·검색 모드에서는 숨긴다. */
+    fun showsSortRow(chip: StyleChip, searchMode: Boolean): Boolean = !searchMode && chip.usesSortRow
+
+    /** ★ 12-08 새 글을 맨 위에 넣는(알약 포함) 목록인가 — 최신순일 때만. 추천순·인기순은 순서가 서버 점수라 넣지 않는다. */
+    fun takesNew(p: StyleChipPage): Boolean = p.sort == StyleQuery.SORT_LATEST
 
     /**
      * 첫 쪽 결과 — [gen] 이 지금 표가 아니면 버린다(그새 다시 받기 시작함).
@@ -102,7 +124,7 @@ object StyleFeedRules {
      *   [atTop] 이고 [card] 가 있으면 맨 앞에 넣는다. 아니면 알약 수에 더한다. 아직 첫 쪽을 못 받은 칩은 건드리지 않는다.
      */
     fun onNew(p: StyleChipPage, id: Long, card: StyleCard?, atTop: Boolean): StyleChipPage {
-        if (p.has(id) || id in p.pending) return p
+        if (!takesNew(p) || p.has(id) || id in p.pending) return p
         return when (val ui = p.ui) {
             is StyleChipUiState.Content ->
                 if (atTop && card != null) p.copy(ui = ui.copy(items = listOf(card) + ui.items)) else p.copy(pending = listOf(id) + p.pending)
@@ -143,8 +165,10 @@ object StyleFeedRules {
     /**
      * 돌아왔을 때(백그라운드·상세) 조용히 받은 첫 쪽 — 지금 목록 맨 앞 글보다 앞에 있는 새 글만 고른다.
      *   맨 위면 그 글들을 넣고, 아니면 알약 수에 더한다(스크롤 자리는 그대로). 목록이 비었으면 첫 쪽 결과로 바꾼다.
+     *   ★ 12-08 최신순 목록만([takesNew]) — 추천순·인기순은 그대로 둔다.
      */
     fun catchUp(p: StyleChipPage, first: List<StyleCard>, atTop: Boolean): StyleChipPage {
+        if (!takesNew(p)) return p
         val c = p.ui as? StyleChipUiState.Content ?: return p
         val firstKnown = c.items.firstOrNull()?.id ?: return p
         val ids = c.items.mapTo(HashSet()) { it.id }

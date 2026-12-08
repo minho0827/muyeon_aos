@@ -25,8 +25,8 @@ import com.muyeon.domain.repository.StyleRepository
 /** ★ 2026-12-05 스타일 목록 — 탭(정렬)·작성자의 다른 스타일·내 스타일·내 관심. */
 class GetStyleFeedUseCase(private val repo: StyleRepository) {
     /** ★ 12-05 칩 → 목록 요청(칩 종류별 sort·brand·keyword). */
-    suspend fun feed(chip: StyleChip, cursor: String?): ApiResult<CursorPage<StyleCard>> =
-        repo.posts(chip.sort, cursor, CursorPaging.DEFAULT_LIMIT, brand = chip.brand, keyword = chip.keyword, category = chip.category)
+    suspend fun feed(chip: StyleChip, cursor: String?, sort: String = chip.sort): ApiResult<CursorPage<StyleCard>> =
+        repo.posts(sort, cursor, CursorPaging.DEFAULT_LIMIT, brand = chip.brand, keyword = chip.keyword, category = chip.category)
 
     /** ★ 12-05 3차 검색 — sort=latest&q=검색어(앞뒤 공백 뺌, [SEARCH_MAX]자까지). 빈 검색어는 부르지 않는다(null). */
     suspend fun search(q: String, cursor: String?): ApiResult<CursorPage<StyleCard>>? {

@@ -210,6 +210,8 @@ object StyleQuery {
     /** ★ 12-05 칩 약속의 최신순 값(서버는 popular 가 아니면 모두 최신순으로 본다 — recent 와 같다). */
     const val SORT_LATEST = "latest"
     const val SORT_POPULAR = "popular"
+    /** ★ 12-08 스타일 탭 정렬 줄 [추천순] — 서버가 모르면 최신순으로 본다(서버보다 앱이 먼저 나가도 안전). */
+    const val SORT_RECOMMEND = "recommend"
     const val SCOPE_SCRAPPED = "scrapped"
     /** ★ 12-05 보관함(로그인 필요, authorId 무시). */
     const val SCOPE_ARCHIVED = "archived"
@@ -247,6 +249,23 @@ fun formatStylePrice(price: Int): String = "%,d".format(java.util.Locale.KOREA, 
 
 // ── ★ 12-05 스타일 탭 칩 · 상대 스타일 페이지 (PLAN_STYLE_PHASE2 "12-05 결정·진행") ──
 
+/**
+ * ★ 2026-12-08 스타일 탭 정렬 줄(추천순 · 인기순 · 최신순) — 기기에 하나만 기억하고 모든 칩이 같이 쓴다. 기본은 추천순.
+ *   [value] 는 서버 쿼리 sort 값 그대로.
+ */
+enum class StyleSort(val value: String) {
+    RECOMMEND(StyleQuery.SORT_RECOMMEND),
+    POPULAR(StyleQuery.SORT_POPULAR),
+    LATEST(StyleQuery.SORT_LATEST);
+
+    companion object {
+        val DEFAULT = RECOMMEND
+
+        /** 저장해 둔 값 → 정렬. 없거나 모르는 값이면 [DEFAULT]. */
+        fun from(value: String?): StyleSort = entries.firstOrNull { it.value == value } ?: DEFAULT
+    }
+}
+
 /** 칩 종류 — 서버 style_chips.kind. ★ 12-05 3차 CATEGORY(value = 무용복 종류 코드). */
 enum class StyleChipKind { LATEST, POPULAR, BRAND, KEYWORD, CATEGORY }
 
@@ -280,6 +299,12 @@ object StyleCategories {
  */
 data class StyleChip(val key: String, val label: String, val kind: StyleChipKind, val value: String? = null) {
     val sort: String get() = if (kind == StyleChipKind.POPULAR) StyleQuery.SORT_POPULAR else StyleQuery.SORT_LATEST
+
+    /** ★ 12-08 정렬 줄이 보이는 칩인가 — [인기] 칩은 이미 인기순이라 줄이 없다. */
+    val usesSortRow: Boolean get() = kind != StyleChipKind.POPULAR
+
+    /** ★ 12-08 정렬 줄에서 고른 값으로 보낼 sort — [인기] 칩은 늘 popular, 나머지 칩은 고른 값(latest 자리를 바꾼다). */
+    fun sortWith(selected: StyleSort): String = if (usesSortRow) selected.value else StyleQuery.SORT_POPULAR
     val brand: String? get() = value?.trim()?.takeIf { kind == StyleChipKind.BRAND && it.isNotEmpty() }
     /** 서버 검사(1~30자)에 맞춰 넘치면 자른다. */
     val keyword: String? get() = value?.trim()?.takeIf { kind == StyleChipKind.KEYWORD && it.isNotEmpty() }?.take(KEYWORD_MAX)
