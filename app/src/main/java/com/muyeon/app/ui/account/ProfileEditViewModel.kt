@@ -35,7 +35,7 @@ data class ProfileEditUiState(
     val resultMessage: String? = null,
     val savedDone: Boolean = false,
     val confirmLeave: Boolean = false,
-    /** ★ 2026-12-08 포인트 잔액 — null 이면 받는 중·실패(줄은 늘 보이고 잔액 칸만 비운다). */
+    /** ★ 2026-12-08 포인트 잔액 — null 이면 '포인트' 줄을 숨긴다(서버 꺼짐·실패). */
     val pointsBalance: Long? = null,
 ) {
     val dirty: Boolean get() = account != null && (name != account.name || (image ?: "") != (account.image ?: ""))
@@ -64,13 +64,12 @@ class ProfileEditViewModel(
         loadPoints()
     }
 
-    /** ★ 2026-12-08 '포인트' 줄 잔액 — 실패면 잔액 칸만 비운다(줄은 늘 보인다). 다시 부르면 앞 요청은 버린다. */
+    /** ★ 2026-12-08 '포인트' 줄 — enabled 일 때만 잔액, 꺼짐·실패면 줄을 숨긴다. 다시 부르면 앞 요청은 버린다. */
     fun loadPoints() {
         pointsJob?.cancel()
         pointsJob = viewModelScope.launch {
-            val balance = points.me().getOrNull()?.balance
-            // 다시 받다 실패하면 보이던 잔액을 그대로 둔다.
-            if (balance != null) _state.update { it.copy(pointsBalance = balance) }
+            val balance = points.me().getOrNull()?.takeIf { it.enabled }?.balance
+            _state.update { it.copy(pointsBalance = balance) }
         }
     }
 

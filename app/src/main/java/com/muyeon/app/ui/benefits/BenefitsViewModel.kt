@@ -127,7 +127,7 @@ class BenefitsViewModel(
         when (r) {
             is ApiResult.Success -> {
                 access.put(r.data)
-                _state.update { it.copy(content = PointsUiState.Content(r.data)) }
+                _state.update { it.copy(content = if (r.data.enabled) PointsUiState.Content(r.data) else PointsUiState.Empty) }
             }
             is ApiResult.Error -> _state.update {
                 // 당겨서·돌아와서 실패면 보던 내용을 그대로 둔다.

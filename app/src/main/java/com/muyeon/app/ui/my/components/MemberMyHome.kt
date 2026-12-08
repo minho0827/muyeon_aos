@@ -49,7 +49,8 @@ fun MemberMyHome(
     /** ★ 2026-12-06 내 브랜드 상품 관리 — 관리할 브랜드가 있을 때만(GET /shop/manage/brands 가 비지 않음). */
     shopManage: Boolean = false,
     onShopManage: () -> Unit = {},
-    /** ★ 2026-12-08 바로가기 '혜택'(이벤트 선물 그림) — 늘 세 번째 칸(포인트 확정, 로그인 회원 화면). */
+    /** ★ 2026-12-08 바로가기 '혜택'(이벤트 선물 그림) — 포인트 서버가 켜져 있을 때만 세 번째 칸. */
+    benefits: Boolean = false,
     onBenefits: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -72,7 +73,10 @@ fun MemberMyHome(
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = com.muyeon.app.ui.main.tabBarBottomPadding()), horizontalAlignment = Alignment.CenterHorizontally) {
         MyProfileHeader(stringResource(R.string.my_header, name, withEuro(typeLabel)), onClick = onHeader)
         val community = MyShortcut(stringResource(R.string.tab_community), MyIcons.of("filled-community"), onShortcutCommunity)
-        MyShortcutsCard(listOf(middle, community, MyShortcut(stringResource(R.string.benefits_title), MyIcons.of("event"), onBenefits)))
+        MyShortcutsCard(
+            if (benefits) listOf(middle, community, MyShortcut(stringResource(R.string.benefits_title), MyIcons.of("event"), onBenefits))
+            else listOf(middle, community),
+        )
         Column(Modifier.offset(y = (-60).dp)) {
             MyRegionRow(regionName, onRegion)
             // ★ 2026-12-06 공간 대관 줄 숨김(사용자 결정, iOS 같음). 12-05 에 탭바에서 이리로 옮겼던 줄. 내 스타일은 12-05 에 뺐다.
