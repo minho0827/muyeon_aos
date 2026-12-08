@@ -83,4 +83,19 @@
     <string name="benefits_consent_rule_member">본인인증 회원 · 만 14세 이상</string>
     <string name="benefits_consent_rule_abuse">부정 참여 확인 시 포인트 회수</string>
     <string name="benefits_more">포인트 더 모으기</string>
+    <!-- 포인트 3단계 예약금 결제 화면 '포인트' 줄. 결제 화면은 앱에서도 웹 결제 창(LessonPaymentActivity)이라
+         실제 화면 문구는 웹에 있다. iOS Shell.strings 동기화 때 키가 빠지지 않게 같은 이름으로 둔다. -->
+    <string name="points_spend_title">포인트</string>
+    <string name="points_spend_balance">보유 %1$sP</string>
+    <string name="points_spend_use_all">전액 사용</string>
+    <string name="points_spend_max_hint">최대 %1$sP · %2$sP 단위</string>
+    <string name="points_spend_min_balance">%1$sP 이상부터 사용</string>
+    <string name="points_spend_placeholder">0</string>
+    <string name="points_spend_suffix">P</string>
+    <string name="points_spend_deposit_row">예약금</string>
+    <string name="points_spend_deposit_value">%1$s원</string>
+    <string name="points_spend_used_row">포인트 사용</string>
+    <string name="points_spend_used_value">-%1$sP</string>
+    <string name="points_spend_final_row">최종 결제 금액</string>
+    <string name="points_spend_unavailable">포인트를 쓸 수 없음</string>
 </resources>
