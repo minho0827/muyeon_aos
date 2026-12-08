@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- ★ 2026-12-08 스타일탭 오픈 이벤트(좋아요 10개 → 스타벅스 기프티콘) · 첫 스타일 올리기 500P 카드. 개조식 짧은 문구. iOS Shell.strings 와 같은 키. -->
 <resources>
-    <!-- 피드 이벤트 카드(시안 AdCards '1. 사진 꽉 채움') -->
+    <!-- 피드 이벤트 카드(시안 AdCards '2. 초록 + 사진 아래') -->
     <string name="gift_card_badge">오픈 이벤트</string>
-    <string name="gift_card_ad_title">좋아요 %1$d개면\n커피 한 잔</string>
+    <string name="gift_card_ad_title">좋아요 %1$d개면\n커피 한 잔이 무료!</string>
     <string name="gift_card_period">%1$s ~ %2$s</string>
     <string name="gift_card_cta">참여하기 ›</string>
     <string name="gift_card_reached">좋아요 %1$d개 달성!</string>

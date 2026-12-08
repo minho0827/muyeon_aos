@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
@@ -17,12 +16,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -34,15 +33,17 @@ import com.muyeon.app.theme.customFontFamily
 import com.muyeon.app.ui.theme.AppColors
 
 /*
- * ★ 2026-12-08 스타일 탭 칩 목록 안 이벤트 카드(시안 AdCards.dc.html '1. 사진 꽉 채움').
- *   커피 사진이 칸 전체 · 위아래 어둡게 — 위: [오픈 이벤트] 배지 + 흰 제목 2줄 · 아래: 기간 · 버튼 글.
+ * ★ 2026-12-08 스타일 탭 칩 목록 안 이벤트 카드(시안 AdCards.dc.html '2. 초록 + 사진 아래').
+ *   초록 바탕 — 위: [오픈 이벤트] 배지 + 흰 제목 2줄 · 가운데: 커피 사진(남은 높이) · 아래: 짙은 초록 줄(기간 · 버튼 글).
  *   상태마다 따로 된 부품 — [GiftEventIntroCard](진행 중 · 비회원) · [GiftEventReachedCard](달성) · [GiftEventRequestedCard](요청 완료).
  *   [GiftEventCard] 는 상태에 맞는 부품 하나만 고른다. 모양(틀)은 [GiftAdCardFrame] 하나를 같이 쓴다(글자만 다르다).
  */
 
 private val CardShape = RoundedCornerShape(10.dp)
-/** 칸 높이 — 글 칸과 같은 224(시안). 큰 글자에서는 제목 2줄 · 아래 줄 1줄로 묶고 말줄임. */
+/** 칸 높이 — 글 칸과 같은 224(시안). 큰 글자에서는 제목 줄 수를 묶고 사진이 줄어든다. */
 private val CardHeight = 224.dp
+/** 사진 세로 위치 35%(시안 object-position 50% 35%) → 치우침 -0.3. */
+private val PhotoAlignment = BiasAlignment(0f, -0.3f)
 
 @Composable
 fun GiftEventCard(state: GiftCardUiState, onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -53,7 +54,7 @@ fun GiftEventCard(state: GiftCardUiState, onClick: () -> Unit, modifier: Modifie
     }
 }
 
-/** 진행 중 — "좋아요 10개면 커피 한 잔" · 기간 · [참여하기 ›]. */
+/** 진행 중 — "좋아요 10개면 커피 한 잔이 무료!" · 기간 · [참여하기 ›]. */
 @Composable
 fun GiftEventIntroCard(state: GiftCardUiState.Intro, onClick: () -> Unit, modifier: Modifier = Modifier) {
     GiftAdCardFrame(
@@ -115,13 +116,10 @@ fun FirstPostRewardCard(amount: Long, onClick: () -> Unit, modifier: Modifier = 
 private fun periodText(period: GiftPeriod?): String =
     if (period == null) "" else stringResource(R.string.gift_card_period, period.start, period.end)
 
-/**
- * 틀 — 커피 사진이 칸 전체(가운데 자름) · 위아래 어둡게(글자 읽히게) · 왼쪽 위 배지 · 위에서 40 흰 제목 2줄 ·
- *   아래 12 줄(왼쪽 [left] · 오른쪽 굵게 [right]).
- */
+/** 틀 — 초록 바탕 · 위(배지·제목) · 가운데 사진(남은 높이) · 아래 짙은 초록 줄(왼쪽 [left] · 오른쪽 굵게 [right]). */
 @Composable
 private fun GiftAdCardFrame(title: String, left: String, right: String?, onClick: () -> Unit, modifier: Modifier) {
-    Box(
+    Column(
         modifier
             .fillMaxWidth()
             .height(CardHeight)
@@ -129,23 +127,20 @@ private fun GiftAdCardFrame(title: String, left: String, right: String?, onClick
             .background(GiftEventColors.Green)
             .clickable(onClick = onClick),
     ) {
-        // 장식 사진 — 제목이 이미 내용을 말한다.
-        Image(
-            painterResource(R.drawable.gift_coffee), contentDescription = null, contentScale = ContentScale.Crop,
-            modifier = Modifier.matchParentSize(),
-        )
-        Box(Modifier.matchParentSize().background(Brush.verticalGradient(*PhotoShade)))
-        Column(Modifier.align(Alignment.TopStart).padding(start = 12.dp, end = 12.dp, top = 12.dp)) {
+        Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             GiftBadge()
             Text(
-                title, fontFamily = customFontFamily, fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                title, fontFamily = customFontFamily, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold, color = Color.White,
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
-                // 배지(약 22) 아래 — 위에서 40(시안)
-                modifier = Modifier.padding(top = 6.dp),
             )
         }
+        // 장식 사진 — 제목이 이미 내용을 말한다.
+        Image(
+            painterResource(R.drawable.gift_coffee), contentDescription = null, contentScale = ContentScale.Crop, alignment = PhotoAlignment,
+            modifier = Modifier.fillMaxWidth().weight(1f),
+        )
         Row(
-            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(12.dp),
+            Modifier.fillMaxWidth().background(GiftEventColors.GreenDeep).padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -154,14 +149,6 @@ private fun GiftAdCardFrame(title: String, left: String, right: String?, onClick
         }
     }
 }
-
-/** 위아래 어둡게(시안: 0% 0.75 → 45% 0 → 55% 0 → 100% 0.85). */
-private val PhotoShade = arrayOf(
-    0f to GiftEventColors.PhotoShade.copy(alpha = 0.75f),
-    0.45f to GiftEventColors.PhotoShade.copy(alpha = 0f),
-    0.55f to GiftEventColors.PhotoShade.copy(alpha = 0f),
-    1f to GiftEventColors.PhotoShade.copy(alpha = 0.85f),
-)
 
 @Composable
 private fun GiftBadge() {
