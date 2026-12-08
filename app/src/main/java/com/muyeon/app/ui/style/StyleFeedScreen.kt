@@ -23,6 +23,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -119,7 +120,6 @@ fun StyleFeedScreen(
             searchMode = s.open, query = s.input, header = header,
             onQuery = search::onInput, onSubmit = { search.submit() }, onOpenSearch = search::open, onCancel = search::cancel,
             onWrite = { guard(startWrite) }, onBell = { guard(onBell) }, onMe = { guard(onMyStyle) }, onShop = { guard(onShop) },
-            pointChip = pointChip, onPointChip = { guard(onBenefits) },
         )
         // ★ 12-06 올리는 중 띠(썸네일 · 사진 올리는 중 → 게시 중 → 완료 · 진행 막대 · ✕ · 실패면 [다시 시도])
         AnimatedVisibility(upload != null, enter = androidx.compose.animation.expandVertically(tween(200)), exit = androidx.compose.animation.shrinkVertically(tween(200))) {
@@ -127,7 +127,11 @@ fun StyleFeedScreen(
         }
         Box(Modifier.weight(1f).fillMaxSize()) {
             // 피드는 검색 중에도 그대로 둔다(닫으면 떠나기 전 칩·스크롤 자리 그대로).
-            StyleFeedPager(chips.items, pages, selected, viewModel, openPost, openUser, onWrite = { guard(startWrite) }, bottom = bottom)
+            StyleFeedPager(
+                chips.items, pages, selected, viewModel, openPost, openUser, onWrite = { guard(startWrite) }, bottom = bottom,
+                // ★ 12-08 포인트 칩은 칩 줄 오른쪽 끝(iOS 와 같게) — 검색 모드에서는 숨긴다.
+                pointChip = pointChip.takeIf { !s.open }, onPointChip = { guard(onBenefits) },
+            )
             SearchLayer(s.open) {
                 Box(Modifier.fillMaxSize().background(AppColors.Surface)) {
                     val q = s.submitted
@@ -180,6 +184,8 @@ private fun StyleFeedPager(
     openUser: (Long) -> Unit,
     onWrite: () -> Unit,
     bottom: androidx.compose.ui.unit.Dp,
+    pointChip: com.muyeon.app.ui.benefits.BenefitsChip? = null,
+    onPointChip: () -> Unit = {},
 ) {
     if (items.isEmpty()) return
     val scope = rememberCoroutineScope()
@@ -211,6 +217,16 @@ private fun StyleFeedPager(
                 if (i >= 0) {
                     viewModel.select(k)
                     scope.launch { pager.animateScrollToPage(i) }
+                }
+            },
+            trailing = pointChip?.let { chip ->
+                { m ->
+                    com.muyeon.app.ui.benefits.components.PointCapsule(
+                        text = if (chip.claimable > 0) stringResource(R.string.benefits_chip_claim, com.muyeon.app.ui.points.PointsFormat.number(chip.claimable))
+                        else stringResource(R.string.points_amount, com.muyeon.app.ui.points.PointsFormat.number(chip.balance)),
+                        onClick = onPointChip,
+                        modifier = m.testTag("style.bar.points"),
+                    )
                 }
             },
         )
