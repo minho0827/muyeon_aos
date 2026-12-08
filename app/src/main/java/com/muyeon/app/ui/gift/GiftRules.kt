@@ -19,7 +19,6 @@ sealed interface GiftCardUiState {
 
     data class Intro(override val goal: Int, override val period: GiftPeriod?) : GiftCardUiState
     data class Reached(override val goal: Int, override val period: GiftPeriod?) : GiftCardUiState
-    data class Requested(override val goal: Int, override val period: GiftPeriod?) : GiftCardUiState
 }
 
 /** ★ 2026-12-08 달성 팝업 — 숨김 · 열림(요청 중이면 버튼 잠금). */
@@ -57,15 +56,14 @@ object GiftRules {
     /** 첫 스타일 500P 카드 자리 — 둘째 줄 오른쪽. */
     const val SLOT_FIRST_POST = 3
 
-    /** 카드 상태 — 켜짐·기간 안 + 진행·달성·요청 중일 때만. 보냄·대상 아님·종료·꺼짐은 숨김. */
+    /** 카드 상태 — 켜짐·기간 안 + 진행·달성 때만. 요청을 보낸 뒤(요청·보냄)·대상 아님·종료·꺼짐은 숨김(2026-12-08 사용자 결정). */
     fun card(s: GiftEventStatus?): GiftCardUiState? {
         if (s == null || !s.open) return null
         val period = period(s.startsAtIso, s.endsAtIso)
         return when (s.state) {
             GiftEventState.PROGRESS -> GiftCardUiState.Intro(s.goal, period)
             GiftEventState.REACHED -> GiftCardUiState.Reached(s.goal, period)
-            GiftEventState.REQUESTED -> GiftCardUiState.Requested(s.goal, period)
-            GiftEventState.SENT, GiftEventState.UNAVAILABLE, GiftEventState.ENDED, GiftEventState.OFF -> null
+            GiftEventState.REQUESTED, GiftEventState.SENT, GiftEventState.UNAVAILABLE, GiftEventState.ENDED, GiftEventState.OFF -> null
         }
     }
 

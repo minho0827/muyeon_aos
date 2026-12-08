@@ -23,12 +23,11 @@ class GiftRulesTest {
 
     private fun card(id: Long) = StyleCard(id, null, 1, 0, "", 0, 0, false, "VISIBLE", StyleAuthor(1, "a", null), null)
 
-    @Test fun `카드는 켜짐 · 진행 달성 요청 때만`() {
+    @Test fun `카드는 켜짐 · 진행 달성 때만 — 요청 보낸 뒤는 숨김`() {
         val p = GiftPeriod("12.9", "3.8")
         assertEquals(GiftCardUiState.Intro(10, p), GiftRules.card(status(GiftEventState.PROGRESS)))
         assertEquals(GiftCardUiState.Reached(10, p), GiftRules.card(status(GiftEventState.REACHED)))
-        assertEquals(GiftCardUiState.Requested(10, p), GiftRules.card(status(GiftEventState.REQUESTED)))
-        listOf(GiftEventState.SENT, GiftEventState.UNAVAILABLE, GiftEventState.ENDED, GiftEventState.OFF).forEach {
+        listOf(GiftEventState.REQUESTED, GiftEventState.SENT, GiftEventState.UNAVAILABLE, GiftEventState.ENDED, GiftEventState.OFF).forEach {
             assertNull(it.name, GiftRules.card(status(it)))
         }
         assertNull(GiftRules.card(status(GiftEventState.PROGRESS, open = false)))

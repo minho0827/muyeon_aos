@@ -8,8 +8,6 @@
     <string name="gift_card_cta">참여하기 ›</string>
     <string name="gift_card_reached">좋아요 %1$d개 달성!</string>
     <string name="gift_card_request_cta">기프티콘 요청 ›</string>
-    <string name="gift_card_requested">요청 완료</string>
-    <string name="gift_card_requested_sub">확인 후 문자 발송</string>
 
     <!-- 달성 팝업 -->
     <string name="gift_popup_eyebrow">스타일탭 오픈 이벤트</string>

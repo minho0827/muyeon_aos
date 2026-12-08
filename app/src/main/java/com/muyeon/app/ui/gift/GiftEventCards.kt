@@ -35,7 +35,7 @@ import com.muyeon.app.ui.theme.AppColors
 /*
  * ★ 2026-12-08 스타일 탭 칩 목록 안 이벤트 카드(시안 AdCards.dc.html '2. 초록 + 사진 아래').
  *   초록 바탕 — 위: [오픈 이벤트] 배지 + 흰 제목 2줄 · 가운데: 커피 사진(남은 높이) · 아래: 짙은 초록 줄(기간 · 버튼 글).
- *   상태마다 따로 된 부품 — [GiftEventIntroCard](진행 중 · 비회원) · [GiftEventReachedCard](달성) · [GiftEventRequestedCard](요청 완료).
+ *   상태마다 따로 된 부품 — [GiftEventIntroCard](진행 중 · 비회원) · [GiftEventReachedCard](달성). 요청을 보낸 뒤에는 카드 없음.
  *   [GiftEventCard] 는 상태에 맞는 부품 하나만 고른다. 모양(틀)은 [GiftAdCardFrame] 하나를 같이 쓴다(글자만 다르다).
  */
 
@@ -50,7 +50,6 @@ fun GiftEventCard(state: GiftCardUiState, onClick: () -> Unit, modifier: Modifie
     when (state) {
         is GiftCardUiState.Intro -> GiftEventIntroCard(state, onClick, modifier)
         is GiftCardUiState.Reached -> GiftEventReachedCard(state, onClick, modifier)
-        is GiftCardUiState.Requested -> GiftEventRequestedCard(state, onClick, modifier)
     }
 }
 
@@ -75,18 +74,6 @@ fun GiftEventReachedCard(state: GiftCardUiState.Reached, onClick: () -> Unit, mo
         right = stringResource(R.string.gift_card_request_cta),
         onClick = onClick,
         modifier = modifier.testTag("style.gift.reached"),
-    )
-}
-
-/** 요청 완료 — "요청 완료" · 아래 줄 "확인 후 문자 발송"(오른쪽 비움). */
-@Composable
-fun GiftEventRequestedCard(state: GiftCardUiState.Requested, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    GiftAdCardFrame(
-        title = stringResource(R.string.gift_card_requested),
-        left = stringResource(R.string.gift_card_requested_sub),
-        right = null,
-        onClick = onClick,
-        modifier = modifier.testTag("style.gift.requested"),
     )
 }
 
