@@ -52,4 +52,5 @@ val dataModule = module {
     single<com.muyeon.domain.repository.StyleRepository> { com.muyeon.data.repository.StyleRepositoryImpl(get(), get(), get()) }
     // ★ 2026-12-08 포인트
     single<com.muyeon.domain.repository.PointsRepository> { com.muyeon.data.repository.PointsRepositoryImpl(get(), get()) }
+    single<com.muyeon.domain.repository.BenefitsRepository> { com.muyeon.data.repository.BenefitsRepositoryImpl(get(), get()) }
 }

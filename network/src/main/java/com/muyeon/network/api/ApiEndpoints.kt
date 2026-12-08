@@ -311,4 +311,12 @@ object ApiEndpoints {
         const val HISTORY = "$API/points/history" // GET cursor·limit·type(earn|spend|expire) → { enabled, items: [{ id, amount, reason, balanceAfter, expiresAt, createdAt }], nextCursor: number | null }
         const val RULES = "$API/points/rules"     // GET → { enabled, earn, spend, expiryYears, minBalance, unit, maxRate }
     }
+
+    /** ★ 2026-12-08 포인트 2단계 혜택 — muyeon-backend points 모듈(혜택·참여 동의·받기 · 스타일 글 5초 보기 확인). */
+    object Benefits {
+        const val LIST = "$API/benefits"                                  // GET → { enabled, earn, spend, balance, events: [{ code, title, subtitle, amount, state, ineligibleReason, claimable, claimBy, todayTotal, dailyCap, total, userCap, endsAt }] }
+        const val CONSENT = "$API/benefits/{code}/consent"                // POST → { agreed } · 400 { code: POINT_EVENT_INELIGIBLE, reason } · 404 종료
+        const val CLAIM = "$API/benefits/{code}/claim"                    // POST → { claimed, count, budgetOut, balance }
+        const val STYLE_VIEW_CONFIRM = "$API/style/posts/{id}/view-confirm" // POST → { status, amount? }
+    }
 }

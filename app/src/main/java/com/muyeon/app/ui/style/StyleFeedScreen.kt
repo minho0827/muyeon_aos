@@ -63,6 +63,8 @@ fun StyleFeedScreen(
     onBell: () -> Unit,
     /** ★ 12-06 위 바 [카테고리] — 쇼핑 카테고리 · 브랜드. */
     onShop: () -> Unit = {},
+    /** ★ 12-08 위 바 포인트 칩 → 혜택. */
+    onBenefits: () -> Unit = {},
     /** ★ 12-06 로그인 상태 — 비회원이면 [+] 가 바로 [onWrite](로그인으로 간다). */
     canWrite: Boolean = true,
     viewModel: StyleFeedViewModel = koinViewModel(),
@@ -74,6 +76,7 @@ fun StyleFeedScreen(
     val pages by viewModel.pages.collectAsStateWithLifecycle()
     val selected by viewModel.selected.collectAsStateWithLifecycle()
     val header by viewModel.header.collectAsStateWithLifecycle()
+    val pointChip by viewModel.pointChip.collectAsStateWithLifecycle()
     val s by search.state.collectAsStateWithLifecycle()
     val owner = LocalLifecycleOwner.current
 
@@ -116,6 +119,7 @@ fun StyleFeedScreen(
             searchMode = s.open, query = s.input, header = header,
             onQuery = search::onInput, onSubmit = { search.submit() }, onOpenSearch = search::open, onCancel = search::cancel,
             onWrite = { guard(startWrite) }, onBell = { guard(onBell) }, onMe = { guard(onMyStyle) }, onShop = { guard(onShop) },
+            pointChip = pointChip, onPointChip = { guard(onBenefits) },
         )
         // ★ 12-06 올리는 중 띠(썸네일 · 사진 올리는 중 → 게시 중 → 완료 · 진행 막대 · ✕ · 실패면 [다시 시도])
         AnimatedVisibility(upload != null, enter = androidx.compose.animation.expandVertically(tween(200)), exit = androidx.compose.animation.shrinkVertically(tween(200))) {

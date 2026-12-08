@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ★ 2026-12-08 포인트 P 동전(사용자 고른 A안 '채운 동전') — 혜택 스펙 SVG 그대로. 색을 입히지 않는다(tint 없음). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFF58232"
+        android:pathData="M12,3a9,9 0 1,0 0,18a9,9 0 1,0 0,-18z" />
+    <path android:pathData="M10,16.5V7.5h2.9a2.6,2.6 0 0,1 0,5.2H10"
+        android:strokeColor="#FFFFFFFF" android:strokeWidth="2"
+        android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

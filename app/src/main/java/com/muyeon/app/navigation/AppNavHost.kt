@@ -314,6 +314,8 @@ fun AppNavHost(
             )
         }
         composable(Screen.Points.route) { entry ->
+            // ★ 2026-12-08 혜택 화면에서 돌아오면 잔액을 다시 받는다(혜택 화면이 남긴 결과 키).
+            val benefitsReturned by entry.savedStateHandle.getStateFlow(com.muyeon.app.ui.benefits.BenefitsResult.KEY_REFRESH, false).collectAsState()
             com.muyeon.app.ui.points.PointsScreen(
                 onBack = {
                     // 이 화면이 맨 위일 때만 닫는다(두 번 눌러 앞 화면까지 닫히지 않게).
@@ -322,6 +324,49 @@ fun AppNavHost(
                         navController.popBackStack()
                     }
                 },
+                // ★ 2026-12-08 '포인트 더 모으기' → 혜택. 혜택에서 왔으면 쌓지 않고 그 화면으로 돌아간다.
+                onBenefits = {
+                    if (navController.currentBackStackEntry == entry) {
+                        if (navController.previousBackStackEntry?.destination?.route == Screen.Benefits.route) {
+                            navController.previousBackStackEntry?.savedStateHandle?.set(com.muyeon.app.ui.points.PointsResult.KEY_REFRESH, true)
+                            navController.popBackStack()
+                        } else navController.navigate(Screen.Benefits.route)
+                    }
+                },
+                returned = benefitsReturned,
+                onReturnHandled = { entry.savedStateHandle[com.muyeon.app.ui.benefits.BenefitsResult.KEY_REFRESH] = false },
+            )
+        }
+        // ★ 2026-12-08 혜택(웹 /benefits) — 내 포인트 줄 → 포인트 화면 · 보러가기 → 스타일 탭 · 쓰는 곳 → 레슨 목록.
+        composable(Screen.Benefits.route) { entry ->
+            val pointsReturned by entry.savedStateHandle.getStateFlow(com.muyeon.app.ui.points.PointsResult.KEY_REFRESH, false).collectAsState()
+            val lessonTitle = androidx.compose.ui.res.stringResource(com.muyeon.app.R.string.lesson_list_title)
+            val top = { navController.currentBackStackEntry == entry }
+            com.muyeon.app.ui.benefits.BenefitsScreen(
+                onBack = {
+                    if (top()) {
+                        navController.previousBackStackEntry?.savedStateHandle?.set(com.muyeon.app.ui.benefits.BenefitsResult.KEY_REFRESH, true)
+                        navController.popBackStack()
+                    }
+                },
+                // 포인트 화면에서 왔으면 쌓지 않고 그 화면으로 돌아간다.
+                onMyPoints = {
+                    if (top()) {
+                        if (navController.previousBackStackEntry?.destination?.route == Screen.Points.route) {
+                            navController.previousBackStackEntry?.savedStateHandle?.set(com.muyeon.app.ui.benefits.BenefitsResult.KEY_REFRESH, true)
+                            navController.popBackStack()
+                        } else navController.navigate(Screen.Points.route)
+                    }
+                },
+                onStyle = {
+                    if (top()) {
+                        navController.popBackStack(Screen.Main.route, inclusive = false)
+                        onOpenPath(com.muyeon.app.ui.main.MainTab.STYLE.webPath)
+                    }
+                },
+                onLessons = { if (top()) navController.navigate(Screen.LessonList.build(lessonTitle, null)) },
+                returned = pointsReturned,
+                onReturnHandled = { entry.savedStateHandle[com.muyeon.app.ui.points.PointsResult.KEY_REFRESH] = false },
             )
         }
         // ★ 2026-11-08 경력·자격 확인(웹 /my/credentials) — 본인인증 전이면 개인정보 수정(앱 화면)으로.

@@ -110,6 +110,7 @@ object NativeRoutes {
             // 본인확인 표준창 복귀(?niceToken=)는 웹 화면이 읽는 주소라 앱 화면으로 바꾸지 않는다(앱은 자기 웹창에서 가로챈다).
             "/profileEdit" -> if (query.isEmpty()) return Target.Route(Screen.ProfileEdit.route, auth = true)
             "/my/credentials" -> return Target.Route(Screen.Credentials.route, auth = true)
+            "/benefits" -> return Target.Route(Screen.Benefits.route, auth = true) // ★ 2026-12-08 포인트 혜택
             "/changePassword" -> return Target.Route(Screen.ChangePassword.route, auth = true)
             "/lessonGenres" -> return Target.Route(Screen.LessonGenres.route, auth = true)
             "/withdraw" -> return Target.Route(Screen.Withdraw.route, auth = true)

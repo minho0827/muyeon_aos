@@ -26,6 +26,9 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -46,6 +49,8 @@ class StyleFeedViewModel(
     private val realtime: StyleRealtimeSource,
     /** ★ 12-06 하단 [스타일] 칸 새 글 점 — 탭이 보이는 동안은 점을 끄고 본 시각을 맞춘다. */
     private val newDot: com.muyeon.app.ui.style.realtime.StyleNewDot,
+    /** ★ 2026-12-08 위 바 포인트 칩 — GET /benefits 마지막 값(앱에 하나). */
+    private val benefits: com.muyeon.app.ui.benefits.BenefitsAccess,
 ) : ViewModel() {
     private val _chips = MutableStateFlow(StyleChips.FALLBACK)
     val chips: StateFlow<StyleChips> = _chips.asStateFlow()
@@ -60,6 +65,11 @@ class StyleFeedViewModel(
 
     private val _header = MutableStateFlow(StyleFeedHeader())
     val header: StateFlow<StyleFeedHeader> = _header.asStateFlow()
+
+    /** ★ 2026-12-08 위 바 포인트 칩 — 켜짐 · 적립 · 스타일 글 보기 이벤트가 있을 때만(아니면 null = 숨김). */
+    val pointChip: StateFlow<com.muyeon.app.ui.benefits.BenefitsChip?> = benefits.benefits
+        .map { com.muyeon.app.ui.benefits.BenefitsRules.styleChip(it) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** 칩을 바꾸게 하는 명령(칩 목록이 늦게 와 기본 칩이 바뀜·탭 다시 누르기). 화면이 페이저를 그 자리로 민다. */
     private val _selectCommand = MutableSharedFlow<String>(extraBufferCapacity = 4)
@@ -197,6 +207,8 @@ class StyleFeedViewModel(
     }
 
     private fun refreshHeader() {
+        // ★ 2026-12-08 탭이 보일 때마다 혜택을 다시 받는다(로그아웃이면 들고 있던 값을 버려 칩이 숨는다).
+        viewModelScope.launch { benefits.refreshBenefits() }
         val logged = tokens.isLoggedIn
         if (!logged) { _header.value = StyleFeedHeader(); return }
         _header.update { it.copy(loggedIn = true) }

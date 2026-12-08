@@ -47,6 +47,8 @@ fun MyScreen(
     onLoggedOut: () -> Unit,
     /** ★ 2026-12-06 내 브랜드 상품 관리(탭 위 화면). */
     onOpenShopManage: () -> Unit = {},
+    /** ★ 2026-12-08 바로가기 '혜택'(탭 위 화면) — 포인트 서버가 켜져 있을 때만 칸이 보인다. */
+    onOpenBenefits: () -> Unit = {},
     /** 지금 유형(탭 셸) — 바뀌면(MY 두 번 누르기·유형 시트) 머리글·메뉴를 바로 다시 읽는다. */
     activeType: String = "",
     viewModel: MyViewModel = koinViewModel(),
@@ -63,8 +65,13 @@ fun MyScreen(
     val shopManage = org.koin.compose.koinInject<com.muyeon.app.ui.shop.manage.ShopManageAccess>()
     val manageBrands by shopManage.brands.collectAsStateWithLifecycle()
     val manageScope = androidx.compose.runtime.rememberCoroutineScope()
+    // ★ 2026-12-08 포인트 켜짐(GET /points/me) — MY 를 볼 때마다 다시 본다(서버 스위치가 바뀌었을 수 있다).
+    val benefitsAccess = org.koin.compose.koinInject<com.muyeon.app.ui.benefits.BenefitsAccess>()
+    val pointsMe by benefitsAccess.me.collectAsStateWithLifecycle()
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     LifecycleResumeEffect(isLoggedIn, savedEpoch) {
         manageScope.launch { shopManage.refresh() }
+        if (isLoggedIn) manageScope.launch { benefitsAccess.refreshMe() }
         viewModel.refresh()
         onPauseOrDispose { }
     }
@@ -114,6 +121,9 @@ fun MyScreen(
                 onMyStyle = onOpenMyStyle,
                 shopManage = manageBrands.isNotEmpty(),
                 onShopManage = onOpenShopManage,
+                benefits = pointsMe?.enabled == true,
+                // 화면이 맨 위(RESUMED)일 때만 — 두 번 눌러 두 번 쌓이지 않게.
+                onBenefits = { if (owner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) onOpenBenefits() },
                 regionName = region?.name,
                 onRegion = { onOpenWeb(WebPaths.MY_REGIONS) },
                 onSettings = { onOpenWeb(WebPaths.SETTINGS) },

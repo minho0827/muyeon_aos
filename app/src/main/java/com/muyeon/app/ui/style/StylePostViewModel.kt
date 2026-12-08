@@ -61,6 +61,8 @@ sealed interface StylePostEvent {
     /** 칩 누름 — 앱 안 브라우저로 그 주소. */
     data class OpenUrl(val url: String, val postId: Long? = null, val tagId: Long? = null) : StylePostEvent
     data class ReportDone(val ok: Boolean, val message: String?) : StylePostEvent
+    /** ★ 2026-12-08 5초 보기 확인 — 받을 포인트 +n P 알림. */
+    data class PointsPending(val amount: Long) : StylePostEvent
 }
 
 /**
@@ -81,6 +83,9 @@ class StylePostViewModel(
     private val tokens: TokenStore,
     /** ★ 12-05 3차 검색 첫 화면 "최근 본 스타일"(기기 저장). */
     private val history: com.muyeon.app.ui.style.search.StyleSearchHistory,
+    /** ★ 2026-12-08 5초 보기 확인 — 적립 켜짐 확인(마지막 값 · 계정마다 한 번) · POST view-confirm. */
+    private val benefitsAccess: com.muyeon.app.ui.benefits.BenefitsAccess,
+    private val benefits: com.muyeon.domain.repository.BenefitsRepository,
 ) : ViewModel() {
     val postId: Long = savedState.get<String>(Screen.StylePost.ARG_ID)?.toLongOrNull() ?: 0L
     /** 알림으로 들어온 댓글 — 글을 받은 뒤 한 번 시트를 연다(iOS focusCommentId). */
@@ -95,6 +100,10 @@ class StylePostViewModel(
     private val _events = MutableSharedFlow<StylePostEvent>(extraBufferCapacity = 8)
     val events: SharedFlow<StylePostEvent> = _events.asSharedFlow()
 
+    /** ★ 2026-12-08 5초 보기 — 화면이 보이는 동안만 잰다(onVisible·onHidden), 이 열림에 한 번. */
+    private val dwell = com.muyeon.app.ui.benefits.StyleViewDwell(viewModelScope) { confirmView() }
+    private var visible = false
+
     init {
         reload()
         onAccountChanged { reload() }
@@ -108,6 +117,7 @@ class StylePostViewModel(
             when (val r = posts.get(postId)) {
                 is ApiResult.Success -> {
                     _state.update { it.copy(post = r.data, loading = false) }
+                    maybeStartDwell()
                     history.addViewed(com.muyeon.app.ui.style.search.StyleViewed(r.data.id, r.data.images.firstOrNull()?.photo?.url))
                     comments.postAuthor = r.data.author.toCommentAuthor()
                     loadOthers(r.data)
@@ -120,6 +130,35 @@ class StylePostViewModel(
                 }
             }
             comments.reloadIfStarted()
+        }
+    }
+
+    /** ★ 2026-12-08 화면이 보임(앞으로 나옴) — 5초 보기 재기 시작. */
+    fun onVisible() {
+        visible = true
+        maybeStartDwell()
+    }
+
+    /** 화면을 떠남·앱이 뒤로 감 — 잰 시간을 버린다. */
+    fun onHidden() {
+        visible = false
+        dwell.cancel()
+    }
+
+    /** 로그인 · 글을 받음 · 남의 글 · 보이는 중일 때만. */
+    private fun maybeStartDwell() {
+        val post = _state.value.post ?: return
+        if (!visible || post.isMine || !tokens.isLoggedIn) return
+        dwell.start()
+    }
+
+    /** 5초를 채웠다 — 적립이 켜져 있을 때만 보내고, 받을 포인트가 생겼을 때만 알린다. 실패는 조용히. */
+    private suspend fun confirmView() {
+        if (!tokens.isLoggedIn || !benefitsAccess.earnOn()) return
+        val r = benefits.confirmStyleView(postId).getOrNull() ?: return
+        val amount = r.amount
+        if (r.status == com.muyeon.domain.model.points.StyleViewConfirmStatus.PENDING && amount != null && amount > 0) {
+            _events.tryEmit(StylePostEvent.PointsPending(amount))
         }
     }
 

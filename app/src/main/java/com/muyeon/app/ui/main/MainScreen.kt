@@ -189,6 +189,7 @@ fun MainScreen(
                             // ★ 12-05 3차 위 바 알림 종 — 홈과 같은 알림 화면, 비회원은 로그인부터
                             onBell = { if (state.isLoggedIn) onNativeAction("openNotifications", emptyMap()) else onOpenWeb(WebPaths.login(MainTab.STYLE.webPath)) },
                             onShop = { onOpenDetail(Screen.ShopBrowse.build()) }, // ★ 12-06 쇼핑 카테고리 · 브랜드
+                            onBenefits = { onOpenDetail(Screen.Benefits.route) }, // ★ 12-08 위 바 포인트 칩 → 혜택
                         )
                     }
                 }
@@ -217,6 +218,7 @@ fun MainScreen(
                         onOpenCommunity = { onOpenDetail(Screen.CommunityList.route) },
                         onOpenMyStyle = { onOpenDetail(Screen.MyStyle.route) },
                         onOpenShopManage = { onOpenDetail(Screen.ShopManageList.build()) },
+                        onOpenBenefits = { onOpenDetail(Screen.Benefits.route) }, // ★ 12-08 바로가기 '혜택'
                         onOpenTab = viewModel::selectTab,
                         onLoggedOut = viewModel::onLoggedOut,
                     )

@@ -126,8 +126,24 @@ fun StylePostScreen(
                 is StylePostEvent.Insights -> onInsights(e.id)
                 is StylePostEvent.OpenUrl -> onOpenUrl(e.url, e.postId, e.tagId)
                 is StylePostEvent.ReportDone -> reportResult = if (e.ok) reportDone else (e.message ?: reportFailed)
+                is StylePostEvent.PointsPending -> Toast.makeText(
+                    context, context.getString(R.string.benefits_view_pending, com.muyeon.app.ui.points.PointsFormat.number(e.amount)), Toast.LENGTH_SHORT,
+                ).show()
             }
         }
+    }
+    // ★ 2026-12-08 5초 보기 — 화면이 맨 앞(RESUMED)일 때만 잰다. 다른 화면으로 가거나 앱이 뒤로 가면 멈춘다.
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner, viewModel) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            when (e) {
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> viewModel.onVisible()
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> viewModel.onHidden()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(obs)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(obs); viewModel.onHidden() }
     }
     // ★ 12-05 댓글 시트 이벤트
     LaunchedEffect(viewModel) {

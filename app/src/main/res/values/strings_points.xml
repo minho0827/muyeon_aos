@@ -44,4 +44,31 @@
     <string name="points_load_failed">포인트 불러오기 실패</string>
     <string name="points_expiring_text">%1$s %2$sP 소멸 예정</string>
     <string name="points_guide_lesson_deposit">레슨 예약금에 사용</string>
+    <!-- ★ 2026-12-08 포인트 2단계 혜택(혜택 화면 · 참여 동의 시트 · 스타일 글 보기 · 진입점) -->
+    <string name="benefits_title">혜택</string>
+    <string name="benefits_my_points">내 포인트</string>
+    <string name="benefits_join">참여하기</string>
+    <string name="benefits_go">보러가기</string>
+    <string name="benefits_done">완료</string>
+    <string name="benefits_reason_identity">본인인증 필요</string>
+    <string name="benefits_reason_age">만 14세 이상 참여</string>
+    <string name="benefits_reason_not_target">참여 대상 아님</string>
+    <string name="benefits_event_sub">1회 %1$sP · 오늘 %2$s / %3$sP</string>
+    <string name="benefits_claim_by">%1$d월 %2$d일까지 받기</string>
+    <string name="benefits_claimed">%1$sP 받기 완료</string>
+    <string name="benefits_budget_out">이벤트 예산 소진</string>
+    <string name="benefits_event_closed">종료된 이벤트</string>
+    <string name="benefits_spend_title">포인트 쓰는 곳</string>
+    <string name="benefits_spend_sub">레슨 예약금</string>
+    <string name="benefits_error">혜택 불러오기 실패</string>
+    <string name="benefits_consent_title">스타일 글 보기 이벤트</string>
+    <string name="benefits_consent_view">스타일 글 5초 이상 보기 · 1회 %1$sP</string>
+    <string name="benefits_consent_caps">하루 최대 %1$sP · 1인 최대 %2$sP</string>
+    <string name="benefits_consent_expire">받지 않은 포인트 7일 후 소멸</string>
+    <string name="benefits_consent_target">본인인증 회원 · 만 14세 이상</string>
+    <string name="benefits_consent_revoke">부정 참여 확인 시 포인트 회수</string>
+    <string name="benefits_consent_agree">동의하고 참여</string>
+    <string name="benefits_chip_claim">%1$sP 받기</string>
+    <string name="benefits_view_pending">받을 포인트 +%1$sP</string>
+    <string name="points_earn_more">포인트 더 모으기</string>
 </resources>

@@ -100,6 +100,9 @@ val viewModelModule = module {
     viewModel { com.muyeon.app.ui.account.ProfileEditViewModel(get(), get()) }
     // ★ 2026-12-08 포인트 화면(고른 탭·칩은 SavedStateHandle)
     viewModel { com.muyeon.app.ui.points.PointsViewModel(get(), get()) }
+    // ★ 2026-12-08 포인트 2단계 혜택 — 진입점(MY·스타일 탭·스타일 상세)이 함께 보는 값은 앱에 하나.
+    single { com.muyeon.app.ui.benefits.BenefitsAccess(get(), get(), get()) }
+    viewModel { com.muyeon.app.ui.benefits.BenefitsViewModel(get(), get()) }
     // ★ 2026-11-08 경력·자격 확인
     viewModel { com.muyeon.app.ui.credential.CredentialsViewModel(get()) }
     // ★ 2026-11-08 비밀번호 변경 · 대타 신뢰도
@@ -147,9 +150,9 @@ val viewModelModule = module {
     // ★ 12-06 하단 [스타일] 칸 새 글 점 — 앱이 앞에 있는 동안 같은 소켓을 따로 잡아 듣는다.
     single { com.muyeon.app.ui.style.realtime.StyleNewDot(get(), get(), get()) }
     single<com.muyeon.app.ui.style.search.StyleSearchHistory> { com.muyeon.app.ui.style.search.StyleSearchStore(androidContext()) }
-    viewModel { com.muyeon.app.ui.style.StyleFeedViewModel(get(), get(), get(), get(), get(), get()) }
+    viewModel { com.muyeon.app.ui.style.StyleFeedViewModel(get(), get(), get(), get(), get(), get(), get()) }
     viewModel { com.muyeon.app.ui.style.search.StyleSearchViewModel(get(), get(), get()) }
-    viewModel { com.muyeon.app.ui.style.StylePostViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { com.muyeon.app.ui.style.StylePostViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     // ★ 12-06 올리기 흐름 — 쓰던 글 파일 · [등록] 뒤 올리기(앱 전체에 하나, 자기 CoroutineScope).
     single { com.muyeon.app.ui.style.write.StyleWriteFiles(androidContext()) }
     single { com.muyeon.app.ui.style.write.StyleUploader(get(), get(), get()) }

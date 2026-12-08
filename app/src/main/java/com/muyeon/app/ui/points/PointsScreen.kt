@@ -27,6 +27,7 @@ import com.muyeon.app.ui.components.ChipOption
 import com.muyeon.app.ui.components.MainTopBar
 import com.muyeon.app.ui.components.UnderlineTabs
 import com.muyeon.app.ui.points.components.PointsBalanceHeader
+import com.muyeon.app.ui.points.components.PointsEarnMoreRow
 import com.muyeon.app.ui.points.components.PointsEmpty
 import com.muyeon.app.ui.points.components.PointsError
 import com.muyeon.app.ui.points.components.PointsGuideTab
@@ -42,14 +43,28 @@ import org.koin.androidx.compose.koinViewModel
  *   뒤로(위 바·시스템)는 [onBack] 한 길 — 앞 화면에 '잔액 다시 받기' 결과를 남긴다(AppNavHost).
  */
 @Composable
-fun PointsScreen(onBack: () -> Unit, viewModel: PointsViewModel = koinViewModel()) {
+fun PointsScreen(
+    onBack: () -> Unit,
+    /** ★ 2026-12-08 '포인트 더 모으기' → 혜택(적립이 켜져 있을 때만 줄이 보인다). */
+    onBenefits: () -> Unit = {},
+    /** 혜택 화면에서 돌아옴 — true 면 다시 받고 [onReturnHandled]. */
+    returned: Boolean = false,
+    onReturnHandled: () -> Unit = {},
+    viewModel: PointsViewModel = koinViewModel(),
+) {
     val s by viewModel.state.collectAsStateWithLifecycle()
     BackHandler(onBack = onBack)
+    LaunchedEffect(returned) {
+        if (returned) {
+            viewModel.refresh()
+            onReturnHandled()
+        }
+    }
     Column(Modifier.fillMaxSize().background(AppColors.Surface).navigationBarsPadding()) {
         MainTopBar(title = stringResource(R.string.points_title), primary = false, onBack = onBack)
         when (val summary = s.summary) {
             PointsUiState.Loading -> PointsLoading()
-            is PointsUiState.Content -> PointsContent(s, summary.data, viewModel)
+            is PointsUiState.Content -> PointsContent(s, summary.data, viewModel, onBenefits)
             PointsUiState.Empty -> PointsDisabled(s.refreshing, viewModel::refresh)
             is PointsUiState.Error -> PointsError(stringResource(R.string.points_error), summary.message, viewModel::loadAll)
         }
@@ -67,7 +82,7 @@ private fun PointsDisabled(refreshing: Boolean, onRefresh: () -> Unit) {
 
 /** 내용 — 머리는 화면 높이의 40% 안(가로 화면·큰 글자에서 넘치면 머리 안에서 스크롤), 아래는 탭 + 페이지. */
 @Composable
-private fun PointsContent(s: PointsScreenUi, summary: PointsSummary, vm: PointsViewModel) {
+private fun PointsContent(s: PointsScreenUi, summary: PointsSummary, vm: PointsViewModel, onBenefits: () -> Unit) {
     val tabs = PointsTab.entries
     val pager = rememberPagerState(initialPage = s.tab.ordinal) { tabs.size }
     val onTab by rememberUpdatedState(vm::selectTab)
@@ -78,7 +93,11 @@ private fun PointsContent(s: PointsScreenUi, summary: PointsSummary, vm: PointsV
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val headerMax = maxHeight * HEADER_MAX_RATIO
         Column(Modifier.fillMaxSize()) {
-            PointsBalanceHeader(summary, Modifier.heightIn(max = headerMax).verticalScroll(rememberScrollState()))
+            Column(Modifier.heightIn(max = headerMax).verticalScroll(rememberScrollState())) {
+                PointsBalanceHeader(summary)
+                // ★ 2026-12-08 적립이 켜져 있을 때만 '포인트 더 모으기 >' → 혜택.
+                if (summary.earn) PointsEarnMoreRow(onBenefits)
+            }
             UnderlineTabs(
                 options = tabs.map { ChipOption(it.name, stringResource(PointsLabels.tab(it))) },
                 selected = s.tab.name,

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -77,6 +78,7 @@ private val CancelWidth = 64.dp
 private val PillBg = AppColors.SurfaceMuted
 private val PillBorder = AppColors.DividerStrong
 private val BlurMax = 8.dp
+private val PointChipMax = 120.dp
 
 @Composable
 fun StyleTopBar(
@@ -93,6 +95,9 @@ fun StyleTopBar(
     modifier: Modifier = Modifier,
     /** ★ 12-06 쇼핑 카테고리 · 브랜드 화면 열기(맨 앞 아이콘). */
     onShop: () -> Unit = {},
+    /** ★ 12-08 포인트 칩(P 동전 + 'nP 받기' 또는 'nP') — null 이면 숨김. 검색 모드에서는 숨긴다. */
+    pointChip: com.muyeon.app.ui.benefits.BenefitsChip? = null,
+    onPointChip: () -> Unit = {},
 ) {
     LightStatusBarEffect()
     // 열 때는 스프링(살짝 넘침), 닫을 때는 짧게(0.2초).
@@ -115,6 +120,15 @@ fun StyleTopBar(
             horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingS),
         ) {
             SearchPill(searchMode, query, onQuery, onSubmit, onOpenSearch, Modifier.weight(1f))
+            if (pointChip != null && !searchMode) {
+                com.muyeon.app.ui.benefits.components.PointCapsule(
+                    text = if (pointChip.claimable > 0) stringResource(R.string.benefits_chip_claim, com.muyeon.app.ui.points.PointsFormat.number(pointChip.claimable))
+                    else stringResource(R.string.points_amount, com.muyeon.app.ui.points.PointsFormat.number(pointChip.balance)),
+                    onClick = onPointChip,
+                    // 큰 숫자·큰 글자에서도 검색칸 자리를 남긴다(넘치면 …).
+                    modifier = Modifier.widthIn(max = PointChipMax).testTag("style.bar.points"),
+                )
+            }
             Box(Modifier.width(rightWidth).height(PillHeight).pill()) {
                 // 아이콘 묶음 — 검색 모드에서는 누르지 못한다
                 Row(
