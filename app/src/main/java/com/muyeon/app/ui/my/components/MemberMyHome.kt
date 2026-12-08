@@ -52,6 +52,8 @@ fun MemberMyHome(
     /** ★ 2026-12-08 바로가기 '혜택'(이벤트 선물 그림) — 포인트 서버가 켜져 있을 때만 세 번째 칸. */
     benefits: Boolean = false,
     onBenefits: () -> Unit = {},
+    /** ★ 2026-12-08 '친구 초대' 줄 — 이벤트가 켜져 있을 때만(FriendInviteAccess). */
+    friendInvite: Boolean = false,
 ) {
     val context = LocalContext.current
     val str: (Int) -> String = context::getString
@@ -110,6 +112,16 @@ fun MemberMyHome(
                     topPadding = false,
                 )
             }
+            // ★ 2026-12-08 친구 초대 — 내 초대 현황 웹 화면(/events/friend-invite)을 웹 창으로(onMenu → path). 그림은 '혜택'과 같은 선물(event).
+            //  ★ 이벤트가 켜져 있을 때만(관리자 ON/OFF · 읽기 실패면 숨김).
+            if (friendInvite) {
+                val invite = MyMenuItem(stringResource(R.string.my_menu_friend_invite), "event", FRIEND_INVITE_PATH)
+                MyMenuList(
+                    listOf(MyMenuRow(FRIEND_INVITE_PATH, invite.title, MyIcons.of(invite.icon))),
+                    onClick = { onMenu(invite) },
+                    topPadding = false,
+                )
+            }
             MySubMenu(
                 listOf(
                     MySubMenuItem("settings", stringResource(R.string.my_app_settings), R.drawable.ic_web_gear),
@@ -133,3 +145,6 @@ internal fun withEuro(name: String): String {
 }
 
 private const val KEY_SHOP_MANAGE = "shopManage"
+
+/** ★ 2026-12-08 내 친구 초대 현황(웹 화면). */
+internal const val FRIEND_INVITE_PATH = "/events/friend-invite"

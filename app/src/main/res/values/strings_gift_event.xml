@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ★ 2026-12-08 스타일탭 오픈 이벤트(좋아요 10개 → 스타벅스 기프티콘) · 첫 스타일 올리기 500P 카드. 개조식 짧은 문구. iOS Shell.strings 와 같은 키. -->
+<resources>
+    <!-- 피드 이벤트 카드(시안 AdCards '2. 초록 + 사진 아래') -->
+    <string name="gift_card_badge">오픈 이벤트</string>
+    <string name="gift_card_ad_title">좋아요 %1$d개면\n커피 한 잔이 무료!</string>
+    <string name="gift_card_period">%1$s ~ %2$s</string>
+    <string name="gift_card_cta">참여하기 ›</string>
+    <string name="gift_card_reached">좋아요 %1$d개 달성!</string>
+    <string name="gift_card_request_cta">기프티콘 요청 ›</string>
+
+    <!-- 달성 팝업 -->
+    <string name="gift_popup_eyebrow">스타일탭 오픈 이벤트</string>
+    <string name="gift_popup_title">좋아요 %1$d개 달성!</string>
+    <string name="gift_popup_sub">스타벅스 기프티콘 받기 가능</string>
+    <string name="gift_popup_phone_label">받는 번호</string>
+    <string name="gift_popup_bullet_sms">· 본인인증한 휴대폰 번호로 문자 발송</string>
+    <string name="gift_popup_bullet_vendor">· 발송 위해 번호를 발송 업체에 제공</string>
+    <string name="gift_popup_bullet_order">· 확인 후 요청 순서대로 발송 · 1인 1회</string>
+    <string name="gift_popup_later">나중에</string>
+    <string name="gift_popup_request">기프티콘 요청 보내기</string>
+    <string name="gift_request_done">기프티콘 요청 완료</string>
+    <string name="gift_phone_required">본인인증 번호 필요</string>
+
+    <!-- 첫 스타일 올리기 카드(4번째 칸) · 빈 피드 -->
+    <string name="first_post_card_title">오늘의 스타일 올리고\n%1$dP 받기</string>
+    <string name="first_post_card_cta">올리기 ›</string>
+    <string name="first_post_empty">첫 스타일 올리고 %1$dP 받기</string>
+</resources>

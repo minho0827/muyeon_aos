@@ -19,6 +19,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
@@ -35,9 +37,12 @@ import com.muyeon.app.ui.main.MainTab
 import com.muyeon.app.ui.main.TabReselectEffect
 import com.muyeon.app.ui.main.tabBarBottomPadding
 import com.muyeon.app.ui.style.components.StyleChipRow
+import com.muyeon.app.ui.style.components.StyleSortRow
 import com.muyeon.app.ui.style.components.StyleTopBar
 import com.muyeon.app.ui.style.feed.StyleChipPage
 import com.muyeon.app.ui.style.feed.StyleChipPageView
+import com.muyeon.app.ui.style.feed.StyleFeedRules
+import com.muyeon.app.ui.style.feed.StyleGridExtras
 import com.muyeon.app.ui.style.feed.StylePageEmptyText
 import com.muyeon.app.ui.style.search.StyleSearchHome
 import com.muyeon.app.ui.style.search.StyleSearchResults
@@ -45,6 +50,7 @@ import com.muyeon.app.ui.style.search.StyleSearchViewModel
 import com.muyeon.app.ui.theme.AppColors
 import com.muyeon.domain.model.style.StyleChip
 import com.muyeon.domain.model.style.StyleChipKind
+import com.muyeon.domain.model.style.StyleSort
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 
@@ -66,6 +72,8 @@ fun StyleFeedScreen(
     onShop: () -> Unit = {},
     /** ★ 12-08 위 바 포인트 칩 → 혜택. */
     onBenefits: () -> Unit = {},
+    /** ★ 12-08 [전체] 칩 이벤트 카드 → 이벤트 상세(웹 창 /events/style-open). */
+    onGiftEvent: () -> Unit = {},
     /** ★ 12-06 로그인 상태 — 비회원이면 [+] 가 바로 [onWrite](로그인으로 간다). */
     canWrite: Boolean = true,
     viewModel: StyleFeedViewModel = koinViewModel(),
@@ -78,6 +86,9 @@ fun StyleFeedScreen(
     val selected by viewModel.selected.collectAsStateWithLifecycle()
     val header by viewModel.header.collectAsStateWithLifecycle()
     val pointChip by viewModel.pointChip.collectAsStateWithLifecycle()
+    val sort by viewModel.sort.collectAsStateWithLifecycle()
+    val giftCard by viewModel.giftCard.collectAsStateWithLifecycle()
+    val benefitsInfo by viewModel.benefitsInfo.collectAsStateWithLifecycle()
     val s by search.state.collectAsStateWithLifecycle()
     val owner = LocalLifecycleOwner.current
 
@@ -131,6 +142,8 @@ fun StyleFeedScreen(
                 chips.items, pages, selected, viewModel, openPost, openUser, onWrite = { guard(startWrite) }, bottom = bottom,
                 // ★ 12-08 포인트 칩은 칩 줄 오른쪽 끝(iOS 와 같게) — 검색 모드에서는 숨긴다.
                 pointChip = pointChip.takeIf { !s.open }, onPointChip = { guard(onBenefits) },
+                sort = sort, searchMode = s.open,
+                gift = giftCard, benefitsInfo = benefitsInfo, onGift = { guard(onGiftEvent) },
             )
             SearchLayer(s.open) {
                 Box(Modifier.fillMaxSize().background(AppColors.Surface)) {
@@ -186,6 +199,11 @@ private fun StyleFeedPager(
     bottom: androidx.compose.ui.unit.Dp,
     pointChip: com.muyeon.app.ui.benefits.BenefitsChip? = null,
     onPointChip: () -> Unit = {},
+    sort: StyleSort = StyleSort.DEFAULT,
+    searchMode: Boolean = false,
+    gift: com.muyeon.app.ui.gift.GiftCardUiState? = null,
+    benefitsInfo: com.muyeon.domain.model.points.BenefitsInfo? = null,
+    onGift: () -> Unit = {},
 ) {
     if (items.isEmpty()) return
     val scope = rememberCoroutineScope()
@@ -232,7 +250,11 @@ private fun StyleFeedPager(
         )
         HorizontalPager(pager, Modifier.fillMaxSize(), key = { latestItems.getOrNull(it)?.key ?: it }) { i ->
             val chip = items.getOrNull(i) ?: return@HorizontalPager
-            StyleChipPageHost(chip, pages[chip.key] ?: StyleChipPage(), viewModel, openPost, openUser, onWrite, bottom)
+            StyleChipPageHost(
+                chip, pages[chip.key] ?: StyleChipPage(), viewModel, openPost, openUser, onWrite, bottom,
+                sort = sort, showSortRow = StyleFeedRules.showsSortRow(chip, searchMode),
+                gift = gift, benefitsInfo = benefitsInfo, onGift = onGift,
+            )
         }
     }
 }
@@ -247,30 +269,56 @@ private fun StyleChipPageHost(
     openUser: (Long) -> Unit,
     onWrite: () -> Unit,
     bottom: androidx.compose.ui.unit.Dp,
+    sort: StyleSort,
+    showSortRow: Boolean,
+    gift: com.muyeon.app.ui.gift.GiftCardUiState?,
+    benefitsInfo: com.muyeon.domain.model.points.BenefitsInfo?,
+    onGift: () -> Unit,
 ) {
     val grid = rememberLazyStaggeredGridState()
     val scope = rememberCoroutineScope()
-    LaunchedEffect(chip.key) { viewModel.ensureLoaded(chip.key) }
+    // ★ 12-08 정렬이 바뀌면(이 칩 목록이 다른 정렬로 받아 둔 것) 다시 받는다.
+    LaunchedEffect(chip.key, sort) { viewModel.ensureLoaded(chip.key) }
+    // ★ 12-08 이 목록의 정렬이 바뀌면 맨 위로(처음 받을 때는 그대로 — 상세 다녀와도 자리 유지).
+    var shownSort by remember(chip.key) { mutableStateOf(page.sort) }
+    LaunchedEffect(page.sort) {
+        if (page.sort != shownSort) {
+            if (shownSort != null) grid.scrollToItem(0)
+            shownSort = page.sort
+        }
+    }
     LaunchedEffect(grid, chip.key) { snapshotFlow { grid.firstVisibleItemIndex == 0 }.collect { viewModel.onAtTop(chip.key, it) } }
     LaunchedEffect(chip.key) {
         viewModel.scrollTop.collect { k -> if (k == chip.key) { grid.scrollToItem(0); viewModel.scrollTopHandled(k) } }
     }
-    val empty = if (chip.kind == StyleChipKind.CATEGORY) {
-        StylePageEmptyText(stringResource(R.string.style_category_empty), button = stringResource(R.string.style_first_post), onButton = onWrite)
-    } else {
-        StylePageEmptyText(stringResource(R.string.style_list_empty), button = stringResource(R.string.style_first_post), onButton = onWrite)
+    // ★ 12-08 [전체] 칩만 — 이벤트 카드(2번째 칸) · 첫 스타일 올리기 카드(4번째 칸) · 빈 화면 "첫 스타일 올리고 500P 받기".
+    val isAll = chip.kind == StyleChipKind.LATEST
+    val firstPostAmount = if (isAll) com.muyeon.app.ui.gift.GiftRules.firstPostAmount(page.firstPostReward, benefitsInfo) else null
+    val extras = if (isAll) StyleGridExtras(gift, firstPostAmount, onGift = onGift, onFirstPost = onWrite) else null
+    val empty = when {
+        chip.kind == StyleChipKind.CATEGORY ->
+            StylePageEmptyText(stringResource(R.string.style_category_empty), button = stringResource(R.string.style_first_post), onButton = onWrite)
+        firstPostAmount != null ->
+            StylePageEmptyText(stringResource(R.string.first_post_empty, firstPostAmount.toInt()), button = stringResource(R.string.style_first_post), onButton = onWrite)
+        else ->
+            StylePageEmptyText(stringResource(R.string.style_list_empty), button = stringResource(R.string.style_first_post), onButton = onWrite)
     }
-    StyleChipPageView(
-        page = page,
-        gridState = grid,
-        empty = empty,
-        errorTitle = stringResource(R.string.common_list_failed),
-        onRefresh = { viewModel.refresh(chip.key, pull = true) },
-        onRetry = { viewModel.refresh(chip.key) },
-        onLoadMore = { viewModel.loadMore(chip.key) },
-        onOpen = openPost,
-        onAuthor = openUser,
-        bottomPadding = bottom,
-        onShowPending = { scope.launch { grid.animateScrollToItem(0); viewModel.showPending(chip.key) } },
-    )
+    Column(Modifier.fillMaxSize()) {
+        if (showSortRow) StyleSortRow(selected = sort, onSelect = viewModel::selectSort)
+        StyleChipPageView(
+            page = page,
+            gridState = grid,
+            empty = empty,
+            errorTitle = stringResource(R.string.common_list_failed),
+            onRefresh = { viewModel.refresh(chip.key, pull = true) },
+            onRetry = { viewModel.refresh(chip.key) },
+            onLoadMore = { viewModel.loadMore(chip.key) },
+            onOpen = openPost,
+            onAuthor = openUser,
+            bottomPadding = bottom,
+            onShowPending = { scope.launch { grid.animateScrollToItem(0); viewModel.showPending(chip.key) } },
+            modifier = Modifier.weight(1f),
+            extras = extras,
+        )
+    }
 }

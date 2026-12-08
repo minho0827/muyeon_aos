@@ -166,6 +166,8 @@
                 <data android:pathPrefix="/community/post/" />
                 <!-- ★ 2026-12-05 스타일 공유 링크(/style/post/:id 상세 · /style/u/:id 상대 스타일 페이지) — NativeRoutesStyle -->
                 <data android:pathPrefix="/style/" />
+                <!-- ★ 2026-12-08 친구 초대 링크(/i/:code) — 코드를 기기에 보관하고 웹 창으로 초대 안내(AppLinkManager) -->
+                <data android:pathPrefix="/i/" />
                 <data android:pathPrefix="/chat/" />
                 <data android:path="/myQuotes" />
                 <data android:pathPrefix="/myQuotes/" />

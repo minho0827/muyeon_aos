@@ -23,6 +23,22 @@ class StyleChipRuleTest {
         assertEquals(StyleChip.KEYWORD_MAX, kw.keyword!!.length); assertNull(kw.brand)
     }
 
+    @Test fun `정렬 줄 — 인기 칩만 popular 고정, 나머지 칩은 고른 정렬로 latest 자리를 바꾼다`() {
+        val chips = listOf(
+            StyleChip("l", "전체", StyleChipKind.LATEST), StyleChip("b", "레페토", StyleChipKind.BRAND, "Repetto"),
+            StyleChip("k", "연습복", StyleChipKind.KEYWORD, "연습복"), StyleChip("c", "레오타드", StyleChipKind.CATEGORY, "LEOTARD"),
+        )
+        chips.forEach { c ->
+            assertTrue(c.usesSortRow)
+            assertEquals("recommend", c.sortWith(com.muyeon.domain.model.style.StyleSort.RECOMMEND))
+            assertEquals("popular", c.sortWith(com.muyeon.domain.model.style.StyleSort.POPULAR))
+            assertEquals("latest", c.sortWith(com.muyeon.domain.model.style.StyleSort.LATEST))
+        }
+        val pop = StyleChip("p", "인기", StyleChipKind.POPULAR)
+        assertFalse(pop.usesSortRow)
+        com.muyeon.domain.model.style.StyleSort.entries.forEach { assertEquals(StyleQuery.SORT_POPULAR, pop.sortWith(it)) }
+    }
+
     @Test fun `못 받을 때 기본 8칩 — 전체 인기 뒤에 종류 6개`() {
         assertEquals(
             listOf("latest", "popular", "cat_LEOTARD", "cat_SKIRT", "cat_TIGHTS", "cat_SHOES", "cat_WARMER", "cat_ACC"),

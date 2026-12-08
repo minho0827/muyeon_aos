@@ -20,11 +20,19 @@ data class RegisterBody(
     val phone: String? = null,
     val identityToken: String? = null,
     val agreements: Map<String, Any>,
+    /** ★ 2026-12-08 친구 초대 코드(6자리)·받은 경로(APP_LINK·AOS_REFERRER) — 없으면 null(Moshi 기본: null 칸은 보내지 않음). */
+    val inviteCode: String? = null,
+    val inviteSource: String? = null,
 )
 
-/** PATCH /auth/me/social-complete */
+/** PATCH /auth/me/social-complete — ★ 12-08 [inviteCode]·[inviteSource] 는 RegisterBody 와 같다(없으면 빠짐). */
 @JsonClass(generateAdapter = true)
-data class SocialCompleteBody(val name: String, val identityToken: String? = null)
+data class SocialCompleteBody(
+    val name: String,
+    val identityToken: String? = null,
+    val inviteCode: String? = null,
+    val inviteSource: String? = null,
+)
 
 /** GET /identity/nice/config */
 @JsonClass(generateAdapter = true)

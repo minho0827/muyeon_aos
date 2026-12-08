@@ -47,6 +47,22 @@ class StyleRepositoryImpl(
         }
             .map { CursorPage(it.items.orEmpty().mapNotNull { d -> d.toDomain() }, it.next) }
 
+    /** ★ 2026-12-08 칩 목록 — firstPostReward 금액(0 이하는 없음으로). */
+    override suspend fun feedPage(
+        sort: String?, cursor: String?, limit: Int, brand: String?, keyword: String?, category: String?,
+    ): ApiResult<com.muyeon.domain.model.style.StyleFeedPage> =
+        safeApiCall(moshi) {
+            api.feed(
+                sort, cursor, limit, brand?.trim()?.takeIf { it.isNotEmpty() }, keyword?.trim()?.takeIf { it.isNotEmpty() },
+                category?.trim()?.takeIf { it.isNotEmpty() },
+            )
+        }.map {
+            com.muyeon.domain.model.style.StyleFeedPage(
+                CursorPage(it.items.orEmpty().mapNotNull { d -> d.toDomain() }, it.next),
+                firstPostReward = it.firstPostReward?.amount?.takeIf { a -> a > 0 },
+            )
+        }
+
     override suspend fun post(id: Long): ApiResult<StylePost> = detail { api.post(id) }
     override suspend fun create(draft: StyleDraft): ApiResult<StylePost> = detail { api.create(StylePostBody.of(draft)) }
     override suspend fun update(id: Long, draft: StyleDraft): ApiResult<StylePost> = detail { api.update(id, StylePostBody.of(draft)) }

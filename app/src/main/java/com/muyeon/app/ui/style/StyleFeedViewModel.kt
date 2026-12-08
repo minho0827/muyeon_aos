@@ -14,6 +14,7 @@ import com.muyeon.domain.common.fetchCursorPages
 import com.muyeon.domain.model.style.StyleCard
 import com.muyeon.domain.model.style.StyleChip
 import com.muyeon.domain.model.style.StyleChips
+import com.muyeon.domain.model.style.StyleSort
 import com.muyeon.domain.usecase.my.GetBadgeCountsUseCase
 import com.muyeon.domain.usecase.style.GetStyleFeedUseCase
 import com.muyeon.domain.usecase.style.StyleUserPageUseCase
@@ -51,6 +52,10 @@ class StyleFeedViewModel(
     private val newDot: com.muyeon.app.ui.style.realtime.StyleNewDot,
     /** ★ 2026-12-08 위 바 포인트 칩 — GET /benefits 마지막 값(앱에 하나). */
     private val benefits: com.muyeon.app.ui.benefits.BenefitsAccess,
+    /** ★ 2026-12-08 정렬 줄 마지막 선택(기기 저장). */
+    private val sortStore: com.muyeon.app.ui.style.feed.StyleSortStore,
+    /** ★ 2026-12-08 스타일탭 오픈 이벤트 — 상태·팝업은 앱에 하나(탭이 보일 때 다시 받는다). */
+    private val gift: com.muyeon.app.ui.gift.GiftGoalObserver,
 ) : ViewModel() {
     private val _chips = MutableStateFlow(StyleChips.FALLBACK)
     val chips: StateFlow<StyleChips> = _chips.asStateFlow()
@@ -63,6 +68,10 @@ class StyleFeedViewModel(
     private val _pages = MutableStateFlow<Map<String, StyleChipPage>>(emptyMap())
     val pages: StateFlow<Map<String, StyleChipPage>> = _pages.asStateFlow()
 
+    /** ★ 2026-12-08 정렬 줄(추천순·인기순·최신순) — 모든 칩이 하나를 같이 쓴다(인기 칩은 늘 popular). 처음은 기기에 저장한 값, 없으면 추천순. */
+    private val _sort = MutableStateFlow(sortStore.load())
+    val sort: StateFlow<StyleSort> = _sort.asStateFlow()
+
     private val _header = MutableStateFlow(StyleFeedHeader())
     val header: StateFlow<StyleFeedHeader> = _header.asStateFlow()
 
@@ -70,6 +79,14 @@ class StyleFeedViewModel(
     val pointChip: StateFlow<com.muyeon.app.ui.benefits.BenefitsChip?> = benefits.benefits
         .map { com.muyeon.app.ui.benefits.BenefitsRules.styleChip(it) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** ★ 2026-12-08 [전체] 칩 2번째 칸 이벤트 카드 — null 이면 숨김(꺼짐·기간 밖·보냄·대상 아님). */
+    val giftCard: StateFlow<com.muyeon.app.ui.gift.GiftCardUiState?> = gift.status
+        .map { com.muyeon.app.ui.gift.GiftRules.card(it) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** ★ 2026-12-08 혜택 값(첫 스타일 올리기 줄) — 이미 받기·받음·대상 아님이면 500P 카드를 숨긴다. */
+    val benefitsInfo: StateFlow<com.muyeon.domain.model.points.BenefitsInfo?> = benefits.benefits
 
     /** 칩을 바꾸게 하는 명령(칩 목록이 늦게 와 기본 칩이 바뀜·탭 다시 누르기). 화면이 페이저를 그 자리로 민다. */
     private val _selectCommand = MutableSharedFlow<String>(extraBufferCapacity = 4)
@@ -125,9 +142,27 @@ class StyleFeedViewModel(
         _selected.value = key
     }
 
-    /** 페이지가 처음 보일 때 — 안 본 칩이면 첫 쪽(뼈대). 이미 받았으면 그대로. */
+    /** 칩 + 지금 정렬 → 보낼 sort 값. */
+    private fun sortFor(chip: StyleChip): String = chip.sortWith(_sort.value)
+
+    /**
+     * 페이지가 보일 때 — 안 본 칩이거나 받아 둔 목록의 정렬이 지금 정렬과 다르면 첫 쪽(뼈대). 이미 받았으면 그대로.
+     *   ★ 12-08 받아 둔 칩 목록의 열쇠에 정렬이 들어 있다(정렬을 바꾸면 다른 칩은 다시 보일 때 받는다).
+     */
     fun ensureLoaded(key: String) {
-        if (_pages.value[key] == null) refresh(key)
+        val chip = chipOf(key) ?: return
+        if (StyleFeedRules.needsLoad(_pages.value[key], sortFor(chip))) refresh(key)
+    }
+
+    /**
+     * ★ 2026-12-08 정렬 줄 누름 — 같은 것이면 아무 일도 없다. 다르면 기기에 저장하고 지금 칩을 첫 쪽부터 다시 받는다
+     *   (받던 요청 취소 · 목록 비우고 뼈대 · 늦게 온 옛 정렬 응답은 표(generation)로 버린다). 맨 위로는 화면이 정렬이 바뀐 걸 보고 올린다.
+     */
+    fun selectSort(sort: StyleSort) {
+        if (sort == _sort.value) return
+        _sort.value = sort
+        sortStore.save(sort)
+        ensureLoaded(_selected.value)
     }
 
     private fun page(key: String) = _pages.value[key] ?: StyleChipPage()
@@ -137,11 +172,18 @@ class StyleFeedViewModel(
     fun refresh(key: String, pull: Boolean = false) {
         val chip = chipOf(key) ?: return
         firstJobs[key]?.cancel()
-        setPage(key) { StyleFeedRules.startFirst(it, pull) }
+        val sort = sortFor(chip)
+        setPage(key) { StyleFeedRules.startFirst(it, pull, sort) }
         val gen = page(key).generation
         firstJobs[key] = viewModelScope.launch {
-            val fetch = fetchCursorPages(null, emptySet<Long>(), { it.id }) { cur -> feed.feed(chip, cur) }
-            setPage(key) { StyleFeedRules.firstLoaded(it, gen, fetch) }
+            // ★ 12-08 [전체] 칩은 첫 쪽의 첫 스타일 올리기 금액(firstPostReward)도 읽는다(500P 카드 · 빈 화면 문구).
+            val withReward = chip.kind == com.muyeon.domain.model.style.StyleChipKind.LATEST
+            var reward: Long? = null
+            val fetch = fetchCursorPages(null, emptySet<Long>(), { it.id }) { cur ->
+                if (!withReward) feed.feed(chip, cur, sort)
+                else feed.feedPage(chip, cur, sort).map { p -> if (cur == null) reward = p.firstPostReward; p.page }
+            }
+            setPage(key) { StyleFeedRules.firstLoaded(it, gen, fetch, firstPostReward = if (fetch.pages > 0) reward else it.firstPostReward) }
             // ★ 12-06 보고 있는 중 새로 받았다 — 본 시각을 맞춘다(하단 [스타일] 칸 점).
             if (visible) newDot.markSeen()
         }
@@ -152,10 +194,11 @@ class StyleFeedViewModel(
         if (!StyleFeedRules.canLoadMore(p)) return
         val chip = chipOf(key) ?: return
         val c = p.ui as com.muyeon.app.ui.style.feed.StyleChipUiState.Content
+        val sort = p.sort ?: sortFor(chip)
         setPage(key) { StyleFeedRules.startMore(it) }
         val gen = p.generation
         viewModelScope.launch {
-            val fetch = fetchCursorPages(c.cursor.nextCursor, c.items.mapTo(HashSet()) { it.id }, { it.id }) { cur -> feed.feed(chip, cur) }
+            val fetch = fetchCursorPages(c.cursor.nextCursor, c.items.mapTo(HashSet()) { it.id }, { it.id }) { cur -> feed.feed(chip, cur, sort) }
             setPage(key) { StyleFeedRules.moreLoaded(it, gen, fetch) }
         }
     }
@@ -199,9 +242,12 @@ class StyleFeedViewModel(
         val chip = chipOf(key) ?: return
         val p = _pages.value[key] ?: return
         if (p.ui !is com.muyeon.app.ui.style.feed.StyleChipUiState.Content) { refresh(key); return }
+        // ★ 12-08 새 글 맞추기는 최신순 목록만 — 추천순·인기순은 받아 둔 그대로.
+        if (!StyleFeedRules.takesNew(p)) return
         val gen = p.generation
+        val sort = p.sort ?: sortFor(chip)
         viewModelScope.launch {
-            val first = (feed.feed(chip, null) as? ApiResult.Success)?.data?.items ?: return@launch
+            val first = (feed.feed(chip, null, sort) as? ApiResult.Success)?.data?.items ?: return@launch
             setPage(key) { if (it.generation != gen) it else StyleFeedRules.catchUp(it, first, atTop[key] != false) }
         }
     }
@@ -209,6 +255,8 @@ class StyleFeedViewModel(
     private fun refreshHeader() {
         // ★ 2026-12-08 탭이 보일 때마다 혜택을 다시 받는다(로그아웃이면 들고 있던 값을 버려 칩이 숨는다).
         viewModelScope.launch { benefits.refreshBenefits() }
+        // ★ 2026-12-08 스타일탭 오픈 이벤트 — 카드 상태를 맞추고, 달성했는데 팝업을 안 봤으면 앱 루트가 한 번 띄운다.
+        gift.refresh()
         val logged = tokens.isLoggedIn
         if (!logged) { _header.value = StyleFeedHeader(); return }
         _header.update { it.copy(loggedIn = true) }
@@ -227,6 +275,8 @@ class StyleFeedViewModel(
         when (e) {
             is StyleRealtimeEvent.New -> insertNew(e.postId, e.categories, e.brands, card = null)
             is StyleRealtimeEvent.Removed -> removeEverywhere(e.postId)
+            // ★ 12-08 기프티콘 이벤트 신호는 앱 전체 GiftGoalObserver 가 받는다.
+            is StyleRealtimeEvent.GiftProgress, is StyleRealtimeEvent.GiftReached -> Unit
         }
     }
 
@@ -237,7 +287,8 @@ class StyleFeedViewModel(
     private fun insertNew(id: Long, categories: Collection<String>, brands: Collection<String>, card: StyleCard?) {
         val targets = _chips.value.items.filter { c ->
             val p = _pages.value[c.key] ?: return@filter false
-            c.accepts(categories, brands) && !p.has(id) && id !in p.pending
+            // ★ 12-08 최신순 목록에만 넣는다(추천순·인기순은 맨 위에 넣지 않음).
+            StyleFeedRules.takesNew(p) && c.accepts(categories, brands) && !p.has(id) && id !in p.pending
         }
         if (targets.isEmpty()) return
         val needCard = targets.any { atTop[it.key] != false }

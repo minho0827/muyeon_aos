@@ -86,6 +86,8 @@ object SessionKeys {
         "faq.tab",
         // 하단 [공연] 칸 점 — 공개 글의 '마지막으로 본 시각'이라 기기 것(계정마다 다를 이유가 없다).
         "tabUpdates.performance.lastSeen",
+        // ★ 2026-12-08 받은 친구 초대 코드(InviteCodeStore) — 기기에 온 링크라 로그아웃해도 남긴다(가입 성공 때 지움).
+        "invite.pending",
     )
 
     fun clearPerUser(store: KeyValueStore) = PER_USER.forEach { store.putString(it, null) }

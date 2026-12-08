@@ -70,7 +70,11 @@ class SignupIdentityUseCase(private val repo: AuthRepository) {
  * 이메일 가입 — 웹 Register.js.
  *  확인 순서(웹 submit 그대로): 빈 칸(이메일·비밀번호·이름) → 이메일 인증 → (필수면) 본인인증 → 8자 이상 → 확인 일치 → 약관 동의값.
  */
-class RegisterUseCase(private val repo: AuthRepository) {
+class RegisterUseCase(
+    private val repo: AuthRepository,
+    /** ★ 2026-12-08 받은 친구 초대 코드 — 있으면 가입 요청에 싣고, 가입되면 지운다. */
+    private val invites: com.muyeon.domain.model.invite.InviteCodeStore,
+) {
     enum class Invalid { MISSING_FIELDS, EMAIL_UNVERIFIED, IDENTITY_MISSING, PASSWORD_SHORT, PASSWORD_MISMATCH, TERMS_MISSING }
     enum class CodeInvalid { EMAIL, CODE }
 
@@ -96,12 +100,17 @@ class RegisterUseCase(private val repo: AuthRepository) {
     /** 본인확인을 했으면 휴대폰은 보내지 않는다(인증된 번호가 정본) — 웹 phone: identity ? undefined : (phone || undefined). */
     suspend operator fun invoke(
         email: String, password: String, name: String, phone: String, identity: NiceIdentity?, agreements: Map<String, Boolean>,
-    ): ApiResult<LoginSession> = repo.register(
-        email, password, name,
-        phone = if (identity != null) null else phone.ifEmpty { null },
-        identityToken = identity?.token,
-        agreements = SignupAgreements.toBody(agreements),
-    )
+    ): ApiResult<LoginSession> {
+        val invite = invites.pending()
+        return repo.register(
+            email, password, name,
+            phone = if (identity != null) null else phone.ifEmpty { null },
+            identityToken = identity?.token,
+            agreements = SignupAgreements.toBody(agreements),
+            inviteCode = invite?.code,
+            inviteSource = invite?.source?.name,
+        ).also { if (it is ApiResult.Success && invite != null) invites.clear() }
+    }
 
     companion object {
         const val CODE_LENGTH = 6
@@ -111,7 +120,11 @@ class RegisterUseCase(private val repo: AuthRepository) {
 }
 
 /** 소셜 신규회원 추가정보 — 웹 SocialSignup.js(이름 필수 · 필수면 본인인증 · 닉네임 안 보냄). */
-class SocialSignupUseCase(private val repo: AuthRepository) {
+class SocialSignupUseCase(
+    private val repo: AuthRepository,
+    /** ★ 2026-12-08 받은 친구 초대 코드 — 소셜 신규 가입은 추가정보 저장(social-complete) 때 붙는다. */
+    private val invites: com.muyeon.domain.model.invite.InviteCodeStore,
+) {
     enum class Invalid { NAME, IDENTITY_MISSING }
 
     /** 소셜 자동가입 기본 이름이면 입력칸을 비운다(웹 DEFAULT_NAMES). */
@@ -123,7 +136,11 @@ class SocialSignupUseCase(private val repo: AuthRepository) {
         else -> null
     }
 
-    suspend operator fun invoke(name: String, identity: NiceIdentity?): ApiResult<String> = repo.completeSocial(name, identity?.token)
+    suspend operator fun invoke(name: String, identity: NiceIdentity?): ApiResult<String> {
+        val invite = invites.pending()
+        return repo.completeSocial(name, identity?.token, invite?.code, invite?.source?.name)
+            .also { if (it is ApiResult.Success && invite != null) invites.clear() }
+    }
 
     private companion object { val DEFAULT_NAMES = setOf("애플회원", "카카오회원") }
 }

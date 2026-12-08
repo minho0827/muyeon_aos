@@ -66,14 +66,17 @@ class AuthRepositoryImpl(private val api: AuthApi, private val moshi: Moshi) : A
 
     override suspend fun register(
         email: String, password: String, name: String, phone: String?, identityToken: String?, agreements: Map<String, Any>,
+        inviteCode: String?, inviteSource: String?,
     ): ApiResult<LoginSession> =
-        when (val r = safeApiCall(moshi) { api.register(com.muyeon.network.dto.auth.RegisterBody(email, password, name, phone, identityToken, agreements)) }) {
+        when (val r = safeApiCall(moshi) {
+            api.register(com.muyeon.network.dto.auth.RegisterBody(email, password, name, phone, identityToken, agreements, inviteCode, inviteSource))
+        }) {
             is ApiResult.Success -> toSession(r.data)
             is ApiResult.Error -> r
         }
 
-    override suspend fun completeSocial(name: String, identityToken: String?): ApiResult<String> =
-        safeApiCall(moshi) { api.completeSocial(com.muyeon.network.dto.auth.SocialCompleteBody(name, identityToken)) }.map { body ->
+    override suspend fun completeSocial(name: String, identityToken: String?, inviteCode: String?, inviteSource: String?): ApiResult<String> =
+        safeApiCall(moshi) { api.completeSocial(com.muyeon.network.dto.auth.SocialCompleteBody(name, identityToken, inviteCode, inviteSource)) }.map { body ->
             val user = runCatching { mapAdapter.fromJson(body.string()) }.getOrNull().orEmpty()
             mapAdapter.toJson(user.mapValues { (_, v) -> intIfWhole(v) })
         }

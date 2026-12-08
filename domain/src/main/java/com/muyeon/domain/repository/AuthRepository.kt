@@ -18,9 +18,13 @@ interface AuthRepository {
     suspend fun sendSignupCode(email: String): ApiResult<Unit>
     suspend fun verifySignupCode(email: String, code: String): ApiResult<Unit>
     /** 가입 = 바로 로그인(서버 issueToken). */
-    suspend fun register(email: String, password: String, name: String, phone: String?, identityToken: String?, agreements: Map<String, Any>): ApiResult<LoginSession>
+    /** [inviteCode]·[inviteSource] — ★ 12-08 친구 초대(없으면 null → 요청에서 빠진다). */
+    suspend fun register(
+        email: String, password: String, name: String, phone: String?, identityToken: String?, agreements: Map<String, Any>,
+        inviteCode: String?, inviteSource: String?,
+    ): ApiResult<LoginSession>
     /** 소셜 추가정보 저장 — 갱신된 user(JSON 문자열, 웹 저장소에 그대로 넣는다). */
-    suspend fun completeSocial(name: String, identityToken: String?): ApiResult<String>
+    suspend fun completeSocial(name: String, identityToken: String?, inviteCode: String?, inviteSource: String?): ApiResult<String>
     suspend fun niceConfig(): ApiResult<com.muyeon.domain.model.auth.NiceConfig>
     /** 가입 전 본인확인 표준창 주소 — 끝나면 [returnTo]?niceToken=… / ?niceError=… 로 돌아온다. */
     suspend fun startNice(returnTo: String): ApiResult<String>

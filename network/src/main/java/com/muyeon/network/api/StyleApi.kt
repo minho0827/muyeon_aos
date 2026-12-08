@@ -8,6 +8,7 @@ import com.muyeon.network.dto.style.StyleLinkCheckBody
 import com.muyeon.network.dto.style.StyleLinkCheckDto
 import com.muyeon.network.dto.style.StyleCardDto
 import com.muyeon.network.dto.style.StyleChipsDto
+import com.muyeon.network.dto.style.StyleFeedPageDto
 import com.muyeon.network.dto.style.StyleUserPageDto
 import com.muyeon.network.dto.style.StyleCommentBody
 import com.muyeon.network.dto.style.StyleCommentDto
@@ -41,6 +42,20 @@ interface StyleApi {
         @Query("category") category: String? = null, // ★ 12-05 3차 CATEGORY 칩
         @Query("q") q: String? = null, // ★ 12-05 3차 검색
     ): Response<CursorPageDto<StyleCardDto>>
+
+    /**
+     * ★ 2026-12-08 스타일 탭 칩 목록 — [posts] 와 같은 주소·값. 첫 쪽(cursor 없음) 응답의 `firstPostReward: { amount } | null` 까지 읽는다
+     *   (첫 스타일 올리기 500P 카드). 다른 목록(내 글·검색 등)은 [posts] 그대로.
+     */
+    @GET(ApiEndpoints.Style.POSTS)
+    suspend fun feed(
+        @Query("sort") sort: String?,
+        @Query("cursor") cursor: String?,
+        @Query("limit") limit: Int,
+        @Query("brand") brand: String? = null,
+        @Query("keyword") keyword: String? = null,
+        @Query("category") category: String? = null,
+    ): Response<StyleFeedPageDto>
 
     @GET(ApiEndpoints.Style.POST)
     suspend fun post(@Path("id") id: Long): Response<StylePostDto>

@@ -190,6 +190,7 @@ fun MainScreen(
                             onBell = { if (state.isLoggedIn) onNativeAction("openNotifications", emptyMap()) else onOpenWeb(WebPaths.login(MainTab.STYLE.webPath)) },
                             onShop = { onOpenDetail(Screen.ShopBrowse.build()) }, // ★ 12-06 쇼핑 카테고리 · 브랜드
                             onBenefits = { onOpenDetail(Screen.Benefits.route) }, // ★ 12-08 위 바 포인트 칩 → 혜택
+                            onGiftEvent = { onOpenPath(WebPaths.EVENT_STYLE_OPEN) }, // ★ 12-08 스타일탭 오픈 이벤트 상세(웹 창)
                         )
                     }
                 }
