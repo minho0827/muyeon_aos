@@ -36,4 +36,12 @@
     <string name="points_reason_expire">유효기간 소멸</string>
     <string name="points_reason_withdraw_forfeit">탈퇴 소멸</string>
     <string name="points_reason_unknown">포인트</string>
+    <!-- iOS 전용 키(scripts/sync-shell-strings.py 가 이 파일로 iOS Shell.strings 를 다시 만든다 — 빠지면 iOS 문구가 사라진다) -->
+    <string name="points_amount_plus">+%sP</string>
+    <string name="points_amount_minus">-%sP</string>
+    <string name="points_expire_date">%1$d월 %2$d일</string>
+    <string name="points_unavailable">포인트 서비스 준비 중</string>
+    <string name="points_load_failed">포인트 불러오기 실패</string>
+    <string name="points_expiring_text">%1$s %2$sP 소멸 예정</string>
+    <string name="points_guide_lesson_deposit">레슨 예약금에 사용</string>
 </resources>

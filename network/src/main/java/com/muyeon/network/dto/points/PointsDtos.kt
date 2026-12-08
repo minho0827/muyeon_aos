@@ -89,9 +89,9 @@ data class PointsRulesDto(
         enabled = enabled == true,
         earn = earn == true,
         spend = spend == true,
-        expiryYears = expiryYears ?: 0,
-        minBalance = minBalance ?: 0,
-        unit = unit ?: 0,
-        maxRate = maxRate ?: 0.0,
+        expiryYears = expiryYears ?: 1,
+        minBalance = minBalance ?: 1000,
+        unit = unit ?: 100,
+        maxRate = maxRate ?: 0.5,
     )
 }
