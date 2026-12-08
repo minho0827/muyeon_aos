@@ -22,6 +22,12 @@ sealed interface StyleRealtimeEvent {
     /** style:removed — 글이 지워지거나 숨겨짐. */
     data class Removed(val postId: Long) : StyleRealtimeEvent
 
+    /** ★ 12-08 gift:like-progress — 내 글의 이벤트 좋아요 수가 바뀜(달성 전, 작성자에게만). */
+    data class GiftProgress(val signal: com.muyeon.domain.model.gift.GiftGoalSignal) : StyleRealtimeEvent
+
+    /** ★ 12-08 gift:goal-reached — 내 글이 좋아요 목표에 닿은 순간(한 번, 작성자에게만). */
+    data class GiftReached(val signal: com.muyeon.domain.model.gift.GiftGoalSignal) : StyleRealtimeEvent
+
     companion object {
         /** 서버 몸(JSON) → 이벤트. postId 가 없으면 null(버린다). 단위 시험이 부른다. */
         fun parseNew(json: JSONObject?): New? {
@@ -35,6 +41,18 @@ sealed interface StyleRealtimeEvent {
         }
 
         fun parseRemoved(json: JSONObject?): Removed? = json?.optLong("postId", 0L)?.takeIf { it > 0 }?.let { Removed(it) }
+
+        /** ★ 12-08 gift:* 몸 `{ code, postId, likes, goal }` — code·postId 가 없으면 null(버린다). */
+        fun parseGift(json: JSONObject?): com.muyeon.domain.model.gift.GiftGoalSignal? {
+            val code = json?.optString("code").orEmpty().trim().takeIf { it.isNotEmpty() && it != "null" } ?: return null
+            val id = json?.optLong("postId", 0L)?.takeIf { it > 0 } ?: return null
+            return com.muyeon.domain.model.gift.GiftGoalSignal(
+                code = code,
+                postId = id,
+                likes = json.optInt("likes", 0).coerceAtLeast(0),
+                goal = json.optInt("goal", com.muyeon.domain.model.gift.GiftEventStatus.DEFAULT_GOAL).coerceAtLeast(1),
+            )
+        }
 
         private fun JSONArray?.strings(): List<String> =
             if (this == null) emptyList() else (0 until length()).mapNotNull { i -> optString(i).trim().takeIf { it.isNotEmpty() && it != "null" } }
@@ -104,6 +122,9 @@ class StyleSocket(private val tokens: TokenStore) : StyleRealtimeSource {
         s.on(Socket.EVENT_CONNECT_ERROR) { a -> Log.w(TAG, "연결 실패(조용히 넘어감) — ${a.firstOrNull()}") }
         s.on(EV_NEW) { a -> StyleRealtimeEvent.parseNew(a.firstOrNull() as? JSONObject)?.let { _events.tryEmit(it) } }
         s.on(EV_REMOVED) { a -> StyleRealtimeEvent.parseRemoved(a.firstOrNull() as? JSONObject)?.let { _events.tryEmit(it) } }
+        // ★ 12-08 스타일탭 오픈 이벤트 — 로그인 소켓은 서버가 user:<id> 방에 넣고 작성자에게만 보낸다.
+        s.on(EV_GIFT_PROGRESS) { a -> StyleRealtimeEvent.parseGift(a.firstOrNull() as? JSONObject)?.let { _events.tryEmit(StyleRealtimeEvent.GiftProgress(it)) } }
+        s.on(EV_GIFT_REACHED) { a -> StyleRealtimeEvent.parseGift(a.firstOrNull() as? JSONObject)?.let { _events.tryEmit(StyleRealtimeEvent.GiftReached(it)) } }
         runCatching { s.connect() }.onFailure { Log.w(TAG, "connect 실패 — ${it.message}") }
     }
 
@@ -131,6 +152,8 @@ class StyleSocket(private val tokens: TokenStore) : StyleRealtimeSource {
         const val NAMESPACE = "/style"
         const val EV_NEW = "style:new"
         const val EV_REMOVED = "style:removed"
+        const val EV_GIFT_PROGRESS = "gift:like-progress"
+        const val EV_GIFT_REACHED = "gift:goal-reached"
         /** 서버가 아직 없을 때 끝없이 두드리지 않게. 앱이 앞으로 다시 오면 [start] 로 새로 시작한다. */
         const val MAX_RECONNECT = 10
     }

@@ -42,6 +42,7 @@ import com.muyeon.app.ui.style.components.StyleTopBar
 import com.muyeon.app.ui.style.feed.StyleChipPage
 import com.muyeon.app.ui.style.feed.StyleChipPageView
 import com.muyeon.app.ui.style.feed.StyleFeedRules
+import com.muyeon.app.ui.style.feed.StyleGridExtras
 import com.muyeon.app.ui.style.feed.StylePageEmptyText
 import com.muyeon.app.ui.style.search.StyleSearchHome
 import com.muyeon.app.ui.style.search.StyleSearchResults
@@ -71,6 +72,8 @@ fun StyleFeedScreen(
     onShop: () -> Unit = {},
     /** ★ 12-08 위 바 포인트 칩 → 혜택. */
     onBenefits: () -> Unit = {},
+    /** ★ 12-08 [전체] 칩 이벤트 카드 → 이벤트 상세(웹 창 /events/style-open). */
+    onGiftEvent: () -> Unit = {},
     /** ★ 12-06 로그인 상태 — 비회원이면 [+] 가 바로 [onWrite](로그인으로 간다). */
     canWrite: Boolean = true,
     viewModel: StyleFeedViewModel = koinViewModel(),
@@ -84,6 +87,8 @@ fun StyleFeedScreen(
     val header by viewModel.header.collectAsStateWithLifecycle()
     val pointChip by viewModel.pointChip.collectAsStateWithLifecycle()
     val sort by viewModel.sort.collectAsStateWithLifecycle()
+    val giftCard by viewModel.giftCard.collectAsStateWithLifecycle()
+    val benefitsInfo by viewModel.benefitsInfo.collectAsStateWithLifecycle()
     val s by search.state.collectAsStateWithLifecycle()
     val owner = LocalLifecycleOwner.current
 
@@ -138,6 +143,7 @@ fun StyleFeedScreen(
                 // ★ 12-08 포인트 칩은 칩 줄 오른쪽 끝(iOS 와 같게) — 검색 모드에서는 숨긴다.
                 pointChip = pointChip.takeIf { !s.open }, onPointChip = { guard(onBenefits) },
                 sort = sort, searchMode = s.open,
+                gift = giftCard, benefitsInfo = benefitsInfo, onGift = { guard(onGiftEvent) },
             )
             SearchLayer(s.open) {
                 Box(Modifier.fillMaxSize().background(AppColors.Surface)) {
@@ -195,6 +201,9 @@ private fun StyleFeedPager(
     onPointChip: () -> Unit = {},
     sort: StyleSort = StyleSort.DEFAULT,
     searchMode: Boolean = false,
+    gift: com.muyeon.app.ui.gift.GiftCardUiState? = null,
+    benefitsInfo: com.muyeon.domain.model.points.BenefitsInfo? = null,
+    onGift: () -> Unit = {},
 ) {
     if (items.isEmpty()) return
     val scope = rememberCoroutineScope()
@@ -244,6 +253,7 @@ private fun StyleFeedPager(
             StyleChipPageHost(
                 chip, pages[chip.key] ?: StyleChipPage(), viewModel, openPost, openUser, onWrite, bottom,
                 sort = sort, showSortRow = StyleFeedRules.showsSortRow(chip, searchMode),
+                gift = gift, benefitsInfo = benefitsInfo, onGift = onGift,
             )
         }
     }
@@ -261,6 +271,9 @@ private fun StyleChipPageHost(
     bottom: androidx.compose.ui.unit.Dp,
     sort: StyleSort,
     showSortRow: Boolean,
+    gift: com.muyeon.app.ui.gift.GiftCardUiState?,
+    benefitsInfo: com.muyeon.domain.model.points.BenefitsInfo?,
+    onGift: () -> Unit,
 ) {
     val grid = rememberLazyStaggeredGridState()
     val scope = rememberCoroutineScope()
@@ -278,10 +291,17 @@ private fun StyleChipPageHost(
     LaunchedEffect(chip.key) {
         viewModel.scrollTop.collect { k -> if (k == chip.key) { grid.scrollToItem(0); viewModel.scrollTopHandled(k) } }
     }
-    val empty = if (chip.kind == StyleChipKind.CATEGORY) {
-        StylePageEmptyText(stringResource(R.string.style_category_empty), button = stringResource(R.string.style_first_post), onButton = onWrite)
-    } else {
-        StylePageEmptyText(stringResource(R.string.style_list_empty), button = stringResource(R.string.style_first_post), onButton = onWrite)
+    // ★ 12-08 [전체] 칩만 — 이벤트 카드(2번째 칸) · 첫 스타일 올리기 카드(4번째 칸) · 빈 화면 "첫 스타일 올리고 500P 받기".
+    val isAll = chip.kind == StyleChipKind.LATEST
+    val firstPostAmount = if (isAll) com.muyeon.app.ui.gift.GiftRules.firstPostAmount(page.firstPostReward, benefitsInfo) else null
+    val extras = if (isAll) StyleGridExtras(gift, firstPostAmount, onGift = onGift, onFirstPost = onWrite) else null
+    val empty = when {
+        chip.kind == StyleChipKind.CATEGORY ->
+            StylePageEmptyText(stringResource(R.string.style_category_empty), button = stringResource(R.string.style_first_post), onButton = onWrite)
+        firstPostAmount != null ->
+            StylePageEmptyText(stringResource(R.string.first_post_empty, firstPostAmount.toInt()), button = stringResource(R.string.style_first_post), onButton = onWrite)
+        else ->
+            StylePageEmptyText(stringResource(R.string.style_list_empty), button = stringResource(R.string.style_first_post), onButton = onWrite)
     }
     Column(Modifier.fillMaxSize()) {
         if (showSortRow) StyleSortRow(selected = sort, onSelect = viewModel::selectSort)
@@ -298,6 +318,7 @@ private fun StyleChipPageHost(
             bottomPadding = bottom,
             onShowPending = { scope.launch { grid.animateScrollToItem(0); viewModel.showPending(chip.key) } },
             modifier = Modifier.weight(1f),
+            extras = extras,
         )
     }
 }

@@ -39,6 +39,8 @@ class MuyeonApplication : Application() {
         // ★ 2026-11-27 앞으로 나올 때마다 푸시 토큰·알림 허용 상태를 서버와 맞춘다(전엔 로그인 때만 보냈다).
         // ★ 2026-12-06 하단 [스타일] 칸 새 글 점 — 앱이 앞에 있는 동안 `/style` 소켓을 듣고, 앞으로 올 때 한 번 묻는다.
         org.koin.java.KoinJavaComponent.get<com.muyeon.app.ui.style.realtime.StyleNewDot>(com.muyeon.app.ui.style.realtime.StyleNewDot::class.java).install()
+        // ★ 2026-12-08 스타일탭 오픈 이벤트 — 앱이 앞 · 로그인 · 진행 중이면 소켓으로 좋아요 10개 달성을 듣고 바로 팝업.
+        org.koin.java.KoinJavaComponent.get<com.muyeon.app.ui.gift.GiftGoalObserver>(com.muyeon.app.ui.gift.GiftGoalObserver::class.java).install()
         com.muyeon.app.auth.DeviceSyncLifecycleObserver.install(org.koin.java.KoinJavaComponent.get(com.muyeon.app.auth.DeviceSync::class.java))
         MembershipBilling.start(this)
         Analytics.start(this)

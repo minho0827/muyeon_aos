@@ -603,3 +603,18 @@ data class StyleBodyDto(val heightCm: Int? = null, val weightKg: Int? = null, va
         fun of(b: StyleBody) = StyleBodyDto(b.heightCm, b.weightKg, b.consent)
     }
 }
+
+/** ★ 2026-12-08 스타일 탭 칩 목록 첫 쪽 — 커서 목록 + `firstPostReward: { amount } | null`(이벤트 진행 중이면 금액). */
+@JsonClass(generateAdapter = true)
+data class StyleFeedPageDto(
+    val items: List<StyleCardDto>? = null,
+    val hasMore: Boolean? = null,
+    val nextCursor: String? = null,
+    val firstPostReward: StyleFirstPostRewardDto? = null,
+) {
+    /** 끝 판단은 CursorPageDto 와 같다(hasMore=false 면 커서가 와도 끝). */
+    val next: String? get() = nextCursor?.takeIf { it.isNotBlank() && hasMore != false }
+}
+
+@JsonClass(generateAdapter = true)
+data class StyleFirstPostRewardDto(val amount: Long? = null)

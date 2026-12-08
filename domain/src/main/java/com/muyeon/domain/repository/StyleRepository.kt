@@ -32,6 +32,21 @@ interface StyleRepository {
         q: String? = null,
     ): ApiResult<CursorPage<StyleCard>>
 
+    /**
+     * ★ 2026-12-08 스타일 탭 칩 목록 — [posts] 와 같고 첫 쪽의 첫 스타일 올리기 금액(firstPostReward)까지.
+     *   기본 구현은 [posts] 로(금액 없음) — 시험용 가짜 저장소가 따로 만들 필요 없게.
+     */
+    suspend fun feedPage(
+        sort: String?,
+        cursor: String?,
+        limit: Int,
+        brand: String? = null,
+        keyword: String? = null,
+        category: String? = null,
+    ): ApiResult<com.muyeon.domain.model.style.StyleFeedPage> =
+        posts(sort, cursor, limit, brand = brand, keyword = keyword, category = category)
+            .map { com.muyeon.domain.model.style.StyleFeedPage(it, firstPostReward = null) }
+
     suspend fun post(id: Long): ApiResult<StylePost>
     suspend fun create(draft: StyleDraft): ApiResult<StylePost>
     suspend fun update(id: Long, draft: StyleDraft): ApiResult<StylePost>

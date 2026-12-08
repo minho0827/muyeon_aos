@@ -319,4 +319,12 @@ object ApiEndpoints {
         const val CLAIM = "$API/benefits/{code}/claim"                    // POST → { claimed, count, budgetOut, balance }
         const val STYLE_VIEW_CONFIRM = "$API/style/posts/{id}/view-confirm" // POST → { status, amount? }
     }
+
+    /** ★ 2026-12-08 스타일탭 오픈 이벤트(좋아요 10개 → 기프티콘) — muyeon-backend gift-events 모듈. */
+    object GiftEvents {
+        const val STYLE_OPEN = "$API/gift-events/style-open"                       // GET(JWT) → { code, title, goal, startsAt, endsAt, open, state, ineligibleReason, best: { postId, likes } | null, claim, phoneMasked, popup }
+        const val STYLE_OPEN_INFO = "$API/gift-events/style-open/info"             // GET(로그인 없이) → { code, title, goal, startsAt, endsAt, open }
+        const val STYLE_OPEN_REQUEST = "$API/gift-events/style-open/request"       // POST → { state:'requested', requestedAt } · 400 GIFT_NOT_REACHED | GIFT_PHONE_REQUIRED | GIFT_EVENT_CLOSED
+        const val STYLE_OPEN_POPUP_SEEN = "$API/gift-events/style-open/popup-seen" // POST → { ok:true }
+    }
 }

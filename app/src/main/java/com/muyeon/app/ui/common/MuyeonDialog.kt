@@ -64,6 +64,11 @@ fun MuyeonDialog(
     dismissOnAction: Boolean = true,
     /** 본문을 글 대신 직접 그릴 때(목록·링크 등). message 아래에 붙는다. */
     content: (@Composable () -> Unit)? = null,
+    /**
+     * ★ 2026-12-08 카드 맨 위 머리(사진·색 띠) — 여백 없이 카드 폭 가득 그린다. 있으면 [title] 은 머리 아래 본문 첫 줄.
+     *   제목을 머리 안에 그리는 팝업은 [title] 을 빈 값으로(빈 제목 줄은 그리지 않는다). 기존 팝업은 null 그대로.
+     */
+    header: (@Composable () -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     Dialog(
@@ -76,17 +81,23 @@ fun MuyeonDialog(
                 .widthIn(max = 320.dp)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(20.dp))
-                .background(Color.White)
-                .padding(20.dp),
+                .background(Color.White),
         ) {
-            Text(title, fontFamily = customFontFamily, color = MuyeonColors.textHead, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            if (!message.isNullOrEmpty()) {
-                Text(message, fontFamily = customFontFamily, color = MuyeonColors.textSub, fontSize = 14.sp, lineHeight = 20.sp,
-                    modifier = Modifier.padding(top = 8.dp))
-            }
-            if (content != null) Column(Modifier.padding(top = 8.dp)) { content() }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 20.dp)) {
-                actions.forEach { DialogButton(it, if (dismissOnAction) onDismiss else ({})) }
+            header?.invoke()
+            Column(Modifier.padding(20.dp)) {
+                if (title.isNotEmpty() || header == null) {
+                    Text(title, fontFamily = customFontFamily, color = MuyeonColors.textHead, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                }
+                if (!message.isNullOrEmpty()) {
+                    Text(message, fontFamily = customFontFamily, color = MuyeonColors.textSub, fontSize = 14.sp, lineHeight = 20.sp,
+                        modifier = Modifier.padding(top = 8.dp))
+                }
+                if (content != null) Column(Modifier.padding(top = if (title.isEmpty() && header != null) 0.dp else 8.dp)) { content() }
+                if (actions.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 20.dp)) {
+                        actions.forEach { DialogButton(it, if (dismissOnAction) onDismiss else ({})) }
+                    }
+                }
             }
         }
     }

@@ -28,6 +28,10 @@ class GetStyleFeedUseCase(private val repo: StyleRepository) {
     suspend fun feed(chip: StyleChip, cursor: String?, sort: String = chip.sort): ApiResult<CursorPage<StyleCard>> =
         repo.posts(sort, cursor, CursorPaging.DEFAULT_LIMIT, brand = chip.brand, keyword = chip.keyword, category = chip.category)
 
+    /** ★ 2026-12-08 [feed] 와 같고 첫 쪽의 첫 스타일 올리기 금액까지(스타일 탭 칩 목록). */
+    suspend fun feedPage(chip: StyleChip, cursor: String?, sort: String = chip.sort): ApiResult<com.muyeon.domain.model.style.StyleFeedPage> =
+        repo.feedPage(sort, cursor, CursorPaging.DEFAULT_LIMIT, brand = chip.brand, keyword = chip.keyword, category = chip.category)
+
     /** ★ 12-05 3차 검색 — sort=latest&q=검색어(앞뒤 공백 뺌, [SEARCH_MAX]자까지). 빈 검색어는 부르지 않는다(null). */
     suspend fun search(q: String, cursor: String?): ApiResult<CursorPage<StyleCard>>? {
         val t = q.trim().take(SEARCH_MAX).takeIf { it.isNotEmpty() } ?: return null

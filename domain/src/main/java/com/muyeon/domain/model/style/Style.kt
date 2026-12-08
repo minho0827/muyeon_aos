@@ -431,3 +431,11 @@ data class StylePopularSearch(val rank: Int, val query: String, val change: Int?
 data class StylePopularSearches(val baseAt: String?, val items: List<StylePopularSearch>) {
     companion object { val EMPTY = StylePopularSearches(null, emptyList()) }
 }
+
+/**
+ * ★ 2026-12-08 스타일 탭 칩 목록 한 쪽 — 글 목록 + 첫 스타일 올리기 금액(첫 쪽에만, 이벤트가 진행 중일 때만. 아니면 null).
+ */
+data class StyleFeedPage(
+    val page: com.muyeon.domain.common.CursorPage<StyleCard>,
+    val firstPostReward: Long?,
+)

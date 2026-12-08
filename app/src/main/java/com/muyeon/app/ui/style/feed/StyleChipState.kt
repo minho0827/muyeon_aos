@@ -34,6 +34,7 @@ sealed interface StyleChipUiState {
  * @param pending 아래로 내려가 있는 동안 온 새 글 id(최근 것이 앞) — "새 스타일 N개" 알약.
  * @param generation 첫 쪽을 다시 받을 때마다 +1 — 늦게 온 이전 응답(이어 받기 포함)을 버리는 표.
  * @param sort ★ 12-08 이 목록을 받은 sort 값(정렬 줄). 받아 둔 칩 목록의 열쇠 — 지금 정렬과 다르면 다시 받는다. null = 아직 안 받음.
+ * @param firstPostReward ★ 12-08 첫 쪽이 알려 준 첫 스타일 올리기 금액(이벤트 진행 중일 때만, 아니면 null) — 500P 카드·빈 화면 문구.
  */
 data class StyleChipPage(
     val ui: StyleChipUiState = StyleChipUiState.Loading,
@@ -41,6 +42,7 @@ data class StyleChipPage(
     val pending: List<Long> = emptyList(),
     val generation: Int = 0,
     val sort: String? = null,
+    val firstPostReward: Long? = null,
 ) {
     val items: List<StyleCard> get() = (ui as? StyleChipUiState.Content)?.items.orEmpty()
     fun has(id: Long): Boolean = items.any { it.id == id }
@@ -81,7 +83,7 @@ object StyleFeedRules {
      *   성공: 받은 목록으로 통째로 바꾼다(페이징 중이던 것과 섞이지 않게). 알약 수는 받은 목록에 들어간 것만큼 줄인다.
      *   실패: 내용이 있으면 그대로(당겨서 실패) · 없으면 오류.
      */
-    fun firstLoaded(p: StyleChipPage, gen: Int, fetch: CursorFetch<StyleCard>): StyleChipPage {
+    fun firstLoaded(p: StyleChipPage, gen: Int, fetch: CursorFetch<StyleCard>, firstPostReward: Long? = p.firstPostReward): StyleChipPage {
         if (gen != p.generation) return p
         if (fetch.pages == 0) {
             val ui = if (p.ui is StyleChipUiState.Content || p.ui is StyleChipUiState.Empty) p.ui else StyleChipUiState.Error(fetch.error)
@@ -91,7 +93,7 @@ object StyleFeedRules {
         val ui = if (items.isEmpty() && fetch.nextCursor == null) StyleChipUiState.Empty
         else StyleChipUiState.Content(items, CursorState.Initial.applied(fetch))
         val ids = items.mapTo(HashSet()) { it.id }
-        return p.copy(ui = ui, refreshing = false, pending = p.pending.filterNot { it in ids })
+        return p.copy(ui = ui, refreshing = false, pending = p.pending.filterNot { it in ids }, firstPostReward = firstPostReward)
     }
 
     /** 이어 받기를 시작해도 되나 — 내용 상태 · 다음 쪽 있음 · 이미 받는 중 아님(중복 요청 막기). */

@@ -93,6 +93,8 @@ class MainActivity : ComponentActivity(), ResultHost {
             MuyeonTheme(darkTheme = false, dynamicColor = false) {
                 Box(Modifier.fillMaxSize()) {
                     AppNavHost(mainViewModel = viewModel, onMyLongPress = ::showTypeSheet, onOpenWeb = ::openWeb, onOpenPath = { path -> openPath(path, viaLink = false) })
+                    // ★ 2026-12-08 스타일탭 오픈 이벤트 — 좋아요 10개 달성 팝업·요청 알림(어느 화면 위에든).
+                    com.muyeon.app.ui.gift.GiftGoalHost()
                     FloatingOverlay(
                         api = remember { FloatingApi { TokenManager.getAccessToken(this@MainActivity) } },
                         onOpenChatList = { ChatActivity.startList(this@MainActivity, "") },

@@ -63,6 +63,18 @@ import com.muyeon.app.ui.theme.Dimensions
  *   [StyleChipPageView] 는 상태에 맞는 부품 하나만 고르고, 모두 Pull-to-Refresh 안에 둔다(1쪽부터 다시).
  */
 
+/**
+ * ★ 2026-12-08 [전체] 칩 첫 쪽에 끼우는 카드 — 이벤트 카드(2번째 칸) · 첫 스타일 올리기 카드(4번째 칸). 다른 칩·검색은 null.
+ * @param gift null 이면 이벤트 카드 없음.
+ * @param firstPostAmount null 이면 500P 카드 없음.
+ */
+data class StyleGridExtras(
+    val gift: com.muyeon.app.ui.gift.GiftCardUiState?,
+    val firstPostAmount: Long?,
+    val onGift: () -> Unit,
+    val onFirstPost: () -> Unit,
+)
+
 /** 빈 화면 문구·버튼(칩마다 다르다). */
 data class StylePageEmptyText(val title: String, val sub: String? = null, val button: String? = null, val onButton: (() -> Unit)? = null)
 
@@ -82,11 +94,13 @@ fun StyleChipPageView(
     onAuthor: ((Long) -> Unit)? = null,
     /** 새 글 알약 — 스타일 탭만(검색 결과는 null). */
     onShowPending: (() -> Unit)? = null,
+    /** ★ 12-08 [전체] 칩 카드(이벤트 · 500P). */
+    extras: StyleGridExtras? = null,
 ) {
     PullToRefreshBox(isRefreshing = page.refreshing, onRefresh = onRefresh, modifier = modifier.fillMaxSize()) {
         when (val ui = page.ui) {
             StyleChipUiState.Loading -> StyleSkeletonGrid(bottomPadding)
-            is StyleChipUiState.Content -> StyleCardGrid(ui, gridState, onLoadMore, onOpen, onAuthor, bottomPadding)
+            is StyleChipUiState.Content -> StyleCardGrid(ui, gridState, onLoadMore, onOpen, onAuthor, bottomPadding, extras)
             StyleChipUiState.Empty -> StylePageEmpty(empty)
             is StyleChipUiState.Error -> StylePageError(errorTitle, ui.message, onRetry)
         }
@@ -114,7 +128,12 @@ fun StyleCardGrid(
     onOpen: (Long) -> Unit,
     onAuthor: ((Long) -> Unit)?,
     bottomPadding: Dp,
+    extras: StyleGridExtras? = null,
 ) {
+    // ★ 12-08 글 사이에 카드를 끼운 칸 목록(열쇠 고정 — 이어 받기·당겨서 새로 고침에도 한 번만).
+    val entries = androidx.compose.runtime.remember(ui.items, extras?.gift != null, extras?.firstPostAmount) {
+        com.muyeon.app.ui.gift.GiftRules.entries(ui.items, event = extras?.gift != null, firstPostAmount = extras?.firstPostAmount)
+    }
     StaggeredLoadMoreEffect(gridState, canLoad = ui.cursor.canAutoLoad && !ui.loadingMore, onLoadMore = onLoadMore)
     LazyVerticalStaggeredGrid(
         columns = StaggeredGridCells.Fixed(2),
@@ -125,15 +144,23 @@ fun StyleCardGrid(
         verticalItemSpacing = GridGapV,
     ) {
         item(key = KEY_TOP, span = StaggeredGridItemSpan.FullLine) { Spacer(Modifier.fillMaxWidth().height(1.dp)) }
-        items(ui.items, key = { "s${it.id}" }) { card ->
-            StyleCardView(
-                card, onClick = { onOpen(card.id) }, onAuthor = onAuthor, fadeIn = true,
-                modifier = Modifier.animateItem(
-                    fadeInSpec = tween(PHOTO_FADE_MS),
-                    placementSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                    fadeOutSpec = tween(PHOTO_FADE_MS),
-                ),
+        items(entries, key = { it.key }, contentType = { it::class }) { entry ->
+            val anim = Modifier.animateItem(
+                fadeInSpec = tween(PHOTO_FADE_MS),
+                placementSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                fadeOutSpec = tween(PHOTO_FADE_MS),
             )
+            when (entry) {
+                is com.muyeon.app.ui.gift.StyleGridEntry.Post -> StyleCardView(
+                    entry.card, onClick = { onOpen(entry.card.id) }, onAuthor = onAuthor, fadeIn = true, modifier = anim,
+                )
+                com.muyeon.app.ui.gift.StyleGridEntry.GiftEvent -> extras?.gift?.let { g ->
+                    com.muyeon.app.ui.gift.GiftEventCard(g, onClick = extras.onGift, modifier = anim)
+                }
+                is com.muyeon.app.ui.gift.StyleGridEntry.FirstPost -> com.muyeon.app.ui.gift.FirstPostRewardCard(
+                    entry.amount, onClick = { extras?.onFirstPost?.invoke() }, modifier = anim,
+                )
+            }
         }
         item(key = "footer", span = StaggeredGridItemSpan.FullLine) {
             CursorListFooter(
