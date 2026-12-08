@@ -23,9 +23,9 @@ class AuthUseCasesTest {
         override suspend fun agreeTerms(agreements: Map<String, Boolean>) = ApiResult.Success(Unit)
         override suspend fun sendSignupCode(email: String) = ApiResult.Success(Unit)
         override suspend fun verifySignupCode(email: String, code: String) = ApiResult.Success(Unit)
-        override suspend fun register(email: String, password: String, name: String, phone: String?, identityToken: String?, agreements: Map<String, Any>): ApiResult<LoginSession> =
+        override suspend fun register(email: String, password: String, name: String, phone: String?, identityToken: String?, agreements: Map<String, Any>, inviteCode: String?, inviteSource: String?): ApiResult<LoginSession> =
             ApiResult.Success(LoginSession("t", null, "{}", true, false))
-        override suspend fun completeSocial(name: String, identityToken: String?) = ApiResult.Success("{}")
+        override suspend fun completeSocial(name: String, identityToken: String?, inviteCode: String?, inviteSource: String?) = ApiResult.Success("{}")
         override suspend fun niceConfig() = ApiResult.Success(com.muyeon.domain.model.auth.NiceConfig(true, false))
         override suspend fun startNice(returnTo: String) = ApiResult.Success("")
         override suspend fun niceResult(token: String) = ApiResult.Success(com.muyeon.domain.model.auth.NiceIdentity(token, "", ""))

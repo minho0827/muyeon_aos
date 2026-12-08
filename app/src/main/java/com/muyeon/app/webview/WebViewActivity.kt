@@ -888,8 +888,9 @@ class WebViewActivity : ComponentActivity(), com.muyeon.app.result.ResultHost {
                 //  nativeSpaceBooking: 공간 대관 브리지(openSpaces·Editor·MySpaces·MySpaceReservations·MySpaceBookings)·결제 예약(2026-11-03).
                 //  표시를 넣은 뒤 'muyeonCapabilities' 이벤트 — 페이지 로드 뒤라 이미 그린 웹 화면(홈 섹션·MY 메뉴)이 다시 읽는다(2026-11-03).
                 //  castingStageLink: openCastingStage payload(castingId·screen·issueNo)로 그 화면부터 연다(2026-10-27). 없으면 웹은 안쪽 링크를 웹으로.
+                //  share: 브리지 액션 share {title,text,url} 로 앱 공유 시트(친구 초대 현황, 2026-12-08). 없으면 웹은 웹 공유·복사로.
                 view?.evaluateJavascript(
-                    "window.__muyeonNativeCapabilities=Object.assign({},window.__muyeonNativeCapabilities||{},{publicProfileJobs:true,nativeCastingStage:true,castingStageLink:true,activeTypeSheet:true,nativeStudioTransfers:true,nativeSpaceBooking:true,nativeTabBar:true});try{window.dispatchEvent(new Event('muyeonCapabilities'))}catch(e){}",
+                    "window.__muyeonNativeCapabilities=Object.assign({},window.__muyeonNativeCapabilities||{},{publicProfileJobs:true,nativeCastingStage:true,castingStageLink:true,activeTypeSheet:true,nativeStudioTransfers:true,nativeSpaceBooking:true,nativeTabBar:true,share:true});try{window.dispatchEvent(new Event('muyeonCapabilities'))}catch(e){}",
                     null,
                 )
                 // webReady 를 안 보내는 옛 웹 안전망. 준비 전이면 가드가 0 을 돌려 그대로 남는다.

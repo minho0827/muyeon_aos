@@ -66,6 +66,13 @@ class AppBridgeInterface(
                 ActiveTypeSheet.show(activity, webView, data.optString("types"), data.optString("current"), data.optString("newTypes"))
                 return
             }
+            // ★ 2026-12-08 웹 공유(친구 초대 현황) → 앱 공유 시트. 무용연 주소(https://muyeon.co.kr · www)만, 그 밖은 무시.
+            "share" -> {
+                WebShare.message(data.optString("text"), data.optString("url"))?.let { text ->
+                    com.muyeon.app.ui.style.components.StyleShare.send(activity, text, data.optString("title").ifBlank { null })
+                }
+                return
+            }
         }
         // 2) 네이티브 이식 완료 화면 — 직접 띄운다.
         if (openNative(action, data)) return

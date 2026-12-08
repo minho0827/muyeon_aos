@@ -235,6 +235,8 @@ object Analytics {
                 listOf("source", "medium", "campaign", "content").forEach { k -> q["utm_$k"]?.let { utm.put(k, it.take(100)) } }
                 val props = JSONObject()
                 q["aid"]?.let { props.put("webAid", it) }
+                // ★ 2026-12-08 친구 초대 — 웹이 스토어 링크 referrer 에 붙인 inv=<코드>. 이미 보관한 코드(앱 링크)가 있으면 덮지 않는다.
+                saveInviteFromReferrer(referrer)
                 // 로그가 없던 옛 버전에서 업데이트한 첫 실행 — 서버가 새 설치로 세지 않는다.
                 if (isUpgrade()) props.put("upgrade", true)
                 referrer?.let { props.put("referrer", it.take(200)) }
@@ -254,6 +256,14 @@ object Analytics {
                 override fun onInstallReferrerServiceDisconnected() {}
             })
         }.onFailure { done(null) }
+    }
+
+    private fun saveInviteFromReferrer(referrer: String?) {
+        val code = com.muyeon.domain.model.invite.InviteCodeRules.codeFromReferrer(referrer) ?: return
+        runCatching {
+            org.koin.java.KoinJavaComponent.get<com.muyeon.domain.model.invite.InviteCodeStore>(com.muyeon.domain.model.invite.InviteCodeStore::class.java)
+                .save(code, com.muyeon.domain.model.invite.InviteSource.AOS_REFERRER, overwrite = false)
+        }
     }
 
     /** 처음 설치한 뒤 업데이트된 적이 있으면 true. 앱을 지우고 다시 깔면 두 시각이 다시 같아진다. */

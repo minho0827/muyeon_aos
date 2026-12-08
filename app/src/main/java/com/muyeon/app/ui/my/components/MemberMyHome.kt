@@ -110,6 +110,13 @@ fun MemberMyHome(
                     topPadding = false,
                 )
             }
+            // ★ 2026-12-08 친구 초대 — 내 초대 현황 웹 화면(/events/friend-invite)을 웹 창으로(onMenu → path). 그림은 '혜택'과 같은 선물(event).
+            val invite = MyMenuItem(stringResource(R.string.my_menu_friend_invite), "event", FRIEND_INVITE_PATH)
+            MyMenuList(
+                listOf(MyMenuRow(FRIEND_INVITE_PATH, invite.title, MyIcons.of(invite.icon))),
+                onClick = { onMenu(invite) },
+                topPadding = false,
+            )
             MySubMenu(
                 listOf(
                     MySubMenuItem("settings", stringResource(R.string.my_app_settings), R.drawable.ic_web_gear),
@@ -133,3 +140,6 @@ internal fun withEuro(name: String): String {
 }
 
 private const val KEY_SHOP_MANAGE = "shopManage"
+
+/** ★ 2026-12-08 내 친구 초대 현황(웹 화면). */
+internal const val FRIEND_INVITE_PATH = "/events/friend-invite"

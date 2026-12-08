@@ -27,11 +27,16 @@ class SignupUseCasesTest {
         override suspend fun agreeTerms(agreements: Map<String, Boolean>) = ApiResult.Success(Unit)
         override suspend fun sendSignupCode(email: String) = ApiResult.Success(Unit)
         override suspend fun verifySignupCode(email: String, code: String) = ApiResult.Success(Unit)
-        override suspend fun register(email: String, password: String, name: String, phone: String?, identityToken: String?, agreements: Map<String, Any>): ApiResult<LoginSession> {
-            registerPhone = phone; registerAgreements = agreements
-            return ApiResult.Success(LoginSession("t", "s", "{}", true, false))
+        var inviteSent: Pair<String?, String?>? = null
+        var fail = false
+        override suspend fun register(email: String, password: String, name: String, phone: String?, identityToken: String?, agreements: Map<String, Any>, inviteCode: String?, inviteSource: String?): ApiResult<LoginSession> {
+            registerPhone = phone; registerAgreements = agreements; inviteSent = inviteCode to inviteSource
+            return if (fail) ApiResult.Error(IllegalStateException(), "x") else ApiResult.Success(LoginSession("t", "s", "{}", true, false))
         }
-        override suspend fun completeSocial(name: String, identityToken: String?) = ApiResult.Success("{}")
+        override suspend fun completeSocial(name: String, identityToken: String?, inviteCode: String?, inviteSource: String?): ApiResult<String> {
+            inviteSent = inviteCode to inviteSource
+            return if (fail) ApiResult.Error(IllegalStateException(), "x") else ApiResult.Success("{}")
+        }
         override suspend fun niceConfig(): ApiResult<NiceConfig> = ApiResult.Error(IllegalStateException(), "x")
         override suspend fun startNice(returnTo: String) = ApiResult.Success("")
         override suspend fun niceResult(token: String) = ApiResult.Success(NiceIdentity(token, "", ""))
@@ -43,8 +48,16 @@ class SignupUseCasesTest {
 
     private val allRequired = SignupAgreements.REQUIRED.associateWith { true }
 
+    private class MapStore : com.muyeon.domain.common.KeyValueStore {
+        val m = mutableMapOf<String, String>()
+        override fun getString(key: String) = m[key]
+        override fun putString(key: String, value: String?) { if (value == null) m.remove(key) else m[key] = value }
+    }
+
+    private fun invites() = com.muyeon.domain.model.invite.InviteCodeStore(MapStore())
+
     @Test fun `가입 확인 순서 — 웹 submit 그대로`() {
-        val uc = RegisterUseCase(Repo())
+        val uc = RegisterUseCase(Repo(), invites())
         val id = NiceIdentity("tk", "홍길동", "010-****-1234")
         assertEquals(RegisterUseCase.Invalid.MISSING_FIELDS, uc.check("", "pw", "pw", "n", true, false, null, allRequired))
         assertEquals(RegisterUseCase.Invalid.EMAIL_UNVERIFIED, uc.check("a@b.co", "pw", "pw", "n", false, false, null, allRequired))
@@ -59,7 +72,7 @@ class SignupUseCasesTest {
 
     @Test fun `가입 요청 — 본인확인 했으면 휴대폰 안 보냄 · 동의값은 toAgreements 모양`() = runTest {
         val repo = Repo()
-        val uc = RegisterUseCase(repo)
+        val uc = RegisterUseCase(repo, invites())
         uc("a@b.co", "password1", "n", "01012345678", NiceIdentity("tk", "n", "010-****-5678"), allRequired + ("marketingSms" to true))
         assertNull(repo.registerPhone)
         assertEquals(true, repo.registerAgreements?.get("marketing"))
@@ -70,12 +83,40 @@ class SignupUseCasesTest {
         assertEquals("0101", repo.registerPhone)
     }
 
+    @Test fun `가입 요청 — 보관 초대 코드를 싣고 성공하면 지움 · 실패하면 남김 · 없으면 null`() = runTest {
+        val store = invites()
+        val repo = Repo()
+        val uc = RegisterUseCase(repo, store)
+        uc("a@b.co", "password1", "n", "", null, allRequired)
+        assertEquals(null to null, repo.inviteSent)
+
+        store.save("ab3def", com.muyeon.domain.model.invite.InviteSource.APP_LINK)
+        repo.fail = true
+        uc("a@b.co", "password1", "n", "", null, allRequired)
+        assertEquals("AB3DEF" to "APP_LINK", repo.inviteSent)
+        assertEquals("AB3DEF", store.pending()?.code)
+
+        repo.fail = false
+        uc("a@b.co", "password1", "n", "", null, allRequired)
+        assertEquals("AB3DEF" to "APP_LINK", repo.inviteSent)
+        assertNull(store.pending())
+    }
+
+    @Test fun `소셜 추가정보 — 보관 초대 코드를 싣고 성공하면 지움`() = runTest {
+        val store = invites()
+        val repo = Repo()
+        store.save("XYZ234", com.muyeon.domain.model.invite.InviteSource.AOS_REFERRER)
+        SocialSignupUseCase(repo, store)("n", null)
+        assertEquals("XYZ234" to "AOS_REFERRER", repo.inviteSent)
+        assertNull(store.pending())
+    }
+
     @Test fun `본인확인 설정 조회 실패 = 미사용`() = runTest {
         assertEquals(NiceConfig(false, false), SignupIdentityUseCase(Repo()).config())
     }
 
     @Test fun `소셜 추가정보 — 기본 이름은 비우고 이름 · 본인인증 순서`() {
-        val uc = SocialSignupUseCase(Repo())
+        val uc = SocialSignupUseCase(Repo(), invites())
         assertEquals("", uc.initialName("카카오회원"))
         assertEquals("김무용", uc.initialName("김무용"))
         assertEquals(SocialSignupUseCase.Invalid.NAME, uc.check("", true, null))
