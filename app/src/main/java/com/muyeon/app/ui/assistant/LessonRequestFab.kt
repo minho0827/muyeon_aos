@@ -138,9 +138,7 @@ internal fun LessonRequestFab(
                 DropdownMenuItem(text = { Text(stringResource(R.string.floating_hide_once)) }, onClick = { menu = false; AssistantOverlay.hide() })
             }
         }
-        if (AssistantBadges.total > 0) {
-            Box(Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp).size(13.dp).clip(CircleShape)
-                .background(Color.White).padding(2.dp).clip(CircleShape).background(Color(0xFFFF3B30)).testTag("lessonRequest.floating.dot"))
-        }
+        // ★ 2026-12-08 빨간 점 없음 — 돋보기에서 가져온 '알림+채팅+견적 합계' 점이 종이비행기(말풍선처럼 보임)에 떠
+        //  좋아요 알림을 채팅으로 착각했다(사용자 제보). 채팅은 상단 말풍선, 알림은 상단 종에 점이 있다.
     }
 }
