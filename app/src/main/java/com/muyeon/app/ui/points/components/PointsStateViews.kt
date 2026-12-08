@@ -57,7 +57,7 @@ private fun Bar(width: Dp, height: Dp) {
     Box(Modifier.width(width).height(height).clip(RoundedCornerShape(4.dp)).background(AppColors.Placeholder))
 }
 
-/** 빈 화면 — [title] 한 줄(내역 없음 · 서비스 준비 중). */
+/** 빈 화면 — [title] 한 줄(내역 없음). */
 @Composable
 fun PointsEmpty(title: String, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("points.empty")) {

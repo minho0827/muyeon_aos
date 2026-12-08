@@ -32,7 +32,7 @@ class BenefitsViewModelTest {
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
     @After fun tearDown() = Dispatchers.resetMain()
 
-    private fun vm(repo: FakeBenefitsRepo, access: BenefitsAccess = BenefitsAccess(FakePointsRepo(), repo, FakeTokens())) =
+    private fun vm(repo: FakeBenefitsRepo, access: BenefitsAccess = BenefitsAccess(repo, FakeTokens())) =
         BenefitsViewModel(repo, access)
 
     private fun TestScope.collect(vm: BenefitsViewModel): MutableList<BenefitsEvent> {
@@ -41,9 +41,9 @@ class BenefitsViewModelTest {
         return out
     }
 
-    @Test fun enabled_maps_to_content_and_fills_access() = runTest(dispatcher) {
+    @Test fun success_maps_to_content_and_fills_access() = runTest(dispatcher) {
         val repo = FakeBenefitsRepo()
-        val access = BenefitsAccess(FakePointsRepo(), repo, FakeTokens())
+        val access = BenefitsAccess(repo, FakeTokens())
         val v = vm(repo, access)
         advanceUntilIdle()
         val c = v.state.value.content as PointsUiState.Content
@@ -52,17 +52,13 @@ class BenefitsViewModelTest {
     }
 
     @Test fun empty_events_is_still_content() = runTest(dispatcher) {
-        val repo = FakeBenefitsRepo().apply { info = ApiResult.Success(BenefitsInfo(true, earn = true, balance = 0)) }
+        val repo = FakeBenefitsRepo().apply { info = ApiResult.Success(BenefitsInfo(balance = 0)) }
         val v = vm(repo)
         advanceUntilIdle()
         assertTrue((v.state.value.content as PointsUiState.Content).data.events.isEmpty())
     }
 
-    @Test fun disabled_is_empty_and_error_is_error() = runTest(dispatcher) {
-        val off = FakeBenefitsRepo().apply { info = ApiResult.Success(BenefitsInfo(false)) }
-        val v1 = vm(off); advanceUntilIdle()
-        assertEquals(PointsUiState.Empty, v1.state.value.content)
-
+    @Test fun error_is_error() = runTest(dispatcher) {
         val bad = FakeBenefitsRepo().apply { info = ApiResult.Error(RuntimeException(), "실패") }
         val v2 = vm(bad); advanceUntilIdle()
         assertEquals(PointsUiState.Error("실패"), v2.state.value.content)
@@ -79,12 +75,12 @@ class BenefitsViewModelTest {
 
     @Test fun claim_once_toasts_and_updates_balance() = runTest(dispatcher) {
         val repo = FakeBenefitsRepo()
-        val access = BenefitsAccess(FakePointsRepo(), repo, FakeTokens())
+        val access = BenefitsAccess(repo, FakeTokens())
         val v = vm(repo, access)
         val events = collect(v)
         advanceUntilIdle()
         val e = event(state = BenefitState.CLAIM, claimable = 30)
-        repo.info = ApiResult.Success(BenefitsInfo(true, earn = true, balance = 1270, events = listOf(event())))
+        repo.info = ApiResult.Success(BenefitsInfo(balance = 1270, events = listOf(event())))
         val before = repo.benefitsCalls
         v.claim(e); v.claim(e) // 두 번 눌러도 한 번
         assertEquals(e.code, v.state.value.claiming)

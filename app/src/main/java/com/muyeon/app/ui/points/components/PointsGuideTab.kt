@@ -37,9 +37,9 @@ fun PointsGuideTab(
 ) {
     PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh, modifier = modifier.fillMaxSize()) {
         when (rules) {
-            PointsUiState.Loading -> PointsLoading(header = false, rows = 4)
+            // 이용 안내는 빈 화면이 없다(Empty 는 오지 않는다).
+            PointsUiState.Loading, PointsUiState.Empty -> PointsLoading(header = false, rows = 4)
             is PointsUiState.Content -> PointsGuideContent(rules.data)
-            PointsUiState.Empty -> PointsEmpty(stringResource(R.string.points_disabled))
             is PointsUiState.Error -> PointsError(stringResource(R.string.points_guide_error), rules.message, onRetry)
         }
     }

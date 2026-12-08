@@ -111,8 +111,8 @@ fun ProfileEditScreen(
                                 Text(stringResource(R.string.account_member_change), style = AppTypography.Sub13, color = AppColors.TextSub, modifier = Modifier.padding(start = Dimensions.spacingS))
                             }
                         }
-                        // ★ 2026-12-08 포인트 — 서버가 켜져 있을 때만 줄이 보인다.
-                        s.pointsBalance?.let { balance -> PointsBalanceRow(balance, onClick = onPoints) }
+                        // ★ 2026-12-08 포인트 — 늘 보인다(잔액을 받기 전·실패면 잔액 칸만 비운다).
+                        PointsBalanceRow(s.pointsBalance, onClick = onPoints)
                         FormField(stringResource(R.string.account_name), required = !a.nameLocked, filled = s.name.isNotBlank()) {
                             if (a.nameLocked) FormReadOnlyBox(s.name)
                             else FormTextField(s.name, viewModel::onName, placeholder = stringResource(R.string.account_name_placeholder), max = 30, tag = "account.name")

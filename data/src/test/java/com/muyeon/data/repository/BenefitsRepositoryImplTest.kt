@@ -53,7 +53,6 @@ class BenefitsRepositoryImplTest {
 
     @Test fun unknown_state_is_progress_and_unavailable_without_reason_is_excluded() = runTest {
         val dto = BenefitsDto(
-            enabled = true,
             events = listOf(
                 BenefitEventDto(code = "a", state = "weird"),
                 BenefitEventDto(code = "b", state = "unavailable"),

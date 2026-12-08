@@ -9,19 +9,13 @@ import com.muyeon.domain.model.points.StyleViewConfirm
 import com.muyeon.domain.model.points.StyleViewConfirmStatus
 import com.squareup.moshi.JsonClass
 
-/** ★ 2026-12-08 GET /benefits — 꺼져 있으면 enabled 만 올 수 있다(나머지 칸은 전부 `?`). */
+/** ★ 2026-12-08 GET /benefits — { balance, events }. 진행 중인 이벤트가 없으면 events 가 비어 있다. */
 @JsonClass(generateAdapter = true)
 data class BenefitsDto(
-    val enabled: Boolean? = null,
-    val earn: Boolean? = null,
-    val spend: Boolean? = null,
     val balance: Long? = null,
     val events: List<BenefitEventDto>? = null,
 ) {
     fun toDomain(): BenefitsInfo = BenefitsInfo(
-        enabled = enabled == true,
-        earn = earn == true,
-        spend = spend == true,
         balance = balance ?: 0,
         events = events.orEmpty().mapNotNull { it.toDomain() },
     )

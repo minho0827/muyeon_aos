@@ -8,7 +8,7 @@ import com.muyeon.domain.model.points.PointsSummary
 
 /**
  * ★ 2026-12-08 포인트 화면 상태 하나 — 4상태(불러오는 중 · 내용 · 빈 화면 · 오류+다시 시도).
- *   잔액(빈 화면 = 서비스 준비 중) · 칩별 내역(빈 화면 = 내역 없음) · 이용 안내가 같은 모양을 쓴다.
+ *   잔액 · 칩별 내역(빈 화면 = 내역 없음) · 이용 안내가 같은 모양을 쓴다. 잔액·이용 안내는 빈 화면이 없다.
  */
 sealed interface PointsUiState<out T> {
     data object Loading : PointsUiState<Nothing>
@@ -39,7 +39,7 @@ data class PointsHistoryList(
 )
 
 data class PointsScreenUi(
-    /** 잔액 머리. Empty = 서버 스위치 꺼짐(포인트 서비스 준비 중). */
+    /** 잔액 머리 — 불러오는 중 · 내용 · 오류(빈 화면 없음). */
     val summary: PointsUiState<PointsSummary> = PointsUiState.Loading,
     val rules: PointsUiState<PointsRules> = PointsUiState.Loading,
     val tab: PointsTab = PointsTab.HISTORY,

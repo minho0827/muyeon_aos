@@ -22,7 +22,7 @@ import kotlinx.coroutines.launch
 /**
  * ★ 2026-12-08 포인트 화면 — 잔액 머리 + [내역 | 이용 안내].
  *   고른 탭·칩은 SavedStateHandle(프로세스가 죽었다 살아나도 그대로). 칩마다 목록을 따로 들고, 처음 고를 때 한 번 받는다.
- *   어느 응답이든 `enabled: false` 면 잔액 상태를 Empty(포인트 서비스 준비 중)로 바꾼다.
+ *   포인트는 늘 켜져 있다(2026-12-08 확정) — 잔액·이용 안내는 불러오는 중 · 내용 · 오류 셋, 빈 화면은 내역에만.
  */
 class PointsViewModel(
     private val savedState: SavedStateHandle,
@@ -127,9 +127,7 @@ class PointsViewModel(
         val r = repo.me()
         if (gen != summaryGen) return
         when (r) {
-            is ApiResult.Success -> _state.update {
-                it.copy(summary = if (r.data.enabled) PointsUiState.Content(r.data) else PointsUiState.Empty)
-            }
+            is ApiResult.Success -> _state.update { it.copy(summary = PointsUiState.Content(r.data)) }
             is ApiResult.Error -> _state.update {
                 // 당겨서 실패면 보던 내용을 그대로 둔다.
                 if (pull && it.summary is PointsUiState.Content) it else it.copy(summary = PointsUiState.Error(r.message))
@@ -143,10 +141,7 @@ class PointsViewModel(
         val r = repo.rules()
         if (gen != rulesGen) return
         when (r) {
-            is ApiResult.Success -> {
-                if (!r.data.enabled) markDisabled()
-                _state.update { it.copy(rules = if (r.data.enabled) PointsUiState.Content(r.data) else PointsUiState.Empty) }
-            }
+            is ApiResult.Success -> _state.update { it.copy(rules = PointsUiState.Content(r.data)) }
             is ApiResult.Error -> _state.update {
                 if (pull && it.rules is PointsUiState.Content) it else it.copy(rules = PointsUiState.Error(r.message))
             }
@@ -176,16 +171,7 @@ class PointsViewModel(
     }
 
     private suspend fun page(type: PointsHistoryType, cursor: String?): ApiResult<CursorPage<PointEntry>> =
-        repo.history(type, cursor, LIMIT).map { p ->
-            if (!p.enabled) markDisabled()
-            CursorPage(p.items, p.nextCursor)
-        }
-
-    /** 서버 스위치가 꺼졌다 — 화면 전체를 '포인트 서비스 준비 중'으로. */
-    private fun markDisabled() {
-        summaryGen++
-        _state.update { it.copy(summary = PointsUiState.Empty) }
-    }
+        repo.history(type, cursor, LIMIT).map { p -> CursorPage(p.items, p.nextCursor) }
 
     private inline fun updateList(type: PointsHistoryType, crossinline f: (PointsHistoryList) -> PointsHistoryList) {
         _state.update { s -> s.copy(lists = s.lists + (type to f(s.list(type)))) }

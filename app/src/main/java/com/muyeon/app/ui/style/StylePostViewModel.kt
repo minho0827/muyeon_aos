@@ -83,8 +83,7 @@ class StylePostViewModel(
     private val tokens: TokenStore,
     /** ★ 12-05 3차 검색 첫 화면 "최근 본 스타일"(기기 저장). */
     private val history: com.muyeon.app.ui.style.search.StyleSearchHistory,
-    /** ★ 2026-12-08 5초 보기 확인 — 적립 켜짐 확인(마지막 값 · 계정마다 한 번) · POST view-confirm. */
-    private val benefitsAccess: com.muyeon.app.ui.benefits.BenefitsAccess,
+    /** ★ 2026-12-08 5초 보기 확인 — POST view-confirm(켜짐 확인 없이 바로). */
     private val benefits: com.muyeon.domain.repository.BenefitsRepository,
 ) : ViewModel() {
     val postId: Long = savedState.get<String>(Screen.StylePost.ARG_ID)?.toLongOrNull() ?: 0L
@@ -152,9 +151,9 @@ class StylePostViewModel(
         dwell.start()
     }
 
-    /** 5초를 채웠다 — 적립이 켜져 있을 때만 보내고, 받을 포인트가 생겼을 때만 알린다. 실패는 조용히. */
+    /** 5초를 채웠다 — 로그인이면 늘 보내고(진행 중인 이벤트가 없으면 서버가 'off' — 조용히), 받을 포인트가 생겼을 때만 알린다. 실패는 조용히. */
     private suspend fun confirmView() {
-        if (!tokens.isLoggedIn || !benefitsAccess.earnOn()) return
+        if (!tokens.isLoggedIn) return
         val r = benefits.confirmStyleView(postId).getOrNull() ?: return
         val amount = r.amount
         if (r.status == com.muyeon.domain.model.points.StyleViewConfirmStatus.PENDING && amount != null && amount > 0) {

@@ -65,13 +65,9 @@ fun MyScreen(
     val shopManage = org.koin.compose.koinInject<com.muyeon.app.ui.shop.manage.ShopManageAccess>()
     val manageBrands by shopManage.brands.collectAsStateWithLifecycle()
     val manageScope = androidx.compose.runtime.rememberCoroutineScope()
-    // ★ 2026-12-08 포인트 켜짐(GET /points/me) — MY 를 볼 때마다 다시 본다(서버 스위치가 바뀌었을 수 있다).
-    val benefitsAccess = org.koin.compose.koinInject<com.muyeon.app.ui.benefits.BenefitsAccess>()
-    val pointsMe by benefitsAccess.me.collectAsStateWithLifecycle()
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     LifecycleResumeEffect(isLoggedIn, savedEpoch) {
         manageScope.launch { shopManage.refresh() }
-        if (isLoggedIn) manageScope.launch { benefitsAccess.refreshMe() }
         viewModel.refresh()
         onPauseOrDispose { }
     }
@@ -121,7 +117,6 @@ fun MyScreen(
                 onMyStyle = onOpenMyStyle,
                 shopManage = manageBrands.isNotEmpty(),
                 onShopManage = onOpenShopManage,
-                benefits = pointsMe?.enabled == true,
                 // 화면이 맨 위(RESUMED)일 때만 — 두 번 눌러 두 번 쌓이지 않게.
                 onBenefits = { if (owner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) onOpenBenefits() },
                 regionName = region?.name,

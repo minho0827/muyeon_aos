@@ -12,8 +12,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,7 +26,6 @@ import com.muyeon.app.ui.components.MainTopBar
 import com.muyeon.app.ui.components.UnderlineTabs
 import com.muyeon.app.ui.points.components.PointsBalanceHeader
 import com.muyeon.app.ui.points.components.PointsEarnMoreRow
-import com.muyeon.app.ui.points.components.PointsEmpty
 import com.muyeon.app.ui.points.components.PointsError
 import com.muyeon.app.ui.points.components.PointsGuideTab
 import com.muyeon.app.ui.points.components.PointsHistoryTab
@@ -39,13 +36,13 @@ import org.koin.androidx.compose.koinViewModel
 
 /**
  * ★ 2026-12-08 포인트 화면(PACERA PointsView 배치) — 위 바 · 잔액 머리 · [내역 | 이용 안내] 탭(누르기·가로 밀기 같이 움직임).
- *   잔액 상태로 화면 전체를 고른다: 불러오는 중 / 내용 / 빈 화면(포인트 서비스 준비 중) / 오류+다시 시도.
+ *   잔액 상태로 화면 전체를 고른다: 불러오는 중 / 내용 / 오류+다시 시도(포인트는 늘 켜져 있어 빈 화면이 없다).
  *   뒤로(위 바·시스템)는 [onBack] 한 길 — 앞 화면에 '잔액 다시 받기' 결과를 남긴다(AppNavHost).
  */
 @Composable
 fun PointsScreen(
     onBack: () -> Unit,
-    /** ★ 2026-12-08 '포인트 더 모으기' → 혜택(적립이 켜져 있을 때만 줄이 보인다). */
+    /** ★ 2026-12-08 '포인트 더 모으기' → 혜택(늘 보인다). */
     onBenefits: () -> Unit = {},
     /** 혜택 화면에서 돌아옴 — true 면 다시 받고 [onReturnHandled]. */
     returned: Boolean = false,
@@ -63,20 +60,11 @@ fun PointsScreen(
     Column(Modifier.fillMaxSize().background(AppColors.Surface).navigationBarsPadding()) {
         MainTopBar(title = stringResource(R.string.points_title), primary = false, onBack = onBack)
         when (val summary = s.summary) {
-            PointsUiState.Loading -> PointsLoading()
+            // 잔액은 빈 화면이 없다(Empty 는 오지 않는다).
+            PointsUiState.Loading, PointsUiState.Empty -> PointsLoading()
             is PointsUiState.Content -> PointsContent(s, summary.data, viewModel, onBenefits)
-            PointsUiState.Empty -> PointsDisabled(s.refreshing, viewModel::refresh)
             is PointsUiState.Error -> PointsError(stringResource(R.string.points_error), summary.message, viewModel::loadAll)
         }
-    }
-}
-
-/** 서버 스위치 꺼짐 — '포인트 서비스 준비 중'(당겨서 다시 확인). */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun PointsDisabled(refreshing: Boolean, onRefresh: () -> Unit) {
-    PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
-        PointsEmpty(stringResource(R.string.points_disabled))
     }
 }
 
@@ -95,8 +83,8 @@ private fun PointsContent(s: PointsScreenUi, summary: PointsSummary, vm: PointsV
         Column(Modifier.fillMaxSize()) {
             Column(Modifier.heightIn(max = headerMax).verticalScroll(rememberScrollState())) {
                 PointsBalanceHeader(summary)
-                // ★ 2026-12-08 적립이 켜져 있을 때만 '포인트 더 모으기 >' → 혜택.
-                if (summary.earn) PointsEarnMoreRow(onBenefits)
+                // ★ 2026-12-08 '포인트 더 모으기 >' → 혜택(늘 보인다).
+                PointsEarnMoreRow(onBenefits)
             }
             UnderlineTabs(
                 options = tabs.map { ChipOption(it.name, stringResource(PointsLabels.tab(it))) },
