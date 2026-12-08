@@ -16,6 +16,7 @@
     <string name="points_filter_expire">소멸</string>
     <string name="points_month">%1$d년 %2$d월</string>
     <string name="points_history_empty">포인트 내역 없음</string>
+    <string name="points_disabled">포인트 서비스 준비 중</string>
     <string name="points_error">포인트 정보 불러오기 실패</string>
     <string name="points_history_error">포인트 내역 불러오기 실패</string>
     <string name="points_guide_error">이용 안내 불러오기 실패</string>
@@ -39,6 +40,7 @@
     <string name="points_amount_plus">+%sP</string>
     <string name="points_amount_minus">-%sP</string>
     <string name="points_expire_date">%1$d월 %2$d일</string>
+    <string name="points_unavailable">포인트 서비스 준비 중</string>
     <string name="points_load_failed">포인트 불러오기 실패</string>
     <string name="points_expiring_text">%1$s %2$sP 소멸 예정</string>
     <string name="points_guide_lesson_deposit">레슨 예약금에 사용</string>

@@ -2,9 +2,12 @@ package com.muyeon.domain.model.points
 
 /**
  * ★ 2026-12-08 포인트 1단계 — 서버 /points/me · /points/history · /points/rules 의 앱 모델.
- *   포인트는 늘 켜져 있다(2026-12-08 확정, 켜고 끄기 칸 없음).
+ *   서버 스위치가 꺼져 있으면 [enabled] = false 이고 나머지 값은 0·null 이다(화면은 '준비 중').
  */
 data class PointsSummary(
+    val enabled: Boolean,
+    val earn: Boolean = false,
+    val spend: Boolean = false,
     val balance: Long = 0,
     val totalEarned: Long = 0,
     val totalSpent: Long = 0,
@@ -27,11 +30,14 @@ data class PointEntry(
     val createdAtIso: String,
 )
 
-/** 내역 한 쪽. */
-data class PointsHistoryPage(val items: List<PointEntry>, val nextCursor: String?)
+/** 내역 한 쪽 — 서버가 꺼져 있으면 [enabled] = false. */
+data class PointsHistoryPage(val enabled: Boolean, val items: List<PointEntry>, val nextCursor: String?)
 
 /** 이용 안내 숫자표. [maxRate] 는 0~1(결제 금액 중 쓸 수 있는 비율). */
 data class PointsRules(
+    val enabled: Boolean,
+    val earn: Boolean = false,
+    val spend: Boolean = false,
     val expiryYears: Int = 0,
     val minBalance: Long = 0,
     val unit: Long = 0,

@@ -2,9 +2,12 @@ package com.muyeon.domain.model.points
 
 /**
  * ★ 2026-12-08 포인트 2단계 혜택 — 서버 GET /benefits · POST /benefits/:code/consent · claim · POST /style/posts/:id/view-confirm.
- *   포인트는 늘 켜져 있다(2026-12-08 확정). 진행 중인 이벤트가 없으면 [BenefitsInfo.events] 가 빈 목록이다.
+ *   서버 스위치가 꺼져 있으면 [BenefitsInfo.enabled] = false(혜택 진입점을 모두 숨긴다).
  */
 data class BenefitsInfo(
+    val enabled: Boolean,
+    val earn: Boolean = false,
+    val spend: Boolean = false,
     val balance: Long = 0,
     val events: List<BenefitEvent> = emptyList(),
 )

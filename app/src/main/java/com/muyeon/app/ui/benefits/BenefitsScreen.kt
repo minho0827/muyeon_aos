@@ -30,6 +30,7 @@ import com.muyeon.app.ui.components.MuyeonToastData
 import com.muyeon.app.ui.components.MuyeonToastHost
 import com.muyeon.app.ui.points.PointsFormat
 import com.muyeon.app.ui.points.PointsUiState
+import com.muyeon.app.ui.points.components.PointsEmpty
 import com.muyeon.app.ui.points.components.PointsError
 import com.muyeon.app.ui.points.components.PointsLoading
 import com.muyeon.app.ui.theme.AppColors
@@ -37,7 +38,7 @@ import org.koin.androidx.compose.koinViewModel
 
 /**
  * ★ 2026-12-08 혜택 화면(PACERA BenefitsView 배치) — 위 바 '혜택' · 내 포인트 줄 · 이벤트 줄 · 포인트 쓰는 곳.
- *   상태 하나로 화면을 고른다: 불러오는 중 / 내용(이벤트가 없어도) / 오류+다시 시도. 모두 당겨서 새로 고침.
+ *   상태 하나로 화면을 고른다: 불러오는 중 / 내용 / 빈 화면(포인트 서비스 준비 중) / 오류+다시 시도. 모두 당겨서 새로 고침.
  *   [returned] = 포인트 화면에서 돌아옴 → 다시 받고 [onReturnHandled].
  *   알림은 앱 공용 아래 알림(MuyeonToastHost).
  */
@@ -87,8 +88,7 @@ fun BenefitsScreen(
             MainTopBar(title = stringResource(R.string.benefits_title), primary = false, onBack = onBack)
             PullToRefreshBox(isRefreshing = s.refreshing, onRefresh = viewModel::refresh, modifier = Modifier.fillMaxSize()) {
                 when (val c = s.content) {
-                    // 혜택은 빈 화면이 없다(Empty 는 오지 않는다).
-                    PointsUiState.Loading, PointsUiState.Empty -> PointsLoading(header = false, rows = 4)
+                    PointsUiState.Loading -> PointsLoading(header = false, rows = 4)
                     is PointsUiState.Content -> BenefitsContent(
                         info = c.data, claiming = s.claiming,
                         onMyPoints = onMyPoints,
@@ -97,6 +97,7 @@ fun BenefitsScreen(
                         onGoStyle = onStyle,
                         onSpend = onLessons,
                     )
+                    PointsUiState.Empty -> PointsEmpty(stringResource(R.string.points_disabled))
                     is PointsUiState.Error -> PointsError(stringResource(R.string.benefits_error), c.message, viewModel::load)
                 }
             }

@@ -7,7 +7,7 @@ import com.muyeon.domain.model.points.BenefitsInfo
 
 /**
  * ★ 2026-12-08 혜택 화면 상태 하나 — 4상태는 포인트 화면과 같은 [PointsUiState]
- *   (불러오는 중 · 내용 · 오류+다시 시도). 이벤트가 없어도 내용(내 포인트 · 쓰는 곳 두 줄)이라 빈 화면은 없다.
+ *   (불러오는 중 · 내용 · 빈 화면 = 포인트 서비스 준비 중 · 오류+다시 시도).
  */
 data class BenefitsScreenUi(
     val content: PointsUiState<BenefitsInfo> = PointsUiState.Loading,

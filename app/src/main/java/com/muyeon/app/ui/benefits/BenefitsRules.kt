@@ -13,9 +13,9 @@ object BenefitsRules {
     /** 스타일 글 보기 이벤트 줄. */
     fun styleEvent(info: BenefitsInfo?): BenefitEvent? = info?.events?.firstOrNull { it.code == BenefitEvent.CODE_STYLE_VIEW }
 
-    /** 위 바 칩 — 스타일 이벤트 줄이 있을 때만(이벤트 자료로 정한다, 켜고 끄기 칸 없음). */
+    /** 위 바 칩 — 켜짐 · 적립 켜짐 · 스타일 이벤트 줄이 있을 때만. */
     fun styleChip(info: BenefitsInfo?): BenefitsChip? {
-        if (info == null) return null
+        if (info == null || !info.enabled || !info.earn) return null
         val e = styleEvent(info) ?: return null
         return BenefitsChip(e.claimable, info.balance)
     }
