@@ -2,4 +2,12 @@
 <!-- ★ 2026-12-08 무용인 친구 초대 -->
 <resources>
     <string name="my_menu_friend_invite">친구 초대</string>
+    <!-- ★ 2026-12-09 친구 초대 이벤트 팝업(시안 C-2) -->
+    <string name="invite_popup_badge">무용연 친구 초대</string>
+    <string name="invite_popup_title">친구야, 스트레칭 좀 도와줘!</string>
+    <string name="invite_popup_sub">친구 %1$d명이 도와주면 커피 한 잔</string>
+    <string name="invite_popup_progress_label">도와준 친구</string>
+    <string name="invite_popup_progress_count">%1$d / %2$d명</string>
+    <string name="invite_popup_cta">친구 부르기</string>
+    <string name="invite_popup_never">다시 보지 않기</string>
 </resources>

@@ -329,4 +329,9 @@ object ApiEndpoints {
         /** ★ 2026-12-08 친구 초대 이벤트 켜짐(관리자 ON/OFF) — MY '친구 초대' 줄 표시. */
         const val FRIEND_INVITE_INFO = "$API/gift-events/friend-invite/info"       // GET(로그인 없이) → { code, title, goal, startsAt, endsAt, open }
     }
+
+    /** ★ 2026-12-09 무용인 친구 초대 — muyeon-backend invites 모듈. */
+    object Invites {
+        const val ME = "$API/invites/me" // GET(JWT) → { attach, canInvite, code, link, goal, qualified, friends:[...], gift }
+    }
 }

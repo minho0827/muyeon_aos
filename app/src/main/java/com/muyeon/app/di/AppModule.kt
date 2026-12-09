@@ -104,6 +104,8 @@ val viewModelModule = module {
     single { com.muyeon.app.ui.benefits.BenefitsAccess(get(), get(), get()) }
     // ★ 2026-12-08 MY '친구 초대' 줄 — 이벤트 켜짐(open)일 때만.
     single { com.muyeon.app.ui.invite.FriendInviteAccess(get()) }
+    // ★ 2026-12-09 친구 초대 이벤트 팝업(메인 화면이 앞으로 올 때 확인)
+    single { com.muyeon.app.ui.invite.InvitePopupObserver(get(), get(), get(), get()) }
     viewModel { com.muyeon.app.ui.benefits.BenefitsViewModel(get(), get()) }
     // ★ 2026-11-08 경력·자격 확인
     viewModel { com.muyeon.app.ui.credential.CredentialsViewModel(get()) }

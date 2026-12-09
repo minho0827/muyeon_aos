@@ -38,6 +38,7 @@ import com.muyeon.app.webview.ActiveTypeSheet
 import com.muyeon.app.webview.WebViewActivity
 import com.muyeon.domain.model.member.ActiveType
 import kotlinx.coroutines.launch
+import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
 /**
@@ -51,6 +52,8 @@ import org.koin.androidx.viewmodel.ext.android.viewModel
 class MainActivity : ComponentActivity(), ResultHost {
 
     private val viewModel: MainViewModel by viewModel()
+    /** ★ 2026-12-09 친구 초대 이벤트 팝업(앱 하나). */
+    private val invitePopup: com.muyeon.app.ui.invite.InvitePopupObserver by inject()
 
     private val nativeResultLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val keys = result.data.resultKeys()
@@ -95,6 +98,8 @@ class MainActivity : ComponentActivity(), ResultHost {
                     AppNavHost(mainViewModel = viewModel, onMyLongPress = ::showTypeSheet, onOpenWeb = ::openWeb, onOpenPath = { path -> openPath(path, viaLink = false) })
                     // ★ 2026-12-08 스타일탭 오픈 이벤트 — 좋아요 10개 달성 팝업·요청 알림(어느 화면 위에든).
                     com.muyeon.app.ui.gift.GiftGoalHost()
+                    // ★ 2026-12-09 친구 초대 이벤트 팝업 — 기프티콘 팝업이 떠 있으면 그 뒤로.
+                    com.muyeon.app.ui.invite.InvitePopupHost(onOpenPath = ::openWeb)
                     FloatingOverlay(
                         api = remember { FloatingApi { TokenManager.getAccessToken(this@MainActivity) } },
                         onOpenChatList = { ChatActivity.startList(this@MainActivity, "") },
@@ -162,18 +167,33 @@ class MainActivity : ComponentActivity(), ResultHost {
         // ★ 2026-12-06 디버그 빌드 실기기 확인용 — `--ez shopFake true` 면 쇼핑 화면을 가짜 데이터로(운영 서버에 쇼핑 API 가 아직 없을 때).
         com.muyeon.app.ui.shop.ShopDataSwitch.applyFromIntent(com.muyeon.app.BuildConfig.DEBUG, intent?.getBooleanExtra(com.muyeon.app.ui.shop.ShopDataSwitch.EXTRA_FAKE, false) == true)
         if (savedInstanceState == null) handleEntry(intent)
+        applyDebugInvitePopup(intent)
+    }
+
+    /**
+     * ★ 2026-12-09 디버그 빌드 실기기 확인용 — `--ei debugInvitePopup n` 이면 친구 초대 팝업을 도와준 친구 n명(가짜 수치)으로 띄운다.
+     *   로그인·서버 없이. -1 이면 기기에 남긴 '다시 보지 않기'·오늘 띄움 기록을 지운다. 릴리스 빌드는 아무 일도 하지 않는다.
+     */
+    private fun applyDebugInvitePopup(intent: Intent?) {
+        if (!com.muyeon.app.BuildConfig.DEBUG || intent?.hasExtra(EXTRA_DEBUG_INVITE_POPUP) != true) return
+        val n = intent.getIntExtra(EXTRA_DEBUG_INVITE_POPUP, 0)
+        intent.removeExtra(EXTRA_DEBUG_INVITE_POPUP)
+        if (n < 0) invitePopup.debugReset() else invitePopup.debugShow(n)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         handleEntry(intent)
+        applyDebugInvitePopup(intent)
     }
 
     override fun onStart() {
         super.onStart()
         // 앱을 켰다·앞으로 돌아왔다 — 공연 칸 새 글 점.
         viewModel.onForeground()
+        // ★ 2026-12-09 친구 초대 이벤트 팝업 — 조건이 맞으면 하루 한 번.
+        invitePopup.check()
     }
 
     override fun onPause() {
@@ -321,6 +341,8 @@ class MainActivity : ComponentActivity(), ResultHost {
     companion object {
         const val EXTRA_TAB = "muyeon.main.tab"
         const val EXTRA_PATH = "muyeon.main.path"
+        /** ★ 2026-12-09 디버그 빌드 전용 — 친구 초대 팝업 강제 표시(applyDebugInvitePopup). */
+        const val EXTRA_DEBUG_INVITE_POPUP = "debugInvitePopup"
         /** 푸시·링크 목적지(기존 WebViewActivity 와 같은 키 — SplashActivity·FCM 이 이 키로 싣는다). */
         const val EXTRA_NOTIFICATION_URL = "notification_url"
         /** ★ 2026-12-05 스타일 알림 data.type(서버 style.service notifySafe). */

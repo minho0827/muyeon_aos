@@ -1,11 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 디버그 빌드 전용 — 스타일 태그 비율 점검 화면(adb 로만 연다, 앱 안 메뉴 없음). -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <application>
         <activity
             android:name=".ui.style.debug.StyleRatioDebugActivity"
             android:exported="true"
             android:screenOrientation="portrait"
             android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+        <!-- ★ 2026-12-09 디버그 빌드만 — adb 로 친구 초대 팝업 강제 표시(am start 의 ei debugInvitePopup n). 릴리스는 main 그대로 exported=false. -->
+        <activity
+            android:name=".ui.main.MainActivity"
+            android:exported="true"
+            tools:replace="android:exported" />
     </application>
 </manifest>
