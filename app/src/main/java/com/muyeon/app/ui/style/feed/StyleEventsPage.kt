@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -51,6 +52,7 @@ import com.muyeon.domain.model.gift.GiftEventCardState
 private const val CARD_RATIO = 1000f / 620f
 private val ListSide = 16.dp
 private val CardGap = 20.dp
+private val ColumnGap = 12.dp
 private val ImageShape = RoundedCornerShape(12.dp)
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -74,7 +76,7 @@ fun StyleEventsPageView(
     }
 }
 
-/** 내용 — 카드 한 줄에 하나. */
+/** 내용 — ★ 12-09 스타일 피드처럼 한 줄에 2장(절반 폭). 홀수면 오른쪽 칸은 비운다. */
 @Composable
 fun StyleEventsList(items: List<GiftEventCard>, listState: LazyListState, onOpen: (GiftEventCard) -> Unit, bottomPadding: Dp) {
     LazyColumn(
@@ -83,7 +85,12 @@ fun StyleEventsList(items: List<GiftEventCard>, listState: LazyListState, onOpen
         contentPadding = PaddingValues(start = ListSide, end = ListSide, top = 12.dp, bottom = bottomPadding),
         verticalArrangement = Arrangement.spacedBy(CardGap),
     ) {
-        items(items, key = { it.code }) { card -> StyleEventCard(card, onClick = { onOpen(card) }) }
+        items(items.chunked(2), key = { row -> row.joinToString("|") { it.code } }) { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(ColumnGap)) {
+                row.forEach { card -> StyleEventCard(card, onClick = { onOpen(card) }, modifier = Modifier.weight(1f)) }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
     }
 }
 
@@ -105,12 +112,13 @@ fun StyleEventCard(card: GiftEventCard, onClick: () -> Unit, modifier: Modifier 
             )
         }
         Text(
-            card.title, style = AppTypography.CardTitle16, color = AppColors.TextHead,
+            card.title, style = AppTypography.Body14SemiBold, color = AppColors.TextHead,
             maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp, start = 2.dp, end = 2.dp),
         )
-        Row(Modifier.padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // 절반 폭이라 기간과 상태를 두 줄로(기간이 잘리지 않게).
+        Column(Modifier.padding(horizontal = 2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             GiftRules.period(card.startsAtIso, card.endsAtIso)?.let { p ->
-                Text(stringResource(R.string.gift_card_period, p.start, p.end), style = AppTypography.Sub13, color = AppColors.TextSub, maxLines = 1)
+                Text(stringResource(R.string.gift_card_period, p.start, p.end), style = AppTypography.Sub13, color = AppColors.TextSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             StyleEventStatePill(card.state, stateText)
         }
@@ -148,12 +156,12 @@ fun StyleEventsSkeleton(bottomPadding: Dp) {
         Modifier.fillMaxSize().padding(start = ListSide, end = ListSide, top = 12.dp, bottom = bottomPadding).semantics { contentDescription = a11y },
         verticalArrangement = Arrangement.spacedBy(CardGap),
     ) {
-        repeat(2) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(ColumnGap)) { repeat(2) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.fillMaxWidth().aspectRatio(CARD_RATIO).clip(ImageShape).background(AppColors.ImagePlaceholder))
                 Box(Modifier.fillMaxWidth(0.6f).height(14.dp).clip(RoundedCornerShape(4.dp)).background(AppColors.Placeholder))
                 Box(Modifier.fillMaxWidth(0.4f).height(12.dp).clip(RoundedCornerShape(4.dp)).background(AppColors.Placeholder))
             }
-        }
+        } }
     }
 }
