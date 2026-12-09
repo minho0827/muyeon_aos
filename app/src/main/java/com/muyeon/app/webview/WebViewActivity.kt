@@ -249,7 +249,12 @@ class WebViewActivity : ComponentActivity(), com.muyeon.app.result.ResultHost {
         // 앱 탭 주소 또는 앱으로 옮긴 상세(커뮤니티 글·공연) — 이 창을 닫고 앱 화면으로(NativeRoutes 표).
         // 웹이 스스로 네이티브로 넘기는 주소(Action)는 웹이 이미 열었다 — 여기서 또 열면 두 번 뜬다.
         val target = com.muyeon.app.navigation.NativeRoutes.resolve(path)
-        if (target == null || target is com.muyeon.app.navigation.NativeRoutes.Target.Action) return
+        if (target == null || target is com.muyeon.app.navigation.NativeRoutes.Target.Action) {
+            webView.alpha = 1f // 앱 화면 주소에서 웹 주소로 다시 왔다(잠깐 머문 홈 깔기 등) — 다시 보인다
+            return
+        }
+        // ★ 12-09 머무는 동안 웹의 그 화면(예: 이벤트 [←] → 웹 /style '아직 올라온 스타일이 없어요')이 비치지 않게 바로 가린다.
+        webView.alpha = 0f
         val full = withQuery(path) // 알림을 받은 순간의 주소(웹이 곧 ?… 를 지울 수 있다)
         routeHandler.postDelayed({
             if (lastRoute == path && !isFinishing) com.muyeon.app.ui.main.MainActivity.openPath(this, full)
