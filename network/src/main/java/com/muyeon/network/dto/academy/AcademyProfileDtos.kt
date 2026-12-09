@@ -21,17 +21,23 @@ data class AcademyProfileDto(
     val academyIntro: String? = null,
     val wantGenres: List<String>? = null,
     val wantFields: List<String>? = null,
+    // ★ 2026-12-09 나머지 주소·좌표 — null 은 Moshi 가 빼고 보낸다(좌표 없으면 서버가 주소로 찾는다).
+    val academyAddressDetail: String? = null,
+    val academyLat: Double? = null,
+    val academyLng: Double? = null,
 ) {
     fun toDomain() = AcademyProfileForm(
         academyName.orEmpty(), academyImages.orEmpty(), academyGenres.orEmpty(), academyKeywords.orEmpty(),
         academyRegion.orEmpty(), academyAddress.orEmpty(), academyBusinessHours.orEmpty(), academyFacilities.orEmpty(),
         academyParkingInfo.orEmpty(), academyHomepage.orEmpty(), academyIntro.orEmpty(), wantGenres.orEmpty(), wantFields.orEmpty(),
+        academyAddressDetail.orEmpty(), academyLat, academyLng,
     )
 
     companion object {
         fun from(f: AcademyProfileForm) = AcademyProfileDto(
             f.academyName, f.academyImages, f.academyGenres, f.academyKeywords, f.academyRegion, f.academyAddress,
             f.academyBusinessHours, f.academyFacilities, f.academyParkingInfo, f.academyHomepage, f.academyIntro, f.wantGenres, f.wantFields,
+            f.academyAddressDetail, f.academyLat, f.academyLng,
         )
     }
 }

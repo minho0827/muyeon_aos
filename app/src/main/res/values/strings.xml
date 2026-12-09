@@ -1860,4 +1860,9 @@
     <string name="style_upload_posting">게시 중</string>
     <string name="style_upload_done">완료</string>
     <string name="style_a11y_body">체형 %1$s</string>
+    <!-- ★ 2026-12-09 주소 고르기(채용공고 근무지·학원 주소) — 카카오 검색 + 나머지 주소 -->
+    <string name="address_detail_label">나머지 주소(선택)</string>
+    <string name="address_detail_ph">예) 대양빌딩 3층 301호</string>
+    <string name="address_search_ph">도로명·건물명 검색</string>
+    <string name="job_address_label">근무지 주소</string>
 </resources>

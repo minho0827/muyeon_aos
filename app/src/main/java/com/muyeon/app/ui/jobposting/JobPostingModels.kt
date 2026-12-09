@@ -160,6 +160,11 @@ data class JobForm(
     var imageUrl: String? = null,
     var images: List<String>? = null,
     var address: String? = null,
+    // ★ 2026-12-09 근무지는 카카오 검색으로 고른 도로명 주소(address) + 좌표(lat·lng) + 나머지 주소(addressDetail).
+    //  옛 공고의 자유 주소는 address 에 그대로, 좌표는 null(서버가 저장 때 주소로 한 번 찾는다).
+    var addressDetail: String? = null,
+    var lat: Double? = null,
+    var lng: Double? = null,
     var subway: String? = null,
     var days: String? = null,       // "월·수·금"
     var time: String? = null,
@@ -191,6 +196,10 @@ data class JobForm(
         if (isEdit) put("images", JSONArray(images ?: emptyList<String>()))
         else images?.let { put("images", JSONArray(it)) }
         putOpt("address", address); putOpt("subway", subway)
+        // 나머지 주소 — 수정에서는 빈 문자열도 보내야 지운 내용이 반영된다. 좌표는 있을 때만(없으면 서버가 찾는다).
+        val detail = addressDetail?.trim().orEmpty()
+        if (isEdit) put("addressDetail", detail) else if (detail.isNotEmpty()) put("addressDetail", detail)
+        if (lat != null && lng != null) { put("lat", lat); put("lng", lng) }
         putOpt("days", days); putOpt("time", time)
         putOpt("employment", employment)
         headcount?.let { put("headcount", it) }
@@ -229,6 +238,8 @@ data class JobForm(
                 description = o.stringOrNull("description"),
                 detailType = o.stringOrNull("detailType"), detailImages = o.stringList("detailImages"),
                 target = d.stringOrNull("target"), address = d.stringOrNull("address"),
+                addressDetail = d.stringOrNull("addressDetail"),
+                lat = d.coordOrNull("lat"), lng = d.coordOrNull("lng"),
                 subway = d.stringOrNull("subway"), employment = d.stringOrNull("employment"),
                 headcount = d.intOrNull("headcount"), deadline = d.stringOrNull("deadline"),
                 applyMethod = d.stringOrNull("applyMethod"),
@@ -237,6 +248,17 @@ data class JobForm(
             )
         }
     }
+}
+
+/** 숫자 칸(좌표) — 없거나 null·숫자 아님이면 null. */
+private fun JSONObject.coordOrNull(key: String): Double? =
+    if (!has(key) || isNull(key)) null else optDouble(key).takeIf { !it.isNaN() && !it.isInfinite() }
+
+/** 공고 근무지 표시 — '도로명 주소 + 나머지 주소'. 주소가 없으면 null. */
+fun JobForm.fullAddress(): String? {
+    val a = address?.trim().orEmpty()
+    if (a.isEmpty()) return null
+    return listOf(a, addressDetail?.trim().orEmpty()).filter { it.isNotEmpty() }.joinToString(" ")
 }
 
 /** 원하는 강사 조건 — null = 조건 없음(예/아니오 미선택). */

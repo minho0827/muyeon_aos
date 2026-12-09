@@ -150,7 +150,7 @@ internal fun JobPostingDetailContent(form: JobForm, showPlaceholders: Boolean) {
         PostingHead("모집 정보")
         PostingRow("장르", form.genre, showPlaceholders)
         PostingRow("모집 분야", (form.fields ?: emptyList()).joinToString(", ") { ResumeOptions.fieldLabel(it) }, showPlaceholders)
-        PostingRow("근무 지역", listOfNotNull(form.region, form.address).filter { it.isNotEmpty() }.joinToString(" "), showPlaceholders)
+        PostingRow("근무 지역", listOfNotNull(form.region, form.fullAddress()).filter { it.isNotEmpty() }.joinToString(" "), showPlaceholders)
         PostingRow("가까운 지하철역", form.subway, showPlaceholders)
         PostingRow("근무 요일", form.days, showPlaceholders)
         PostingRow("근무 시간", form.time, showPlaceholders)

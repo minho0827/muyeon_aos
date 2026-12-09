@@ -57,6 +57,8 @@ fun LocationSearchSheet(
     /** 편집기 텍스트필드에 치던 주소로 즉시 검색 — iOS initialQuery. */
     initialQuery: String = "",
     placeholder: String = "장소·주소 검색",
+    /** ★ 2026-12-09 false = '직접입력' 줄을 빼고 검색 결과에서만 고른다(채용공고·학원 주소 — 좌표가 꼭 있게). */
+    allowManual: Boolean = true,
     onSelect: (LessonPlace) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -136,7 +138,7 @@ fun LocationSearchSheet(
 
             LazyColumn(Modifier.heightIn(max = 460.dp)) {
                 // 직접입력 — 좌표 없이 입력값 그대로(iOS 와 동일하게 항상 최상단).
-                if (trimmed.isNotEmpty()) {
+                if (allowManual && trimmed.isNotEmpty()) {
                     item(key = "manual") {
                         Row(
                             Modifier.fillMaxWidth()
