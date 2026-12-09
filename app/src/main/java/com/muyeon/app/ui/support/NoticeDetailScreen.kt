@@ -22,6 +22,10 @@ import com.muyeon.app.ui.components.EmptyView
 import com.muyeon.app.ui.components.LevelBadge
 import com.muyeon.app.ui.components.MainTopBar
 import com.muyeon.app.ui.components.MdButton
+import com.muyeon.app.ui.components.RemoteImage
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import com.muyeon.app.ui.format.KstDates
 import com.muyeon.app.ui.theme.AppColors
 import com.muyeon.app.ui.theme.AppTypography
@@ -47,6 +51,16 @@ fun NoticeDetailScreen(viewModel: NoticeDetailViewModel, onBack: () -> Unit, onO
                     Text(KstDates.dot(n.createdAt), style = AppTypography.Sub13, color = AppColors.TextHint)
                 }
                 HorizontalDivider(thickness = 1.dp, color = AppColors.Divider)
+                // ★ 2026-12-09 본문 위 이미지 — 폭 맞춤, 비율 그대로.
+                n.imageUrl?.let { url ->
+                    RemoteImage(
+                        url = url,
+                        modifier = Modifier.padding(start = Dimensions.gutter, end = Dimensions.gutter, top = Dimensions.gutter)
+                            .fillMaxWidth().clip(RoundedCornerShape(12.dp)),
+                        contentScale = ContentScale.FillWidth,
+                        contentDescription = n.title,
+                    )
+                }
                 Text(n.content, style = AppTypography.Body15, color = AppColors.TextBody, modifier = Modifier.padding(Dimensions.gutter))
                 // ★ 2026-12-09 이동 버튼 — 관리자가 넣은 앱 안 주소(예: /events/style-open). 앱 탭·앱 화면이면 그 화면, 아니면 웹 창.
                 val link = n.inAppLink

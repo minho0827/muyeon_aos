@@ -10,11 +10,12 @@ import com.squareup.moshi.JsonClass
 data class NoticeDto(
     val id: Long? = null, val title: String? = null, val content: String? = null,
     val isPinned: Boolean? = null, val createdAt: String? = null,
-    val linkPath: String? = null, val linkLabel: String? = null,
+    val linkPath: String? = null, val linkLabel: String? = null, val imageUrl: String? = null,
 ) {
     fun toDomain() = id?.let {
         Notice(it, title.orEmpty(), content.orEmpty(), isPinned == true, createdAt,
-            linkPath = linkPath?.trim()?.takeIf(String::isNotEmpty), linkLabel = linkLabel?.trim()?.takeIf(String::isNotEmpty))
+            linkPath = linkPath?.trim()?.takeIf(String::isNotEmpty), linkLabel = linkLabel?.trim()?.takeIf(String::isNotEmpty),
+            imageUrl = imageUrl?.trim()?.takeIf { u -> (u.startsWith("/") && !u.startsWith("//")) || u.startsWith("https://") })
     }
 }
 

@@ -6,6 +6,8 @@ data class Notice(
     /** ★ 2026-12-09 상세 아래 이동 버튼 — 앱 안 주소('/' 로 시작)만 온다고 보고, 아니면 버튼 없음. */
     val linkPath: String? = null,
     val linkLabel: String? = null,
+    /** ★ 2026-12-09 본문 위 이미지 — '/' 로 시작하는 사이트 안 주소 또는 https. */
+    val imageUrl: String? = null,
 ) {
     /** 누를 수 있는 이동 주소 — '/' 로 시작, '//' 아님, 공백 없음. */
     val inAppLink: String? get() = linkPath?.takeIf { it.startsWith("/") && !it.startsWith("//") && it.none(Char::isWhitespace) }
