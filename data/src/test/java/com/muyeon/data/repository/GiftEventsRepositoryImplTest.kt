@@ -36,6 +36,26 @@ class GiftEventsRepositoryImplTest {
             Response.success(GiftEventInfoDto(code = "friend_invite", goal = 3, open = false))
         override suspend fun request(): Response<GiftEventRequestDto> = request
         override suspend fun popupSeen(): Response<GiftEventOkDto> = Response.success(GiftEventOkDto(true))
+        override suspend fun list(): Response<com.muyeon.network.dto.gift.GiftEventListDto> = Response.success(
+            com.muyeon.network.dto.gift.GiftEventListDto(
+                listOf(
+                    com.muyeon.network.dto.gift.GiftEventCardDto("style_open", " 스타일탭 오픈 이벤트 ", "2026-12-08T15:00:00.000Z", "2027-03-08T14:59:59.000Z", "progress", "/events/style-open", "/images/events/style-open-card.jpg"),
+                    com.muyeon.network.dto.gift.GiftEventCardDto("friend_invite", "무용인 친구 초대", null, null, "weird", "/events/friend-invite", "javascript:x"),
+                    com.muyeon.network.dto.gift.GiftEventCardDto("bad", "밖", null, null, "progress", "https://evil.com", null),
+                    com.muyeon.network.dto.gift.GiftEventCardDto("bad2", " ", null, null, "progress", "/x", null),
+                ),
+            ),
+        )
+    }
+
+    @Test fun cards_keep_valid_rows_unknown_state_is_off() = runTest {
+        val c = (GiftEventsRepositoryImpl(Api(), moshi).cards() as ApiResult.Success).data
+        assertEquals(listOf("style_open", "friend_invite"), c.map { it.code })
+        assertEquals("스타일탭 오픈 이벤트", c[0].title)
+        assertEquals(com.muyeon.domain.model.gift.GiftEventCardState.PROGRESS, c[0].state)
+        assertEquals("/images/events/style-open-card.jpg", c[0].imageUrl)
+        assertEquals(com.muyeon.domain.model.gift.GiftEventCardState.OFF, c[1].state)
+        assertNull(c[1].imageUrl)
     }
 
     private fun err(code: String) = Response.error<GiftEventRequestDto>(

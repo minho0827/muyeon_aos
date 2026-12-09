@@ -74,6 +74,8 @@ fun StyleFeedScreen(
     onBenefits: () -> Unit = {},
     /** ★ 12-08 [전체] 칩 이벤트 카드 → 이벤트 상세(웹 창 /events/style-open). */
     onGiftEvent: () -> Unit = {},
+    /** ★ 12-09 [이벤트] 칩 카드 → 그 카드의 앱 안 주소(/events/...). */
+    onEventCard: (String) -> Unit = {},
     /** ★ 12-06 로그인 상태 — 비회원이면 [+] 가 바로 [onWrite](로그인으로 간다). */
     canWrite: Boolean = true,
     viewModel: StyleFeedViewModel = koinViewModel(),
@@ -144,6 +146,7 @@ fun StyleFeedScreen(
                 pointChip = pointChip.takeIf { !s.open }, onPointChip = { guard(onBenefits) },
                 sort = sort, searchMode = s.open,
                 gift = giftCard, benefitsInfo = benefitsInfo, onGift = { guard(onGiftEvent) },
+                onEventCard = { path -> guard { onEventCard(path) } },
             )
             SearchLayer(s.open) {
                 Box(Modifier.fillMaxSize().background(AppColors.Surface)) {
@@ -204,6 +207,7 @@ private fun StyleFeedPager(
     gift: com.muyeon.app.ui.gift.GiftCardUiState? = null,
     benefitsInfo: com.muyeon.domain.model.points.BenefitsInfo? = null,
     onGift: () -> Unit = {},
+    onEventCard: (String) -> Unit = {},
 ) {
     if (items.isEmpty()) return
     val scope = rememberCoroutineScope()
@@ -250,6 +254,11 @@ private fun StyleFeedPager(
         )
         HorizontalPager(pager, Modifier.fillMaxSize(), key = { latestItems.getOrNull(it)?.key ?: it }) { i ->
             val chip = items.getOrNull(i) ?: return@HorizontalPager
+            // ★ 12-09 [이벤트] 칩 — 글 목록 대신 이벤트 카드(정렬 줄 없음)
+            if (chip.isEvent) {
+                StyleEventsPageHost(chip, viewModel, onEventCard, bottom)
+                return@HorizontalPager
+            }
             StyleChipPageHost(
                 chip, pages[chip.key] ?: StyleChipPage(), viewModel, openPost, openUser, onWrite, bottom,
                 sort = sort, showSortRow = StyleFeedRules.showsSortRow(chip, searchMode),
@@ -257,6 +266,36 @@ private fun StyleFeedPager(
             )
         }
     }
+}
+
+/**
+ * ★ 12-09 [이벤트] 칩 한 장 — 처음 보이면 카드 목록을 받고, 탭 다시 누르기면 맨 위로 + 다시 받기.
+ *   카드 상태는 [StyleEventsViewModel](Koin) 하나가 든다.
+ */
+@Composable
+private fun StyleEventsPageHost(
+    chip: StyleChip,
+    viewModel: StyleFeedViewModel,
+    onOpen: (String) -> Unit,
+    bottom: androidx.compose.ui.unit.Dp,
+    events: com.muyeon.app.ui.style.feed.StyleEventsViewModel = koinViewModel(),
+) {
+    val state by events.state.collectAsStateWithLifecycle()
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(Unit) { events.ensureLoaded() }
+    LaunchedEffect(chip.key) {
+        viewModel.scrollTop.collect { k ->
+            if (k == chip.key) { list.scrollToItem(0); events.refresh(); viewModel.scrollTopHandled(k) }
+        }
+    }
+    com.muyeon.app.ui.style.feed.StyleEventsPageView(
+        state = state,
+        listState = list,
+        onRefresh = { events.refresh(pull = true) },
+        onRetry = { events.refresh() },
+        onOpen = { onOpen(it.path) },
+        bottomPadding = bottom,
+    )
 }
 
 /** 칩 한 장 — 처음 보이면 첫 쪽(뼈대), 맨 위인지 알려 주기, 탭 다시 누르기 맨 위로, 새 글 알약. */

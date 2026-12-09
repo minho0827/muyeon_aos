@@ -23,6 +23,7 @@ class FriendInviteAccessTest {
         override suspend fun friendInviteInfo(): ApiResult<GiftEventStatus> = result
         override suspend fun request(): ApiResult<GiftRequestResult> = error("unused")
         override suspend fun popupSeen(): ApiResult<Unit> = error("unused")
+        override suspend fun cards() = error("unused")
     }
 
     @Test fun `처음엔 줄 없음`() {

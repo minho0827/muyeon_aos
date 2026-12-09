@@ -48,6 +48,15 @@ class StyleSortRulesTest {
         listOf(latest, popular, brand, keyword, category).forEach { assertFalse(StyleFeedRules.showsSortRow(it, searchMode = true)) }
     }
 
+    @Test fun `★ 12-09 이벤트 칩 — 정렬 줄 없음 · 실시간 새 글 안 받음 · 서버 칩에서 그대로 읽힘`() {
+        val event = StyleChip("event", "이벤트", StyleChipKind.EVENT)
+        assertFalse(StyleFeedRules.showsSortRow(event, searchMode = false))
+        assertTrue(event.isEvent)
+        assertFalse(event.accepts(listOf("LEOTARD"), listOf("Repetto")))
+        assertEquals(event, com.muyeon.network.dto.style.StyleChipDto("event", "이벤트", "event", " ").toDomain())
+        assertEquals(null, com.muyeon.network.dto.style.StyleChipDto("x", "모름", "LOTTERY").toDomain())
+    }
+
     @Test fun `칩 → sort 값 — 인기 칩은 늘 popular, 나머지는 고른 정렬`() {
         StyleSort.entries.forEach { s ->
             listOf(latest, brand, keyword, category).forEach { assertEquals(s.value, it.sortWith(s)) }

@@ -39,6 +39,7 @@ class GiftGoalObserverTest {
         override suspend fun friendInviteInfo(): ApiResult<GiftEventStatus> = ApiResult.Success(status.copy(popup = false))
         override suspend fun request(): ApiResult<GiftRequestResult> { requests++; return gate?.await() ?: ApiResult.Success(GiftRequestResult.Requested) }
         override suspend fun popupSeen(): ApiResult<Unit> { seen++; return ApiResult.Success(Unit) }
+        override suspend fun cards(): ApiResult<List<com.muyeon.domain.model.gift.GiftEventCard>> = ApiResult.Success(emptyList())
     }
 
     private class Socket : StyleRealtimeSource {

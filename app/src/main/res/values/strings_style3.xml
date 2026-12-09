@@ -52,4 +52,13 @@
     <string name="style_sort_recommend">추천순</string>
     <string name="style_sort_popular_order">인기순</string>
     <string name="style_sort_latest">최신순</string>
+
+    <!-- ★ 2026-12-09 '이벤트' 칩 — 글 목록 대신 이벤트 카드. iOS Shell.strings 와 같은 키. -->
+    <string name="style_chip_event">이벤트</string>
+    <string name="style_events_loading">이벤트 불러오는 중</string>
+    <string name="style_events_empty">진행 중인 이벤트 없음</string>
+    <string name="style_events_failed">이벤트를 불러오지 못함</string>
+    <string name="style_event_state_progress">진행 중</string>
+    <string name="style_event_state_off">준비 중</string>
+    <string name="style_event_state_ended">종료</string>
 </resources>

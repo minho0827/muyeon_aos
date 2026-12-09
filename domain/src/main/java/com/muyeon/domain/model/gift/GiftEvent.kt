@@ -61,3 +61,27 @@ sealed interface GiftRequestResult {
 
 /** ★ 12-08 실시간(/style 소켓, 작성자에게만) — gift:like-progress · gift:goal-reached. */
 data class GiftGoalSignal(val code: String, val postId: Long, val likes: Int, val goal: Int)
+
+/**
+ * ★ 2026-12-09 스타일 탭 '이벤트' 칩 카드 한 장(GET /gift-events/list). 꺼진 이벤트도 [GiftEventCardState.OFF](준비 중)로 온다.
+ * @param path 앱 안 주소(예: /events/style-open) — 누르면 그 화면(앱 경로표 또는 웹 창).
+ * @param imageUrl 사이트 안 주소(/images/...) 또는 https. 없으면 null.
+ */
+data class GiftEventCard(
+    val code: String,
+    val title: String,
+    val startsAtIso: String?,
+    val endsAtIso: String?,
+    val state: GiftEventCardState,
+    val path: String,
+    val imageUrl: String?,
+)
+
+/** 카드 상태 — 진행 중 · 준비 중(꺼짐·시작 전) · 종료. 모르는 값은 준비 중. */
+enum class GiftEventCardState(val code: String) {
+    PROGRESS("progress"), OFF("off"), ENDED("ended");
+
+    companion object {
+        fun from(code: String?): GiftEventCardState = entries.firstOrNull { it.code == code } ?: OFF
+    }
+}

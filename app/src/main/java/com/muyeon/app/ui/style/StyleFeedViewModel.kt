@@ -134,7 +134,8 @@ class StyleFeedViewModel(
         }
     }
 
-    private fun chipOf(key: String): StyleChip? = _chips.value.items.firstOrNull { it.key == key }
+    /** 글 목록이 있는 칩 — ★ 12-09 [이벤트] 칩은 빼서(카드는 StyleEventsViewModel) 목록 요청 · 새 글 맞추기를 하지 않는다. */
+    private fun chipOf(key: String): StyleChip? = _chips.value.items.firstOrNull { it.key == key && !it.isEvent }
 
     /** 페이지가 바뀜(칩 누르기·좌우 밀기). */
     fun select(key: String, byUser: Boolean = true) {

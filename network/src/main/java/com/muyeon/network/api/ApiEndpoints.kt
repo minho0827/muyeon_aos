@@ -328,5 +328,7 @@ object ApiEndpoints {
         const val STYLE_OPEN_POPUP_SEEN = "$API/gift-events/style-open/popup-seen" // POST → { ok:true }
         /** ★ 2026-12-08 친구 초대 이벤트 켜짐(관리자 ON/OFF) — MY '친구 초대' 줄 표시. */
         const val FRIEND_INVITE_INFO = "$API/gift-events/friend-invite/info"       // GET(로그인 없이) → { code, title, goal, startsAt, endsAt, open }
+        /** ★ 2026-12-09 스타일 탭 '이벤트' 칩 카드. */
+        const val LIST = "$API/gift-events/list"                                   // GET(로그인 없이) → { items:[{ code, title, startsAt, endsAt, state(progress|off|ended), path, imageUrl }] }
     }
 }

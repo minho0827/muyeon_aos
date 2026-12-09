@@ -15,4 +15,6 @@ interface GiftEventsRepository {
     /** 400 GIFT_* 코드는 [GiftRequestResult] 로 돌려준다(그 밖 오류만 Error). 두 번 눌러도 서버가 한 번만 처리. */
     suspend fun request(): ApiResult<GiftRequestResult>
     suspend fun popupSeen(): ApiResult<Unit>
+    /** ★ 2026-12-09 스타일 탭 '이벤트' 칩 카드 목록(로그인 없이). 꺼진 이벤트도 준비 중으로 온다. */
+    suspend fun cards(): ApiResult<List<com.muyeon.domain.model.gift.GiftEventCard>>
 }

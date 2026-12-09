@@ -157,6 +157,8 @@ val viewModelModule = module {
     single<com.muyeon.app.ui.style.feed.StyleSortStore> { com.muyeon.app.ui.style.feed.StyleSortPrefs(androidContext()) }
     viewModel { com.muyeon.app.ui.style.StyleFeedViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     viewModel { com.muyeon.app.ui.style.search.StyleSearchViewModel(get(), get(), get()) }
+    // ★ 2026-12-09 스타일 탭 '이벤트' 칩 카드 목록
+    viewModel { com.muyeon.app.ui.style.feed.StyleEventsViewModel(get()) }
     viewModel { com.muyeon.app.ui.style.StylePostViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     // ★ 12-06 올리기 흐름 — 쓰던 글 파일 · [등록] 뒤 올리기(앱 전체에 하나, 자기 CoroutineScope).
     single { com.muyeon.app.ui.style.write.StyleWriteFiles(androidContext()) }

@@ -29,6 +29,7 @@ fun StyleChip.displayLabel(): String {
         StyleChipKind.LATEST -> R.string.style_chip_all
         StyleChipKind.POPULAR -> R.string.style_chip_popular
         StyleChipKind.CATEGORY -> categoryLabelRes(value)
+        StyleChipKind.EVENT -> R.string.style_chip_event
         else -> null
     }
     return res?.let { stringResource(it) } ?: value.orEmpty()

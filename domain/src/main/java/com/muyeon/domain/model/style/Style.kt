@@ -266,8 +266,11 @@ enum class StyleSort(val value: String) {
     }
 }
 
-/** 칩 종류 — 서버 style_chips.kind. ★ 12-05 3차 CATEGORY(value = 무용복 종류 코드). */
-enum class StyleChipKind { LATEST, POPULAR, BRAND, KEYWORD, CATEGORY }
+/**
+ * 칩 종류 — 서버 style_chips.kind. ★ 12-05 3차 CATEGORY(value = 무용복 종류 코드).
+ *   ★ 12-09 EVENT — 글 목록 대신 이벤트 카드(GET /gift-events/list). 정렬 줄 · 실시간 새 글 없음.
+ */
+enum class StyleChipKind { LATEST, POPULAR, BRAND, KEYWORD, CATEGORY, EVENT }
 
 /**
  * ★ 12-05 3차 무용복 종류 — GET /style/categories 의 items 한 줄. 코드는 서버와 고정 약속.
@@ -300,8 +303,11 @@ object StyleCategories {
 data class StyleChip(val key: String, val label: String, val kind: StyleChipKind, val value: String? = null) {
     val sort: String get() = if (kind == StyleChipKind.POPULAR) StyleQuery.SORT_POPULAR else StyleQuery.SORT_LATEST
 
-    /** ★ 12-08 정렬 줄이 보이는 칩인가 — [인기] 칩은 이미 인기순이라 줄이 없다. */
-    val usesSortRow: Boolean get() = kind != StyleChipKind.POPULAR
+    /** ★ 12-08 정렬 줄이 보이는 칩인가 — [인기] 칩은 이미 인기순이라 줄이 없다. ★ 12-09 [이벤트] 칩은 글 목록이 아니라 줄이 없다. */
+    val usesSortRow: Boolean get() = kind != StyleChipKind.POPULAR && kind != StyleChipKind.EVENT
+
+    /** ★ 12-09 글 목록 대신 이벤트 카드를 보이는 칩. */
+    val isEvent: Boolean get() = kind == StyleChipKind.EVENT
 
     /** ★ 12-08 정렬 줄에서 고른 값으로 보낼 sort — [인기] 칩은 늘 popular, 나머지 칩은 고른 값(latest 자리를 바꾼다). */
     fun sortWith(selected: StyleSort): String = if (usesSortRow) selected.value else StyleQuery.SORT_POPULAR
@@ -319,7 +325,7 @@ data class StyleChip(val key: String, val label: String, val kind: StyleChipKind
         StyleChipKind.LATEST, StyleChipKind.POPULAR -> true
         StyleChipKind.CATEGORY -> category != null && categories.any { it.equals(category, ignoreCase = true) }
         StyleChipKind.BRAND -> brand?.let { b -> brands.any { it.trim().equals(b, ignoreCase = true) } } == true
-        StyleChipKind.KEYWORD -> false
+        StyleChipKind.KEYWORD, StyleChipKind.EVENT -> false
     }
 
     companion object {

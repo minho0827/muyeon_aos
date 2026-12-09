@@ -31,6 +31,9 @@ class GiftEventsRepositoryImpl(
     override suspend fun popupSeen(): ApiResult<Unit> =
         safeApiCall(moshi) { api.popupSeen() }.map { }
 
+    override suspend fun cards(): ApiResult<List<com.muyeon.domain.model.gift.GiftEventCard>> =
+        safeApiCall(moshi) { api.list() }.map { it.toDomain() }
+
     companion object {
         const val CODE_NOT_REACHED = "GIFT_NOT_REACHED"
         const val CODE_PHONE_REQUIRED = "GIFT_PHONE_REQUIRED"

@@ -1,6 +1,7 @@
 package com.muyeon.network.api
 
 import com.muyeon.network.dto.gift.GiftEventInfoDto
+import com.muyeon.network.dto.gift.GiftEventListDto
 import com.muyeon.network.dto.gift.GiftEventOkDto
 import com.muyeon.network.dto.gift.GiftEventRequestDto
 import com.muyeon.network.dto.gift.GiftEventStatusDto
@@ -25,4 +26,8 @@ interface GiftEventsApi {
 
     @POST(ApiEndpoints.GiftEvents.STYLE_OPEN_POPUP_SEEN)
     suspend fun popupSeen(): Response<GiftEventOkDto>
+
+    /** ★ 2026-12-09 스타일 탭 '이벤트' 칩 카드 목록(로그인 없이). */
+    @GET(ApiEndpoints.GiftEvents.LIST)
+    suspend fun list(): Response<GiftEventListDto>
 }
