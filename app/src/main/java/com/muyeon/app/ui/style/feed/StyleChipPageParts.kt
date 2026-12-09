@@ -1,5 +1,6 @@
 package com.muyeon.app.ui.style.feed
 
+import com.muyeon.domain.common.CursorState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -73,6 +74,9 @@ data class StyleGridExtras(
     val firstPostAmount: Long?,
     val onGift: () -> Unit,
     val onFirstPost: () -> Unit,
+    /** ★ 12-09 글 사이에 섞을 이벤트 카드(GiftRules.feedEventCards) · 누르면 상세 주소로. */
+    val eventCards: List<com.muyeon.domain.model.gift.GiftEventCard> = emptyList(),
+    val onEventCard: (com.muyeon.domain.model.gift.GiftEventCard) -> Unit = {},
 )
 
 /** 빈 화면 문구·버튼(칩마다 다르다). */
@@ -101,7 +105,9 @@ fun StyleChipPageView(
         when (val ui = page.ui) {
             StyleChipUiState.Loading -> StyleSkeletonGrid(bottomPadding)
             is StyleChipUiState.Content -> StyleCardGrid(ui, gridState, onLoadMore, onOpen, onAuthor, bottomPadding, extras)
-            StyleChipUiState.Empty -> StylePageEmpty(empty)
+            // ★ 12-09 글이 없어도 이벤트 카드가 있으면 카드만 보인다(빈 화면 대신).
+            StyleChipUiState.Empty -> if (extras?.eventCards.isNullOrEmpty()) StylePageEmpty(empty)
+                else StyleCardGrid(StyleChipUiState.Content(emptyList(), CursorState(loaded = true)), gridState, onLoadMore, onOpen, onAuthor, bottomPadding, extras)
             is StyleChipUiState.Error -> StylePageError(errorTitle, ui.message, onRetry)
         }
         if (onShowPending != null) {
@@ -131,8 +137,10 @@ fun StyleCardGrid(
     extras: StyleGridExtras? = null,
 ) {
     // ★ 12-08 글 사이에 카드를 끼운 칸 목록(열쇠 고정 — 이어 받기·당겨서 새로 고침에도 한 번만).
-    val entries = androidx.compose.runtime.remember(ui.items, extras?.gift != null, extras?.firstPostAmount) {
-        com.muyeon.app.ui.gift.GiftRules.entries(ui.items, event = extras?.gift != null, firstPostAmount = extras?.firstPostAmount)
+    val entries = androidx.compose.runtime.remember(ui.items, extras?.gift != null, extras?.firstPostAmount, extras?.eventCards) {
+        com.muyeon.app.ui.gift.GiftRules.entries(
+            ui.items, event = extras?.gift != null, firstPostAmount = extras?.firstPostAmount, eventCards = extras?.eventCards.orEmpty(),
+        )
     }
     StaggeredLoadMoreEffect(gridState, canLoad = ui.cursor.canAutoLoad && !ui.loadingMore, onLoadMore = onLoadMore)
     LazyVerticalStaggeredGrid(
@@ -159,6 +167,9 @@ fun StyleCardGrid(
                 }
                 is com.muyeon.app.ui.gift.StyleGridEntry.FirstPost -> com.muyeon.app.ui.gift.FirstPostRewardCard(
                     entry.amount, onClick = { extras?.onFirstPost?.invoke() }, modifier = anim,
+                )
+                is com.muyeon.app.ui.gift.StyleGridEntry.EventCard -> StyleEventCard(
+                    entry.card, onClick = { extras?.onEventCard?.invoke(entry.card) }, modifier = anim,
                 )
             }
         }

@@ -155,7 +155,8 @@ val viewModelModule = module {
     single { com.muyeon.app.ui.gift.GiftGoalObserver(get(), get(), get()) }
     single<com.muyeon.app.ui.style.search.StyleSearchHistory> { com.muyeon.app.ui.style.search.StyleSearchStore(androidContext()) }
     single<com.muyeon.app.ui.style.feed.StyleSortStore> { com.muyeon.app.ui.style.feed.StyleSortPrefs(androidContext()) }
-    viewModel { com.muyeon.app.ui.style.StyleFeedViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    single<com.muyeon.app.ui.style.feed.StyleChipSeenStore> { com.muyeon.app.ui.style.feed.StyleChipSeenPrefs(androidContext()) }
+    viewModel { com.muyeon.app.ui.style.StyleFeedViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     viewModel { com.muyeon.app.ui.style.search.StyleSearchViewModel(get(), get(), get()) }
     // ★ 2026-12-09 스타일 탭 '이벤트' 칩 카드 목록
     viewModel { com.muyeon.app.ui.style.feed.StyleEventsViewModel(get()) }

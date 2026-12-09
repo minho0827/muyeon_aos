@@ -264,8 +264,10 @@ class MainActivity : ComponentActivity(), ResultHost {
         if (com.muyeon.app.ui.auth.LoginActivity.isLoginPath(path)) { com.muyeon.app.ui.auth.LoginActivity.startFromPath(this, path); return }
         when (val target = com.muyeon.app.navigation.NativeRoutes.resolve(path)) {
             is com.muyeon.app.navigation.NativeRoutes.Target.Tab -> {
-                // ★ 12-09 주소로 스타일 탭을 열면 기본 칩([전체]) — 이벤트 상세 [스타일 둘러보기].
-                if (target.tab == MainTab.STYLE) viewModel.openStyleDefault() else viewModel.selectTab(target.tab)
+                // ★ 12-09 [스타일 둘러보기](/style?chip=latest)만 기본 칩([전체]).
+                //   그냥 /style(웹 화면 왼쪽 위 뒤로가기 등)은 보던 칩([이벤트]) 그대로 — 뒤로 나왔는데 [전체]로 바뀌던 문제.
+                if (target.tab == MainTab.STYLE && com.muyeon.app.ui.style.StyleChipLink.wantsDefaultChip(path)) viewModel.openStyleDefault()
+                else viewModel.selectTab(target.tab)
                 return
             }
             is com.muyeon.app.navigation.NativeRoutes.Target.Route -> { openRoute(target, path); return }

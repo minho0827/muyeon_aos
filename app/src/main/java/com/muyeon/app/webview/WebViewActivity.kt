@@ -250,9 +250,20 @@ class WebViewActivity : ComponentActivity(), com.muyeon.app.result.ResultHost {
         // 웹이 스스로 네이티브로 넘기는 주소(Action)는 웹이 이미 열었다 — 여기서 또 열면 두 번 뜬다.
         val target = com.muyeon.app.navigation.NativeRoutes.resolve(path)
         if (target == null || target is com.muyeon.app.navigation.NativeRoutes.Target.Action) return
+        val full = withQuery(path) // 알림을 받은 순간의 주소(웹이 곧 ?… 를 지울 수 있다)
         routeHandler.postDelayed({
-            if (lastRoute == path && !isFinishing) com.muyeon.app.ui.main.MainActivity.openPath(this, path)
+            if (lastRoute == path && !isFinishing) com.muyeon.app.ui.main.MainActivity.openPath(this, full)
         }, ROUTE_SETTLE_MS)
+    }
+
+    /**
+     * ★ 2026-12-09 웹 routeChanged 는 경로만 준다 — 웹 창의 지금 주소가 같은 경로면 뒤쪽 ?… 를 붙인다
+     *  ([스타일 둘러보기] /style?chip=latest 만 [전체] 칸으로, 그냥 /style(뒤로)은 보던 칸 그대로).
+     */
+    private fun withQuery(path: String): String {
+        val u = runCatching { android.net.Uri.parse(webView.url ?: return path) }.getOrNull() ?: return path
+        val q = u.encodedQuery
+        return if (!q.isNullOrEmpty() && u.path == path) "$path?$q" else path
     }
 
     /**
@@ -889,8 +900,10 @@ class WebViewActivity : ComponentActivity(), com.muyeon.app.result.ResultHost {
                 //  표시를 넣은 뒤 'muyeonCapabilities' 이벤트 — 페이지 로드 뒤라 이미 그린 웹 화면(홈 섹션·MY 메뉴)이 다시 읽는다(2026-11-03).
                 //  castingStageLink: openCastingStage payload(castingId·screen·issueNo)로 그 화면부터 연다(2026-10-27). 없으면 웹은 안쪽 링크를 웹으로.
                 //  share: 브리지 액션 share {title,text,url} 로 앱 공유 시트(친구 초대 현황, 2026-12-08). 없으면 웹은 웹 공유·복사로.
+                //  ★ 2026-12-09 __nativeModal: 웹 위 바 [←] 가 갈 곳이 없으면(첫 칸) 홈으로 가지 말고 closeModal → 이 창만 닫는다
+                //    (iOS WebWindow 와 같다). 없으면 친구 초대 [←] 가 홈 탭으로 가 버렸다.
                 view?.evaluateJavascript(
-                    "window.__muyeonNativeCapabilities=Object.assign({},window.__muyeonNativeCapabilities||{},{publicProfileJobs:true,nativeCastingStage:true,castingStageLink:true,activeTypeSheet:true,nativeStudioTransfers:true,nativeSpaceBooking:true,nativeTabBar:true,share:true});try{window.dispatchEvent(new Event('muyeonCapabilities'))}catch(e){}",
+                    "window.__nativeModal=true;window.__muyeonNativeCapabilities=Object.assign({},window.__muyeonNativeCapabilities||{},{publicProfileJobs:true,nativeCastingStage:true,castingStageLink:true,activeTypeSheet:true,nativeStudioTransfers:true,nativeSpaceBooking:true,nativeTabBar:true,share:true});try{window.dispatchEvent(new Event('muyeonCapabilities'))}catch(e){}",
                     null,
                 )
                 // webReady 를 안 보내는 옛 웹 안전망. 준비 전이면 가드가 0 을 돌려 그대로 남는다.

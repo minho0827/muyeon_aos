@@ -448,9 +448,16 @@ data class StyleChipDto(val chipKey: String? = null, val label: String? = null, 
 }
 
 @JsonClass(generateAdapter = true)
-data class StyleChipsDto(val items: List<StyleChipDto>? = null, val defaultKey: String? = null) {
-    fun toDomain() = StyleChips(items.orEmpty().mapNotNull { it.toDomain() }, defaultKey?.trim().orEmpty())
+data class StyleChipsDto(val items: List<StyleChipDto>? = null, val defaultKey: String? = null, val latestAt: StyleChipsLatestDto? = null) {
+    fun toDomain() = StyleChips(
+        items.orEmpty().mapNotNull { it.toDomain() }, defaultKey?.trim().orEmpty(),
+        latestPostAt = latestAt?.posts?.takeIf { it.isNotBlank() }, latestEventAt = latestAt?.events?.takeIf { it.isNotBlank() },
+    )
 }
+
+/** ★ 2026-12-09 GET /style/chips latestAt — 칸 빨간 점용 최근 글·이벤트 시각. */
+@JsonClass(generateAdapter = true)
+data class StyleChipsLatestDto(val posts: String? = null, val events: String? = null)
 
 @JsonClass(generateAdapter = true)
 data class StyleUserBriefDto(val id: Long? = null, val name: String? = null, val profileImage: String? = null)

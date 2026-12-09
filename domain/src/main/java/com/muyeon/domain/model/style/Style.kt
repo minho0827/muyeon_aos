@@ -337,8 +337,16 @@ data class StyleChip(val key: String, val label: String, val kind: StyleChipKind
     }
 }
 
-/** 칩 줄 — 처음 고를 칩은 [defaultKey]. */
-data class StyleChips(val items: List<StyleChip>, val defaultKey: String) {
+/**
+ * 칩 줄 — 처음 고를 칩은 [defaultKey].
+ * ★ 2026-12-09 [latestPostAt]·[latestEventAt] 칸 빨간 점용 최근 글·이벤트 시각(ISO, 서버 latestAt — 옛 서버면 null).
+ */
+data class StyleChips(
+    val items: List<StyleChip>,
+    val defaultKey: String,
+    val latestPostAt: String? = null,
+    val latestEventAt: String? = null,
+) {
     companion object {
         /**
          * 칩을 못 받았을 때 — ★ 12-05 3차 서버 기본 칩과 같은 8개: 전체 · 인기 · 레오타드~액세서리.

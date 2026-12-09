@@ -49,7 +49,8 @@ import com.muyeon.domain.model.gift.GiftEventCardState
  */
 
 /** 카드 그림 비율(가로/세로) — 웹 public/images/events 의 카드 그림 1000×620. */
-private const val CARD_RATIO = 1000f / 620f
+/** ★ 12-09 세로형 4:5(글 카드와 같은 결) — 웹 .style-event-img 125%. */
+private const val CARD_RATIO = 4f / 5f
 private val ListSide = 16.dp
 private val CardGap = 20.dp
 private val ColumnGap = 12.dp

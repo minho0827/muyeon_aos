@@ -3,6 +3,10 @@ package com.muyeon.app.ui.style.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -50,6 +54,8 @@ fun StyleChipRow(
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
     trailing: (@Composable (Modifier) -> Unit)? = null,
+    /** ★ 2026-12-09 빨간 점 칸(새 글·새 이벤트) — 고른 칸에는 안 그린다. */
+    dots: Set<String> = emptySet(),
 ) {
     val rowState = rememberLazyListState()
     LaunchedEffect(selected, chips) {
@@ -78,12 +84,22 @@ fun StyleChipRow(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Bottom,
                         ) {
-                            Text(
-                                c.displayLabel(),
-                                style = AppTypography.Body15.copy(fontSize = 16.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal),
-                                color = if (on) AppColors.TextHead else AppColors.TextSub,
-                                maxLines = 1, overflow = TextOverflow.Clip,
-                            )
+                            Box {
+                                Text(
+                                    c.displayLabel(),
+                                    style = AppTypography.Body15.copy(fontSize = 16.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal),
+                                    color = if (on) AppColors.TextHead else AppColors.TextSub,
+                                    maxLines = 1, overflow = TextOverflow.Clip,
+                                )
+                                if (!on && c.key in dots) {
+                                    val a11y = androidx.compose.ui.res.stringResource(com.muyeon.app.R.string.style_chip_new_a11y)
+                                    Box(
+                                        Modifier.align(Alignment.TopEnd).offset(x = 7.dp, y = (-1).dp).size(5.dp)
+                                            .background(AppColors.Badge, androidx.compose.foundation.shape.CircleShape)
+                                            .semantics { contentDescription = a11y }.testTag("style.chip.dot.${c.key}"),
+                                    )
+                                }
+                            }
                             Spacer(Modifier.height(8.dp))
                             Box(Modifier.width(28.dp).height(2.dp).background(if (on) AppColors.TextHead else Color.Transparent))
                         }

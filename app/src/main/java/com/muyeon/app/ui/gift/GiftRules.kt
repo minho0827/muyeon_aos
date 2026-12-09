@@ -47,6 +47,11 @@ sealed interface StyleGridEntry {
     data class FirstPost(val amount: Long) : StyleGridEntry {
         override val key: String = "first_post"
     }
+
+    /** ★ 2026-12-09 [전체] 칸 글 사이 이벤트 카드(웹 eventCard 와 같다). */
+    data class EventCard(val card: com.muyeon.domain.model.gift.GiftEventCard) : StyleGridEntry {
+        override val key: String get() = "ev_${card.code}"
+    }
 }
 
 /** 순수 규칙 — 단위 시험: GiftRulesTest. */
@@ -104,13 +109,34 @@ object GiftRules {
      * 칸 목록 — 글 사이 [SLOT_EVENT]·[SLOT_FIRST_POST] 자리에 카드를 끼운다. 글이 모자라면 글 뒤에 붙인다.
      *   이어 받은 쪽은 뒤에 붙으므로 카드 자리는 그대로, 열쇠가 고정이라 두 번 들어가지 않는다.
      */
-    fun entries(items: List<StyleCard>, event: Boolean, firstPostAmount: Long?): List<StyleGridEntry> {
-        val out = ArrayList<StyleGridEntry>(items.size + 2)
+    fun entries(
+        items: List<StyleCard>,
+        event: Boolean,
+        firstPostAmount: Long?,
+        eventCards: List<com.muyeon.domain.model.gift.GiftEventCard> = emptyList(),
+    ): List<StyleGridEntry> {
+        val out = ArrayList<StyleGridEntry>(items.size + 2 + eventCards.size)
         items.mapTo(out) { StyleGridEntry.Post(it) }
         if (event) out.add(SLOT_EVENT.coerceAtMost(out.size), StyleGridEntry.GiftEvent)
         if (firstPostAmount != null) out.add(SLOT_FIRST_POST.coerceAtMost(out.size), StyleGridEntry.FirstPost(firstPostAmount))
+        eventCards.take(SLOTS_EVENT_CARD.size).forEachIndexed { i, c ->
+            out.add(SLOTS_EVENT_CARD[i].coerceAtMost(out.size), StyleGridEntry.EventCard(c))
+        }
         return out
     }
+
+    /** ★ 2026-12-09 [전체] 칸 이벤트 카드 자리(0부터) — 최대 2장. */
+    val SLOTS_EVENT_CARD = listOf(2, 5)
+
+    /**
+     * ★ 2026-12-09 [전체] 칸에 섞을 이벤트 카드 — 종료는 빼고, 스타일 오픈 이벤트는 진행 카드([gift])가 이미 보이면 뺀다.
+     */
+    fun feedEventCards(cards: List<com.muyeon.domain.model.gift.GiftEventCard>, gift: GiftCardUiState?): List<com.muyeon.domain.model.gift.GiftEventCard> =
+        cards.filter { it.state != com.muyeon.domain.model.gift.GiftEventCardState.ENDED }
+            .filterNot { gift != null && it.code == STYLE_OPEN_EVENT }
+            .take(SLOTS_EVENT_CARD.size)
+
+    const val STYLE_OPEN_EVENT = "style_open"
 
     const val FIRST_POST_EVENT = "style_first_post"
 }

@@ -56,6 +56,8 @@ class StyleFeedViewModel(
     private val sortStore: com.muyeon.app.ui.style.feed.StyleSortStore,
     /** ★ 2026-12-08 스타일탭 오픈 이벤트 — 상태·팝업은 앱에 하나(탭이 보일 때 다시 받는다). */
     private val gift: com.muyeon.app.ui.gift.GiftGoalObserver,
+    /** ★ 2026-12-09 칸 빨간 점 — 칸마다 마지막으로 본 시각(기기 저장). */
+    private val chipSeen: com.muyeon.app.ui.style.feed.StyleChipSeenStore,
 ) : ViewModel() {
     private val _chips = MutableStateFlow(StyleChips.FALLBACK)
     val chips: StateFlow<StyleChips> = _chips.asStateFlow()
@@ -63,6 +65,19 @@ class StyleFeedViewModel(
     /** 지금 고른 칩 key — 페이지 위치와 늘 같다(화면이 페이지가 바뀔 때 [select] 로 알린다). */
     private val _selected = MutableStateFlow(StyleChips.FALLBACK.defaultKey)
     val selected: StateFlow<String> = _selected.asStateFlow()
+
+    /** ★ 2026-12-09 빨간 점을 띄울 칸 key — 칩 목록 · 고른 칸이 바뀔 때마다 다시 계산(StyleChipDots). */
+    private val _chipDots = MutableStateFlow<Set<String>>(emptySet())
+    val chipDots: StateFlow<Set<String>> = _chipDots.asStateFlow()
+    private var seenCache: Map<String, String>? = null
+
+    private fun recomputeDots() {
+        val seen = seenCache ?: chipSeen.load()
+        val r = com.muyeon.app.ui.style.feed.StyleChipDots.compute(_chips.value, _selected.value, seen)
+        seenCache = r.seen
+        if (r.changed) chipSeen.save(r.seen)
+        _chipDots.value = r.dots
+    }
 
     /** 칩 key → 그 칩 페이지 상태. 없으면 아직 안 본 칩. */
     private val _pages = MutableStateFlow<Map<String, StyleChipPage>>(emptyMap())
@@ -131,6 +146,7 @@ class StyleFeedViewModel(
                 _selected.value = target
                 _selectCommand.tryEmit(target)
             }
+            recomputeDots()
         }
     }
 
@@ -148,12 +164,14 @@ class StyleFeedViewModel(
         userPicked = false
         _selected.value = key
         _selectCommand.tryEmit(key)
+        recomputeDots()
     }
 
     /** 페이지가 바뀜(칩 누르기·좌우 밀기). */
     fun select(key: String, byUser: Boolean = true) {
         if (byUser) userPicked = true
         _selected.value = key
+        recomputeDots()
     }
 
     /** 칩 + 지금 정렬 → 보낼 sort 값. */

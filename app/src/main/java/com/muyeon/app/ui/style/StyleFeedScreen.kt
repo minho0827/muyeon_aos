@@ -234,8 +234,10 @@ private fun StyleFeedPager(
     }
 
     Column(Modifier.fillMaxSize()) {
+        val chipDots by viewModel.chipDots.collectAsStateWithLifecycle()
         StyleChipRow(
             chips = items,
+            dots = chipDots,
             selected = items.getOrNull(pager.currentPage)?.key ?: selected,
             onSelect = { k ->
                 val i = items.indexOfFirst { it.key == k }
@@ -265,7 +267,7 @@ private fun StyleFeedPager(
             StyleChipPageHost(
                 chip, pages[chip.key] ?: StyleChipPage(), viewModel, openPost, openUser, onWrite, bottom,
                 sort = sort, showSortRow = StyleFeedRules.showsSortRow(chip, searchMode),
-                gift = gift, benefitsInfo = benefitsInfo, onGift = onGift,
+                gift = gift, benefitsInfo = benefitsInfo, onGift = onGift, onEventCard = onEventCard,
             )
         }
     }
@@ -316,6 +318,8 @@ private fun StyleChipPageHost(
     gift: com.muyeon.app.ui.gift.GiftCardUiState?,
     benefitsInfo: com.muyeon.domain.model.points.BenefitsInfo?,
     onGift: () -> Unit,
+    onEventCard: (String) -> Unit,
+    events: com.muyeon.app.ui.style.feed.StyleEventsViewModel = koinViewModel(),
 ) {
     val grid = rememberLazyStaggeredGridState()
     val scope = rememberCoroutineScope()
@@ -336,7 +340,17 @@ private fun StyleChipPageHost(
     // ★ 12-08 [전체] 칩만 — 이벤트 카드(2번째 칸) · 첫 스타일 올리기 카드(4번째 칸) · 빈 화면 "첫 스타일 올리고 500P 받기".
     val isAll = chip.kind == StyleChipKind.LATEST
     val firstPostAmount = if (isAll) com.muyeon.app.ui.gift.GiftRules.firstPostAmount(page.firstPostReward, benefitsInfo) else null
-    val extras = if (isAll) StyleGridExtras(gift, firstPostAmount, onGift = onGift, onFirstPost = onWrite) else null
+    // ★ 12-09 [전체] 칩 — 글 사이 이벤트 카드(이벤트 칩과 같은 목록, 종료 빼고 최대 2장).
+    val eventsState by events.state.collectAsStateWithLifecycle()
+    if (isAll) LaunchedEffect(Unit) { events.ensureLoaded() }
+    val eventCards = if (!isAll) emptyList() else {
+        val all = (eventsState.ui as? com.muyeon.app.ui.style.feed.StyleEventsUiState.Content)?.items.orEmpty()
+        remember(all, gift != null) { com.muyeon.app.ui.gift.GiftRules.feedEventCards(all, gift) }
+    }
+    val extras = if (isAll) StyleGridExtras(
+        gift, firstPostAmount, onGift = onGift, onFirstPost = onWrite,
+        eventCards = eventCards, onEventCard = { onEventCard(it.path) },
+    ) else null
     val empty = when {
         chip.kind == StyleChipKind.CATEGORY ->
             StylePageEmptyText(stringResource(R.string.style_category_empty), button = stringResource(R.string.style_first_post), onButton = onWrite)

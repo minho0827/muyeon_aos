@@ -1860,4 +1860,5 @@
     <string name="style_upload_posting">게시 중</string>
     <string name="style_upload_done">완료</string>
     <string name="style_a11y_body">체형 %1$s</string>
+    <string name="style_chip_new_a11y">새 소식</string>
 </resources>

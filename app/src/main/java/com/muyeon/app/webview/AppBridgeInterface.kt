@@ -122,6 +122,8 @@ class AppBridgeInterface(
             // 웹이 인증 서류 제출·역할 추가·해제를 끝냄 → 플로팅(인증 책갈피 '심사중') 1회 재조회.
             //  onResume 재조회는 웹이 서류를 보내기 전에 돌아서 '심사중'을 놓칠 수 있다.
             "rolesChanged" -> com.muyeon.app.ui.floating.FloatingState.requestRefresh()
+            // ★ 2026-12-09 웹 위 바 [←] 첫 칸(갈 곳 없음) → 이 웹 창만 닫고 열었던 앱 화면으로(iOS dismissHubWebModal 과 같다).
+            "closeModal" -> activity.runOnUiThread { if (!activity.isFinishing) activity.finish() }
         }
     }
 
