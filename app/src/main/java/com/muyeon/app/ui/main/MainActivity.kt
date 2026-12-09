@@ -265,8 +265,8 @@ class MainActivity : ComponentActivity(), ResultHost {
         when (val target = com.muyeon.app.navigation.NativeRoutes.resolve(path)) {
             is com.muyeon.app.navigation.NativeRoutes.Target.Tab -> {
                 // ★ 12-09 주소로 스타일 탭을 열면 기본 칩([전체]) — 이벤트 상세 [스타일 둘러보기].
-                if (target.tab == MainTab.STYLE) com.muyeon.app.ui.style.StyleChipRequest.goDefault()
-                viewModel.selectTab(target.tab); return
+                if (target.tab == MainTab.STYLE) viewModel.openStyleDefault() else viewModel.selectTab(target.tab)
+                return
             }
             is com.muyeon.app.navigation.NativeRoutes.Target.Route -> { openRoute(target, path); return }
             is com.muyeon.app.navigation.NativeRoutes.Target.Action -> {

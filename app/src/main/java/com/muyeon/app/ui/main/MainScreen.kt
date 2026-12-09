@@ -192,6 +192,7 @@ fun MainScreen(
                             onBenefits = { onOpenDetail(Screen.Benefits.route) }, // ★ 12-08 위 바 포인트 칩 → 혜택
                             onGiftEvent = { onOpenPath(WebPaths.EVENT_STYLE_OPEN) }, // ★ 12-08 스타일탭 오픈 이벤트 상세(웹 창)
                             onEventCard = onOpenPath, // ★ 12-09 [이벤트] 칩 카드 → 그 이벤트 주소(앱 경로표 또는 웹 창)
+                            defaultChipTick = state.styleDefaultChipTick, // ★ 12-09 주소로 열면 [전체] 칩
                         )
                     }
                 }

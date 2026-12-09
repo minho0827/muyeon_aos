@@ -78,11 +78,14 @@ fun StyleFeedScreen(
     onEventCard: (String) -> Unit = {},
     /** ★ 12-06 로그인 상태 — 비회원이면 [+] 가 바로 [onWrite](로그인으로 간다). */
     canWrite: Boolean = true,
+    /** ★ 12-09 바뀔 때마다 기본 칩으로(MainUiState.styleDefaultChipTick). 0 = 요청 없음. */
+    defaultChipTick: Int = 0,
     viewModel: StyleFeedViewModel = koinViewModel(),
     search: StyleSearchViewModel = koinViewModel(),
     uploader: com.muyeon.app.ui.style.write.StyleUploader = org.koin.compose.koinInject(),
     files: com.muyeon.app.ui.style.write.StyleWriteFiles = org.koin.compose.koinInject(),
 ) {
+    androidx.compose.runtime.LaunchedEffect(defaultChipTick) { viewModel.goDefaultChip(defaultChipTick) }
     val chips by viewModel.chips.collectAsStateWithLifecycle()
     val pages by viewModel.pages.collectAsStateWithLifecycle()
     val selected by viewModel.selected.collectAsStateWithLifecycle()

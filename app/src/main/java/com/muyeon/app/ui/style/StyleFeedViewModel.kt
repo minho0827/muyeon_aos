@@ -110,18 +110,6 @@ class StyleFeedViewModel(
         viewModelScope.launch { realtime.events.collect(::onRealtime) }
         viewModelScope.collectAppResults(StyleGridViewModel.RESULT_STYLE) { keys -> onResults(StyleResults.parse(keys)) }
         onAccountChanged { resetAll(); refreshHeader() }
-        // ★ 12-09 주소로 스타일 탭을 열면 기본 칩으로(StyleChipRequest). 처음 값(0)은 건너뛴다.
-        viewModelScope.launch {
-            var seen = 0
-            StyleChipRequest.tick.collect { t ->
-                if (t == seen) return@collect
-                seen = t
-                val key = _chips.value.defaultKey
-                userPicked = false
-                _selected.value = key
-                _selectCommand.tryEmit(key)
-            }
-        }
     }
 
     // ── 칩 줄 ──
@@ -148,6 +136,19 @@ class StyleFeedViewModel(
 
     /** 글 목록이 있는 칩 — ★ 12-09 [이벤트] 칩은 빼서(카드는 StyleEventsViewModel) 목록 요청 · 새 글 맞추기를 하지 않는다. */
     private fun chipOf(key: String): StyleChip? = _chips.value.items.firstOrNull { it.key == key && !it.isEvent }
+
+    /** ★ 12-09 처리한 기본 칩 요청 번호 — 같은 번호로 다시 그려져도(탭 재진입) 한 번만. */
+    private var handledDefaultTick = 0
+
+    /** ★ 12-09 주소로 스타일 탭을 열었음([tick] 이 새 값) → 기본 칩([전체])으로 넘긴다. */
+    fun goDefaultChip(tick: Int) {
+        if (tick <= handledDefaultTick) return
+        handledDefaultTick = tick
+        val key = _chips.value.defaultKey
+        userPicked = false
+        _selected.value = key
+        _selectCommand.tryEmit(key)
+    }
 
     /** 페이지가 바뀜(칩 누르기·좌우 밀기). */
     fun select(key: String, byUser: Boolean = true) {

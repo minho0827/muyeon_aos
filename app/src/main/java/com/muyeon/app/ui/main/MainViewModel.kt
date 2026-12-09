@@ -24,6 +24,8 @@ import com.muyeon.app.auth.onAccountChanged
 data class MainUiState(
     /** 지금 보이는 앱 탭. 탭바 모드·칸은 여기서 계산한다(MainTab.mode·barItem). */
     val selectedKey: String = MainTab.HOME.key,
+    /** ★ 12-09 주소(/style)로 스타일 탭을 열 때마다 +1 — 스타일 화면이 받아 기본 칩([전체])으로(이벤트 상세 [스타일 둘러보기]). */
+    val styleDefaultChipTick: Int = 0,
     /** 2계층(구인구직·커뮤니티·공간)에서 ← 를 누르면 돌아갈 1계층 탭(홈·MY). */
     val lastMainKey: String = MainTab.HOME.key,
     val activeType: String = ActiveType.GENERAL,
@@ -189,6 +191,12 @@ class MainViewModel(
     /** MY 에서 로그아웃 — 홈으로(웹 MyHome: logout → /home). */
     fun onLoggedOut() {
         _state.update { it.copy(isLoggedIn = false, activeType = ActiveType.GENERAL, switchableTypes = emptyList(), selectedKey = MainTab.HOME.key, lastMainKey = MainTab.HOME.key) }
+    }
+
+    /** ★ 12-09 주소로 스타일 탭 열기 — 탭을 고르고 스타일 화면에 기본 칩 요청(상태로 넘긴다, 전역 신호 아님). */
+    fun openStyleDefault() {
+        _state.update { it.copy(styleDefaultChipTick = it.styleDefaultChipTick + 1) }
+        selectTab(MainTab.STYLE)
     }
 
     /** 탭 고르기(다른 화면·링크에서 돌아올 때 포함). 1계층 탭이면 ← 의 돌아갈 곳으로 기억한다. */
