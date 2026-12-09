@@ -547,6 +547,7 @@ fun ChatRoomScreen(
                             onToggleReaction = if (vm.locked) null else { emoji -> vm.toggleReaction(m, emoji) },
                             onOpenLink = { url -> openChatLink(url) },
                             onProposalChanged = { vm.reloadContext() },
+                            quoteContext = vm.quoteContext,
                             onOpenProvider = { id, isAcademy ->
                                 if (isAcademy) {
                                     com.muyeon.app.ui.academy.AcademyProfileActivity.start(context, id)
@@ -731,7 +732,7 @@ fun ChatRoomScreen(
                     onOpenProposalPayment = {}, token = vm.tokenForCards, onLongPress = {}, onToggleReaction = null,
                     onOpenLink = {}, onProposalChanged = {}, onOpenProvider = { _, _ -> }, onOpenSurvey = {}, onOpenLesson = {},
                     onSurveyUpdate = {}, highlighted = false, showTime = true, replyQuote = replyQuoteModel(m, vm.messages),
-                    onOpenCard = {},
+                    onOpenCard = {}, quoteContext = vm.quoteContext,
                 )
             },
             onReact = { emoji -> vm.toggleReaction(m, emoji) },
@@ -1385,6 +1386,8 @@ private fun MessageBubble(
     onProposalChanged: () -> Unit,
     onOpenProvider: (Int, Boolean) -> Unit,
     onOpenSurvey: (Int) -> Unit,
+    /** ★ 2026-12-09 견적 카드의 예전 JSON 보충(홀비·수업 길이·장소). */
+    quoteContext: ChatQuoteContext? = null,
     onOpenLesson: (Int) -> Unit,
     onSurveyUpdate: (Int) -> Unit,
     highlighted: Boolean,
@@ -1443,7 +1446,7 @@ private fun MessageBubble(
                             }
                         }
                         // 제공자 본인이 보낸 카드엔 자기 프로필 버튼을 노출하지 않는다.
-                        QuoteCardBubble(message.content, showProviderProfile = !isMine, onOpenProvider = onOpenProvider)
+                        QuoteCardBubble(message.content, showProviderProfile = !isMine, onOpenProvider = onOpenProvider, fallback = quoteContext)
                     }
                 }
                 return

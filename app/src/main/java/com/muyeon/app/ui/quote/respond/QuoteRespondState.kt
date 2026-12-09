@@ -96,12 +96,12 @@ class QuoteRespondState(
      * @return 성공 여부(시트가 버튼을 되살릴지).
      */
     suspend fun send(
-        priceAmount: Int?, depositAmount: Int?, message: String, attachmentType: String,
+        price: com.muyeon.app.ui.quote.price.QuotePriceInput, depositAmount: Int?, message: String, attachmentType: String,
         terms: QuoteLessonTermsInput?, fallbackError: String, onRoom: (Int) -> Unit,
     ): Boolean {
         val detail = (phase as? QuoteRespondPhase.Request)?.detail ?: return false
         var ok = false
-        api.sendResponse(quoteId, priceAmount, depositAmount, message, attachmentType, terms)
+        api.sendResponse(quoteId, price, depositAmount, message, attachmentType, terms)
             .onSuccess { roomId ->
                 ok = true
                 composing = false

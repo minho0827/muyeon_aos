@@ -314,6 +314,8 @@ data class ChatQuoteContext(
     val afterAccept: String? = null,       // HIRE | LESSON
     // ★ 2026-11-27 견적에 적힌 수업 길이·장소(약속잡기 미리 채움·고정). 구서버·예전 견적은 null.
     val lessonTerms: com.muyeon.app.ui.chat.proposal.LessonTerms? = null,
+    /** ★ 2026-12-09 홀비(INCLUDED|SEPARATE|NONE|null) — 예전 견적 카드 JSON 에 없을 때 대신 쓴다. */
+    val hallFee: String? = null,
 ) {
     /** ★ 11-10 학원 채용(채택 = 채용 확정) — 일정 잡기·약속 제안·후기가 없다. */
     val isHire: Boolean get() = afterAccept == "HIRE"
@@ -321,15 +323,8 @@ data class ChatQuoteContext(
     /** "회당 60,000원" 등 금액 요약(구조화 금액 우선, 없으면 자유 메모). */
     val priceText: String?
         get() {
-            if (priceAmount != null) {
-                val won = String.format(java.util.Locale.KOREA, "%,d", priceAmount)
-                val prefix = when (priceUnit) {
-                    "PER_MONTH" -> "월 "
-                    "TOTAL" -> ""
-                    else -> "회당 "
-                }
-                return "$prefix${won}원"
-            }
+            // ★ 12-09 견적 카드와 같은 규칙(QuoteUi.priceParts — 전체는 '총').
+            com.muyeon.app.ui.quote.QuoteUi.priceParts(priceAmount, priceUnit)?.let { (prefix, won) -> return "$prefix $won" }
             return price?.ifEmpty { null }
         }
 
@@ -347,6 +342,7 @@ data class ChatQuoteContext(
                 requesterBadge = it.stringOrNull("requesterBadge"),
                 afterAccept = it.stringOrNull("afterAccept"),
                 lessonTerms = com.muyeon.app.ui.chat.proposal.LessonTerms.from(it.optJSONObject("lessonTerms")),
+                hallFee = it.stringOrNull("hallFee"),
             )
         }
     }

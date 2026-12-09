@@ -21,14 +21,22 @@ data class QuoteResponseDraft(
     /** ★ 2026-11-27 회당 수업 길이 · 장소(장소 주인이 강사일 때만 고친다). null = 없음(PATCH 에선 지움). */
     val durationMin: Int? = null,
     val place: String? = null,
+    /** ★ 2026-12-09 금액 메모(서버 price — 강사가 쓴 글만) · 홀비(INCLUDED|SEPARATE|NONE). null = 없음(PATCH 에선 지움). */
+    val priceMemo: String? = null,
+    val hallFee: String? = null,
 ) {
     /** 바뀐 칸만 담은 PATCH 본문 — 바뀐 게 없으면 null(서버도 400 '바뀐 내용이 없어요.'). */
     fun patchFrom(before: QuoteResponseDraft): JSONObject? {
         val o = JSONObject()
-        if (priceAmount != before.priceAmount) {
+        // ★ 12-09 금액이 같아도 단위(회당·한 달·전체)를 바꾸면 보낸다.
+        if (priceAmount != before.priceAmount || (priceAmount != null && priceUnit != null && priceUnit != before.priceUnit)) {
             o.put("priceAmount", priceAmount ?: JSONObject.NULL)
-            o.put("priceUnit", if (priceAmount == null) JSONObject.NULL else before.priceUnit ?: "PER_SESSION")
+            o.put("priceUnit", if (priceAmount == null) JSONObject.NULL else priceUnit ?: before.priceUnit ?: "PER_SESSION")
         }
+        // 메모를 지우면 빈 글자 — 서버가 금액 표시 글자로 되돌린다.
+        val memo = priceMemo?.trim().orEmpty()
+        if (memo != before.priceMemo?.trim().orEmpty()) o.put("price", memo)
+        if (hallFee != before.hallFee) o.put("hallFee", hallFee ?: JSONObject.NULL)
         if (depositAmount != before.depositAmount) {
             o.put("paymentMode", if (depositAmount == null) "NONE" else "DEPOSIT")
             o.put("depositAmount", depositAmount ?: 0)
@@ -44,12 +52,16 @@ data class QuoteResponseDraft(
         fun of(
             priceAmount: Int?, priceUnit: String?, paymentMode: String?, depositAmount: Int?, message: String?,
             terms: com.muyeon.app.ui.chat.proposal.LessonTerms? = null,
+            price: String? = null,
+            hallFee: String? = null,
         ) = QuoteResponseDraft(
             priceAmount, priceUnit,
             depositAmount?.takeIf { paymentMode == "DEPOSIT" && it > 0 },
             message.orEmpty(),
             durationMin = terms?.durationMin?.takeIf { it > 0 },
             place = terms?.place,
+            priceMemo = com.muyeon.app.ui.quote.price.QuotePriceMemo.of(price, priceAmount, priceUnit),
+            hallFee = com.muyeon.app.ui.quote.price.HallFee.of(hallFee)?.code,
         )
     }
 }
@@ -69,6 +81,9 @@ data class QuoteResponseUpdate(
     val withdrawReason: String?,
     /** ★ 2026-11-27 고친 뒤 수업 길이·장소. 서버가 칸을 안 주면 null(화면 값 유지). */
     val terms: com.muyeon.app.ui.chat.proposal.LessonTerms? = null,
+    /** ★ 2026-12-09 홀비 — 서버가 칸을 안 주면(구서버) 화면 값 유지. */
+    val hallFee: String? = null,
+    val hasHallFee: Boolean = false,
 ) {
     companion object {
         fun from(o: JSONObject) = QuoteResponseUpdate(
@@ -84,6 +99,8 @@ data class QuoteResponseUpdate(
             withdrawnAt = o.jStr("withdrawnAt"),
             withdrawReason = o.jStr("withdrawReason"),
             terms = o.takeIf { it.has("durationMin") || it.has("place") }?.let { com.muyeon.app.ui.chat.proposal.LessonTerms.from(it) },
+            hallFee = o.jStr("hallFee"),
+            hasHallFee = o.has("hallFee"),
         )
     }
 }

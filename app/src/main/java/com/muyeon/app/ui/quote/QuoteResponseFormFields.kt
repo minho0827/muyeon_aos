@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -22,7 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.muyeon.app.theme.customFontFamily
@@ -31,24 +29,8 @@ import com.muyeon.app.ui.lesson.LessonRefundPolicy
 
 /**
  * 제안 칸 부품 — 보내기 시트(QuoteRespondSheet)와 고치기 시트(QuoteResponseEditSheet)가 같이 쓴다.
- *  회당 금액 · 예약금 · 메시지. 모양은 보내기 시트 그대로 옮겼다.
+ *  예약금 · 메시지(금액 칸은 quote.price.components.QuotePriceSection). 모양은 보내기 시트 그대로 옮겼다.
  */
-
-/** 회당 금액(원) — 숫자만, 비우면 협의. */
-@Composable
-internal fun QuoteAmountField(amountText: String, onChange: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        FieldLabel("회당 금액 (원)")
-        OutlinedTextField(
-            value = amountText,
-            onValueChange = { v -> onChange(v.filter { it.isDigit() }) },
-            placeholder = { Text("예: 60000 (비우면 협의)", fontFamily = customFontFamily, fontSize = 14.sp) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
 
 /** 예약금 — 켜면 한도(관리자 '환불 규정') 안의 금액 칩 + 안내 + 문제 문구. */
 @Composable
@@ -90,7 +72,7 @@ internal fun QuoteDepositField(
 internal fun QuoteMessageField(message: String, onChange: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            FieldLabel("견적 메시지", Modifier.weight(1f))
+            QuoteFieldLabel("견적 메시지", Modifier.weight(1f))
             // 예시 시트 — 열고 닫아도 쓰던 메시지는 그대로.
             QuoteMessageExamplesButton()
         }
@@ -98,8 +80,9 @@ internal fun QuoteMessageField(message: String, onChange: (String) -> Unit) {
     }
 }
 
+/** 칸 제목 — 13 medium · 보조 글자색. 금액 칸 부품(quote.price)도 쓴다. */
 @Composable
-private fun FieldLabel(text: String, modifier: Modifier = Modifier) = Text(
+internal fun QuoteFieldLabel(text: String, modifier: Modifier = Modifier) = Text(
     text,
     fontFamily = customFontFamily, fontWeight = FontWeight.Medium, fontSize = 13.sp,
     lineHeight = 16.sp, color = MuyeonColors.textSub, modifier = modifier,

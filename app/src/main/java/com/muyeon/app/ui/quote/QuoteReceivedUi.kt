@@ -102,17 +102,22 @@ object QuoteUi {
         return SimpleDateFormat("yyyy.MM.dd", Locale.KOREA).format(Date(time))
     }
 
-    /** 구조화 금액 → 표시 문자열. 예: (60000, PER_SESSION) → "회당 60,000원". */
-    fun priceText(amount: Int?, unit: String?, fallback: String?): String {
-        if (amount != null) {
-            val won = String.format(Locale.KOREA, "%,d", amount)
-            val prefix = when (unit) {
-                "PER_MONTH" -> "월 "
-                "TOTAL" -> ""
-                else -> "회당 "
-            }
-            return "$prefix${won}원"
+    /** 구조화 금액 → (단위 접두, 금액). 예: (60000, PER_SESSION) → ("회당", "60,000원"). 금액이 없으면 null. */
+    fun priceParts(amount: Int?, unit: String?): Pair<String, String>? {
+        if (amount == null) return null
+        val won = String.format(Locale.KOREA, "%,d", amount)
+        // ★ 2026-12-09 전체(TOTAL)는 '총' — 예전엔 접두 없이 금액만이라 회당과 헷갈렸다.
+        val prefix = when (unit) {
+            "PER_MONTH" -> "월"
+            "TOTAL" -> "총"
+            else -> "회당"
         }
+        return prefix to "${won}원"
+    }
+
+    /** 구조화 금액 → 표시 문자열. 예: (60000, PER_SESSION) → "회당 60,000원", TOTAL → "총 60,000원". 없으면 메모, 그것도 없으면 "협의 가능". */
+    fun priceText(amount: Int?, unit: String?, fallback: String?): String {
+        priceParts(amount, unit)?.let { (prefix, won) -> return "$prefix $won" }
         if (!fallback.isNullOrEmpty()) return fallback
         return "협의 가능"
     }

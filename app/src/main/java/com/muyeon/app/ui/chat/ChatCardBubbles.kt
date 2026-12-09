@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.sp
 import com.muyeon.app.theme.customFontFamily
 import com.muyeon.app.ui.common.MuyeonColors
 import com.muyeon.app.ui.quote.QuoteAvatar
+import androidx.compose.ui.res.stringResource
+import com.muyeon.app.R
 import com.muyeon.app.ui.quote.QuoteUi
 import com.muyeon.app.ui.resume.ResumeOptions
 import org.json.JSONObject
@@ -56,8 +58,15 @@ private fun won(v: Int) = String.format(Locale.KOREA, "%,d", v)
  *  같은 카드를 양쪽이 공유하므로 수신자에게만 프로필 이동을 준다(iOS showProviderProfile).
  */
 @Composable
-fun QuoteCardBubble(json: String, showProviderProfile: Boolean, onOpenProvider: (Int, Boolean) -> Unit) {
+fun QuoteCardBubble(
+    json: String,
+    showProviderProfile: Boolean,
+    onOpenProvider: (Int, Boolean) -> Unit,
+    /** ★ 2026-12-09 예전 카드 JSON 에 홀비·수업 길이·장소가 없으면 방의 견적 값으로. */
+    fallback: ChatQuoteContext? = null,
+) {
     val d = parse(json) ?: return
+    val extras = QuoteCardExtras.from(d, fallback)
     val teacherId = d.optInt("id").takeIf { it > 0 }
     val attachment = d.optJSONObject("attachment")
     val isAcademy = attachment?.optString("type") == "ACADEMY" || d.optString("profileType") == "ACADEMY"
@@ -104,19 +113,24 @@ fun QuoteCardBubble(json: String, showProviderProfile: Boolean, onOpenProvider: 
             )
         }
         CardKv("서비스", "${d.optString("service")} 레슨")
-        // 예약금은 결제 방식이 DEPOSIT 일 때만(iOS 와 같은 조건).
-        val deposit = d.optInt("depositAmount")
-        if (d.optString("paymentMode") == "DEPOSIT" && deposit > 0) {
-            CardKv("예약금", "${won(deposit)}원", valueColor = MuyeonColors.primary)
+        // ★ 2026-12-09 금액 + 홀비 알약 한 줄 → 수업(길이 · 장소) · 예약금 · 메모.
+        val amount = d.optInt("priceAmount").takeIf { it > 0 }
+        val unit = d.optStringOrNull("priceUnit")
+        val memo = com.muyeon.app.ui.quote.price.QuotePriceMemo.of(d.optStringOrNull("price"), amount, unit)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            com.muyeon.app.ui.quote.price.components.QuotePriceAmount(amount, unit, memo, Modifier.weight(1f))
+            com.muyeon.app.ui.quote.price.components.HallFeePill(extras.hallFee, Modifier.padding(start = 8.dp))
         }
-        CardKv(
-            "예상금액",
-            QuoteUi.priceText(
-                d.optInt("priceAmount").takeIf { it > 0 },
-                d.optStringOrNull("priceUnit"),
-                d.optStringOrNull("price"),
+        // 예약금은 결제 방식이 DEPOSIT 일 때만(iOS 와 같은 조건).
+        val deposit = d.optInt("depositAmount").takeIf { d.optString("paymentMode") == "DEPOSIT" && it > 0 }
+        com.muyeon.app.ui.quote.price.components.QuoteTermRows(
+            com.muyeon.app.ui.quote.price.components.QuoteCardTerms.lines(
+                stringResource(R.string.quote_card_term_lesson) to listOfNotNull(
+                    extras.durationMin?.let { stringResource(R.string.quote_card_duration, it) }, extras.place,
+                ).joinToString(" · "),
+                stringResource(R.string.quote_card_term_deposit) to deposit?.let { "${won(it)}원" },
+                stringResource(R.string.quote_card_term_memo) to com.muyeon.app.ui.quote.price.components.QuoteCardTerms.memoLine(amount, memo),
             ),
-            valueSize = 16,
         )
         attachment?.let { att ->
             Column(

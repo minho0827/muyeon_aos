@@ -514,8 +514,16 @@ private fun ResponseCard(
                 modifier = if (pro?.id != null) Modifier.clip(CircleShape).clickable(onClick = onProfile) else Modifier,
             )
             ProInfo(pro, genres, Modifier.weight(1f))
-            PriceColumn(r)
         }
+
+        // ★ 2026-12-09 예상 금액(단위 작게 + 금액 크게) · 홀비 알약 · 조건 줄(수업 · 장소 · 메모).
+        com.muyeon.app.ui.quote.price.components.QuotePriceBlock(
+            r.priceAmount, r.priceUnit, r.priceMemo, r.hallFee, Modifier.padding(top = 14.dp),
+        )
+        com.muyeon.app.ui.quote.price.components.QuoteResponseTermRows(
+            r.terms.durationMin, r.terms.place, r.priceAmount, r.priceMemo,
+            paymentMode = r.paymentMode, depositAmount = r.depositAmount, modifier = Modifier.padding(top = 8.dp),
+        )
 
         // 견적 메시지 — 3줄 미리보기 + 더보기
         if (msg.isNotEmpty()) {
@@ -585,35 +593,6 @@ private fun ProInfo(pro: QuotePro?, genres: List<String>, modifier: Modifier = M
                 meta,
                 fontFamily = customFontFamily, fontWeight = FontWeight.Normal, fontSize = 13.sp,
                 lineHeight = 16.sp, color = MuyeonColors.textSub,
-            )
-        }
-    }
-}
-
-/** 예상 금액 컬럼(우측 강조) — 구조화 금액 우선, 메모는 보조 캡션. iOS priceColumn(maxWidth 120). */
-@Composable
-private fun PriceColumn(r: QuoteResponseItem) {
-    Column(
-        Modifier.widthIn(max = 120.dp),
-        horizontalAlignment = Alignment.End,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Text(
-            "예상 금액",
-            fontFamily = customFontFamily, fontWeight = FontWeight.Normal, fontSize = 11.sp,
-            lineHeight = 13.sp, color = MuyeonColors.textSub,
-        )
-        Text(
-            QuoteUi.priceText(r.priceAmount, r.priceUnit, r.price),
-            fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 18.sp,
-            lineHeight = 21.sp, color = MuyeonColors.textHead, textAlign = TextAlign.End,
-        )
-        val memo = r.price
-        if (r.priceAmount != null && !memo.isNullOrEmpty()) {
-            Text(
-                memo,
-                fontFamily = customFontFamily, fontWeight = FontWeight.Normal, fontSize = 11.sp,
-                lineHeight = 13.sp, color = MuyeonColors.textSub, textAlign = TextAlign.End,
             )
         }
     }
