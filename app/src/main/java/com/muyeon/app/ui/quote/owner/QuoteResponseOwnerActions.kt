@@ -70,6 +70,7 @@ fun QuoteResponseOwnerActions(
             sent = sent,
             askPlace = askPlace,
             durationRequired = durationRequired,
+            quoteId = quoteId,
             onDismiss = { editing = false },
             onSave = save@{ draft ->
                 val patch = draft.patchFrom(sent) ?: run { error = noChange; return@save false }

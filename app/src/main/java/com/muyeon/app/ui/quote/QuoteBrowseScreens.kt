@@ -152,7 +152,7 @@ class QuoteBrowseState(private val api: QuoteApi) {
     /** 견적 발송 — 성공 시 목록에서 제거(available 은 응답한 요청을 제외하므로 정합). */
     suspend fun respond(
         quoteId: Int,
-        priceAmount: Int?,
+        price: com.muyeon.app.ui.quote.price.QuotePriceInput,
         depositAmount: Int?,
         message: String,
         attachmentType: String,
@@ -160,7 +160,7 @@ class QuoteBrowseState(private val api: QuoteApi) {
     ): Boolean {
         var ok = false
         val guest = items.firstOrNull { it.id == quoteId }?.guestRequest == true
-        api.sendQuoteResponse(quoteId, priceAmount, depositAmount, message, attachmentType, terms)
+        api.sendQuoteResponse(quoteId, price, depositAmount, message, attachmentType, terms)
             .onSuccess {
                 items = items.filterNot { it.id == quoteId }
                 // 비회원 요청은 보낼 때 채팅방이 없다 — 카카오톡 알림 안내(웹과 같은 문구).
@@ -676,8 +676,8 @@ private fun QuoteDeckScreen(state: QuoteBrowseState, initialIndex: Int, onClose:
                 state.toast = declinedToast
                 scope.launch { state.load() }
             },
-            onSend = { amount, deposit, message, attachmentType, terms ->
-                val sent = state.respond(quote.id, amount, deposit, message, attachmentType, terms)
+            onSend = { price, deposit, message, attachmentType, terms ->
+                val sent = state.respond(quote.id, price, deposit, message, attachmentType, terms)
                 if (sent) {
                     respondFor = null
                     if (state.filtered.isEmpty()) onClose()
@@ -806,7 +806,8 @@ fun QuoteRequestCard(quote: QuoteFull) {
 
 /**
  * 견적 보내기 시트 — iOS `QuoteRespondSheet` 1:1.
- *  회당 금액 + 예약금(선택) + 메시지 + 내 프로필 첨부 + 발송 재확인.
+ *  금액(단위 칩 · 홀비 · 메모 · 같은 장르 안내) + 예약금(선택) + 메시지 + 내 프로필 첨부 + 발송 재확인.
+ *  ★ 2026-12-09 금액을 비우고 보내면 먼저 [EmptyPriceConfirmSheet] 로 한 번 묻는다.
  */
 @Composable
 internal fun QuoteRespondSheet(
@@ -817,11 +818,17 @@ internal fun QuoteRespondSheet(
     initialMessage: String = "",
     /** ★ 2026-11-14 다이렉트 요청이면 아래에 "죄송해요, 다음에 뵐게요"(사유 골라 정중히 거절). null 이면 안 보인다. */
     onDeclined: (() -> Unit)? = null,
-    // (금액, 예약금, 메시지, attachmentType, 수업 조건) → 발송 성공 여부. 실패면 시트를 열어둔 채 버튼을 되살린다.
-    onSend: suspend (Int?, Int?, String, String, com.muyeon.app.ui.quote.respond.QuoteLessonTermsInput) -> Boolean,
+    // (금액 칸, 예약금, 메시지, attachmentType, 수업 조건) → 발송 성공 여부. 실패면 시트를 열어둔 채 버튼을 되살린다.
+    onSend: suspend (com.muyeon.app.ui.quote.price.QuotePriceInput, Int?, String, String, com.muyeon.app.ui.quote.respond.QuoteLessonTermsInput) -> Boolean,
 ) {
     val scope = rememberCoroutineScope()
-    var amountText by remember { mutableStateOf("") }
+    // ★ 2026-12-09 금액 · 단위 · 홀비 · 메모 + 같은 장르 금액 안내(없으면 숨김).
+    val price = com.muyeon.app.ui.quote.price.components.rememberQuotePriceFormState()
+    val priceHint by com.muyeon.app.ui.quote.price.components.rememberQuotePriceHint(quote.id)
+    val amountFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    var askEmptyPrice by remember { mutableStateOf(false) }
+    var focusAmount by remember { mutableIntStateOf(0) }
+    LaunchedEffect(focusAmount) { if (focusAmount > 0) runCatching { amountFocus.requestFocus() } }
     // ★ 2026-11-27 회당 수업 길이(필수) · 장소(장소 주인이 강사일 때만) — 회원 약속잡기가 이 값으로 고정된다.
     var durationMin by remember { mutableStateOf<Int?>(null) }
     var place by remember { mutableStateOf("") }
@@ -839,7 +846,7 @@ internal fun QuoteRespondSheet(
     val isAcademy = attachmentRole == "ACADEMY"
     val attachmentType = if (!includeProfile) "NONE" else attachmentRole
     // 금액을 비우면(협의) 비율 검사는 서버에 맡긴다.
-    val depositProblem = if (takesDeposit) amountText.trim().toIntOrNull()?.let { refundPolicy.depositError(depositAmount, it) } else null
+    val depositProblem = if (takesDeposit) price.amount?.let { refundPolicy.depositError(depositAmount, it) } else null
     val canSend = message.trim().isNotEmpty() && !sending && depositProblem == null && (!durationRequired || durationMin != null)
 
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
@@ -875,7 +882,7 @@ internal fun QuoteRespondSheet(
                 // ★ 2026-11-25 안내 문장은 빼고 배지만 둔다(운영 요청).
                 QuotePill(GUEST_REQUEST_TAG, MuyeonColors.textSub)
             }
-            QuoteAmountField(amountText) { amountText = it }
+            com.muyeon.app.ui.quote.price.components.QuotePriceSection(price, priceHint, amountFocus)
             com.muyeon.app.ui.chat.proposal.ProposalDurationChips(
                 durationMin, label = stringResource(com.muyeon.app.R.string.quote_respond_duration_label), required = durationRequired,
             ) { durationMin = it }
@@ -931,10 +938,19 @@ internal fun QuoteRespondSheet(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(26.dp))
                     .background(if (canSend) MuyeonColors.primary else Color.Gray.copy(alpha = 0.4f))
-                    .clickable(enabled = canSend) { confirmSend = true }
+                    .clickable(enabled = canSend) { if (price.amount == null) askEmptyPrice = true else confirmSend = true }
                     .padding(vertical = 15.dp),
             )
         }
+    }
+
+    if (askEmptyPrice) {
+        com.muyeon.app.ui.quote.price.components.EmptyPriceConfirmSheet(
+            hint = priceHint,
+            onFillAmount = { askEmptyPrice = false; focusAmount++ },
+            onSendAnyway = { askEmptyPrice = false; if (!sending) confirmSend = true },
+            onDismiss = { askEmptyPrice = false },
+        )
     }
 
     if (confirmSend) {
@@ -951,7 +967,7 @@ internal fun QuoteRespondSheet(
                 sending = true
                 scope.launch {
                     val sent = onSend(
-                        amountText.toIntOrNull(),
+                        price.input(),
                         if (takesDeposit) depositAmount else null,
                         message.trim(),
                         attachmentType,

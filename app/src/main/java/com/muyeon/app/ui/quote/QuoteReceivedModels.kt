@@ -219,7 +219,15 @@ data class QuoteResponseItem(
     val editedAt: String? = null,
     val withdrawnAt: String? = null,
     val withdrawReason: String? = null,
+    // ★ 2026-12-09 카드 조건 줄 — 예약금 · 홀비 · 수업 길이 · 장소.
+    val paymentMode: String? = null,
+    val depositAmount: Int? = null,
+    val hallFee: String? = null,
+    val terms: com.muyeon.app.ui.chat.proposal.LessonTerms = com.muyeon.app.ui.chat.proposal.LessonTerms(),
 ) {
+    /** 강사가 쓴 금액 메모만(서버가 넣은 금액 표시 글자는 뺀다). */
+    val priceMemo: String? get() = com.muyeon.app.ui.quote.price.QuotePriceMemo.of(price, priceAmount, priceUnit)
+
     companion object {
         fun from(o: JSONObject) = QuoteResponseItem(
             id = o.optInt("id"),
@@ -233,6 +241,10 @@ data class QuoteResponseItem(
             editedAt = o.stringOrNull("editedAt"),
             withdrawnAt = o.stringOrNull("withdrawnAt"),
             withdrawReason = o.stringOrNull("withdrawReason"),
+            paymentMode = o.stringOrNull("paymentMode"),
+            depositAmount = o.intOrNull("depositAmount"),
+            hallFee = o.stringOrNull("hallFee"),
+            terms = com.muyeon.app.ui.chat.proposal.LessonTerms.from(o) ?: com.muyeon.app.ui.chat.proposal.LessonTerms(),
         )
     }
 }
@@ -340,6 +352,8 @@ data class SentQuoteItem(
     val customer: QuoteCustomer?,
     // ★ 2026-11-10 보낸 제안 고치기·철회 — 고치기 시트를 보낸 값으로 채운다.
     val paymentMode: String? = null,
+    /** ★ 2026-12-09 홀비(INCLUDED|SEPARATE|NONE|null). */
+    val hallFee: String? = null,
     val depositAmount: Int? = null,
     val editedAt: String? = null,
     val withdrawnAt: String? = null,
@@ -357,6 +371,7 @@ data class SentQuoteItem(
             region = o.stringOrNull("region"), quoteStatus = o.stringOrNull("quoteStatus"),
             customer = QuoteCustomer.from(o.optJSONObject("customer")),
             paymentMode = o.stringOrNull("paymentMode"), depositAmount = o.intOrNull("depositAmount"),
+            hallFee = o.stringOrNull("hallFee"),
             editedAt = o.stringOrNull("editedAt"), withdrawnAt = o.stringOrNull("withdrawnAt"),
             withdrawReason = o.stringOrNull("withdrawReason"),
             terms = com.muyeon.app.ui.chat.proposal.LessonTerms.from(o) ?: com.muyeon.app.ui.chat.proposal.LessonTerms(),

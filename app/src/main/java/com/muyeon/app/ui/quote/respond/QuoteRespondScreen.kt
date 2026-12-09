@@ -161,8 +161,8 @@ fun QuoteRespondScreen(state: QuoteRespondState, actions: QuoteRespondActions) {
             quote = request.quote,
             attachmentRole = QuoteRespondRoles.attachmentRole(com.muyeon.app.webview.ActiveRole.current(context)),
             onDismiss = { state.composing = false },
-            onSend = { amount, deposit, message, attachmentType, terms ->
-                state.send(amount, deposit, message, attachmentType, terms, fallback) { rid -> actions.onOpenChat(rid, true) }
+            onSend = { price, deposit, message, attachmentType, terms ->
+                state.send(price, deposit, message, attachmentType, terms, fallback) { rid -> actions.onOpenChat(rid, true) }
             },
             initialMessage = state.autoMessage,
         )
@@ -178,7 +178,7 @@ private fun WithdrawnSection(withdrawn: MyQuoteResponse) = Section {
 }
 
 /** 고치기 시트를 보낸 값으로 채운다. */
-private fun MyQuoteResponse.draft() = QuoteResponseDraft.of(priceAmount, priceUnit, paymentMode, depositAmount, message, terms)
+private fun MyQuoteResponse.draft() = QuoteResponseDraft.of(priceAmount, priceUnit, paymentMode, depositAmount, message, terms, price, hallFee)
 
 /**
  * 공개 상세 — 요약(요청일) · 요청 내용(사진은 개수만) · 둘러보기 + 아래 고정 [견적 보내기]/전환/유형 추가.

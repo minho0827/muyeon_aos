@@ -238,17 +238,13 @@ class QuoteApi(private val token: String?) {
      */
     suspend fun sendQuoteResponse(
         quoteId: Int,
-        priceAmount: Int?,
+        price: com.muyeon.app.ui.quote.price.QuotePriceInput,
         depositAmount: Int?,
         message: String,
         attachmentType: String,
         terms: com.muyeon.app.ui.quote.respond.QuoteLessonTermsInput? = null,
     ): Result<Unit> {
-        val body = JSONObject().put("message", message).put("attachmentType", attachmentType)
-        terms?.putInto(body)
-        if (priceAmount != null) body.put("priceAmount", priceAmount).put("priceUnit", "PER_SESSION")
-        body.put("paymentMode", if (depositAmount == null) "NONE" else "DEPOSIT")
-        body.put("depositAmount", depositAmount ?: 0)
+        val body = com.muyeon.app.ui.quote.respond.QuoteRespondApi.responseBody(price, depositAmount, message, attachmentType, terms)
         return call("/quotes/$quoteId/responses", "POST", body).map { }
     }
 

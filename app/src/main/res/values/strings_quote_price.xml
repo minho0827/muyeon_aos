@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ★ 2026-12-09 견적 금액 단위 · 홀비 · 금액 메모 · 금액 안내(보내기·고치기·회원 카드·채팅 카드) -->
+<resources>
+    <string name="quote_price_label">금액</string>
+    <string name="quote_price_unit_session">회당</string>
+    <string name="quote_price_unit_month">한 달</string>
+    <string name="quote_price_unit_total">전체</string>
+    <string name="quote_price_won">원</string>
+    <string name="quote_price_amount_placeholder">비우면 협의</string>
+    <string name="quote_price_hint_line">같은 장르 평균 · 회당 %1$s</string>
+    <string name="quote_price_hint_single">%1$s만 원</string>
+    <string name="quote_price_hint_range">%1$s~%2$s만 원</string>
+    <string name="quote_price_hint_card_title">같은 장르 평균</string>
+    <string name="quote_price_hint_card_value">회당 %1$s</string>
+    <string name="quote_hall_fee_label">홀비</string>
+    <string name="quote_hall_fee_included">포함</string>
+    <string name="quote_hall_fee_separate">별도</string>
+    <string name="quote_hall_fee_none">필요 없음</string>
+    <string name="quote_hall_fee_help">필요 없음 · 방문 수업 / 개인 연습실</string>
+    <string name="quote_hall_fee_pill_included">홀비 포함</string>
+    <string name="quote_hall_fee_pill_separate">홀비 별도</string>
+    <string name="quote_price_memo_label">금액 메모 (선택)</string>
+    <string name="quote_price_memo_placeholder">예: 4회 등록 시 15만 원</string>
+    <string name="quote_price_memo_counter">%1$d/%2$d</string>
+    <string name="quote_empty_price_title">금액 없이 보낼까요?</string>
+    <string name="quote_empty_price_sub">회원 화면 표시 · 협의 가능</string>
+    <string name="quote_empty_price_fill">금액 넣기</string>
+    <string name="quote_empty_price_send">그대로 보내기</string>
+    <string name="quote_card_price_label">예상 금액</string>
+    <string name="quote_card_term_lesson">수업</string>
+    <string name="quote_card_term_place">장소</string>
+    <string name="quote_card_term_memo">메모</string>
+    <string name="quote_card_term_deposit">예약금</string>
+    <string name="quote_card_duration">%1$d분</string>
+    <string name="quote_card_negotiable">협의 가능</string>
+</resources>

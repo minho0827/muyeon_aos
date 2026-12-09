@@ -6,6 +6,7 @@ import com.muyeon.app.ui.common.NativeHttp
 import com.muyeon.app.ui.common.jInt
 import com.muyeon.app.ui.common.jStr
 import com.muyeon.app.ui.common.jStrings
+import com.muyeon.app.ui.quote.price.QuotePriceInput
 import org.json.JSONObject
 
 /**
@@ -43,14 +44,10 @@ class QuoteRespondApi(context: Context) {
      *  성공이면 전송 즉시 생긴 고객 채팅방 id(비회원 요청이면 null).
      */
     suspend fun sendResponse(
-        quoteId: Int, priceAmount: Int?, depositAmount: Int?, message: String, attachmentType: String,
+        quoteId: Int, price: QuotePriceInput, depositAmount: Int?, message: String, attachmentType: String,
         terms: QuoteLessonTermsInput? = null,
     ): Result<Int?> {
-        val body = JSONObject().put("message", message).put("attachmentType", attachmentType)
-        terms?.putInto(body)
-        if (priceAmount != null) body.put("priceAmount", priceAmount).put("priceUnit", "PER_SESSION")
-        body.put("paymentMode", if (depositAmount == null) "NONE" else "DEPOSIT")
-        body.put("depositAmount", depositAmount ?: 0)
+        val body = responseBody(price, depositAmount, message, attachmentType, terms)
         return http.call("/quotes/$quoteId/responses", "POST", body).map { text ->
             runCatching { JSONObject(text).jInt("roomId") }.getOrNull()?.takeIf { it > 0 }
         }
@@ -64,6 +61,21 @@ class QuoteRespondApi(context: Context) {
     }
 
     companion object {
+        /**
+         * 견적 보내기 본문 — 모아보기 시트(QuoteApi)·응답 화면이 같이 쓴다.
+         *  ★ 2026-12-09 금액 단위(priceUnit) · 금액 메모(price) · 홀비(hallFee) 를 [QuotePriceInput] 이 담는다.
+         */
+        fun responseBody(
+            price: QuotePriceInput, depositAmount: Int?, message: String, attachmentType: String, terms: QuoteLessonTermsInput?,
+        ): JSONObject {
+            val body = JSONObject().put("message", message).put("attachmentType", attachmentType)
+            terms?.putInto(body)
+            price.putInto(body)
+            body.put("paymentMode", if (depositAmount == null) "NONE" else "DEPOSIT")
+            body.put("depositAmount", depositAmount ?: 0)
+            return body
+        }
+
         /** 웹 classifyLoadError — 404·403 만 '사라진 요청', 나머지(끊김·5xx)는 다시 시도. */
         fun classify(e: Throwable, forbidden: QuoteRespondGone): QuoteRespondGone = when ((e as? ApiMessageError)?.status) {
             404 -> QuoteRespondGone.DELETED

@@ -52,6 +52,8 @@ val appModule = module {
     // ★ 2026-12-04 무용 커뮤니티 오픈채팅 — REST(토큰은 요청마다 TokenStore 에서) · 방 만들기 임시 저장(SharedPreferences).
     single { com.muyeon.app.ui.chat.community.CommunityChatApi { get<TokenStore>().accessToken() } }
     single { com.muyeon.app.ui.chat.community.CommunityDraftRepo(com.muyeon.app.ui.chat.community.PrefsCommunityDraftStore(androidContext())) }
+    // ★ 2026-12-09 견적 금액 안내(같은 장르 회당 금액 범위) — 보내기·고치기 시트가 koinInject 로 받는다.
+    single { com.muyeon.app.ui.quote.price.QuotePriceHintApi(com.muyeon.app.ui.common.NativeHttp(androidContext())) }
     single<com.muyeon.domain.common.NetworkRetryPrompt> { com.muyeon.app.ui.main.NetworkRetryHost }
     single<ForceLogoutTrigger> {
         val ctx: Context = androidContext()
