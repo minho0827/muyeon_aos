@@ -192,7 +192,8 @@ object NativeRoutes {
         // 묶음 5 — 견적 응답(요청 하나 보고 견적 보내기).
         AVAILABLE_QUOTE.find(p)?.let { m -> return Target.Action("openQuoteRespond", buildMap { put("quoteId", m.groupValues[1]); if (query["compose"] == "1") put("compose", "1") }) }
         // 탭 루트는 쿼리가 없을 때만(쿼리 = 웹 화면 상태 지정 — 웹이 그린다).
-        if (clean.contains('?')) return null
+        //   ★ 12-09 단, /style?chip=… 은 앱 스타일 탭(그 칸으로) — [스타일 둘러보기].
+        if (clean.contains('?') && !(p.trimEnd('/') == "/style" && query.keys == setOf("chip"))) return null
         return MainTab.fromWebPath(p)?.takeIf { it.nativeReady }?.let { Target.Tab(it) }
     }
 }
