@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -172,21 +173,21 @@ private fun PickCell(p: StylePick, number: Int?, multi: Boolean, previewing: Boo
 /** 떠 있는 비율 알약 — 고른 비율은 검정 바탕. */
 @Composable
 private fun RatioPills(current: StyleRatio, onPick: (StyleRatio) -> Unit, modifier: Modifier) {
+    // ★ 12-09 사진 위에서도 잘 보이게 — 진한 반투명 캡슐 + 큰 글자(고른 비율 = 흰 바탕·검은 글자).
     Row(
-        modifier.clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.85f)).padding(5.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier.shadow(8.dp, RoundedCornerShape(50)).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.72f)).padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         StyleRatio.entries.forEach { r ->
             val on = r == current
             val a11y = stringResource(R.string.style_pick_ratio, r.label)
             Box(
-                Modifier.height(28.dp).clip(RoundedCornerShape(6.dp))
-                    .background(if (on) AppColors.ChipSelectedBg else AppColors.Surface)
-                    .border(1.dp, if (on) AppColors.ChipSelectedBg else AppColors.ChipBorder, RoundedCornerShape(6.dp))
-                    .clickable { onPick(r) }.padding(horizontal = 10.dp).testTag("style.pick.ratio.${r.name}")
+                Modifier.width(52.dp).height(32.dp).clip(RoundedCornerShape(50))
+                    .background(if (on) Color.White else Color.Transparent)
+                    .clickable { onPick(r) }.testTag("style.pick.ratio.${r.name}")
                     .semantics { selected = on; contentDescription = a11y },
                 contentAlignment = Alignment.Center,
-            ) { Text(r.label, style = AppTypography.Caption12, color = if (on) AppColors.TextOnPrimary else AppColors.TextHead) }
+            ) { Text(r.label, style = AppTypography.Sub13.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = if (on) Color.Black else Color.White) }
         }
     }
 }
