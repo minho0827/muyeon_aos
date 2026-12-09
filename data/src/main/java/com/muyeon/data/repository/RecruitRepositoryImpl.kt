@@ -20,8 +20,8 @@ class RecruitRepositoryImpl(private val api: RecruitApi, private val moshi: Mosh
     private fun ActiveRegion?.sido() = this?.takeIf { it.kind == ActiveRegion.SIDO }?.code
     private fun Set<String>.joined() = takeIf { it.isNotEmpty() }?.sorted()?.joinToString(",")
 
-    override suspend fun jobsPage(region: ActiveRegion?, filter: JobFilter, cursor: String?): ApiResult<CursorPage<JobCard>> =
-        safeApiCall(moshi) { api.jobsPage(region.code(), region.sido(), filter.careers.joined(), filter.salaries.joined(), cursor, PAGE) }
+    override suspend fun jobsPage(region: ActiveRegion?, regions: List<String>, filter: JobFilter, cursor: String?): ApiResult<CursorPage<JobCard>> =
+        safeApiCall(moshi) { api.jobsPage(region.code(), region.sido(), filter.careers.joined(), filter.salaries.joined(), cursor, PAGE, regions.takeIf { it.isNotEmpty() }?.joinToString(",")) }
             .map { CursorPage(it.items.orEmpty().mapNotNull { d -> d.toDomain() }, it.next) }
 
     override suspend fun jobsForMe(): ApiResult<List<JobCard>> =

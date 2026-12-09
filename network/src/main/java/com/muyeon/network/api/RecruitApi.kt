@@ -19,6 +19,7 @@ interface RecruitApi {
         @Query("regionCode") regionCode: String?, @Query("sido") sido: String?,
         @Query("career") career: String?, @Query("salary") salary: String?,
         @Query("cursor") cursor: String?, @Query("limit") limit: Int,
+        @Query("regions") regions: String? = null, // ★ 12-09 관심 지역(대표 + 추가) 코드 콤마 — 있으면 그 지역 + 지역무관 공고만
     ): Response<CursorPageDto<JobCardDto>>
 
     @GET(ApiEndpoints.Recruit.JOBS_FOR_ME)

@@ -10,8 +10,8 @@ import com.muyeon.domain.usecase.home.DemoContent
 
 /** 구인 — 커서 목록 · 나에게 맞는 공고 · 지원함/열람함. 예시 공고는 뺀다. */
 class JobListUseCase(private val repo: RecruitRepository, private val home: HomeRepository) {
-    suspend fun page(region: ActiveRegion?, filter: JobFilter, cursor: String?) =
-        repo.jobsPage(region, filter, cursor).map { p -> p.copy(items = p.items.filterNot { DemoContent.isDemoTitle(it.title) }) }
+    suspend fun page(region: ActiveRegion?, filter: JobFilter, cursor: String?, regions: List<String> = emptyList()) =
+        repo.jobsPage(region, regions, filter, cursor).map { p -> p.copy(items = p.items.filterNot { DemoContent.isDemoTitle(it.title) }) }
     suspend fun forMe() = repo.jobsForMe().getOrNull().orEmpty().filterNot { DemoContent.isDemoTitle(it.title) }
     suspend fun appliedIds() = home.myAppliedJobIds()
     suspend fun viewedIds() = home.myViewedJobIds()

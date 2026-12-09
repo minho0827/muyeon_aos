@@ -73,7 +73,7 @@ val viewModelModule = module {
     viewModel { com.muyeon.app.ui.performance.PerformanceDetailViewModel(get(), get(), get(), get()) }
     // 홈
     // 채용 탭
-    viewModel { com.muyeon.app.ui.recruit.HireViewModel(get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { com.muyeon.app.ui.recruit.HireViewModel(get(), get(), get(), get(), get(), get(), get(), get()) }
     viewModel { com.muyeon.app.ui.recruit.SeekViewModel(get(), get(), get(), get(), get()) }
     viewModel { com.muyeon.app.ui.recruit.SubsViewModel(get(), get()) }
     viewModel { p -> com.muyeon.app.ui.subwizard.SubWizardViewModel(get(), get(), get(), p.getOrNull()) }

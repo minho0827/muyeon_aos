@@ -12,7 +12,8 @@ import com.muyeon.domain.model.region.ActiveRegion
 
 /** 채용 탭 목록(구인 · 구직 · 대타). 지역은 정렬에만 쓰인다(서버). */
 interface RecruitRepository {
-    suspend fun jobsPage(region: ActiveRegion?, filter: JobFilter, cursor: String?): ApiResult<CursorPage<JobCard>>
+    /** ★ 12-09 regions = 관심 지역 코드(대표 + 추가, 시군구 5자리·시도 2자리) — 있으면 서버가 그 지역 + 지역무관 공고만 준다. */
+    suspend fun jobsPage(region: ActiveRegion?, regions: List<String>, filter: JobFilter, cursor: String?): ApiResult<CursorPage<JobCard>>
     suspend fun jobsForMe(): ApiResult<List<JobCard>>
     suspend fun seekersPage(filter: SeekFilter, cursor: String?): ApiResult<CursorPage<SeekerCard>>
     suspend fun subs(region: ActiveRegion?, filter: SubFilter): ApiResult<List<SubRow>>

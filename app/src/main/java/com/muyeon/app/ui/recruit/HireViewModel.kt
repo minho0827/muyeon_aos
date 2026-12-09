@@ -48,7 +48,7 @@ sealed interface RecruitEvent {
 
 /**
  * 구인(채용공고) 목록 — 웹 JobBoard tab=hire. 커서 30 · 경력·급여 필터(여러 개) · 그리드/목록(기억) ·
- *   '나에게 맞는 공고'(강사·무용수) · 지원함/열람함 · 찜. 지역은 정렬에만(MY 대표 지역).
+ *   '나에게 맞는 공고'(강사·무용수) · 지원함/열람함 · 찜. ★ 12-09 지역은 관심 지역(대표 + 추가)으로 거른다(지역무관 공고는 아래).
  */
 class HireViewModel(
     private val jobs: JobListUseCase,
@@ -58,6 +58,7 @@ class HireViewModel(
     private val prefs: KeyValueStore,
     private val tokens: TokenStore,
     private val activeType: ActiveTypeStore,
+    private val regionRepo: com.muyeon.domain.repository.RegionRepository,
 ) : ViewModel() {
     private val region = observeRegion()
     private val _state = MutableStateFlow(HireUiState(grid = prefs.getString(K_VIEW) != "basic"))
@@ -81,9 +82,19 @@ class HireViewModel(
     /** ★ 12-04 다른 탭에서 옮겨 왔다 — 목록(1쪽부터)과 지원·조회·찜 표시를 다시. */
     fun onTabSelected() { refresh(); loadSide() }
     /** 상세에서 돌아왔다 — 목록은 그대로(위치 유지), 지원·조회·찜 표시만. */
-    fun onReturn() = loadSide()
+    fun onReturn() { if (interestCodes() != loadedCodes) refresh() else loadSide() } // ★ 12-09 관심 지역을 바꾸고 왔으면 다시
+
+    /** ★ 12-09 관심 지역(대표 + 추가) 코드 — 채용 목록을 이 지역 + 지역무관 공고로 거른다. 저장한 지역이 없으면 지금 지역 하나(없으면 거르지 않음). */
+    private fun interestCodes(): List<String> {
+        val codes = regionRepo.saved().regions.map { it.code }.toMutableList()
+        region.value?.code?.let { if (it !in codes) codes.add(0, it) }
+        return codes.filter { it.isNotBlank() }
+    }
+    /** 마지막으로 목록을 부른 관심 지역(바뀌면 다시 부른다). */
+    private var loadedCodes: List<String>? = null
 
     fun onResume() {
+        if (interestCodes() != loadedCodes) { refresh(); return }
         val at = loadedAt
         if (at != null && System.currentTimeMillis() - at > STALE_AFTER_MS) refresh() else loadSide()
     }
@@ -97,8 +108,9 @@ class HireViewModel(
         job?.cancel()
         if (pull) _state.update { it.copy(isRefreshing = true) }
         val f = _state.value.filter
+        val codes = interestCodes().also { loadedCodes = it }
         job = viewModelScope.launch {
-            val r = fetchCursorPages(null, emptySet<Long>(), { it.id }) { c -> jobs.page(region.value, f, c) }
+            val r = fetchCursorPages(null, emptySet<Long>(), { it.id }) { c -> jobs.page(region.value, f, c, codes) }
             _state.update {
                 it.copy(isRefreshing = false, list = it.list.copy(items = if (r.pages > 0) r.items else it.list.items, cursor = it.list.cursor.applied(r),
                     isInitialLoading = false, errorMessage = if (r.pages == 0) r.error else null, moreError = null))
@@ -113,8 +125,9 @@ class HireViewModel(
         if (l.isLoadingMore || l.isInitialLoading || !l.cursor.hasMore) return
         _state.update { it.copy(list = it.list.copy(isLoadingMore = true, moreError = null, cursor = it.list.cursor.retrying())) }
         val f = _state.value.filter
+        val codes = loadedCodes ?: interestCodes()
         job = viewModelScope.launch {
-            val r = fetchCursorPages(l.cursor.nextCursor, l.items.mapTo(HashSet()) { it.id }, { it.id }) { c -> jobs.page(region.value, f, c) }
+            val r = fetchCursorPages(l.cursor.nextCursor, l.items.mapTo(HashSet()) { it.id }, { it.id }) { c -> jobs.page(region.value, f, c, codes) }
             _state.update { it.copy(list = it.list.copy(items = mergeCursorPage(it.list.items, r.items, false) { x -> x.id },
                 cursor = it.list.cursor.applied(r), isLoadingMore = false, moreError = r.error)) }
         }
