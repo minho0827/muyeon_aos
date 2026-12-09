@@ -263,7 +263,11 @@ class MainActivity : ComponentActivity(), ResultHost {
         val path = if (urlOrPath.startsWith(base)) urlOrPath.removePrefix(base).ifEmpty { "/" } else urlOrPath
         if (com.muyeon.app.ui.auth.LoginActivity.isLoginPath(path)) { com.muyeon.app.ui.auth.LoginActivity.startFromPath(this, path); return }
         when (val target = com.muyeon.app.navigation.NativeRoutes.resolve(path)) {
-            is com.muyeon.app.navigation.NativeRoutes.Target.Tab -> { viewModel.selectTab(target.tab); return }
+            is com.muyeon.app.navigation.NativeRoutes.Target.Tab -> {
+                // ★ 12-09 주소로 스타일 탭을 열면 기본 칩([전체]) — 이벤트 상세 [스타일 둘러보기].
+                if (target.tab == MainTab.STYLE) com.muyeon.app.ui.style.StyleChipRequest.goDefault()
+                viewModel.selectTab(target.tab); return
+            }
             is com.muyeon.app.navigation.NativeRoutes.Target.Route -> { openRoute(target, path); return }
             is com.muyeon.app.navigation.NativeRoutes.Target.Action -> {
                 if (com.muyeon.app.webview.NativeActionRouter.open(this, target.action, org.json.JSONObject(target.data))) return

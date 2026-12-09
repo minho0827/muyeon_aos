@@ -110,6 +110,18 @@ class StyleFeedViewModel(
         viewModelScope.launch { realtime.events.collect(::onRealtime) }
         viewModelScope.collectAppResults(StyleGridViewModel.RESULT_STYLE) { keys -> onResults(StyleResults.parse(keys)) }
         onAccountChanged { resetAll(); refreshHeader() }
+        // ★ 12-09 주소로 스타일 탭을 열면 기본 칩으로(StyleChipRequest). 처음 값(0)은 건너뛴다.
+        viewModelScope.launch {
+            var seen = 0
+            StyleChipRequest.tick.collect { t ->
+                if (t == seen) return@collect
+                seen = t
+                val key = _chips.value.defaultKey
+                userPicked = false
+                _selected.value = key
+                _selectCommand.tryEmit(key)
+            }
+        }
     }
 
     // ── 칩 줄 ──
