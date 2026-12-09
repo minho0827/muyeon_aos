@@ -266,7 +266,8 @@ class MainActivity : ComponentActivity(), ResultHost {
             is com.muyeon.app.navigation.NativeRoutes.Target.Tab -> {
                 // ★ 12-09 [스타일 둘러보기](/style?chip=latest)만 기본 칩([전체]).
                 //   그냥 /style(웹 화면 왼쪽 위 뒤로가기 등)은 보던 칩([이벤트]) 그대로 — 뒤로 나왔는데 [전체]로 바뀌던 문제.
-                if (target.tab == MainTab.STYLE && com.muyeon.app.ui.style.StyleChipLink.wantsDefaultChip(path)) viewModel.openStyleDefault()
+                if (target.tab == MainTab.STYLE && com.muyeon.app.ui.style.StyleChipLink.wantsUploadSheet(path)) viewModel.openStyleUpload()
+                else if (target.tab == MainTab.STYLE && com.muyeon.app.ui.style.StyleChipLink.wantsDefaultChip(path)) viewModel.openStyleDefault()
                 else viewModel.selectTab(target.tab)
                 return
             }

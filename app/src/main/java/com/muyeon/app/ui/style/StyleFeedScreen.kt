@@ -80,6 +80,8 @@ fun StyleFeedScreen(
     canWrite: Boolean = true,
     /** ★ 12-09 바뀔 때마다 기본 칩으로(MainUiState.styleDefaultChipTick). 0 = 요청 없음. */
     defaultChipTick: Int = 0,
+    /** ★ 12-09 바뀔 때마다 [+] 와 같은 올리기 시작(쓰던 글 묻기 → 바닥 시트). */
+    uploadTick: Int = 0,
     viewModel: StyleFeedViewModel = koinViewModel(),
     search: StyleSearchViewModel = koinViewModel(),
     uploader: com.muyeon.app.ui.style.write.StyleUploader = org.koin.compose.koinInject(),
@@ -125,6 +127,7 @@ fun StyleFeedScreen(
             if (has) askResume = true else uploadSheet = true
         }
     }
+    androidx.compose.runtime.LaunchedEffect(uploadTick) { if (viewModel.takeUploadTick(uploadTick)) startWrite() }
     val upload by uploader.state.collectAsStateWithLifecycle()
 
     TabReselectEffect(MainTab.STYLE) { if (s.open) search.cancel() else viewModel.onTabReselect() }

@@ -26,6 +26,8 @@ data class MainUiState(
     val selectedKey: String = MainTab.HOME.key,
     /** ★ 12-09 주소(/style)로 스타일 탭을 열 때마다 +1 — 스타일 화면이 받아 기본 칩([전체])으로(이벤트 상세 [스타일 둘러보기]). */
     val styleDefaultChipTick: Int = 0,
+    /** ★ 12-09 바뀔 때마다 스타일 탭에서 올리기 바닥 시트(/style/write?sheet=1). 0 = 요청 없음. */
+    val styleUploadTick: Int = 0,
     /** 2계층(구인구직·커뮤니티·공간)에서 ← 를 누르면 돌아갈 1계층 탭(홈·MY). */
     val lastMainKey: String = MainTab.HOME.key,
     val activeType: String = ActiveType.GENERAL,
@@ -196,6 +198,12 @@ class MainViewModel(
     /** ★ 12-09 주소로 스타일 탭 열기 — 탭을 고르고 스타일 화면에 기본 칩 요청(상태로 넘긴다, 전역 신호 아님). */
     fun openStyleDefault() {
         _state.update { it.copy(styleDefaultChipTick = it.styleDefaultChipTick + 1) }
+        selectTab(MainTab.STYLE)
+    }
+
+    /** ★ 12-09 주소로 스타일 올리기 — 탭을 고르고 스타일 화면에 올리기 시트 요청(상태로 넘긴다). */
+    fun openStyleUpload() {
+        _state.update { it.copy(styleUploadTick = it.styleUploadTick + 1) }
         selectTab(MainTab.STYLE)
     }
 

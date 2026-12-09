@@ -11,4 +11,8 @@ object StyleChipLink {
         if (q.isEmpty()) return false
         return q.split('&').any { it.startsWith("chip=") && it.length > 5 }
     }
+
+    /** ★ 12-09 /style/write?sheet=1 — 스타일 탭을 열고 올리기 바닥 시트(이벤트 상세 [스타일 올리기]). */
+    fun wantsUploadSheet(path: String): Boolean =
+        path.substringBefore('?').trimEnd('/') == "/style/write" && path.substringAfter('?', "").split('&').contains("sheet=1")
 }

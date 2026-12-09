@@ -193,6 +193,7 @@ fun MainScreen(
                             onGiftEvent = { onOpenPath(WebPaths.EVENT_STYLE_OPEN) }, // ★ 12-08 스타일탭 오픈 이벤트 상세(웹 창)
                             onEventCard = onOpenPath, // ★ 12-09 [이벤트] 칩 카드 → 그 이벤트 주소(앱 경로표 또는 웹 창)
                             defaultChipTick = state.styleDefaultChipTick, // ★ 12-09 주소로 열면 [전체] 칩
+                            uploadTick = state.styleUploadTick, // ★ 12-09 이벤트 상세 [스타일 올리기] → 올리기 시트
                         )
                     }
                 }

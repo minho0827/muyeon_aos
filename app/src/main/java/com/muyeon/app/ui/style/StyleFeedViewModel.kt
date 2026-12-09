@@ -157,6 +157,14 @@ class StyleFeedViewModel(
     private var handledDefaultTick = 0
 
     /** ★ 12-09 주소로 스타일 탭을 열었음([tick] 이 새 값) → 기본 칩([전체])으로 넘긴다. */
+    /** ★ 12-09 올리기 시트 요청 — 처음 보는 번호면 true(탭을 오가며 화면을 다시 그려도 한 번만). */
+    private var handledUploadTick = 0
+    fun takeUploadTick(tick: Int): Boolean {
+        if (tick <= handledUploadTick) return false
+        handledUploadTick = tick
+        return true
+    }
+
     fun goDefaultChip(tick: Int) {
         if (tick <= handledDefaultTick) return
         handledDefaultTick = tick

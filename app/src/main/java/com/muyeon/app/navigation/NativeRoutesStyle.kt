@@ -29,7 +29,8 @@ internal object NativeRoutesStyle {
         USER.find(p)?.let { return NativeRoutes.Target.Route(Screen.StyleUser.build(it.groupValues[1].toLong())) }
         POST_INSIGHTS.find(p)?.let { return NativeRoutes.Target.Route(Screen.StyleInsights.build(it.groupValues[1].toLong()), auth = true) }
         return when (p) {
-            WebPaths.STYLE_WRITE -> NativeRoutes.Target.Route(Screen.StyleWrite.build(query["id"]?.toLongOrNull()), auth = true)
+            // ★ 12-09 ?sheet=1(이벤트 상세 [스타일 올리기]) — 스타일 탭 [+] 과 같은 올리기 바닥 시트. 예전 앱은 이 쿼리를 몰라 글쓰기 화면을 바로 연다.
+            WebPaths.STYLE_WRITE -> if (query["sheet"] == "1") NativeRoutes.Target.Tab(com.muyeon.app.ui.main.MainTab.STYLE) else NativeRoutes.Target.Route(Screen.StyleWrite.build(query["id"]?.toLongOrNull()), auth = true)
             WebPaths.STYLE_ME -> NativeRoutes.Target.Route(Screen.MyStyle.route, auth = true)
             "/style/insights" -> NativeRoutes.Target.Route(Screen.StyleInsights.build(query["id"]?.toLongOrNull()), auth = true)
             else -> null
