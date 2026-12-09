@@ -92,6 +92,11 @@ class MainViewModel(
 
     fun openRoute(route: String) { _routes.trySend(route) }
 
+    /** ★ 12-09 주소로 탭을 열 때 — 탭 위에 쌓인 앱 화면(공지 상세 등)을 닫는다(iOS openPath 가 path 를 비우는 것과 같다). */
+    private val _toTabs = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+    val toTabs: kotlinx.coroutines.flow.Flow<Unit> = _toTabs.receiveAsFlow()
+    fun backToTabs() { _toTabs.trySend(Unit) }
+
     /** 지금 탭을 다시 눌렀다(키) — 탭 화면이 맨 위로/다음 칩(웹 emitTabReselect). */
     private val _reselect = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val reselect: SharedFlow<String> = _reselect.asSharedFlow()

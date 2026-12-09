@@ -42,6 +42,10 @@ fun AppNavHost(
             if (topRoute != route) navController.navigateRoute(route) // ★ 12-05 상대 스타일 페이지는 같은 사람이 쌓여 있으면 그 자리로
         }
     }
+    // ★ 12-09 주소로 탭을 열 때(이벤트 [스타일 올리기] 등) 탭 위 화면을 닫는다 — 공지 상세가 남아 스타일 탭·올리기 시트를 가리던 문제.
+    androidx.compose.runtime.LaunchedEffect(navController) {
+        mainViewModel.toTabs.collect { navController.popBackStack(Screen.Main.route, inclusive = false) }
+    }
     // 플로팅(채팅 버튼) 표시는 웹 주소 기준 — 탭 위 상세에 들어가면 상세 주소를 알려 숨기고, 탭으로 돌아오면 탭 주소.
     androidx.compose.runtime.LaunchedEffect(navController) {
         navController.currentBackStackEntryFlow.collect { entry ->
