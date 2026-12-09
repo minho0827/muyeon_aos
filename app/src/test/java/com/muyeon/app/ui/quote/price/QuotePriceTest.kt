@@ -133,6 +133,14 @@ class QuotePriceTest {
         assertNull(QuoteResponseItem.from(JSONObject("""{"id":2,"priceAmount":40000,"priceUnit":"PER_SESSION","price":"회당 40,000원"}""")).priceMemo)
     }
 
+    @Test fun `예약금 줄 — DEPOSIT 이고 금액이 있을 때만`() {
+        assertEquals(10000, QuoteCardTerms.depositLine("DEPOSIT", 10000))
+        assertNull(QuoteCardTerms.depositLine("DEPOSIT", 0))
+        assertNull(QuoteCardTerms.depositLine("DEPOSIT", null))
+        assertNull(QuoteCardTerms.depositLine("NONE", 10000))
+        assertNull(QuoteCardTerms.depositLine(null, 10000))
+    }
+
     @Test fun `조건 줄 — 빈 값은 빼고, 긴 장소·10줄 글도 그대로 한 줄 값`() {
         val longPlace = "서울특별시 강남구 테헤란로 ".repeat(10)
         val tenLines = (1..12).joinToString("\n") { "줄 $it" }

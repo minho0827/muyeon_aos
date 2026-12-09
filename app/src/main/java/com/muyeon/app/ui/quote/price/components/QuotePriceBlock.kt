@@ -35,6 +35,9 @@ object QuoteCardTerms {
     /** 메모 줄은 금액과 메모가 둘 다 있을 때만 — 금액이 없으면 메모가 금액 자리에 이미 보인다. */
     fun memoLine(amount: Int?, memo: String?): String? = memo?.trim()?.takeIf { amount != null && it.isNotEmpty() }
 
+    /** 예약금 줄은 결제 방식이 DEPOSIT 이고 금액이 있을 때만. */
+    fun depositLine(paymentMode: String?, depositAmount: Int?): Int? = depositAmount?.takeIf { paymentMode == "DEPOSIT" && it > 0 }
+
     /** 빈 값 줄은 뺀다. */
     fun lines(vararg pairs: Pair<String, String?>): List<QuoteTermLine> =
         pairs.mapNotNull { (label, value) -> value?.trim()?.takeIf { it.isNotEmpty() }?.let { QuoteTermLine(label, it) } }
@@ -89,13 +92,19 @@ private fun QuoteTermRow(line: QuoteTermLine) {
     }
 }
 
-/** 받은 견적 카드 조건 줄 — 수업(분) · 장소 · 메모. */
+/** 받은 견적 카드 조건 줄 — 수업(분) · 장소 · 예약금 · 메모. */
 @Composable
-fun QuoteResponseTermRows(durationMin: Int?, place: String?, amount: Int?, memo: String?, modifier: Modifier = Modifier) {
+fun QuoteResponseTermRows(
+    durationMin: Int?, place: String?, amount: Int?, memo: String?,
+    paymentMode: String? = null, depositAmount: Int? = null, modifier: Modifier = Modifier,
+) {
     QuoteTermRows(
         QuoteCardTerms.lines(
             stringResource(R.string.quote_card_term_lesson) to durationMin?.takeIf { it > 0 }?.let { stringResource(R.string.quote_card_duration, it) },
             stringResource(R.string.quote_card_term_place) to place,
+            stringResource(R.string.quote_card_term_deposit) to QuoteCardTerms.depositLine(paymentMode, depositAmount)?.let {
+                stringResource(R.string.quote_card_deposit_value, String.format(java.util.Locale.KOREA, "%,d", it))
+            },
             stringResource(R.string.quote_card_term_memo) to QuoteCardTerms.memoLine(amount, memo),
         ),
         modifier,

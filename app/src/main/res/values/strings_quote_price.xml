@@ -31,6 +31,7 @@
     <string name="quote_card_term_place">장소</string>
     <string name="quote_card_term_memo">메모</string>
     <string name="quote_card_term_deposit">예약금</string>
+    <string name="quote_card_deposit_value">%1$s원</string>
     <string name="quote_card_duration">%1$d분</string>
     <string name="quote_card_negotiable">협의 가능</string>
 </resources>

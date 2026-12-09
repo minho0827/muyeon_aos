@@ -521,7 +521,8 @@ private fun ResponseCard(
             r.priceAmount, r.priceUnit, r.priceMemo, r.hallFee, Modifier.padding(top = 14.dp),
         )
         com.muyeon.app.ui.quote.price.components.QuoteResponseTermRows(
-            r.terms.durationMin, r.terms.place, r.priceAmount, r.priceMemo, Modifier.padding(top = 8.dp),
+            r.terms.durationMin, r.terms.place, r.priceAmount, r.priceMemo,
+            paymentMode = r.paymentMode, depositAmount = r.depositAmount, modifier = Modifier.padding(top = 8.dp),
         )
 
         // 견적 메시지 — 3줄 미리보기 + 더보기
