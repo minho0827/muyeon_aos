@@ -145,6 +145,7 @@ fun AppNavHost(
             com.muyeon.app.ui.support.NoticeDetailScreen(
                 viewModel = org.koin.androidx.compose.koinViewModel(parameters = { org.koin.core.parameter.parametersOf(id) }),
                 onBack = { navController.popBackStack() },
+                onOpenPath = onOpenPath,
             )
         }
         composable(Screen.Faq.route) {

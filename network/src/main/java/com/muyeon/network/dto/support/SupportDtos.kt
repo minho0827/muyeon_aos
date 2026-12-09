@@ -10,8 +10,12 @@ import com.squareup.moshi.JsonClass
 data class NoticeDto(
     val id: Long? = null, val title: String? = null, val content: String? = null,
     val isPinned: Boolean? = null, val createdAt: String? = null,
+    val linkPath: String? = null, val linkLabel: String? = null,
 ) {
-    fun toDomain() = id?.let { Notice(it, title.orEmpty(), content.orEmpty(), isPinned == true, createdAt) }
+    fun toDomain() = id?.let {
+        Notice(it, title.orEmpty(), content.orEmpty(), isPinned == true, createdAt,
+            linkPath = linkPath?.trim()?.takeIf(String::isNotEmpty), linkLabel = linkLabel?.trim()?.takeIf(String::isNotEmpty))
+    }
 }
 
 /** content faq.entity.ts */

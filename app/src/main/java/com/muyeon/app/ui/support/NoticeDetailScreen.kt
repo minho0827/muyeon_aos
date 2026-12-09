@@ -21,6 +21,7 @@ import com.muyeon.app.R
 import com.muyeon.app.ui.components.EmptyView
 import com.muyeon.app.ui.components.LevelBadge
 import com.muyeon.app.ui.components.MainTopBar
+import com.muyeon.app.ui.components.MdButton
 import com.muyeon.app.ui.format.KstDates
 import com.muyeon.app.ui.theme.AppColors
 import com.muyeon.app.ui.theme.AppTypography
@@ -29,7 +30,8 @@ import com.muyeon.app.ui.theme.Dimensions
 
 /** 공지 상세 — 웹 NoticeDetail.js(.notice-head: 중요 배지 · 제목 · 날짜 / .notice-body: 본문 줄바꿈 그대로). */
 @Composable
-fun NoticeDetailScreen(viewModel: NoticeDetailViewModel, onBack: () -> Unit) {
+/** [onOpenPath] 없으면(점검 게이트 화면) 이동 버튼을 그리지 않는다. */
+fun NoticeDetailScreen(viewModel: NoticeDetailViewModel, onBack: () -> Unit, onOpenPath: ((String) -> Unit)? = null) {
     val s by viewModel.state.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().background(AppColors.Surface).navigationBarsPadding()) {
         MainTopBar(title = stringResource(R.string.support_notice_detail_title), primary = false, onBack = onBack)
@@ -46,6 +48,16 @@ fun NoticeDetailScreen(viewModel: NoticeDetailViewModel, onBack: () -> Unit) {
                 }
                 HorizontalDivider(thickness = 1.dp, color = AppColors.Divider)
                 Text(n.content, style = AppTypography.Body15, color = AppColors.TextBody, modifier = Modifier.padding(Dimensions.gutter))
+                // ★ 2026-12-09 이동 버튼 — 관리자가 넣은 앱 안 주소(예: /events/style-open). 앱 탭·앱 화면이면 그 화면, 아니면 웹 창.
+                val link = n.inAppLink
+                if (link != null && onOpenPath != null) {
+                    MdButton(
+                        text = n.linkLabel ?: stringResource(R.string.support_notice_link_default),
+                        onClick = { onOpenPath(link) },
+                        modifier = Modifier.padding(horizontal = Dimensions.gutter).padding(bottom = Dimensions.gutter),
+                        tag = "notice.link",
+                    )
+                }
             }
         }
     }

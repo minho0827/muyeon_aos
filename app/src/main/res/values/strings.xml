@@ -227,6 +227,7 @@
     <string name="support_notice_important">중요</string>
     <string name="support_notice_empty">등록된 공지사항이 없어요.</string>
     <string name="support_notice_not_found">공지를 찾을 수 없어요.</string>
+    <string name="support_notice_link_default">바로 가기</string>
     <string name="support_faq_title">FAQ</string>
     <string name="support_faq_empty">등록된 질문사항이 없어요.</string>
     <string name="support_inquiry_write">문의하기</string>

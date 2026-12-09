@@ -1,7 +1,15 @@
 package com.muyeon.domain.model.support
 
 /** 공지사항(운영자 등록 · 노출분만). [pinned] = 상단 고정('중요'). */
-data class Notice(val id: Long, val title: String, val content: String, val pinned: Boolean, val createdAt: String?)
+data class Notice(
+    val id: Long, val title: String, val content: String, val pinned: Boolean, val createdAt: String?,
+    /** ★ 2026-12-09 상세 아래 이동 버튼 — 앱 안 주소('/' 로 시작)만 온다고 보고, 아니면 버튼 없음. */
+    val linkPath: String? = null,
+    val linkLabel: String? = null,
+) {
+    /** 누를 수 있는 이동 주소 — '/' 로 시작, '//' 아님, 공백 없음. */
+    val inAppLink: String? get() = linkPath?.takeIf { it.startsWith("/") && !it.startsWith("//") && it.none(Char::isWhitespace) }
+}
 
 /** 자주 묻는 질문. */
 data class Faq(val id: Long, val category: String, val question: String, val answer: String)
