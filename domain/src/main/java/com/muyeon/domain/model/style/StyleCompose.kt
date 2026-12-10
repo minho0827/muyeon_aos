@@ -95,13 +95,25 @@ data class StyleBody(val heightCm: Int?, val weightKg: Int?, val consent: Boolea
 
 /** 제목 정리 — 앞뒤 공백을 빼고 [StyleLimits.TITLE_MAX] 자(코드 포인트 기준, 이모지도 1자)까지. 빈 값은 null. */
 fun cleanStyleTitle(raw: String?): String? {
-    val t = raw?.trim().orEmpty()
+    val t = joinStyleTitleLines(raw.orEmpty()).trim()
     if (t.isEmpty()) return null
     val cps = t.codePoints().toArray()
     return if (cps.size <= StyleLimits.TITLE_MAX) t else String(cps, 0, StyleLimits.TITLE_MAX).trim()
 }
 
-/** 입력 중 제목 자르기(앞뒤 공백은 그대로) — 칸에 20자 넘게 들어가지 않게. */
+private val TITLE_LINE_BREAK = Regex("[ \\t]*[\\r\\n\\u0085\\u2028\\u2029]+\\s*")
+
+/** ★ 12-10 제목에는 줄바꿈을 넣지 않는다 — 줄바꿈(과 그 앞뒤 빈칸)은 빈칸 하나로. */
+fun joinStyleTitleLines(raw: String): String = raw.replace(TITLE_LINE_BREAK, " ")
+
+/** ★ 12-10 [after] 가 [before] 에 줄바꿈 하나만 더 친 것인가(키보드 확인 키) — 제목은 바꾸지 않고 본문으로 간다. */
+fun isStyleTitleEnter(before: String, after: String): Boolean {
+    if (after.length != before.length + 1) return false
+    val i = after.indexOf('\n')
+    return i >= 0 && after.removeRange(i, i + 1) == before
+}
+
+/** 입력 중 제목 자르기(앞뒤 공백은 그대로) — 칸에 [StyleLimits.TITLE_MAX] 자 넘게 들어가지 않게. */
 fun limitStyleTitle(raw: String): String {
     val cps = raw.codePoints().toArray()
     return if (cps.size <= StyleLimits.TITLE_MAX) raw else String(cps, 0, StyleLimits.TITLE_MAX)

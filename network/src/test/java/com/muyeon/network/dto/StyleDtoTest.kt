@@ -16,7 +16,7 @@ import org.junit.Test
 
 /** ★ 2026-12-05 스타일 DTO — 서버 detail·comments 모양(style.service.ts) → 도메인, 보내는 본문 좌표 넷째 자리. */
 class StyleDtoTest {
-    private val moshi = Moshi.Builder().build()
+    private val moshi = Moshi.Builder().add(com.muyeon.network.dto.style.StyleTagBodyAdapterFactory).build()
 
     @Test fun `상세 — 사진·칩·내 글 통계`() {
         val json = """{"id":7,"body":"코디","images":[{"url":"/api/uploads/view?key=a_v2.jpg","width":1080,"height":1350,
@@ -108,10 +108,10 @@ class StyleDtoTest {
         val json = """{"items":[{"tagId":41,"postId":12,"brand":"Capezio","name":"탱크 레오타드","url":"https://s.com/41","price":69000,"category":"LEOTARD",
             "cover":"/c.jpg","wearImage":"/w.jpg","wearImageWidth":1080,"wearImageHeight":1350,"x":0.42,"y":0.38},
             {"tagId":40,"postId":12,"url":"https://s.com/40","cover":"/c.jpg","x":1.5,"category":"???"}],
-            "nextCursor":"abc","categories":[{"code":"LEOTARD","label":"레오타드","count":5},{"code":"BAD","label":"x","count":1},{"code":"SHOES","label":"슈즈","count":0}]}"""
+            "nextCursor":"abc","categories":[{"code":"LEOTARD","label":"레오타드","count":5},{"code":"bad-code","label":"x","count":1},{"code":"SWIM","label":"수영복","count":1},{"code":"SHOES","label":"슈즈","count":0}]}"""
         val page = moshi.adapter(com.muyeon.network.dto.style.StyleUserProductsDto::class.java).fromJson(json)!!.toDomain()
         assertEquals("abc", page.nextCursor)
-        assertEquals(listOf("LEOTARD"), page.categories!!.map { it.code })
+        assertEquals(listOf("LEOTARD", "SWIM"), page.categories!!.map { it.code })
         val a = page.items[0]
         assertEquals("/w.jpg", a.previewImage); assertEquals("LEOTARD", a.category); assertEquals(0.42f to 0.38f, a.previewDot)
         val b = page.items[1]
@@ -158,5 +158,44 @@ class StyleDtoTest {
         val clean = com.muyeon.domain.model.style.StyleComposeOptions.sanitize(o)
         assertEquals(1, clean.genres.size)
         assertEquals(9, clean.styles.size)
+    }
+
+    // ── ★ 12-10 종류 대분류·소분류 ──
+
+    private val categoriesAdapter = moshi.adapter(com.muyeon.network.dto.style.StyleCategoriesDto::class.java)
+
+    @Test fun `종류 목록 — groups 가 있으면 두 단계, 없으면 items 만`() {
+        val t = categoriesAdapter.fromJson("""{"items":[{"code":"SHOES","label":"슈즈"}],"groups":[{"code":"SHOES","label":"슈즈","children":[{"code":"SHOES_POINTE","label":"토슈즈"}]},{"code":"HAT","label":null}]}""")!!.toDomain()
+        assertEquals(com.muyeon.domain.model.style.StyleCategoryTree.Source.TWO_LEVEL, t.source)
+        assertEquals("토슈즈", t.groups[0].children[0].label); assertEquals("", t.groups[1].label)
+        val old = categoriesAdapter.fromJson("""{"items":[{"code":"LEOTARD","label":"레오타드"},{"code":"HAT","label":"모자"}]}""")!!.toDomain()
+        assertEquals(com.muyeon.domain.model.style.StyleCategoryTree.Source.FLAT, old.source)
+        assertEquals(listOf("LEOTARD", "HAT"), old.groups.map { it.code })
+    }
+
+    @Test fun `태그 읽기 — categoryCode 먼저, 없으면 category, 모르는 코드도 지킨다`() {
+        val a = moshi.adapter(com.muyeon.network.dto.style.StyleTagDto::class.java)
+        fun read(x: String) = a.fromJson("""{"id":1,"url":"https://a.com"$x}""")!!.toDomain()!!.category
+        assertEquals("SHOES_POINTE", read(""","category":"SHOES","categoryCode":"SHOES_POINTE""""))
+        assertEquals("SHOES", read(""","category":"SHOES""""))
+        assertEquals("SHOES", read(""","category":"SHOES","categoryCode":null"""))
+        assertEquals("SWIM_X1", read(""","category":"SWIM","categoryCode":"SWIM_X1""""))
+        assertNull(read(""","category":"이상""""))
+    }
+
+    private fun sent(category: String?, code: Boolean): String {
+        val tag = StyleTag(null, "n", null, "https://a.com", 0.5f, 0.5f, category = category)
+        return moshi.adapter(StylePostBody::class.java).toJson(StylePostBody.of(StyleDraft("b", listOf(StyleImage(StylePhoto("/u", 1, 1), listOf(tag))), sendCategoryCode = code)))
+    }
+
+    @Test fun `태그 보내기 — 새 서버는 두 칸, 지운 종류는 null 로 또렷이`() {
+        sent("SHOES_POINTE", true).let { assertTrue(it, it.contains("\"category\":\"SHOES\"") && it.contains("\"categoryCode\":\"SHOES_POINTE\"")) }
+        sent(null, true).let { assertTrue(it, it.contains("\"category\":null") && it.contains("\"categoryCode\":null")) }
+        assertFalse(sent("SHOES", true).contains("twoLevel"))
+    }
+
+    @Test fun `태그 보내기 — 예전 서버는 category 만`() {
+        sent("SHOES", false).let { assertTrue(it, it.contains("\"category\":\"SHOES\"")); assertFalse(it, it.contains("categoryCode")) }
+        sent(null, false).let { assertFalse(it, it.contains("categor")) }
     }
 }

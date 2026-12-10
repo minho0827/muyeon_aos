@@ -36,7 +36,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.muyeon.app.R
 import com.muyeon.app.ui.common.UploadImagePreparer
-import com.muyeon.app.ui.style.components.StyleTagSheet
+import com.muyeon.app.ui.style.tag.StyleTagSheet
+import com.muyeon.app.ui.style.tag.TagBrandActions
 import com.muyeon.app.ui.style.write.StyleBodySheet
 import com.muyeon.app.ui.style.write.StyleComposeStep
 import com.muyeon.app.ui.style.write.StyleLeaveDialog
@@ -172,15 +173,18 @@ fun StyleWriteScreen(
         StyleTagSheet(
             state = sh,
             brands = s.brands, logo = vm.logoSlot(sh),
-            onPickBrand = vm::pickBrand, onNewBrand = vm::newBrand, onClearBrand = vm::clearBrand,
-            searchBrands = vm::searchBrands,
-            onPickLogo = { logoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-            onRemoveLogo = { vm.setLogo(null) },
+            brandActions = TagBrandActions(
+                onPick = vm::pickBrand, onNew = vm::newBrand, onClear = vm::clearBrand, search = vm::searchBrands,
+                onType = { vm.onSheet(brand = it) },
+                onPickLogo = { logoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                onRemoveLogo = { vm.setLogo(null) },
+            ),
+            categories = s.categories, onPickCategory = vm::pickCategory, onRetryCategories = vm::loadCategories,
+            onName = { vm.onSheet(name = it) },
             onPickProduct = { productPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             onRemoveProduct = { vm.setProductImage(null) }, onPrice = vm::onPrice,
-            onBrand = { vm.onSheet(brand = it) }, onName = { vm.onSheet(name = it) }, onUrl = { vm.onSheet(url = it) }, onUrlBlur = vm::onUrlBlur,
+            onUrl = { vm.onSheet(url = it) }, onUrlBlur = vm::onUrlBlur,
             onSave = vm::saveSheet, onDelete = vm::deleteSheetTag, onDismiss = vm::dismissSheet,
-            categories = s.categories, onPickCategory = vm::pickCategory,
         )
     }
     s.bodySheet?.let { b ->

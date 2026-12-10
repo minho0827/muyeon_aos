@@ -21,7 +21,7 @@ import java.util.concurrent.TimeUnit
  *   TokenStore·ActiveTypeStore·ForceLogoutTrigger 는 :app 의 appModule 이 바인딩한다.
  */
 val networkModule = module {
-    single<Moshi> { Moshi.Builder().build() }
+    single<Moshi> { Moshi.Builder().add(com.muyeon.network.dto.style.StyleTagBodyAdapterFactory).build() }
 
     single<OkHttpClient> {
         val koin = getKoin()

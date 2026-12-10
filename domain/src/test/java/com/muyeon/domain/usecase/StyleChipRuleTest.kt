@@ -39,9 +39,10 @@ class StyleChipRuleTest {
         com.muyeon.domain.model.style.StyleSort.entries.forEach { assertEquals(StyleQuery.SORT_POPULAR, pop.sortWith(it)) }
     }
 
-    @Test fun `못 받을 때 기본 8칩 — 전체 인기 뒤에 종류 6개`() {
+    @Test fun `못 받을 때 기본 14칩 — 전체 인기 뒤에 종류 12개`() {
         assertEquals(
-            listOf("latest", "popular", "cat_LEOTARD", "cat_SKIRT", "cat_TIGHTS", "cat_SHOES", "cat_WARMER", "cat_ACC"),
+            listOf("latest", "popular", "cat_TOP", "cat_BOTTOM", "cat_DRESS", "cat_OUTER", "cat_LEOTARD", "cat_SKIRT", "cat_TIGHTS",
+                "cat_WARMER", "cat_SHOES", "cat_HAT", "cat_BAG", "cat_ACC"),
             StyleChips.FALLBACK.items.map { it.key },
         )
         assertEquals("latest", StyleChips.FALLBACK.defaultKey)
@@ -53,8 +54,9 @@ class StyleChipRuleTest {
         assertEquals(StyleQuery.SORT_LATEST, c.sort)
         assertEquals("LEOTARD", c.category)
         assertNull(c.brand); assertNull(c.keyword)
-        // 모르는 코드는 보내지 않는다(서버 400)
-        assertNull(StyleChip("x", "?", StyleChipKind.CATEGORY, "HAT").category)
+        // 앱이 모르는 종류도 그대로 보낸다 — 코드 모양이 틀린 것만 뺀다
+        assertEquals("SWIM_WEAR2", StyleChip("x", "수영복", StyleChipKind.CATEGORY, "swim_wear2").category)
+        listOf("A", "A-B", "모자", "A".repeat(21), "").forEach { assertNull(StyleCategories.normalize(it)) }
         // 다른 종류 칩은 category 가 없다
         assertNull(StyleChip("b", "레페토", StyleChipKind.BRAND, "LEOTARD").category)
     }
@@ -65,6 +67,7 @@ class StyleChipRuleTest {
         assertTrue(StyleChip("p", "인기", StyleChipKind.POPULAR).accepts(emptyList(), emptyList()))
         assertTrue(StyleChip("c", "스커트", StyleChipKind.CATEGORY, "SKIRT").accepts(cats, brands))
         assertFalse(StyleChip("c", "레오타드", StyleChipKind.CATEGORY, "LEOTARD").accepts(cats, brands))
+        assertTrue(StyleChip("c", "수영복", StyleChipKind.CATEGORY, "SWIM").accepts(listOf("SWIM"), brands))
         assertTrue(StyleChip("b", "레페토", StyleChipKind.BRAND, "repetto").accepts(cats, brands))
         assertFalse(StyleChip("b", "그리쉬코", StyleChipKind.BRAND, "Grishko").accepts(cats, brands))
         assertFalse(StyleChip("k", "연습복", StyleChipKind.KEYWORD, "연습복").accepts(cats, brands))

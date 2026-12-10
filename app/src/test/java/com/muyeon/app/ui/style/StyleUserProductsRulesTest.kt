@@ -58,6 +58,9 @@ class StyleUserProductsRulesTest {
         assertFalse(one.chipsVisible); assertEquals(listOf(StyleUserProducts.ALL), one.keys)
         val both = StyleProductRules.applyCategories(s, two)
         assertTrue(both.chipsVisible); assertEquals(listOf("all", "LEOTARD", "SHOES"), both.keys)
+        // ★ 12-10 앱이 모르는 종류도 서버 이름이 있으면 칩, 이름이 어디에도 없으면 칩 없음
+        val odd = StyleProductRules.applyCategories(s, two + StyleCategory("SWIM", "수영복") + StyleCategory("ZZZ", "") + StyleCategory("HAT", ""))
+        assertEquals(listOf("all", "LEOTARD", "SHOES", "SWIM", "HAT"), odd.keys)
         assertNull(StyleUserProducts.categoryOf(StyleUserProducts.ALL)); assertEquals("SHOES", StyleUserProducts.categoryOf("SHOES"))
     }
 

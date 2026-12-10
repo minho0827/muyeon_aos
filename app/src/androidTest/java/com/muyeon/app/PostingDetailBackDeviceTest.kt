@@ -48,6 +48,7 @@ class PostingDetailBackDeviceTest {
     private fun count(call: String) = PostingDetailStub.calls.count { it == call || it.startsWith("$call ") }
     private fun swipeUp(times: Int = 1) = repeat(times) { device.swipe(540, 1700, 540, 900, 60); settle(700) }
     private fun back() { device.pressBack(); settle() }
+    private fun edgeBack() { device.swipe(1, 1200, 540, 1200, 12); settle() }
     private fun topBack() { tap(By.desc("뒤로가기")); settle() }
 
     private fun open(path: String, c: Config = Config(loggedIn = true)) {
@@ -76,12 +77,12 @@ class PostingDetailBackDeviceTest {
         shot("fail"); throw AssertionError("$s 못 찾음")
     }
 
-    /** 목록에서 [item] 을 열고 되돌아왔을 때 같은 자리인지 — 시스템 뒤로 · 위 바 뒤로 둘 다. */
+    /** 목록에서 [item] 을 열고 되돌아왔을 때 같은 자리인지 — 시스템 뒤로 · 위 바 뒤로 · 가장자리 밀기. */
     private fun listKeepsPlace(path: String, item: String, detail: BySelector, listCall: String, route: String? = null) {
         open(path)
         route?.let(::openRoute)
         scrollTo(By.text(item)); settle()
-        for (go in listOf(::back, ::topBack)) {
+        for (go in listOf(::back, ::topBack, ::edgeBack)) {
             val was = bounds(By.text(item))
             val calls = count(listCall)
             tap(By.text(item)); find(detail); settle()

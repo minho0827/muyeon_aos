@@ -60,6 +60,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
@@ -211,8 +212,8 @@ fun StylePostScreen(
                     // ★ 12-06 제목(본문 위) · 본문 · 유형·스타일 칩(본문 아래)
                     post.title?.let { t ->
                         item(key = "title") {
-                            Text(t, style = AppTypography.CardTitle16, color = AppColors.TextHead,
-                                modifier = Modifier.padding(horizontal = Dimensions.gutter).padding(bottom = Dimensions.spacingS))
+                            Text(t, style = AppTypography.CardTitle16, color = AppColors.TextHead, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = Dimensions.gutter).padding(bottom = Dimensions.spacingS).testTag("style.post.title"))
                         }
                     }
                     if (post.body.isNotBlank()) item(key = "body") {

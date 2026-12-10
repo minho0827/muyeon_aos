@@ -62,13 +62,32 @@ class StyleComposeTest {
         assertEquals(listOf("stage", "daily"), StyleComposeOptions.normalizeStyles(listOf("STAGE", "x", "daily", "stage")))
     }
 
-    @Test fun 제목_20자() {
+    @Test fun 제목_40자() {
         assertNull(cleanStyleTitle("   "))
         assertEquals("안녕", cleanStyleTitle(" 안녕 "))
-        assertEquals("가".repeat(20), cleanStyleTitle("가".repeat(25)))
+        assertEquals(40, StyleLimits.TITLE_MAX)
+        assertEquals("가".repeat(40), cleanStyleTitle("가".repeat(45)))
         // 이모지도 1자
-        val emoji = "😀".repeat(21)
-        assertEquals(20, limitStyleTitle(emoji).codePointCount(0, limitStyleTitle(emoji).length))
+        val emoji = "😀".repeat(41)
+        assertEquals(40, limitStyleTitle(emoji).codePointCount(0, limitStyleTitle(emoji).length))
+    }
+
+    @Test fun 제목_줄바꿈은_빈칸_하나로() {
+        assertEquals("가 나 다", joinStyleTitleLines("가\n나\r\n\r\n 다"))
+        assertEquals("가 나", joinStyleTitleLines("가 \u2028 나"))
+        assertEquals("가  나 ", joinStyleTitleLines("가  나 ")) // 줄바꿈이 없으면 그대로
+        assertEquals("가 나", cleanStyleTitle("\n가\n나\n"))
+        // 빈칸으로 바꾼 뒤 40자
+        assertEquals(40, limitStyleTitle(joinStyleTitleLines("가".repeat(30) + "\n" + "나".repeat(30))).length)
+    }
+
+    @Test fun 제목_확인키_알아보기() {
+        assertTrue(isStyleTitleEnter("가나", "가나\n"))
+        assertTrue(isStyleTitleEnter("가나", "가\n나"))
+        assertTrue(isStyleTitleEnter("", "\n"))
+        assertFalse(isStyleTitleEnter("가나", "가나다"))
+        assertFalse(isStyleTitleEnter("가나", "가나\n다")) // 붙여넣기
+        assertFalse(isStyleTitleEnter("가나", "가\n다"))
     }
 
     @Test fun 해시태그_붙이기() {

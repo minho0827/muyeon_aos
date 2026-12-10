@@ -29,7 +29,7 @@ data class StyleTag(
     val productImage: String? = null,
     /** ★ 12-05 가격(선택, 원). */
     val price: Int? = null,
-    /** ★ 12-05 3차 무용복 종류 코드(LEOTARD…ACC) — 없으면 null(서버 null 허용). */
+    /** ★ 12-05 3차 무용복 종류 — 실제 고른 코드(★ 12-10 대분류 또는 소분류). 없으면 null. */
     val category: String? = null,
     /** ★ 12-05 나가기 주소(서버가 이름표 붙여 쇼핑몰로 보냄)·제휴 링크인가. 옛 서버면 null·false → 원래 주소. */
     val goUrl: String? = null,
@@ -108,7 +108,7 @@ data class StylePost(
     val stats: StyleStats?,
     /** ★ 12-05 보관한 글 — 작성자만 상세를 본다(남에게는 404). */
     val archived: Boolean = false,
-    /** ★ 12-06 제목(최대 20자)·유형 코드·스타일 코드·글에 박아 둔 키·몸무게. 옛 서버면 null·빈 목록. */
+    /** ★ 12-06 제목(최대 40자)·유형 코드·스타일 코드·글에 박아 둔 키·몸무게. 옛 서버면 null·빈 목록. */
     val title: String? = null,
     val genre: String? = null,
     val styles: List<String> = emptyList(),
@@ -124,7 +124,8 @@ data class StylePost(
     val productTags: List<StyleTag> get() = StyleProducts.dedupe(allTags)
 
     /** ★ 12-05 3차 이 글의 무용복 종류(태그에서 모음) — 실시간·내가 올린 글을 칩에 넣을 때. */
-    val categories: Set<String> get() = allTags.mapNotNullTo(LinkedHashSet()) { StyleCategories.normalize(it.category) }
+    val categories: Set<String> get() = allTags.mapNotNull { StyleCategories.normalize(it.category) }
+        .flatMapTo(LinkedHashSet()) { listOf(it, StyleCategories.major(it)) }
     val brands: Set<String> get() = allTags.mapNotNullTo(LinkedHashSet()) { it.brand?.trim()?.takeIf { b -> b.isNotEmpty() } }
 
     /** ★ 12-05 3차 목록 카드 모양 — 새 글 하나를 받아 목록 맨 앞에 넣을 때. */
@@ -154,7 +155,7 @@ data class StylePost(
 
 /**
  * 글쓰기·고치기 본문.
- *   ★ 12-06 [title](최대 20, 빈 값 = 없음) · [genre](유형 코드 하나) · [styles](스타일 코드 최대 5) · [heightCm]·[weightKg](글에 박아 두는 체형).
+ *   ★ 12-06 [title](최대 40, 빈 값 = 없음) · [genre](유형 코드 하나) · [styles](스타일 코드 최대 5) · [heightCm]·[weightKg](글에 박아 두는 체형).
  */
 data class StyleDraft(
     val body: String,
@@ -164,6 +165,8 @@ data class StyleDraft(
     val styles: List<String> = emptyList(),
     val heightCm: Int? = null,
     val weightKg: Int? = null,
+    /** ★ 12-10 소분류 칸(categoryCode)을 함께 보낼지 — [StyleCategoryTree.prepare] 가 정한다(예전 서버면 false). */
+    val sendCategoryCode: Boolean = false,
 )
 
 data class StyleTotals(
@@ -233,8 +236,8 @@ data class StyleLinkCheck(val status: StyleLinkStatus, val message: String?) {
 /** 글쓰기 한도 — 서버 CreateStylePostDto 와 같다. */
 object StyleLimits {
     const val PHOTOS_MAX = 10
-    /** ★ 12-06 제목 한도(서버 STYLE_TITLE_MAX). */
-    const val TITLE_MAX = 20
+    /** ★ 12-06 제목 한도(서버 STYLE_TITLE_MAX) · ★ 12-10 20 → 40. */
+    const val TITLE_MAX = 40
     const val TAGS_PER_PHOTO = 5
     const val BODY_MAX = 2000
     const val BRAND_MAX = 60
@@ -279,21 +282,31 @@ enum class StyleChipKind { LATEST, POPULAR, BRAND, KEYWORD, CATEGORY, EVENT }
 data class StyleCategory(val code: String, val label: String)
 
 object StyleCategories {
+    const val TOP = "TOP"
+    const val BOTTOM = "BOTTOM"
+    const val DRESS = "DRESS"
+    const val OUTER = "OUTER"
     const val LEOTARD = "LEOTARD"
     const val SKIRT = "SKIRT"
     const val TIGHTS = "TIGHTS"
-    const val SHOES = "SHOES"
     const val WARMER = "WARMER"
+    const val SHOES = "SHOES"
+    const val HAT = "HAT"
+    const val BAG = "BAG"
     const val ACC = "ACC"
 
-    /** 서버 약속 순서 그대로. */
-    val CODES = listOf(LEOTARD, SKIRT, TIGHTS, SHOES, WARMER, ACC)
+    /** 앱 기본 목록의 순서(★ 12-10 12개). 실제 목록은 서버가 정한다 — 이 목록으로 거르지 않는다. */
+    val CODES = listOf(TOP, BOTTOM, DRESS, OUTER, LEOTARD, SKIRT, TIGHTS, WARMER, SHOES, HAT, BAG, ACC)
+    private val SHAPE = Regex("^[A-Z0-9_]{2,20}$")
 
-    /** 앱 기본 목록(이름은 화면이 채운다). */
-    val DEFAULT: List<StyleCategory> = CODES.map { StyleCategory(it, "") }
+    /** ★ 12-10 코드 모양(대문자·숫자·밑줄 2~20자)만 본다 — 앱이 모르는 종류도 버리지 않는다. 모양이 틀리면 null. */
+    fun normalize(code: String?): String? = code?.trim()?.uppercase(java.util.Locale.ROOT)?.takeIf { SHAPE.matches(it) }
 
-    /** 아는 코드면 대문자 코드, 아니면 null(모르는 코드는 서버가 400 을 준다 — 보내지 않는다). */
-    fun normalize(code: String?): String? = code?.trim()?.uppercase()?.takeIf { it in CODES }
+    /** ★ 12-10 소분류 코드 → 대분류(첫 밑줄 앞). 대분류면 그대로. */
+    fun major(code: String): String = code.substringBefore('_').ifEmpty { code }
+
+    /** ★ 12-10 서버 두 칸(categoryCode · category) → 실제 고른 코드. 예전 서버는 categoryCode 칸이 없다. */
+    fun picked(categoryCode: String?, category: String?): String? = normalize(categoryCode) ?: normalize(category)
 }
 
 /**
@@ -323,7 +336,7 @@ data class StyleChip(val key: String, val label: String, val kind: StyleChipKind
      */
     fun accepts(categories: Collection<String>, brands: Collection<String>): Boolean = when (kind) {
         StyleChipKind.LATEST, StyleChipKind.POPULAR -> true
-        StyleChipKind.CATEGORY -> category != null && categories.any { it.equals(category, ignoreCase = true) }
+        StyleChipKind.CATEGORY -> category?.let { c -> categories.mapNotNull(StyleCategories::normalize).any { it == c || StyleCategories.major(it) == c } } == true
         StyleChipKind.BRAND -> brand?.let { b -> brands.any { it.trim().equals(b, ignoreCase = true) } } == true
         StyleChipKind.KEYWORD, StyleChipKind.EVENT -> false
     }
@@ -349,7 +362,7 @@ data class StyleChips(
 ) {
     companion object {
         /**
-         * 칩을 못 받았을 때 — ★ 12-05 3차 서버 기본 칩과 같은 8개: 전체 · 인기 · 레오타드~액세서리.
+         * 칩을 못 받았을 때 — ★ 12-05 3차 서버 기본 칩과 같은 순서: 전체 · 인기 · 종류 12개(12-10).
          *   이름(label)은 비워 두고 화면이 앱 문구로 채운다(문구는 strings.xml 한 곳).
          */
         val FALLBACK = StyleChips(
