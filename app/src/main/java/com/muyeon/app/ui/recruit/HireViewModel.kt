@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import com.muyeon.app.auth.onAccountChanged
+import com.muyeon.app.navigation.collectAppResults
 
 data class HireUiState(
     val list: PagedList<JobCard> = PagedList(),
@@ -71,6 +72,8 @@ class HireViewModel(
         refresh()
         viewModelScope.launch { region.drop(1).collect { refresh() } }
         // ★ 2026-11-09 계정 바뀜 — 지원함·열람함·찜·나에게 맞는 공고를 비우고 다시.
+        // 공고를 고치거나 마감·삭제하고 돌아왔다 — 보던 만큼 조용히 다시 받는다(자리 그대로).
+        viewModelScope.collectAppResults(com.muyeon.app.result.ResultKeys.JOB_POSTINGS) { refresh() }
         onAccountChanged { _state.update { s -> s.copy(forMe = emptyList(), applied = emptySet(), viewed = emptySet(), liked = emptySet()) }; loadSide() }
     }
 
@@ -110,7 +113,15 @@ class HireViewModel(
         val f = _state.value.filter
         val codes = interestCodes().also { loadedCodes = it }
         job = viewModelScope.launch {
-            val r = fetchCursorPages(null, emptySet<Long>(), { it.id }) { c -> jobs.page(region.value, f, c, codes) }
+            val keep = if (pull) 0 else _state.value.list.items.size
+            val fetch: suspend (String?) -> com.muyeon.domain.common.ApiResult<com.muyeon.domain.common.CursorPage<JobCard>> = { c -> jobs.page(region.value, f, c, codes) }
+            var r = fetchCursorPages(null, emptySet<Long>(), { it.id }, fetch = fetch)
+            // 이미 더 내려 본 목록이면 그만큼 이어 받는다 — 첫 쪽만 남아 스크롤이 튀던 것.
+            while (r.pages > 0 && r.error == null && r.nextCursor != null && r.items.size < keep) {
+                val more = fetchCursorPages(r.nextCursor, r.items.mapTo(HashSet()) { it.id }, { it.id }, fetch = fetch)
+                r = r.copy(items = r.items + more.items, nextCursor = more.nextCursor, error = more.error)
+                if (more.items.isEmpty()) break
+            }
             _state.update {
                 it.copy(isRefreshing = false, list = it.list.copy(items = if (r.pages > 0) r.items else it.list.items, cursor = it.list.cursor.applied(r),
                     isInitialLoading = false, errorMessage = if (r.pages == 0) r.error else null, moreError = null))

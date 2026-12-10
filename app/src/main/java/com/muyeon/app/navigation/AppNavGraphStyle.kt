@@ -1,6 +1,7 @@
 package com.muyeon.app.navigation
 
 import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavController
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
@@ -115,7 +116,23 @@ internal fun NavHostController.openStyleUser(userId: Long) {
 /** 앱 안 이동 공용 — 상대 스타일 페이지 경로면 [openStyleUser], 아니면 그대로 navigate. */
 internal fun NavHostController.navigateRoute(route: String) {
     Screen.StyleUser.parse(route)?.let { openStyleUser(it); return }
-    navigate(route)
+    navigateOnce(route)
+}
+
+/** 같은 화면(같은 인자)이 이미 맨 위면 다시 쌓지 않는다 — 빠르게 두 번 눌러도 하나만. */
+internal fun NavController.navigateOnce(route: String) {
+    val top = currentBackStackEntry
+    val shown = top?.destination?.route?.let { pattern ->
+        pattern.substringBefore('?').split('/').joinToString("/") { part ->
+            if (part.startsWith("{")) top.arguments?.get(part.trim('{', '}'))?.toString().orEmpty() else part
+        }
+    }
+    if (shown != route) navigate(route)
+}
+
+/** 뒤로 — 이 화면이 맨 위일 때만. 닫히는 동안 한 번 더 누르면 아래 화면까지 빠져 빈 화면이 되던 것을 막는다. */
+internal fun NavController.backFrom(entry: androidx.navigation.NavBackStackEntry, onEmpty: () -> Unit = {}): () -> Unit = {
+    if (currentBackStackEntry == entry && !popBackStack()) onEmpty()
 }
 
 /** ★ 12-05 앱 안 브라우저 경로 인자 — url 은 꼭, postId·tagId 는 선택(ChatActivity 링크 카드도 같은 경로). */

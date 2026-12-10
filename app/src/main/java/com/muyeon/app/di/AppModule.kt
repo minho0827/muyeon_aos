@@ -73,6 +73,8 @@ val viewModelModule = module {
     viewModel { com.muyeon.app.ui.performance.PerformanceDetailViewModel(get(), get(), get(), get()) }
     // 홈
     // 채용 탭
+    single { com.muyeon.app.ui.postingdetail.PostingDetailApi(com.muyeon.app.ui.common.NativeHttp(androidContext())) }
+    viewModel { p -> com.muyeon.app.ui.postingdetail.PostingDetailViewModel(p.get(), p.get(), get(), get(), get(), get(), get(), get()) }
     viewModel { com.muyeon.app.ui.recruit.HireViewModel(get(), get(), get(), get(), get(), get(), get(), get()) }
     viewModel { com.muyeon.app.ui.recruit.SeekViewModel(get(), get(), get(), get(), get()) }
     viewModel { com.muyeon.app.ui.recruit.SubsViewModel(get(), get()) }

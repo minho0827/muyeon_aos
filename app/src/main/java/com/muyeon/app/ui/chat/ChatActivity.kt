@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.chat
 
+import com.muyeon.app.navigation.backFrom
+import com.muyeon.app.navigation.navigateOnce
 import com.muyeon.app.ui.common.setEdgeContent
 
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -354,14 +356,15 @@ class ChatActivity : ResultActivity() {
                         tagId = args?.getString(com.muyeon.app.navigation.Screen.InAppBrowser.ARG_TAG_ID)?.toLongOrNull(),
                     )
                 }
-                // ★ 2026-11-16 대타 카드 [공고 보기] — 채팅 창을 닫지 않고 같은 공고 화면(PostingViewScreen)을 연다. 뒤로 가면 방으로.
+                // ★ 2026-11-16 대타 카드 [공고 보기] — 채팅 창을 닫지 않고 같은 공고 화면(SubDetailScreen)을 연다. 뒤로 가면 방으로.
                 composable("subPosting/{id}") { entry ->
                     val pid = entry.arguments?.getString("id")?.toIntOrNull() ?: 0
                     com.muyeon.app.navigation.PostingDetailRoute(
-                        "SUB", pid,
-                        onBack = { if (!nav.popBackStack()) finish() },
-                        onOpenWeb = { path -> com.muyeon.app.webview.NativeWebRoute.openWebAndFinish(this@ChatActivity, path) },
-                        onEdit = { com.muyeon.app.ui.main.MainActivity.openPath(this@ChatActivity, "/subs/$pid/edit") },
+                        com.muyeon.app.ui.postingdetail.DetailKind.SUB, pid,
+                        onBack = nav.backFrom(entry) { finish() },
+                        onOpenPosting = { other -> nav.navigateOnce("subPosting/$other") },
+                        onOpenPath = { path -> com.muyeon.app.ui.main.MainActivity.openPath(this@ChatActivity, path) },
+                        onEdit = { com.muyeon.app.ui.main.MainActivity.openPath(this@ChatActivity, "/subs/$it/edit") },
                     )
                 }
                 composable("room/{roomId}?title={title}") { entry ->
