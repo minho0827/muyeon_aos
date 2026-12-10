@@ -33,6 +33,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.muyeon.app.ui.lesson.LessonRefundPolicyRepo
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -157,6 +158,8 @@ class QuoteBrowseState(private val api: QuoteApi) {
         message: String,
         attachmentType: String,
         terms: com.muyeon.app.ui.quote.respond.QuoteLessonTermsInput? = null,
+        /** 화면이 직접 처리한 실패(프로필 안내창)면 true — 토스트를 띄우지 않는다. */
+        handled: (Throwable) -> Boolean = { false },
     ): Boolean {
         var ok = false
         val guest = items.firstOrNull { it.id == quoteId }?.guestRequest == true
@@ -168,7 +171,7 @@ class QuoteBrowseState(private val api: QuoteApi) {
                 ok = true
                 onResponded()
             }
-            .onFailure { toast = it.message?.ifEmpty { null } ?: "견적을 보내지 못했어요. 잠시 후 다시 시도해 주세요." }
+            .onFailure { if (!handled(it)) toast = it.message?.ifEmpty { null } ?: "견적을 보내지 못했어요. 잠시 후 다시 시도해 주세요." }
         return ok
     }
 }
@@ -221,12 +224,16 @@ fun QuoteBrowseScreen(
     // 토스트 1.8초 자동 소멸(iOS showToast)
     LaunchedEffect(state.toast) { state.toast?.let { delay(quoteToastMillis(it)); state.toast = null } }
 
+    val gate = com.muyeon.app.ui.quote.gate.rememberQuoteProfileGate()
+    BrowseRespondHost(state, gate, onLastSent = { deckIndex = null })
+
     val deck = deckIndex
     if (deck != null) {
         QuoteDeckScreen(
             state = state,
+            gate = gate,
             initialIndex = deck,
-            onClose = { deckIndex = null },
+            onClose = { gate.cancelCheck(); deckIndex = null },
         )
         return
     }
@@ -593,7 +600,7 @@ private fun BrowseToast(text: String, modifier: Modifier = Modifier) {
 // MARK: - 덱 화면 (견적 카드 스와이프 + 견적 보내기)
 
 @Composable
-private fun QuoteDeckScreen(state: QuoteBrowseState, initialIndex: Int, onClose: () -> Unit) {
+private fun QuoteDeckScreen(state: QuoteBrowseState, gate: com.muyeon.app.ui.quote.gate.QuoteProfileGate, initialIndex: Int, onClose: () -> Unit) {
     val list = state.filtered
     if (list.isEmpty()) { onClose(); return }
 
@@ -601,7 +608,6 @@ private fun QuoteDeckScreen(state: QuoteBrowseState, initialIndex: Int, onClose:
         initialPage = initialIndex.coerceIn(0, list.lastIndex),
         pageCount = { list.size },
     )
-    var respondFor by remember { mutableStateOf<QuoteFull?>(null) }
     var confirmOutside by remember { mutableStateOf<QuoteFull?>(null) }
     val scope = rememberCoroutineScope()
     val current = list.getOrNull(pagerState.currentPage)
@@ -637,15 +643,15 @@ private fun QuoteDeckScreen(state: QuoteBrowseState, initialIndex: Int, onClose:
                     .padding(horizontal = 20.dp, vertical = 16.dp)
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(26.dp))
-                    .background(MuyeonColors.primary)
-                    .clickable(enabled = current != null) {
+                    .background(if (gate.checking) Color.Gray.copy(alpha = 0.4f) else MuyeonColors.primary)
+                    .clickable(enabled = current != null && !gate.checking) {
                         val q = current ?: return@clickable
                         // 전공 외 카테고리 요청이면 한 번 더 확인(전공/카테고리 없으면 판별 불가 → 바로 진행)
                         val cat = q.categoryId ?: ""
                         if (state.myCats.isNotEmpty() && cat.isNotEmpty() && !state.myCats.contains(cat)) {
                             confirmOutside = q
                         } else {
-                            respondFor = q
+                            scope.launch { gate.request(q) }
                         }
                     }
                     .padding(vertical = 15.dp),
@@ -659,28 +665,34 @@ private fun QuoteDeckScreen(state: QuoteBrowseState, initialIndex: Int, onClose:
             title = "전공 외 요청이에요",
             message = "${QuoteUi.categoryLabel(quote.categoryId)} 요청이에요. 등록된 전공과 달라요.\n그래도 견적을 보낼까요?",
             confirmText = "제안 보내기",
-            onConfirm = { confirmOutside = null; respondFor = quote },
+            onConfirm = { confirmOutside = null; scope.launch { gate.request(quote) } },
             onDismiss = { confirmOutside = null },
         )
     }
+}
 
-    val declinedToast = androidx.compose.ui.res.stringResource(com.muyeon.app.R.string.quote_decline_done)
-    respondFor?.let { quote ->
+/** 모아보기의 작성 시트 — [gate] 를 지나야 열린다. [onLastSent] = 보낸 뒤 목록이 비었다(덱을 닫는다). */
+@Composable
+private fun BrowseRespondHost(state: QuoteBrowseState, gate: com.muyeon.app.ui.quote.gate.QuoteProfileGate, onLastSent: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val declinedToast = stringResource(R.string.quote_decline_done)
+    // ★ 2026-11-14 다이렉트 요청 정중히 거절 → 시트 닫고 다시 읽기(덱 카드도 빠진다).
+    val onDeclined: () -> Unit = {
+        gate.close()
+        state.toast = declinedToast
+        scope.launch { state.load() }
+    }
+    com.muyeon.app.ui.quote.gate.QuoteProfileGateHost(gate, onDeclined) { quote ->
         QuoteRespondSheet(
             quote = quote,
             attachmentRole = state.attachmentRole,
-            onDismiss = { respondFor = null },
-            // ★ 2026-11-14 다이렉트 요청 정중히 거절 → 시트 닫고 다시 읽기(덱 카드도 빠진다).
-            onDeclined = {
-                respondFor = null
-                state.toast = declinedToast
-                scope.launch { state.load() }
-            },
+            onDismiss = gate::close,
+            onDeclined = onDeclined,
             onSend = { price, deposit, message, attachmentType, terms ->
-                val sent = state.respond(quote.id, price, deposit, message, attachmentType, terms)
+                val sent = state.respond(quote.id, price, deposit, message, attachmentType, terms, gate::blockOnSend)
                 if (sent) {
-                    respondFor = null
-                    if (state.filtered.isEmpty()) onClose()
+                    gate.close()
+                    if (state.filtered.isEmpty()) onLastSent()
                 }
                 sent
             },
@@ -823,24 +835,27 @@ internal fun QuoteRespondSheet(
 ) {
     val scope = rememberCoroutineScope()
     // ★ 2026-12-09 금액 · 단위 · 홀비 · 메모 + 같은 장르 금액 안내(없으면 숨김).
-    val price = com.muyeon.app.ui.quote.price.components.rememberQuotePriceFormState()
+    //  ★ 2026-12-10 쓰던 값은 rememberSaveable — 프로필을 작성하러 다녀오는 사이 화면이 다시 만들어져도 남는다.
+    val price = rememberSaveable(saver = com.muyeon.app.ui.quote.price.components.QuotePriceFormState.Saver) {
+        com.muyeon.app.ui.quote.price.components.QuotePriceFormState(com.muyeon.app.ui.quote.price.QuotePriceInput(null))
+    }
     val priceHint by com.muyeon.app.ui.quote.price.components.rememberQuotePriceHint(quote.id)
     val amountFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     var askEmptyPrice by remember { mutableStateOf(false) }
     var focusAmount by remember { mutableIntStateOf(0) }
     LaunchedEffect(focusAmount) { if (focusAmount > 0) runCatching { amountFocus.requestFocus() } }
     // ★ 2026-11-27 회당 수업 길이(필수) · 장소(장소 주인이 강사일 때만) — 회원 약속잡기가 이 값으로 고정된다.
-    var durationMin by remember { mutableStateOf<Int?>(null) }
-    var place by remember { mutableStateOf("") }
+    var durationMin by rememberSaveable { mutableStateOf<Int?>(null) }
+    var place by rememberSaveable { mutableStateOf("") }
     val asksPlace = com.muyeon.app.ui.quote.respond.QuoteLessonTermsInput.asksPlace(quote.placeOwner)
     val durationRequired = com.muyeon.app.ui.quote.respond.QuoteLessonTermsInput.durationRequired(quote.isAcademyRequest)
-    var message by remember { mutableStateOf(initialMessage) }
-    var takesDeposit by remember { mutableStateOf(false) }
-    var depositAmount by remember { mutableIntStateOf(10_000) }
+    var message by rememberSaveable { mutableStateOf(initialMessage) }
+    var takesDeposit by rememberSaveable { mutableStateOf(false) }
+    var depositAmount by rememberSaveable { mutableIntStateOf(10_000) }
     // 예약금 한도(관리자 '환불 규정') — 선택지·안내·검사가 이 값을 따른다.
     var refundPolicy by remember { mutableStateOf(LessonRefundPolicyRepo.current()) }
     LaunchedEffect(Unit) { refundPolicy = LessonRefundPolicyRepo.get() }
-    var includeProfile by remember { mutableStateOf(true) }
+    var includeProfile by rememberSaveable { mutableStateOf(true) }
     var confirmSend by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
     val isAcademy = attachmentRole == "ACADEMY"

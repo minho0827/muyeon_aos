@@ -16,7 +16,8 @@ import org.json.JSONObject
 
 /** 서버가 돌려준 오류 문구(`message`) 그대로 — 화면은 이 문구를 그대로 보여 준다. */
 /** code = 서버 오류 코드(예: HOST_CONSENT_REQUIRED) — 코드로 분기하는 화면이 쓴다. */
-class ApiMessageError(message: String, val status: Int, val code: String? = null) : Exception(message)
+/** data = 오류 본문의 data 객체(예: PROFILE_REQUIRED 의 남은 항목). */
+class ApiMessageError(message: String, val status: Int, val code: String? = null, val data: JSONObject? = null) : Exception(message)
 
 /**
  * 네이티브 화면 공용 REST 호출(2026-11-03 양도양수·공간 대관부터).
@@ -60,7 +61,7 @@ class NativeHttp(context: Context) {
                     if (!res.isSuccessful) {
                         // ★ 2026-11-04 다른 기기 로그인·정지 — 네이티브 화면에서도 바로 강제 로그아웃.
                         com.muyeon.app.chat.socket.ForceLogout.checkResponse(app, res.code, text)
-                        throw ApiMessageError(messageOf(text, res.code), res.code, codeOf(text))
+                        throw ApiMessageError(messageOf(text, res.code), res.code, codeOf(text), dataOf(text))
                     }
                     text
                 }
@@ -82,6 +83,8 @@ class NativeHttp(context: Context) {
 
         fun codeOf(text: String): String? =
             runCatching { JSONObject(text).optString("code") }.getOrNull()?.takeIf { it.isNotBlank() }
+
+        private fun dataOf(text: String): JSONObject? = runCatching { JSONObject(text).optJSONObject("data") }.getOrNull()
 
         fun messageOf(text: String, code: Int): String {
             val o = runCatching { JSONObject(text) }.getOrNull()

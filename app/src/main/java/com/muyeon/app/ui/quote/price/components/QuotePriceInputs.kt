@@ -58,6 +58,14 @@ class QuotePriceFormState(initial: QuotePriceInput) {
     fun toggleHallFee(h: HallFee) { hallFee = if (hallFee == h) null else h }
 
     fun input(): QuotePriceInput = QuotePriceInput(amount, unit, memo.trim(), hallFee)
+
+    companion object {
+        /** 화면이 다시 만들어져도 쓰던 금액을 잃지 않게. */
+        val Saver = androidx.compose.runtime.saveable.listSaver<QuotePriceFormState, String?>(
+            save = { listOf(it.amountText, it.unit.code, it.memo, it.hallFee?.code) },
+            restore = { v -> QuotePriceFormState(QuotePriceInput(v[0]?.toIntOrNull(), PriceUnit.of(v[1]), v[2].orEmpty(), HallFee.of(v[3]))) },
+        )
+    }
 }
 
 @Composable

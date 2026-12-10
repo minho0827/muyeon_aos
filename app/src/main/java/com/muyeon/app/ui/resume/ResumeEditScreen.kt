@@ -137,6 +137,8 @@ fun ResumeEditScreen(
     settingsReload: Int = 0,
     /** AI 도우미 초안(3단계) — 불러온 뒤 자기소개를 채운다. iOS ResumeEditView.aiDraftId 와 같다. */
     aiDraftId: String? = null,
+    /** ★ 2026-12-10 견적을 보내려고 들어온 길 — 무용수도 학력이 비면 저장하지 않는다([seekProfileMissing]). */
+    forQuote: Boolean = false,
 ) {
     // ★ 폼 상태는 NavHost 항목 수명의 ViewModel 에 둔다(ResumeEditForm).
     //   예전엔 remember 라 '공개 범위'(visibility) 화면에 다녀오면 이 목적지가 composition 에서 빠지며
@@ -322,13 +324,14 @@ fun ResumeEditScreen(
             return
         }
         // ★ 2026-11-13 강사 프로필은 활동 지역·희망 근무 지역·학력이 비면 저장하지 않는다(웹·iOS와 같은 문구).
-        //  지원용 이력서·무용수 프로필은 막지 않는다. 서버도 이 세 칸이 비면 공개를 미룬다(seek-profile-minimum.ts).
-        if (isSeekProfile && !mode.isDancer) {
-            val missing = listOfNotNull(
-                if (activeRegions.none { it.first.isNotBlank() }) "활동 지역" else null,
-                if (desired.region.isNullOrBlank()) "희망 근무 지역" else null,
+        //  지원용 이력서는 막지 않고, 무용수 프로필은 견적을 보내려고 들어온 길에서만 학력을 본다. 서버도 이 세 칸이 비면 공개를 미룬다(seek-profile-minimum.ts).
+        if (isSeekProfile) {
+            val missing = seekProfileMissing(
+                dancer = mode.isDancer, forQuote = forQuote,
+                hasActiveRegion = activeRegions.any { it.first.isNotBlank() },
+                hasDesiredRegion = !desired.region.isNullOrBlank(),
                 // 학력은 학교 이름이 있는 줄만 저장된다 — 그래서 학교 이름으로 본다.
-                if (educations.none { it.school.isNotBlank() }) "학력" else null,
+                hasEducation = educations.any { it.school.isNotBlank() },
             )
             if (missing.isNotEmpty()) {
                 errorMessage = "${missing.joinToString(", ")}을 입력해 주세요."

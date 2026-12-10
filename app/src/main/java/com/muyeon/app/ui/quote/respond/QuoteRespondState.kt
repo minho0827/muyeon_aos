@@ -28,6 +28,8 @@ class QuoteRespondState(
     val quoteId: Int,
     private val isProvider: () -> Boolean,
     private var autoCompose: Boolean = false,
+    /** 바로 열기를 한 번 썼다 — 화면이 다시 만들어져도 또 열지 않게. */
+    private val onAutoComposed: () -> Unit = {},
 ) {
     var phase by mutableStateOf<QuoteRespondPhase>(QuoteRespondPhase.Loading)
         private set
@@ -39,7 +41,8 @@ class QuoteRespondState(
     /** 자동 인사 템플릿 — 작성 시트의 메시지 칸을 미리 채운다(웹 callGetMyChatAutoMessage). */
     var autoMessage by mutableStateOf("")
         private set
-    var composing by mutableStateOf(false)
+    /** 작성 시트를 열어 달라는 신호(화면이 프로필 확인을 거쳐 연다) — 가입·전환하고 돌아온 때. */
+    var composeSignal by mutableStateOf(false)
     /** ★ 2026-11-14 다이렉트 요청 거절 사유 시트. */
     var declining by mutableStateOf(false)
     var busy by mutableStateOf(false)
@@ -61,8 +64,9 @@ class QuoteRespondState(
             .onFailure { phase = QuoteRespondPhase.Gone(QuoteRespondApi.classify(it, QuoteRespondGone.FORBIDDEN)) }
         if (autoMessage.isEmpty()) api.myAutoMessage()?.let { autoMessage = it }
         // 가입·전환하고 돌아왔다 — 하러 온 일(견적 보내기)을 바로 이어서 연다.
-        if (autoCompose && phase is QuoteRespondPhase.Request) composing = true
+        if (autoCompose && phase is QuoteRespondPhase.Request) composeSignal = true
         autoCompose = false
+        onAutoComposed()
     }
 
     private fun phaseOf(d: QuoteRespondDetail?): QuoteRespondPhase {
@@ -97,17 +101,19 @@ class QuoteRespondState(
      */
     suspend fun send(
         price: com.muyeon.app.ui.quote.price.QuotePriceInput, depositAmount: Int?, message: String, attachmentType: String,
-        terms: QuoteLessonTermsInput?, fallbackError: String, onRoom: (Int) -> Unit,
+        terms: QuoteLessonTermsInput?, fallbackError: String,
+        /** 화면이 직접 처리한 실패(프로필 안내창)면 true — 토스트를 띄우지 않는다. */
+        handled: (Throwable) -> Boolean = { false },
+        onRoom: (Int) -> Unit,
     ): Boolean {
         val detail = (phase as? QuoteRespondPhase.Request)?.detail ?: return false
         var ok = false
         api.sendResponse(quoteId, price, depositAmount, message, attachmentType, terms)
             .onSuccess { roomId ->
                 ok = true
-                composing = false
                 if (roomId != null) onRoom(roomId) else phase = QuoteRespondPhase.Done(detail)
             }
-            .onFailure { toast = (it as? ApiMessageError)?.message?.ifBlank { null } ?: fallbackError }
+            .onFailure { if (!handled(it)) toast = (it as? ApiMessageError)?.message?.ifBlank { null } ?: fallbackError }
         return ok
     }
 }
