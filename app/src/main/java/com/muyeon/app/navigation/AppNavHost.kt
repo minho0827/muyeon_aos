@@ -18,6 +18,7 @@ import com.muyeon.app.result.findActivity
 import com.muyeon.app.ui.main.MainViewModel
 import com.muyeon.app.ui.castingstage.StageRoutes
 import com.muyeon.app.ui.castingstage.castingStageGraph
+import com.muyeon.app.ui.postingdetail.DetailKind
 
 /**
  * 앱 셸 바깥 NavHost — 탭 셸([Screen.Main]) + 탭 위 상세(탭바 없음). PaceERA AppNavHost 와 같은 자리.
@@ -78,19 +79,25 @@ fun AppNavHost(
                 },
             )
         }
-        // 공고 상세(보는 사람) — 채용·대타.
-        listOf(Screen.JobDetail to "JOB", Screen.SubDetail to "SUB").forEach { (screen, kind) ->
-            composable(screen.route, arguments = listOf(navArgument("id") { type = NavType.StringType })) { e ->
-                val id = e.arguments?.getString("id")?.toIntOrNull() ?: 0
-                PostingDetailRoute(
-                    kind, id, onBack = { navController.popBackStack() }, onOpenWeb = onOpenWeb,
-                    // 작성자 [수정] — 대타는 대타 수정 폼(탭 위 화면), 채용은 내 공고 관리와 같은 채용 위저드.
-                    onEdit = {
-                        if (kind == "SUB") navController.navigate(Screen.SubEdit.build(id.toLong()))
-                        else com.muyeon.app.ui.jobposting.JobPostingActivity.startForm(context, id)
-                    },
-                )
-            }
+        // 공고 상세 — 채용 · 대타. 비슷한 공고는 위에 쌓인다(뒤로 가면 앞 공고의 보던 자리).
+        composable(Screen.JobDetail.route, arguments = listOf(navArgument("id") { type = NavType.StringType })) { e ->
+            PostingDetailRoute(
+                DetailKind.JOB, e.arguments?.getString("id")?.toIntOrNull() ?: 0,
+                onBack = navController.backFrom(e),
+                onOpenPosting = { navController.navigateOnce(Screen.JobDetail.build(it.toLong())) },
+                onOpenPath = onOpenPath,
+                // 작성자 [수정] — 내 공고 관리와 같은 채용 위저드.
+                onEdit = { com.muyeon.app.ui.jobposting.JobPostingActivity.startForm(context, it) },
+            )
+        }
+        composable(Screen.SubDetail.route, arguments = listOf(navArgument("id") { type = NavType.StringType })) { e ->
+            PostingDetailRoute(
+                DetailKind.SUB, e.arguments?.getString("id")?.toIntOrNull() ?: 0,
+                onBack = navController.backFrom(e),
+                onOpenPosting = { navController.navigateOnce(Screen.SubDetail.build(it.toLong())) },
+                onOpenPath = onOpenPath,
+                onEdit = { navController.navigate(Screen.SubEdit.build(it.toLong())) },
+            )
         }
         // 대타공고 설문 등록 — 올리면 닫고 대타공고 목록을 다시 받는다.
         composable(Screen.SubWizard.route, arguments = listOf(navArgument(Screen.SubWizard.ARG_PREFILL) { type = NavType.StringType; nullable = true; defaultValue = null })) { e ->
@@ -548,37 +555,26 @@ fun AppNavHost(
     }
 }
 
-/** 공고 상세 + 찜(채용·대타) — 찜 상태는 저장소에서 읽고 바꾼다. */
+/** 공고 상세 — 종류마다 자기 화면. 채팅 창(ChatActivity)의 대타 카드도 같은 자리를 쓴다. */
 @Composable
-internal fun PostingDetailRoute(kind: String, id: Int, onBack: () -> Unit, onOpenWeb: (String) -> Unit, onEdit: () -> Unit) {
+internal fun PostingDetailRoute(
+    kind: DetailKind, id: Int, onBack: () -> Unit, onOpenPosting: (Int) -> Unit, onOpenPath: (String) -> Unit, onEdit: (Int) -> Unit,
+) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val target = if (kind == "SUB") com.muyeon.domain.model.scrap.ScrapTarget.SUB else com.muyeon.domain.model.scrap.ScrapTarget.JOB
-    val getLiked = org.koin.compose.koinInject<com.muyeon.domain.usecase.scrap.GetLikedIdsUseCase>()
-    val toggle = org.koin.compose.koinInject<com.muyeon.domain.usecase.scrap.ToggleScrapUseCase>()
-    var liked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val login = { onOpenWeb(WebPaths.login("/${if (kind == "SUB") "subs" else "jobs"}/$id")) }
-    androidx.compose.runtime.LaunchedEffect(id) { liked = id.toLong() in getLiked(target) }
-    com.muyeon.app.ui.jobposting.PostingViewScreen(
-        kind = kind, id = id, liked = liked,
-        onToggleLike = {
-            val was = liked
-            scope.launch {
-                when (val r = toggle(target, id.toLong(), was)) {
-                    is com.muyeon.domain.usecase.scrap.ToggleScrapResult.Done -> liked = r.liked
-                    com.muyeon.domain.usecase.scrap.ToggleScrapResult.LoginRequired -> login()
-                    is com.muyeon.domain.usecase.scrap.ToggleScrapResult.Failed -> android.widget.Toast.makeText(context, r.message, android.widget.Toast.LENGTH_SHORT).show()
-                }
-            }
-        },
-        onBack = onBack,
-        onLogin = login,
-        onEdit = onEdit,
-        // 삭제 — 공고 목록(웹·탭)이 다시 읽게 결과 키를 싣고 닫는다.
-        onDeleted = { AppResults.publish(setOf(com.muyeon.app.result.ResultKeys.JOB_POSTINGS)); onBack() },
+    val nav = com.muyeon.app.ui.postingdetail.PostingDetailNav(
+        onBack = onBack, onOpenPosting = onOpenPosting, onOpenPath = onOpenPath,
+        // 로그인하고 돌아오면 이 공고 그대로.
+        onLogin = { com.muyeon.app.ui.auth.LoginActivity.start(context, "/${kind.path}/$id") },
+        onEdit = { onEdit(id) },
         onWriteResume = {
             val mode = com.muyeon.app.ui.resume.ResumeMode.forActiveType(com.muyeon.app.webview.ActiveRole.current(context))
-            com.muyeon.app.ui.resume.ResumeActivity.startEdit(context, null, if (mode.isDancer) mode.raw else null)
+            val dancer = kind == DetailKind.CASTING || mode.isDancer
+            com.muyeon.app.ui.resume.ResumeActivity.startEdit(context, null, com.muyeon.app.ui.resume.ResumeMode.DANCER.raw.takeIf { dancer })
         },
     )
+    when (kind) {
+        DetailKind.JOB -> com.muyeon.app.ui.postingdetail.JobDetailScreen(id, nav)
+        DetailKind.SUB -> com.muyeon.app.ui.postingdetail.SubDetailScreen(id, nav)
+        DetailKind.CASTING -> com.muyeon.app.ui.postingdetail.CastingDetailScreen(id, nav)
+    }
 }

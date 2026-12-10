@@ -79,7 +79,22 @@ fun StageCastingListScreen(api: CastingStageApi, onBack: () -> Unit, onOpen: (In
     LaunchedEffect(genre, reloadKey) {
         // 같은 조건으로 이미 받았으면(돌아옴) 그대로. 장르를 바꾸거나 새 공고를 올렸을 때만 처음부터.
         if (data.loadedFor == genre to reloadKey) return@LaunchedEffect
+        val sameGenre = data.loadedFor?.first == genre && items.isNotEmpty()
         data.loadedFor = genre to reloadKey
+        // 공고가 바뀌었다(수정·마감·삭제·등록) — 보던 만큼 조용히 다시 받아 자리를 지킨다.
+        if (sameGenre) {
+            runCatchingCancellable {
+                val fresh = ArrayList<StageCasting>()
+                var next: String? = null
+                do {
+                    val page = api.castingsPage(genre.takeIf { it != "전체" }, next)
+                    fresh += page.items.filter { n -> fresh.none { it.id == n.id } }
+                    next = page.nextCursor
+                } while (next != null && fresh.size < items.size)
+                items.clear(); items.addAll(fresh); cursor = next; done = next == null
+            }
+            return@LaunchedEffect
+        }
         items.clear(); cursor = null; done = false; state.scrollToItem(0); more()
     }
     val nearEnd by remember { derivedStateOf { (state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= items.size - 3 } }

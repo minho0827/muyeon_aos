@@ -85,7 +85,7 @@ class MyApplicationsViewModel(private val apps: MyApplicationsUseCase) : ViewMod
         _state.update { it.copy(isInitialLoading = !pull && it.items.isEmpty(), isRefreshing = pull, errorMessage = null, moreError = null) }
         val s = _state.value
         job = viewModelScope.launch {
-            val f = fetchCursorPages(null, emptySet<String>(), { it.key }) { c -> fetch(s, c) }
+            val f = com.muyeon.domain.common.refetchCursorPages(if (pull) 0 else s.items.size, { it.key }) { c -> fetch(s, c) }
             _state.update {
                 it.copy(
                     items = mergeCursorPage(it.items, f.items, replace = f.pages > 0) { x -> x.key },

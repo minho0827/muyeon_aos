@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.castingstage
 
+import com.muyeon.app.navigation.backFrom
+import com.muyeon.app.navigation.navigateOnce
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.runtime.Composable
@@ -18,7 +20,6 @@ import com.muyeon.app.ui.castingstage.data.CastingStageApi
 import com.muyeon.app.ui.castingstage.model.StageCategory
 import com.muyeon.app.ui.castingstage.model.StageNewsItem
 import com.muyeon.app.ui.castingstage.screens.CastingStageScreen
-import com.muyeon.app.ui.castingstage.screens.StageCastingDetailScreen
 import com.muyeon.app.ui.castingstage.screens.StageCastingListScreen
 import com.muyeon.app.ui.castingstage.screens.StageIssuesScreen
 import com.muyeon.app.ui.castingstage.screens.StageNewsDetailScreen
@@ -111,7 +112,7 @@ fun CastingStageHome(nav: NavController, r: StageRoutes, onClose: (() -> Unit)?)
     CastingStageScreen(
         api = rememberStageApi(),
         onClose = onClose,
-        onOpenCasting = { nav.navigate(r.casting(it)) },
+        onOpenCasting = { nav.navigateOnce(r.casting(it)) },
         onOpenNews = { item, cat -> nav.openStageNews(r, item, cat) },
         onCastingList = { nav.navigate(r.castingList) },
         onNewsList = { no, code -> nav.navigate(r.newsList(no, code)) },
@@ -137,9 +138,13 @@ fun NavGraphBuilder.castingStageGraph(
     if (includeHome) composable(r.home) { CastingStageHome(nav, r, onClose = back) }
     composable(r.casting, listOf(navArgument("id") { type = NavType.IntType })) { e ->
         val context = LocalContext.current
-        StageCastingDetailScreen(rememberStageApi(), e.arguments?.getInt("id") ?: 0, onBack = back, onOpenUrl = { openUrl(context, it) },
-            onWriteResume = { com.muyeon.app.ui.resume.ResumeActivity.startEdit(context, null, "dancer") },
-            onEdit = { nav.navigate(r.edit(e.arguments?.getInt("id") ?: 0)) })
+        com.muyeon.app.navigation.PostingDetailRoute(
+            com.muyeon.app.ui.postingdetail.DetailKind.CASTING, e.arguments?.getInt("id") ?: 0,
+            onBack = nav.backFrom(e, onExit),
+            onOpenPosting = { nav.navigateOnce(r.casting(it)) },
+            onOpenPath = { com.muyeon.app.ui.main.MainActivity.openPath(context, it) },
+            onEdit = { nav.navigate(r.edit(it)) },
+        )
     }
     // 공연 공고 수정(작성자) — 등록 흐름 수정 모드. 저장하면 돌아가고, 상세·목록이 다시 읽는다.
     composable(r.edit, listOf(navArgument("id") { type = NavType.IntType })) { e ->
@@ -157,7 +162,7 @@ fun NavGraphBuilder.castingStageGraph(
     }
     composable(r.castingList) {
         val create = stageCreateAction { nav.navigate(r.create) }
-        StageCastingListScreen(rememberStageApi(), onBack = back, onOpen = { nav.navigate(r.casting(it)) },
+        StageCastingListScreen(rememberStageApi(), onBack = back, onOpen = { nav.navigateOnce(r.casting(it)) },
             onCreate = create, reloadKey = CastingStageSession.reloadKey)
     }
     // 공연 공고 등록(공연팀) — 등록하면 방금 올린 공고 상세로 바꿔 띄운다(웹은 캐스팅 화면으로 간다).
