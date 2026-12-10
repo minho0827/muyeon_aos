@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -38,6 +37,8 @@ import com.muyeon.app.ui.style.components.StyleCardView
 import com.muyeon.app.ui.style.components.StylePhotoPager
 import com.muyeon.app.ui.style.components.StyleTagEditHooks
 import com.muyeon.app.ui.style.components.StyleTagOverlay
+import com.muyeon.app.ui.style.write.StylePhotoStage
+import com.muyeon.app.ui.style.write.styleStageFrame
 import com.muyeon.domain.model.style.StyleAuthor
 import com.muyeon.domain.model.style.StyleCard
 import com.muyeon.domain.model.style.StyleImage
@@ -197,15 +198,17 @@ private fun Scaled(real: Dp, shown: Dp, content: @Composable () -> Unit) {
     ) { content() }
 }
 
-/** 편집기 — StyleTagStep 과 같은 틀(첫 사진 비율 · Crop)과 같은 오버레이(끌기 가능). */
+/** 편집기 — StyleTagStep 과 같은 틀(정사각 자리 안에 통째로)과 같은 오버레이(끌기 가능). */
 @Composable
 private fun EditorCanvas(photo: StylePhoto, tags: MutableList<StyleTag>) {
-    Box(Modifier.fillMaxWidth().aspectRatio(photo.aspect).background(Color.LightGray)) {
-        RemoteImage(photo.url, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        StyleTagOverlay(
-            tags, visible = true, imageAspect = photo.aspect, contentScale = ContentScale.Crop,
-            edit = StyleTagEditHooks(onDrag = { i, x, y -> tags[i] = tags[i].copy(x = x, y = y) }, onTap = {}),
-        )
+    StylePhotoStage(Color.LightGray) {
+        Box(Modifier.styleStageFrame(photo.aspect)) {
+            RemoteImage(photo.url, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            StyleTagOverlay(
+                tags, visible = true, imageAspect = photo.aspect, contentScale = ContentScale.Crop,
+                edit = StyleTagEditHooks(onDrag = { i, x, y -> tags[i] = tags[i].copy(x = x, y = y) }, onTap = {}),
+            )
+        }
     }
 }
 

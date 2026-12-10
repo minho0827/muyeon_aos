@@ -7,5 +7,11 @@
             android:exported="true"
             android:screenOrientation="portrait"
             android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+        <!-- 로그인·서버 없이 스타일 올리기 흐름(자르기 확인) -->
+        <activity
+            android:name=".ui.style.debug.StyleCropDebugActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
     </application>
 </manifest>
