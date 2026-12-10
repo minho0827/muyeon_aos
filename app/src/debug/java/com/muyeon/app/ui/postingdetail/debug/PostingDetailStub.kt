@@ -97,7 +97,8 @@ object PostingDetailStub {
             "/jobs/page" -> return 200 to page("jobs", cursor)
             "/casting/page", "/casting/search" -> return 200 to page("casting", cursor)
             "/subs" -> return 200 to JSONArray(ids(101..140).map { detail("subs", it) }).toString()
-            "/me/scraps" -> return 200 to JSONArray(scrapped.map { s -> JSONObject().put("targetType", s.substringBefore(':')).put("targetId", s.substringAfter(':').toInt()) }).toString()
+            "/me/applications/page" -> return 200 to applications(cursor)
+            "/me/scraps" -> return 200 to JSONArray(scrapped.map { s -> JSONObject().put("item", JSONObject().put("title", "찜한 공고 ${s.substringAfter(':')}")).put("targetType", s.substringBefore(':')).put("targetId", s.substringAfter(':').toInt()) }).toString()
             "/resumes" -> return 200 to JSONArray((1..c.resumes).map { JSONObject().put("id", it).put("title", "이력서 $it").put("isDefault", it == 1) }).toString()
             "/me/applications" -> return 200 to JSONObject().put("items", JSONArray()).put("jobIds", JSONArray(applied)).toString()
         }
@@ -145,6 +146,14 @@ object PostingDetailStub {
         val more = from + 20 < 161
         return JSONObject().put("items", JSONArray(rows.map { detail(kind, it) })).put("hasMore", more)
             .put("nextCursor", if (more) (from + 20).toString() else JSONObject.NULL).toString()
+    }
+
+    private fun applications(cursor: String?): String {
+        val from = cursor?.toInt() ?: 101
+        val more = from + 20 < 161
+        return JSONObject().put("items", JSONArray((from until from + 20).map {
+            JSONObject().put("id", it).put("kind", "SUB").put("postingId", it).put("title", "지원 공고 $it").put("status", "APPLIED").put("createdAt", "2026-12-04T03:00:00Z")
+        })).put("hasMore", more).put("nextCursor", if (more) (from + 20).toString() else JSONObject.NULL).toString()
     }
 
     private fun day(plus: Long) = LocalDate.now(KST).plusDays(plus).toString()

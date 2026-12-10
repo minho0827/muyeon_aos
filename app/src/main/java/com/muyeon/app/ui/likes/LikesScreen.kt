@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.muyeon.app.R
@@ -52,7 +53,8 @@ import org.koin.androidx.compose.koinViewModel
 fun LikesScreen(onBack: () -> Unit, onOpenPath: (String) -> Unit, onBrowse: () -> Unit, viewModel: LikesViewModel = koinViewModel()) {
     val s by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val seen = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
+    // rememberSaveable — 상세가 위에 쌓이면 이 화면은 컴포지션에서 빠져 remember 는 잊는다(찜을 풀고 와도 그대로 남던 것).
+    val seen = rememberSaveable { java.util.concurrent.atomic.AtomicBoolean(false) }
     LifecycleResumeEffect(Unit) {
         // 상세에서 찜을 풀고 돌아왔을 수 있다 — 처음 한 번은 ViewModel 이 읽었다.
         if (seen.getAndSet(true)) viewModel.reload()

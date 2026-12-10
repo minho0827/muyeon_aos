@@ -114,14 +114,7 @@ class HireViewModel(
         val codes = interestCodes().also { loadedCodes = it }
         job = viewModelScope.launch {
             val keep = if (pull) 0 else _state.value.list.items.size
-            val fetch: suspend (String?) -> com.muyeon.domain.common.ApiResult<com.muyeon.domain.common.CursorPage<JobCard>> = { c -> jobs.page(region.value, f, c, codes) }
-            var r = fetchCursorPages(null, emptySet<Long>(), { it.id }, fetch = fetch)
-            // 이미 더 내려 본 목록이면 그만큼 이어 받는다 — 첫 쪽만 남아 스크롤이 튀던 것.
-            while (r.pages > 0 && r.error == null && r.nextCursor != null && r.items.size < keep) {
-                val more = fetchCursorPages(r.nextCursor, r.items.mapTo(HashSet()) { it.id }, { it.id }, fetch = fetch)
-                r = r.copy(items = r.items + more.items, nextCursor = more.nextCursor, error = more.error)
-                if (more.items.isEmpty()) break
-            }
+            val r = com.muyeon.domain.common.refetchCursorPages(keep, { it.id }) { c -> jobs.page(region.value, f, c, codes) }
             _state.update {
                 it.copy(isRefreshing = false, list = it.list.copy(items = if (r.pages > 0) r.items else it.list.items, cursor = it.list.cursor.applied(r),
                     isInitialLoading = false, errorMessage = if (r.pages == 0) r.error else null, moreError = null))
