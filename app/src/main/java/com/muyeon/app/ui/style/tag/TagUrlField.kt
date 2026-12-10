@@ -20,7 +20,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.muyeon.app.R
-import com.muyeon.app.ui.common.FormFieldHeader
 import com.muyeon.app.ui.common.FormTextField
 import com.muyeon.app.ui.style.StyleTagSheetState
 import com.muyeon.app.ui.theme.AppColors
@@ -28,10 +27,10 @@ import com.muyeon.app.ui.theme.AppTypography
 import com.muyeon.domain.model.style.StyleLimits
 import com.muyeon.domain.model.style.StyleLinkStatus
 
-/** 쇼핑몰 주소(필수) — 포커스가 빠지면 확인, 열리지 않는 주소면 빨간 테두리. */
+/** 쇼핑몰 주소(★ 12-11 선택, 비우면 브랜드 공식 주소) — 포커스가 빠지면 확인, 열리지 않는 주소면 빨간 테두리. */
 @Composable
 fun TagUrlField(state: StyleTagSheetState, onChange: (String) -> Unit, onBlur: () -> Unit) {
-    FormFieldHeader(stringResource(R.string.style_tag_url), required = true)
+    OptionalHeader(stringResource(R.string.style_tag_url))
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         var hadFocus by remember { mutableStateOf(false) }
         Box(
@@ -42,7 +41,7 @@ fun TagUrlField(state: StyleTagSheetState, onChange: (String) -> Unit, onBlur: (
                 }
                 .let { m -> if (state.linkBroken) m.border(1.dp, AppColors.Danger, RoundedCornerShape(10.dp)) else m },
         ) {
-            FormTextField(state.url, onChange, "https://", max = StyleLimits.URL_MAX, tag = "style.tag.url", keyboardType = KeyboardType.Uri, last = true)
+            FormTextField(state.url, onChange, stringResource(R.string.style_tag_url_hint), max = StyleLimits.URL_MAX, tag = "style.tag.url", keyboardType = KeyboardType.Uri, last = true)
         }
         LinkCheckLine(state)
     }

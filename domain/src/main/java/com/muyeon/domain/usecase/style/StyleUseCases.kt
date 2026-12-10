@@ -209,10 +209,13 @@ class WriteStylePostUseCase(private val repo: StyleRepository) {
         /** ★ 12-05 브랜드 목록 한 번에 받는 수(서버 최대 50). */
         const val BRAND_PICK_MAX = 50
 
-        /** 태그 하나 검사 — 브랜드·상품 이름 중 하나 + 쇼핑몰 주소. */
+        /** 태그 하나 검사 — 브랜드·상품 이름 중 하나(쇼핑몰 주소는 선택). */
 
         fun tagValid(brand: String, name: String, url: String): Boolean =
-            (brand.isNotBlank() || name.isNotBlank()) && looksLikeUrl(url)
+            (brand.isNotBlank() || name.isNotBlank()) && urlValid(url)
+
+        /** ★ 12-11 쇼핑몰 주소는 선택 — 비었으면 통과(누르면 브랜드 공식 주소). */
+        fun urlValid(url: String): Boolean = url.isBlank() || looksLikeUrl(url)
 
         /** 서버가 www.a.com → https://www.a.com/ 로 정리한다. 앱은 점 있는 주소인지만 본다(http(s) 아닌 스킴은 막는다). */
         fun looksLikeUrl(url: String): Boolean {

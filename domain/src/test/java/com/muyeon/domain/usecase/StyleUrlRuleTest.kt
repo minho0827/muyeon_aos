@@ -15,5 +15,8 @@ class StyleUrlRuleTest {
         assertFalse(WriteStylePostUseCase.looksLikeUrl(""))
         assertTrue(WriteStylePostUseCase.tagValid("레페토", "", "a.com"))
         assertFalse(WriteStylePostUseCase.tagValid("", " ", "a.com"))
+        // ★ 12-11 주소는 선택
+        assertTrue(WriteStylePostUseCase.tagValid("레페토", "", ""))
+        assertFalse(WriteStylePostUseCase.tagValid("레페토", "", "레페토"))
     }
 }

@@ -97,7 +97,7 @@ fun StyleProductRow(
                 tag.price?.let { stringResource(R.string.style_price_format, formatStylePrice(it)) }.orEmpty(),
                 style = AppTypography.Body15.copy(fontWeight = FontWeight.Bold, fontSize = 17.sp), color = AppColors.TextHead, maxLines = 1,
             )
-            val sub = listOfNotNull(tag.brand.takeIf { tag.name != null }, domainOf(tag.url)).joinToString(" · ")
+            val sub = listOfNotNull(tag.brand.takeIf { tag.name != null }, domainOf(tag.shownUrl).ifEmpty { null }).joinToString(" · ")
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (tag.sponsored) {
                     StyleSponsoredLabel()

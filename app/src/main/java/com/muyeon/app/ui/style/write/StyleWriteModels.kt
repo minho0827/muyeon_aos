@@ -233,11 +233,10 @@ object StyleDraftCodec {
     }
 
     private fun tagOf(o: JSONObject): StyleTag? {
-        val url = o.optString("url").takeIf { it.isNotEmpty() } ?: return null
         fun str(k: String) = o.optString(k).takeIf { o.has(k) && it.isNotEmpty() }
         return StyleTag(
             id = if (o.has("id")) o.optLong("id") else null,
-            name = str("name"), brand = str("brand"), url = url,
+            name = str("name"), brand = str("brand"), url = o.optString("url"),
             x = o.optDouble("x", 0.5).toFloat().coerceIn(0f, 1f), y = o.optDouble("y", 0.5).toFloat().coerceIn(0f, 1f),
             bubbleSide = str("side") ?: StyleTag.SIDE_AUTO,
             brandLogoUrl = str("logo"), newBrandLogo = str("newLogo"), productImage = str("productImage"),

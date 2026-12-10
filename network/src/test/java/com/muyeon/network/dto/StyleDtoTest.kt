@@ -35,6 +35,17 @@ class StyleDtoTest {
         assertTrue(p.isMine)
     }
 
+    @Test fun `주소를 안 적은 태그(urlAuto) — 버리지 않고 빈 주소, 누르면 goUrl`() {
+        val go = "https://muyeon.co.kr/api/style/go"
+        val json = """{"id":7,"images":[{"url":"/a.jpg","width":1,"height":1,
+            "tags":[{"id":3,"brand":"b","url":"$go/3","urlAuto":true,"brandUrl":"https://b.com/","goUrl":"$go/3"},{"id":4,"brand":"b","url":"$go/4","urlAuto":true}]}]}"""
+        val (linked, none) = moshi.adapter(StylePostDto::class.java).fromJson(json)!!.toDomain()!!.allTags
+        assertEquals("", linked.url)
+        assertEquals("https://b.com/", linked.shownUrl)
+        assertEquals("$go/3?ch=aos", linked.openUrl)
+        assertNull(none.openUrl)
+    }
+
     @Test fun `지운 댓글 — 작성자 null`() {
         val json = """{"id":1,"parentId":null,"author":null,"body":"삭제된 댓글이에요.","likeCount":0,"likedByMe":false,"isMine":false,"deleted":true,"replyCount":2}"""
         val c = moshi.adapter(StyleCommentDto::class.java).fromJson(json)!!.toDomain()!!

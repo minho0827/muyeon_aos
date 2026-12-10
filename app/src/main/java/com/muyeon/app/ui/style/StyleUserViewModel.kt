@@ -282,7 +282,7 @@ class StyleUserViewModel(
     /** 태그 상품 칸 — 클릭 기록은 기다리지 않고(실패 무시) 바로 앱 안 브라우저. */
     fun openProduct(p: StyleUserProduct) {
         viewModelScope.launch { runCatching { useCase.tagClick(p.tagId) } }
-        p.openUrl?.let { _events.tryEmit(StyleUserEvent.OpenUrl(it, p.postId, p.tagId)) } // ★ 12-05 나가기 주소(이름표)
+        _events.tryEmit(p.openUrl?.let { StyleUserEvent.OpenUrl(it, p.postId, p.tagId) } ?: StyleUserEvent.ToastRes(R.string.style_tag_no_shop)) // ★ 12-05 나가기 주소(이름표)
     }
 
     private inline fun requireLogin(block: () -> Unit) {

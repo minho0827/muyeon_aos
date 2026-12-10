@@ -1493,6 +1493,8 @@
     <string name="style_sponsored">제휴</string>
     <string name="style_tag_name">상품 이름</string>
     <string name="style_tag_url">쇼핑몰 주소</string>
+    <string name="style_tag_url_hint">비워 두면 브랜드 공식 주소로 연결돼요</string>
+    <string name="style_tag_no_shop">연결된 쇼핑몰이 없어요</string>
     <string name="style_tag_save">완료</string>
     <string name="style_tag_delete">태그 지우기</string>
     <string name="style_tag_limit">사진 한 장에 상품은 5개까지 붙일 수 있어요</string>

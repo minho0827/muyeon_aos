@@ -774,7 +774,7 @@ class StyleWriteViewModel(
 
     private fun localError(sh: StyleTagSheetState): Int? = when {
         sh.brand.isBlank() && sh.name.isBlank() -> R.string.style_tag_need_label
-        !WriteStylePostUseCase.looksLikeUrl(sh.url) -> R.string.style_tag_bad_url
+        !WriteStylePostUseCase.urlValid(sh.url) -> R.string.style_tag_bad_url
         else -> null
     }
 
@@ -788,7 +788,8 @@ class StyleWriteViewModel(
         val err = localError(sh)
         if (err != null) { _state.update { it.copy(sheet = sh.copy(errorRes = err)) }; return }
         val url = sh.url.trim()
-        if (sh.checkedUrl == url && sh.link != null) { commitSheet(sh); return }
+        // ★ 12-11 주소는 선택 — 비었으면 확인할 것이 없다(누르면 브랜드 공식 주소).
+        if (url.isEmpty() || sh.checkedUrl == url && sh.link != null) { commitSheet(sh); return }
         _state.update { s -> s.copy(sheet = s.sheet?.copy(saving = true)) }
         val d = startLinkCheck(url)
         viewModelScope.launch {

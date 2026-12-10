@@ -196,7 +196,7 @@ class StylePostViewModel(
     fun openTag(tag: StyleTag) {
         tag.id?.let { id -> viewModelScope.launch { runCatching { posts.tagClick(id) } } }
         // ★ 12-05 글·태그 번호를 같이 넘긴다 — 쇼핑몰 화면 아래 글쓴이 줄(메시지 보내기).
-        tag.openUrl?.let { _events.tryEmit(StylePostEvent.OpenUrl(it, postId, tag.id)) }
+        _events.tryEmit(tag.openUrl?.let { StylePostEvent.OpenUrl(it, postId, tag.id) } ?: StylePostEvent.ToastRes(R.string.style_tag_no_shop))
     }
 
     private inline fun requireLogin(block: () -> Unit) {

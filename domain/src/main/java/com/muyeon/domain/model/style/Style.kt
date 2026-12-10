@@ -34,9 +34,14 @@ data class StyleTag(
     /** ★ 12-05 나가기 주소(서버가 이름표 붙여 쇼핑몰로 보냄)·제휴 링크인가. 옛 서버면 null·false → 원래 주소. */
     val goUrl: String? = null,
     val sponsored: Boolean = false,
+    /** ★ 12-11 주소를 안 적은 태그([url] 이 빈 글자)의 브랜드 공식 주소 — 보여 주기만 하고 보내지 않는다. */
+    val brandUrl: String? = null,
 ) {
     /** 누르면 열 주소 — StyleOutlink.openUrl. */
     val openUrl: String? get() = StyleOutlink.openUrl(goUrl, url)
+
+    /** ★ 12-11 화면에 보일 쇼핑몰 주소 — 적은 주소, 없으면 브랜드 공식 주소. */
+    val shownUrl: String get() = url.ifBlank { brandUrl.orEmpty() }
 
     /** 말풍선·상품 줄 왼쪽 네모 — 상품 사진 → 브랜드 로고. */
     val thumb: String? get() = productImage ?: shownLogo

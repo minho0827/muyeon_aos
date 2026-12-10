@@ -51,6 +51,10 @@ data class StylePhotoDto(val url: String? = null, val width: Int? = null, val he
     fun toDomain(): StylePhoto? = url?.takeIf { it.isNotBlank() }?.let { StylePhoto(it, width ?: 0, height ?: 0) }
 }
 
+/** ★ 12-11 앱이 쓸 쇼핑몰 주소 — 안 적은 태그([auto])는 빈 글자(누르면 goUrl = 브랜드 공식 주소), 옛 서버의 빈 주소는 null(버림). */
+private fun styleShopUrl(url: String?, auto: Boolean?): String? =
+    if (auto == true) "" else url?.trim()?.takeIf { it.isNotEmpty() }
+
 @JsonClass(generateAdapter = true)
 data class StyleTagDto(
     val id: Long? = null,
@@ -65,11 +69,13 @@ data class StyleTagDto(
     val price: Long? = null,
     val category: String? = null, // ★ 12-05 3차 무용복 종류(★ 12-10 대분류)
     val categoryCode: String? = null, // ★ 12-10 실제 고른 코드(대분류·소분류). 예전 서버는 칸이 없다
+    val brandUrl: String? = null, // ★ 12-11 안 적은 태그의 브랜드 공식 주소
+    val urlAuto: Boolean? = null, // ★ 12-11 쇼핑몰 주소를 안 적은 태그(url 은 옛 앱용 값이라 쓰지 않는다)
     val goUrl: String? = null, // ★ 12-05 나가기 주소·제휴
     val sponsored: Boolean? = null,
 ) {
     fun toDomain(): StyleTag? {
-        val u = url?.takeIf { it.isNotBlank() } ?: return null
+        val u = styleShopUrl(url, urlAuto) ?: return null
         return StyleTag(
             id = id,
             name = name?.takeIf { it.isNotBlank() },
@@ -84,6 +90,7 @@ data class StyleTagDto(
             category = StyleCategories.picked(categoryCode, category),
             goUrl = goUrl?.takeIf { it.isNotBlank() },
             sponsored = sponsored == true,
+            brandUrl = brandUrl?.takeIf { it.isNotBlank() },
         )
     }
 }
@@ -509,6 +516,7 @@ data class StyleUserProductDto(
     val wearImageHeight: Int? = null,
     val x: Double? = null,
     val y: Double? = null,
+    val urlAuto: Boolean? = null, // ★ 12-11 쇼핑몰 주소를 안 적은 태그(url 은 옛 앱용 값이라 쓰지 않는다)
     val goUrl: String? = null, // ★ 12-05 나가기 주소·제휴
     val sponsored: Boolean? = null,
 ) {
@@ -516,7 +524,7 @@ data class StyleUserProductDto(
     fun toDomain(): StyleUserProduct? {
         val tid = tagId ?: return null
         val pid = postId ?: return null
-        val u = url?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val u = styleShopUrl(url, urlAuto) ?: return null
         return StyleUserProduct(
             tagId = tid,
             postId = pid,
