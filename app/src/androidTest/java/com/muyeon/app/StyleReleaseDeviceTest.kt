@@ -53,7 +53,9 @@ class StyleReleaseDeviceTest {
     private fun back() { device.pressBack(); settle() }
     /** 왼쪽 가장자리에서 안으로 미는 뒤로 가기(제스처 내비게이션). */
     private fun edgeBack() { device.swipe(1, h / 2, w / 2, h / 2, 12); settle() }
-    private val backs: List<Pair<String, () -> Unit>> = listOf("시스템 백" to ::back, "가장자리 밀기" to ::edgeBack)
+    /** 버튼 3개 내비게이션 기기에는 가장자리 밀기가 없다. */
+    private val gestureNav get() = android.provider.Settings.Secure.getInt(ctx.contentResolver, "navigation_mode", 0) == 2
+    private val backs: List<Pair<String, () -> Unit>> get() = listOf<Pair<String, () -> Unit>>("시스템 백" to ::back) + if (gestureNav) listOf<Pair<String, () -> Unit>>("가장자리 밀기" to ::edgeBack) else emptyList()
     private fun main(f: (MainActivity) -> Unit) = instr.runOnMainSync {
         f(androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
             .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).filterIsInstance<MainActivity>().first())
@@ -179,7 +181,7 @@ class StyleReleaseDeviceTest {
         openPicker(); shot("picker"); find(t("천슈즈"))   // 고른 자리(슈즈)로 열린다
         tap(t("모자")); gone(t("천슈즈")); tap(t("전체")); gone(pickerTitle); find(t("모자"))
         // 소분류 바로 정해지고 닫힌다
-        openPicker(); device.findObjects(t("상의")).first().click(); settle(); tap(t("짧은 상의")); gone(pickerTitle); find(t("상의 · 짧은 상의"))
+        openPicker(); repeat(4) { if (look(t("상의")) == null) { device.swipe(w / 5, h * 6 / 10, w / 5, h * 8 / 10, 30); settle(400) } }; device.findObjects(t("상의")).first().click(); settle(); tap(t("짧은 상의")); gone(pickerTitle); find(t("상의 · 짧은 상의"))
         saveTag(); submit()
         tags().let { a ->
             assertEquals("TOP", a.getJSONObject(0).getString("category")); assertEquals("TOP_SHORT", a.getJSONObject(0).getString("categoryCode"))
