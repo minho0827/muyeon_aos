@@ -58,6 +58,10 @@ class ResumeActivity : ResultActivity() {
         private const val EXTRA_RATING = "rating"
         private const val EXTRA_CONTENT = "content"
         private const val EXTRA_SEEK_PROFILE = "seekProfile"
+        private const val EXTRA_FOR_QUOTE = "forQuote"
+
+        /** ★ 2026-12-10 결과 플래그 — 저장하고 닫혔다(저장 없이 나오면 없다). [quoteProfileIntent] 로 연 길만. */
+        const val RESULT_SAVED = "resume.saved"
 
         /** 이력서 목록(mode=teacher|dancer). */
         fun startList(context: Context, mode: String?) =
@@ -73,6 +77,10 @@ class ResumeActivity : ResultActivity() {
         /** 이력서 편집(resumeId 없으면 신규). seekProfile=구직 프로필 등록 모드. */
         fun startEdit(context: Context, resumeId: Int?, mode: String?, seekProfile: Boolean = false, aiDraftId: String? = null) =
             context.go(editIntent(context, resumeId, mode, seekProfile).putExtra(com.muyeon.app.ui.assistant.AssistantDraft.EXTRA, aiDraftId))
+
+        /** ★ 2026-12-10 견적을 보내려면 필요한 프로필 작성 — 저장하고 닫히면 결과에 [RESULT_SAVED]. */
+        fun quoteProfileIntent(context: Context, resumeId: Int?, role: String?): Intent =
+            editIntent(context, resumeId, ResumeMode.forActiveType(role).raw, seekProfile = true).putExtra(EXTRA_FOR_QUOTE, true)
 
         fun startVisibility(context: Context, mode: String?) =
             context.go(intent(context, "visibility").putExtra(EXTRA_MODE, mode ?: ""))
@@ -145,6 +153,7 @@ class ResumeActivity : ResultActivity() {
         val teacherName = intent.getStringExtra(EXTRA_TEACHER_NAME).orEmpty()
         val lessonType = intent.getStringExtra(EXTRA_LESSON_TYPE)?.ifEmpty { null }
         val seekProfileExtra = intent.getBooleanExtra(EXTRA_SEEK_PROFILE, false)
+        val forQuote = intent.getBooleanExtra(EXTRA_FOR_QUOTE, false)
         val editRating = intent.getIntExtra(EXTRA_RATING, 0)
         val editContent = intent.getStringExtra(EXTRA_CONTENT).orEmpty()
 
@@ -174,8 +183,10 @@ class ResumeActivity : ResultActivity() {
                     e.OnResultKeys { keys -> if (ResultKeys.RESUME in keys) settingsReload++ }
                     ResumeEditScreen(
                         api = api, resumeId = resumeIdExtra.takeIf { it > 0 }, mode = mode,
-                        onClose = { back() }, onSaved = { back() },
+                        onClose = { back() },
+                        onSaved = { if (forQuote) putResultFlag(RESULT_SAVED); back() },
                         isSeekProfile = seekProfileExtra,
+                        forQuote = forQuote,
                         onVisibility = { nav.navigate("visibility") },
                         settingsReload = settingsReload,
                         aiDraftId = intent.getStringExtra(com.muyeon.app.ui.assistant.AssistantDraft.EXTRA),

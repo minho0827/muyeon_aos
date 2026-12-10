@@ -54,6 +54,8 @@ val appModule = module {
     single { com.muyeon.app.ui.chat.community.CommunityDraftRepo(com.muyeon.app.ui.chat.community.PrefsCommunityDraftStore(androidContext())) }
     // ★ 2026-12-09 견적 금액 안내(같은 장르 회당 금액 범위) — 보내기·고치기 시트가 koinInject 로 받는다.
     single { com.muyeon.app.ui.quote.price.QuotePriceHintApi(com.muyeon.app.ui.common.NativeHttp(androidContext())) }
+    // ★ 2026-12-10 견적 보내기 전 프로필 확인.
+    single<com.muyeon.app.ui.quote.gate.QuoteProfileGateRepository> { com.muyeon.app.ui.quote.gate.QuoteProfileGateApi(androidContext()) }
     single<com.muyeon.domain.common.NetworkRetryPrompt> { com.muyeon.app.ui.main.NetworkRetryHost }
     single<ForceLogoutTrigger> {
         val ctx: Context = androidContext()

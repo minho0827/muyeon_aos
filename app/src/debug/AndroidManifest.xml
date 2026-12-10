@@ -13,5 +13,12 @@
             android:exported="true"
             android:screenOrientation="portrait"
             android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+        <!-- 로그인·서버 없이 견적 보내기 전 프로필 확인 -->
+        <activity
+            android:name=".ui.quote.debug.QuoteGateDebugActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar"
+            android:windowSoftInputMode="adjustResize" />
     </application>
 </manifest>

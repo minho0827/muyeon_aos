@@ -31,6 +31,8 @@ import com.muyeon.app.ui.format.KstDates
 import com.muyeon.app.ui.quote.QuoteFull
 import com.muyeon.app.ui.quote.QuoteRespondSheet
 import com.muyeon.app.ui.quote.QuoteUi
+import com.muyeon.app.ui.quote.gate.QuoteProfileGateHost
+import com.muyeon.app.ui.quote.gate.rememberQuoteProfileGate
 import com.muyeon.app.ui.quote.owner.QuoteResponseDraft
 import com.muyeon.app.ui.quote.owner.QuoteResponseOwnerActions
 import com.muyeon.app.ui.quote.owner.canChangeResponse
@@ -127,7 +129,7 @@ fun QuoteRespondScreen(state: QuoteRespondState, actions: QuoteRespondActions) {
                         QuoteRespondButtons(
                             listOfNotNull(
                                 if (phase.detail.quote.isDirect) SheetAction(stringResource(R.string.quote_decline_button), false) { state.declining = true } else null,
-                                SheetAction(stringResource(R.string.quote_respond_send), true) { state.composing = true },
+                                SheetAction(stringResource(R.string.quote_respond_send), true) { state.composeSignal = true },
                             ),
                         )
                     },
@@ -155,14 +157,23 @@ fun QuoteRespondScreen(state: QuoteRespondState, actions: QuoteRespondActions) {
             onDismiss = { state.declining = false },
         )
     }
-    if (state.composing && request != null) {
-        val fallback = stringResource(R.string.quote_respond_send_failed)
-        QuoteRespondSheet(
-            quote = request.quote,
+    val gate = rememberQuoteProfileGate()
+    LaunchedEffect(state.composeSignal, request) {
+        if (state.composeSignal && request != null) {
+            state.composeSignal = false
+            screenScope.launch { gate.request(request.quote) }
+        }
+    }
+    val fallback = stringResource(R.string.quote_respond_send_failed)
+    QuoteProfileGateHost(gate) { quote ->
+        // 그새 마감·취소됐으면 시트 대신 그 안내 화면.
+        if (request != null) QuoteRespondSheet(
+            quote = quote,
             attachmentRole = QuoteRespondRoles.attachmentRole(com.muyeon.app.webview.ActiveRole.current(context)),
-            onDismiss = { state.composing = false },
+            onDismiss = gate::close,
             onSend = { price, deposit, message, attachmentType, terms ->
-                state.send(price, deposit, message, attachmentType, terms, fallback) { rid -> actions.onOpenChat(rid, true) }
+                state.send(price, deposit, message, attachmentType, terms, fallback, gate::blockOnSend) { rid -> actions.onOpenChat(rid, true) }
+                    .also { sent -> if (sent) gate.close() }
             },
             initialMessage = state.autoMessage,
         )
