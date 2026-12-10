@@ -1612,7 +1612,6 @@
     <string name="style_user_unavailable">볼 수 없는 페이지예요</string>
     <string name="style_user_back">뒤로</string>
     <string name="style_user_share_title">%1$s님의 스타일</string>
-    <string name="style_user_follow">팔로우</string>
     <string name="style_user_open_post">이 상품이 태그된 스타일 보기</string>
     <!-- ★ 2026-12-05 태그 상품 종류 칩 · 착용샷 미리보기 -->
     <string name="style_user_products_category_empty">이 종류의 상품이 아직 없어요</string>

@@ -61,7 +61,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -97,7 +96,7 @@ private val HeadInset = Dimensions.gutter - GridInset
 
 /**
  * ★ 2026-12-05 상대 스타일 페이지(내 것도 같은 화면) — PACERA 상대 프로필 모양.
- *   위 바(← · ⋯) · 머리(사진 72 + 이름) · 버튼 줄(팔로우 자리 + 프로필 공유) · 숫자 두 칸(게시물 · 태그 상품) · 목록.
+ *   위 바(← · ⋯) · 머리(사진 72 + 이름) · 버튼 줄(프로필 공유) · 숫자 두 칸(게시물 · 태그 상품) · 목록.
  *   자리·높이는 데이터가 있든 없든 고정(숫자는 받기 전 빈칸). 내가 차단한 사람은 머리 + "차단한 사용자예요" + [차단 해제].
  */
 @Composable
@@ -255,7 +254,7 @@ private fun Body(
             Head(page)
             if (page?.blockedByMe != true) {
                 Spacer(Modifier.height(HeadGap))
-                Buttons(isMe = state.isMe, onShare = share)
+                Buttons(onShare = share)
                 Spacer(Modifier.height(HeadGap))
             }
         }
@@ -379,16 +378,10 @@ private fun Head(page: StyleUserPage?) {
     }
 }
 
-/** 버튼 줄(높이 40 고정) — 남: [팔로우 자리(안 보임, 다음 차수)] [프로필 공유] 반반 · 나: [프로필 공유] 한 칸. */
+/** 버튼 줄(높이 40 고정) — [프로필 공유] 가로 꽉. ★ 12-11 안 보이는 팔로우 자리를 빼서 오른쪽으로 밀리지 않게. */
 @Composable
-private fun Buttons(isMe: Boolean, onShare: () -> Unit) {
-    Row(Modifier.fillMaxWidth().height(40.dp).padding(horizontal = HeadInset), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (!isMe) {
-            // 팔로우는 다음 차수 — 자리(폭·높이)만 잡고 안 보이게, 누를 수도 없다.
-            OutlineButton(stringResource(R.string.style_user_follow), onClick = null, modifier = Modifier.weight(1f).fillMaxHeight().alpha(0f))
-        }
-        OutlineButton(stringResource(R.string.style_profile_share), onClick = onShare, modifier = Modifier.weight(1f).fillMaxHeight())
-    }
+private fun Buttons(onShare: () -> Unit) {
+    OutlineButton(stringResource(R.string.style_profile_share), onClick = onShare, modifier = Modifier.fillMaxWidth().padding(horizontal = HeadInset).height(40.dp))
 }
 
 /** 숫자 두 칸(높이 48 고정) — 고른 칸 굵게 + 아래 2 밑줄, 줄 아래 1 구분선(화면 끝까지). 숫자는 받기 전 빈칸. */
