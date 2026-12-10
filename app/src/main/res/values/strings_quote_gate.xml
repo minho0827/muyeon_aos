@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ★ 2026-12-10 견적 보내기 전 프로필 확인 -->
+<resources>
+    <string name="quote_gate_title">프로필을 먼저 작성해 주세요</string>
+    <string name="quote_gate_body">고객이 어떤 선생님인지 알 수 있어야 견적을 보낼 수 있어요.</string>
+    <string name="quote_gate_missing">남은 항목: %1$s</string>
+    <string name="quote_gate_write">프로필 작성하기</string>
+    <string name="quote_gate_later">나중에</string>
+</resources>

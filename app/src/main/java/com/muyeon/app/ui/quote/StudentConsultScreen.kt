@@ -107,7 +107,7 @@ fun StudentConsultScreen(
     var listFilter by remember { mutableStateOf(com.muyeon.app.ui.common.ListFilter()) }
     var filterSheet by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
-    var respondFor by remember { mutableStateOf<QuoteFull?>(null) }
+    val gate = com.muyeon.app.ui.quote.gate.rememberQuoteProfileGate()
     var attachmentRole by remember { mutableStateOf("TEACHER") }
     var toast by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -177,7 +177,7 @@ fun StudentConsultScreen(
                 ) {
                     items(shown, key = { it.key }) { item ->
                         ConsultRow(item) {
-                            if (item.sent != null) onOpenSent(item.sent) else respondFor = item.quote
+                            if (item.sent != null) onOpenSent(item.sent) else item.quote?.let { q -> scope.launch { gate.request(q) } }
                         }
                     }
                 }
@@ -202,21 +202,22 @@ fun StudentConsultScreen(
     }
 
     val declinedToast = androidx.compose.ui.res.stringResource(com.muyeon.app.R.string.quote_decline_done)
-    respondFor?.let { quote ->
+    // ★ 2026-11-14 다이렉트 요청 정중히 거절 → 시트 닫고 다시 읽기.
+    val onDeclined: () -> Unit = {
+        gate.close()
+        toast = declinedToast
+        scope.launch { load() }
+    }
+    com.muyeon.app.ui.quote.gate.QuoteProfileGateHost(gate, onDeclined) { quote ->
         QuoteRespondSheet(
             quote = quote,
             attachmentRole = attachmentRole,
-            onDismiss = { respondFor = null },
-            // ★ 2026-11-14 다이렉트 요청 정중히 거절 → 시트 닫고 다시 읽기.
-            onDeclined = {
-                respondFor = null
-                toast = declinedToast
-                scope.launch { load() }
-            },
+            onDismiss = gate::close,
+            onDeclined = onDeclined,
         ) { price, deposit, message, attachmentType, terms ->
-            val ok = api.sendQuoteResponse(quote.id, price, deposit, message, attachmentType, terms).isSuccess
+            val ok = api.sendQuoteResponse(quote.id, price, deposit, message, attachmentType, terms).onFailure { gate.blockOnSend(it) }.isSuccess
             if (ok) {
-                respondFor = null
+                gate.close()
                 toast = if (quote.guestRequest) GUEST_QUOTE_SENT_TOAST else "제안을 보냈어요. 수강생이 확인하면 알림으로 알려드릴게요."
                 scope.launch { load() }
             }

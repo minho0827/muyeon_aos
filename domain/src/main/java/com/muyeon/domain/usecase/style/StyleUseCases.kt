@@ -9,8 +9,7 @@ import com.muyeon.domain.model.community.CommunityAuthor
 import com.muyeon.domain.model.community.CommunityComment
 import com.muyeon.domain.model.community.LikeResult
 import com.muyeon.domain.model.style.StyleCard
-import com.muyeon.domain.model.style.StyleCategories
-import com.muyeon.domain.model.style.StyleCategory
+import com.muyeon.domain.model.style.StyleCategoryTree
 import com.muyeon.domain.model.style.StyleChip
 import com.muyeon.domain.model.style.StyleChips
 import com.muyeon.domain.model.style.StyleUserPage
@@ -50,9 +49,6 @@ class GetStyleFeedUseCase(private val repo: StyleRepository) {
         val r = repo.popularSearches() as? ApiResult.Success ?: return com.muyeon.domain.model.style.StylePopularSearches.EMPTY
         return r.data.copy(items = r.data.items.filter { it.query.isNotBlank() }.sortedBy { it.rank }.take(POPULAR_MAX))
     }
-
-    /** ★ 12-05 3차 무용복 종류 — 못 받거나 비면 앱 기본 목록([StyleCategories.DEFAULT]). 모르는 코드는 버린다. */
-    suspend fun categories(): List<StyleCategory> = loadStyleCategories(repo)
 
     /**
      * ★ 12-05 칩 줄 — 못 받거나 비면 최신·인기 두 칩([StyleChips.FALLBACK]).
@@ -196,8 +192,8 @@ class WriteStylePostUseCase(private val repo: StyleRepository) {
         is ApiResult.Error -> StyleLinkCheck.PASS
     }
 
-    /** ★ 12-05 3차 태그 시트 "종류" 줄 — 못 받으면 앱 기본 목록. */
-    suspend fun categories(): List<StyleCategory> = loadStyleCategories(repo)
+    /** ★ 12-10 종류 팝업 목록(대분류·소분류). 못 받으면 null — 화면은 앱 기본 목록 + 다시 시도. */
+    suspend fun categories(): StyleCategoryTree? = repo.categories().getOrNull()
 
     suspend fun save(editId: Long?, draft: StyleDraft): ApiResult<StylePost> {
         val clean = draft.copy(
@@ -233,13 +229,6 @@ class WriteStylePostUseCase(private val repo: StyleRepository) {
 class StyleInsightsUseCase(private val repo: StyleRepository) {
     suspend fun post(id: Long) = repo.postInsights(id)
     suspend fun mine() = repo.myInsights()
-}
-
-/** ★ 12-05 3차 무용복 종류 — 못 받거나 비면 앱 기본 목록([StyleCategories.DEFAULT]). 모르는 코드는 버린다. */
-internal suspend fun loadStyleCategories(repo: StyleRepository): List<StyleCategory> {
-    val r = repo.categories() as? ApiResult.Success ?: return StyleCategories.DEFAULT
-    val items = r.data.mapNotNull { c -> StyleCategories.normalize(c.code)?.let { StyleCategory(it, c.label.trim()) } }.distinctBy { it.code }
-    return items.ifEmpty { StyleCategories.DEFAULT }
 }
 
 /**

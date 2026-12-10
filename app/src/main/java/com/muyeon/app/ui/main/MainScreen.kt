@@ -174,9 +174,10 @@ fun MainScreen(
                 // 채용 2계층 — 구인 · 구직 · 대타 목록(앱). 상세는 아직 웹 창.
                 // ★ 2026-11-16 유형이 바뀌면(typeEpoch) 화면을 새로 그린다 — 처음 한 번 읽은 유형 잔상을 남기지 않는다.
                 //   목록 ViewModel 은 화면 칸에 남으므로, 유형에 따라 달라지는 값(구직 필터 등)은 ViewModel 이 유형 알림으로 다시 맞춘다.
-                composable(Screen.TabJobs.route) { androidx.compose.runtime.key(state.typeEpoch) { com.muyeon.app.ui.recruit.HireScreen(recruitActions) } }
-                composable(Screen.TabSeek.route) { androidx.compose.runtime.key(state.typeEpoch) { com.muyeon.app.ui.recruit.SeekScreen(recruitActions) } }
-                composable(Screen.TabSubs.route) { androidx.compose.runtime.key(state.typeEpoch) { com.muyeon.app.ui.recruit.SubsScreen(recruitActions) } }
+                // ★ 2026-12-10 시스템 뒤로 = 탭바 ← (들어오기 전 탭). 없으면 안쪽 NavHost 가 먼저 받아 늘 홈으로 갔다.
+                composable(Screen.TabJobs.route) { androidx.activity.compose.BackHandler { viewModel.backToMain() }; androidx.compose.runtime.key(state.typeEpoch) { com.muyeon.app.ui.recruit.HireScreen(recruitActions) } }
+                composable(Screen.TabSeek.route) { androidx.activity.compose.BackHandler { viewModel.backToMain() }; androidx.compose.runtime.key(state.typeEpoch) { com.muyeon.app.ui.recruit.SeekScreen(recruitActions) } }
+                composable(Screen.TabSubs.route) { androidx.activity.compose.BackHandler { viewModel.backToMain() }; androidx.compose.runtime.key(state.typeEpoch) { com.muyeon.app.ui.recruit.SubsScreen(recruitActions) } }
                 // ★ 2026-12-05 스타일 탭(공간 칸 자리). 보기는 비회원도 — 쓰기·내 스타일은 로그인부터.
                 composable(Screen.TabStyle.route) {
                     androidx.compose.runtime.key(com.muyeon.app.auth.accountEpoch()) {

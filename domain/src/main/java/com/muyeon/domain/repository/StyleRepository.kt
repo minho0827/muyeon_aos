@@ -75,7 +75,7 @@ interface StyleRepository {
     suspend fun brands(q: String?, limit: Int): ApiResult<List<StyleBrand>>
 
     /** ★ 12-05 3차 무용복 종류 목록 — GET /style/categories. */
-    suspend fun categories(): ApiResult<List<com.muyeon.domain.model.style.StyleCategory>>
+    suspend fun categories(): ApiResult<com.muyeon.domain.model.style.StyleCategoryTree>
 
     /** ★ 12-05 3차 인기 검색어 — GET /style/search/popular. */
     suspend fun popularSearches(): ApiResult<com.muyeon.domain.model.style.StylePopularSearches>

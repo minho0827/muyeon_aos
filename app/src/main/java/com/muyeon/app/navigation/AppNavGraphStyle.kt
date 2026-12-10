@@ -1,6 +1,7 @@
 package com.muyeon.app.navigation
 
 import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavController
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
@@ -22,24 +23,24 @@ internal fun NavGraphBuilder.styleGraph(
             // ★ 12-05 알림 댓글 — 댓글 시트를 열고 그 댓글로.
             navArgument(Screen.StylePost.ARG_COMMENT) { type = NavType.StringType; nullable = true; defaultValue = null },
         ),
-    ) {
+    ) { e ->
         com.muyeon.app.ui.style.StylePostScreen(
-            onBack = { navController.popBackStack() },
+            onBack = navController.backFrom(e),
             onLogin = { id -> onLogin("/style/post/$id") },
-            onEdit = { id -> navController.navigate(Screen.StyleWrite.build(id)) },
-            onInsights = { id -> navController.navigate(Screen.StyleInsights.build(id)) },
-            onOpenUrl = { url, postId, tagId -> navController.navigate(Screen.InAppBrowser.build(url, postId, tagId)) },
-            onOpenPost = { id -> navController.navigate(Screen.StylePost.build(id)) },
+            onEdit = { id -> navController.navigateOnce(Screen.StyleWrite.build(id)) },
+            onInsights = { id -> navController.navigateOnce(Screen.StyleInsights.build(id)) },
+            onOpenUrl = { url, postId, tagId -> navController.navigateOnce(Screen.InAppBrowser.build(url, postId, tagId)) },
+            onOpenPost = { id -> navController.navigateOnce(Screen.StylePost.build(id)) },
             onOpenUser = { uid -> navController.openStyleUser(uid) },
         )
     }
     // ★ 12-05 상대 스타일 페이지 — 작성자 줄·카드 작성자·댓글 작성자·공유 링크 /style/u/:id.
-    composable(Screen.StyleUser.route, arguments = listOf(navArgument(Screen.StyleUser.ARG_ID) { type = NavType.StringType })) {
+    composable(Screen.StyleUser.route, arguments = listOf(navArgument(Screen.StyleUser.ARG_ID) { type = NavType.StringType })) { e ->
         com.muyeon.app.ui.style.StyleUserScreen(
-            onBack = { navController.popBackStack() },
+            onBack = navController.backFrom(e),
             onLogin = { uid -> onLogin("/style/u/$uid") },
-            onOpenPost = { id -> navController.navigate(Screen.StylePost.build(id)) },
-            onOpenUrl = { url, postId, tagId -> navController.navigate(Screen.InAppBrowser.build(url, postId, tagId)) },
+            onOpenPost = { id -> navController.navigateOnce(Screen.StylePost.build(id)) },
+            onOpenUrl = { url, postId, tagId -> navController.navigateOnce(Screen.InAppBrowser.build(url, postId, tagId)) },
         )
     }
     // ★ 12-06 올리기 흐름 — 아래에서 올라오고(0.3초) 닫히면 아래로 내려간다(0.4초, 참고 영상 96초).
@@ -56,14 +57,15 @@ internal fun NavGraphBuilder.styleGraph(
     ) { e ->
         val editId = e.arguments?.getString(Screen.StyleWrite.ARG_EDIT)?.toLongOrNull()
         val resume = e.arguments?.getString(Screen.StyleWrite.ARG_RESUME) == "true"
+        val back = navController.backFrom(e)
         com.muyeon.app.ui.style.StyleWriteScreen(
             editId = editId,
             resume = resume,
-            onBack = { navController.popBackStack() },
+            onBack = back,
             // 고치기 — 상세로 돌아간다(결과 키로 다시 읽는다).
-            onDone = { navController.popBackStack() },
+            onDone = { back() },
             // 새 글 [등록] — 흐름을 닫고 스타일 탭(맨 위 띠가 올린다).
-            onPosted = { navController.popBackStack() },
+            onPosted = back,
         )
     }
     composable(
@@ -73,16 +75,16 @@ internal fun NavGraphBuilder.styleGraph(
         val id = e.arguments?.getString(Screen.StyleInsights.ARG_ID)?.toLongOrNull()
         com.muyeon.app.ui.style.StyleInsightsScreen(
             postId = id,
-            onBack = { navController.popBackStack() },
-            onOpenPost = { pid -> navController.navigate(Screen.StyleInsights.build(pid)) },
+            onBack = navController.backFrom(e),
+            onOpenPost = { pid -> navController.navigateOnce(Screen.StyleInsights.build(pid)) },
         )
     }
-    composable(Screen.MyStyle.route) {
+    composable(Screen.MyStyle.route) { e ->
         com.muyeon.app.ui.style.MyStyleScreen(
-            onBack = { navController.popBackStack() },
-            onOpenPost = { id -> navController.navigate(Screen.StylePost.build(id)) },
-            onAllInsights = { navController.navigate(Screen.StyleInsights.build(null)) },
-            onWrite = { if (isLoggedIn()) navController.navigate(Screen.StyleWrite.build()) else onLogin(WebPaths.STYLE_WRITE) },
+            onBack = navController.backFrom(e),
+            onOpenPost = { id -> navController.navigateOnce(Screen.StylePost.build(id)) },
+            onAllInsights = { navController.navigateOnce(Screen.StyleInsights.build(null)) },
+            onWrite = { if (isLoggedIn()) navController.navigateOnce(Screen.StyleWrite.build()) else onLogin(WebPaths.STYLE_WRITE) },
         )
     }
     composable(Screen.InAppBrowser.route, arguments = inAppBrowserArgs()) { e ->
@@ -90,7 +92,7 @@ internal fun NavGraphBuilder.styleGraph(
         val postId = e.arguments?.getString(Screen.InAppBrowser.ARG_POST_ID)?.toLongOrNull()
         val tagId = e.arguments?.getString(Screen.InAppBrowser.ARG_TAG_ID)?.toLongOrNull()
         com.muyeon.app.ui.browser.InAppBrowserScreen(
-            url = url, onClose = { navController.popBackStack() },
+            url = url, onClose = navController.backFrom(e),
             postId = postId, tagId = tagId,
             onLogin = { postId?.let { onLogin("/style/post/$it") } },
         )
@@ -115,7 +117,24 @@ internal fun NavHostController.openStyleUser(userId: Long) {
 /** 앱 안 이동 공용 — 상대 스타일 페이지 경로면 [openStyleUser], 아니면 그대로 navigate. */
 internal fun NavHostController.navigateRoute(route: String) {
     Screen.StyleUser.parse(route)?.let { openStyleUser(it); return }
-    navigate(route)
+    navigateOnce(route)
+}
+
+/** 같은 화면(같은 인자 — 물음표 뒤 값까지)이 이미 맨 위면 다시 쌓지 않는다 — 빠르게 두 번 눌러도 하나만. */
+internal fun NavController.navigateOnce(route: String) {
+    val top = currentBackStackEntry
+    fun arg(name: String) = top?.arguments?.get(name)?.toString()
+    val pattern = top?.destination?.route.orEmpty()
+    val path = pattern.substringBefore('?').split('/').joinToString("/") { if (it.startsWith("{")) arg(it.trim('{', '}')).orEmpty() else it }
+    fun query(q: String) = q.substringAfter('?', "").split('&').filter { '=' in it }.associate { it.substringBefore('=') to it.substringAfter('=') }
+    val asked = query(route).mapValues { android.net.Uri.decode(it.value) }
+    val sameQuery = query(pattern).keys.all { k -> arg(k).let { it == asked[k] || asked[k] == null && it.isNullOrEmpty() } }
+    if (path != route.substringBefore('?') || !sameQuery) navigate(route)
+}
+
+/** 뒤로 — 이 화면이 맨 위일 때만. 닫히는 동안 한 번 더 누르면 아래 화면까지 빠져 빈 화면이 되던 것을 막는다. */
+internal fun NavController.backFrom(entry: androidx.navigation.NavBackStackEntry, onEmpty: () -> Unit = {}): () -> Unit = {
+    if (currentBackStackEntry == entry && !popBackStack()) onEmpty()
 }
 
 /** ★ 12-05 앱 안 브라우저 경로 인자 — url 은 꼭, postId·tagId 는 선택(ChatActivity 링크 카드도 같은 경로). */

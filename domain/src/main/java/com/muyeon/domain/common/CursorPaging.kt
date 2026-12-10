@@ -99,3 +99,18 @@ suspend fun <T, K> fetchCursorPages(
         }
     }
 }
+
+/** 처음부터 다시 받기 — 이미 [keep] 개까지 내려 본 목록이면 그만큼 이어 받는다(첫 쪽만 남아 스크롤이 튀지 않게). */
+suspend fun <T, K> refetchCursorPages(
+    keep: Int,
+    idOf: (T) -> K,
+    fetch: suspend (cursor: String?) -> ApiResult<CursorPage<T>>,
+): CursorFetch<T> {
+    var r = fetchCursorPages(null, emptySet(), idOf, fetch = fetch)
+    while (r.pages > 0 && r.error == null && r.nextCursor != null && r.items.size < keep) {
+        val more = fetchCursorPages(r.nextCursor, r.items.mapTo(HashSet(), idOf), idOf, fetch = fetch)
+        r = r.copy(items = r.items + more.items, nextCursor = more.nextCursor, error = more.error)
+        if (more.items.isEmpty()) break
+    }
+    return r
+}

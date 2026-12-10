@@ -36,7 +36,9 @@ import com.muyeon.app.result.OnChildResult
 import com.muyeon.app.result.ResultKeys
 import com.muyeon.app.result.launchScreen
 import com.muyeon.app.result.resultKeys
+import androidx.lifecycle.lifecycleScope
 import com.muyeon.app.result.resultPayload
+import org.koin.android.ext.android.inject
 import com.muyeon.app.ui.common.MuyeonColors
 import com.muyeon.app.ui.common.MuyeonDialog
 import com.muyeon.app.ui.common.MuyeonDialogAction
@@ -79,6 +81,8 @@ class QuoteAutoTemplatesActivity : com.muyeon.app.result.ResultActivity() {
 
     /** 새 메시지 편집을 열라는 신호 — 값이 바뀔 때마다 한 번 연다(0 = 안 연다). */
     private var newEditorSignal by mutableIntStateOf(0)
+
+    private val gateRepo by inject<com.muyeon.app.ui.quote.gate.QuoteProfileGateRepository>()
 
     /** ★ 2026-11-06 발송 내역에서 돌아오면 이번 달 사용량을 다시 읽는다. */
     private var reloadSignal by mutableIntStateOf(0)
@@ -128,6 +132,7 @@ class QuoteAutoTemplatesActivity : com.muyeon.app.result.ResultActivity() {
     private fun openNative(name: String): Boolean {
         when (name) {
             "openMembership" -> MembershipActivity.start(this)
+            "openSeekProfile" -> com.muyeon.app.ui.resume.SeekProfileEntry.openForQuote(this, lifecycleScope, gateRepo)
             "openFieldVisibility" -> ResumeActivity.startVisibility(this, "teacher")
             else -> return false
         }

@@ -5,7 +5,11 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import com.muyeon.app.R
 import com.muyeon.app.ui.auth.LoginActivity
@@ -22,11 +26,13 @@ import org.json.JSONObject
  */
 @Composable
 fun QuoteRespondHost(activity: Activity, quoteId: Int, compose: Boolean, reloadSignal: Int) {
+    var autoCompose by rememberSaveable { mutableStateOf(compose) }
     val state = remember {
         QuoteRespondState(
             QuoteRespondApi(activity), quoteId,
             isProvider = { QuoteRespondApi(activity).isLoggedIn && QuoteRespondRoles.isProvider(ActiveRole.current(activity)) },
-            autoCompose = compose,
+            autoCompose = autoCompose,
+            onAutoComposed = { autoCompose = false },
         )
     }
     val scope = rememberCoroutineScope()

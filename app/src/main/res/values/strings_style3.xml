@@ -10,11 +10,17 @@
     <!-- 칩 기본 이름(칩 목록을 못 받았을 때) -->
     <string name="style_chip_all">전체</string>
     <string name="style_chip_popular">인기</string>
+    <string name="style_cat_top">상의</string>
+    <string name="style_cat_bottom">하의</string>
+    <string name="style_cat_dress">원피스·의상</string>
+    <string name="style_cat_outer">아우터</string>
     <string name="style_cat_leotard">레오타드</string>
     <string name="style_cat_skirt">스커트</string>
-    <string name="style_cat_tights">타이츠</string>
-    <string name="style_cat_shoes">슈즈</string>
+    <string name="style_cat_tights">타이츠·언더</string>
     <string name="style_cat_warmer">워머</string>
+    <string name="style_cat_shoes">슈즈</string>
+    <string name="style_cat_hat">모자</string>
+    <string name="style_cat_bag">가방</string>
     <string name="style_cat_acc">액세서리</string>
 
     <!-- 칩 페이지 -->
@@ -47,7 +53,12 @@
 
     <!-- 태그 시트 종류 -->
     <string name="style_tag_category">종류</string>
-    <string name="style_tag_category_hint">종류를 고르면 카테고리에 나와요</string>
+    <string name="style_tag_category_pick">선택</string>
+    <!-- ★ 2026-12-10 종류 팝업(대분류 · 소분류) -->
+    <string name="style_category_clear">선택 안 함</string>
+    <string name="style_category_path">%1$s · %2$s</string>
+    <string name="style_category_loading">종류 불러오는 중</string>
+    <string name="style_category_failed">세부 종류를 불러오지 못함</string>
     <!-- ★ 2026-12-08 정렬 줄(칩 줄 아래 · 인기 칩·검색에는 없음). iOS Shell.strings 와 같은 키. -->
     <string name="style_sort_recommend">추천순</string>
     <string name="style_sort_popular_order">인기순</string>

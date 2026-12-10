@@ -1,5 +1,6 @@
 package com.muyeon.app.ui.style
 
+import com.muyeon.app.ui.style.feed.hasName
 import com.muyeon.domain.common.CursorFetch
 import com.muyeon.domain.common.CursorState
 import com.muyeon.domain.common.mergeCursorPage
@@ -117,7 +118,7 @@ object StyleProductRules {
      */
     fun applyCategories(s: StyleUserProducts, categories: List<StyleCategory>?): StyleUserProducts {
         if (categories == null) return s
-        val next = s.copy(categories = categories)
+        val next = s.copy(categories = categories.filter { it.hasName })
         val keys = next.keys.toSet()
         val selected = if (s.selected in keys) s.selected else StyleUserProducts.ALL
         return next.copy(selected = selected, pages = s.pages.filterKeys { it in keys })

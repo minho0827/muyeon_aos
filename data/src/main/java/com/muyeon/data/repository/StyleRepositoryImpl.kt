@@ -117,7 +117,7 @@ class StyleRepositoryImpl(
     override suspend fun brands(q: String?, limit: Int): ApiResult<List<com.muyeon.domain.model.style.StyleBrand>> =
         safeApiCall(moshi) { api.brands(q?.trim()?.takeIf { it.isNotEmpty() }, limit) }.map { it.toDomain() }
 
-    override suspend fun categories(): ApiResult<List<com.muyeon.domain.model.style.StyleCategory>> =
+    override suspend fun categories(): ApiResult<com.muyeon.domain.model.style.StyleCategoryTree> =
         safeApiCall(moshi) { api.categories() }.map { it.toDomain() }
 
     override suspend fun popularSearches(): ApiResult<com.muyeon.domain.model.style.StylePopularSearches> =

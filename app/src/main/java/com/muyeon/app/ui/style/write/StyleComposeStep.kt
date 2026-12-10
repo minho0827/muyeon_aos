@@ -23,8 +23,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -33,15 +31,15 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.muyeon.app.R
@@ -55,7 +53,7 @@ import com.muyeon.domain.model.style.StyleLimits
 
 /**
  * ★ 2026-12-06 글쓰기 "스타일 올리기"(참고 영상 69~96초) — 위 바(← · 가운데 제목 · 검정 알약 [등록]) ·
- *   사진 썸네일 줄(오른쪽 위 ✕) · 제목(20) · 본문(2000) · 추천 해시태그 칩(누르면 본문 끝에 "#이름 ") ·
+ *   사진 썸네일 줄(오른쪽 위 ✕) · 제목(40, 두 줄까지) · 본문(2000) · 추천 해시태그 칩(누르면 본문 끝에 "#이름 ") ·
  *   체형 정보 줄(처음 "등록하기 ›" + 설명, 등록 뒤 "172cm/78kg ›") · 유형 칩(하나) · 스타일 칩(여러 개, 최대 5).
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -96,15 +94,12 @@ fun StyleComposeStep(
                     }
                 }
             }
-            PlainField(
-                s.title, onTitle, stringResource(R.string.style_compose_title_hint, com.muyeon.domain.model.style.StyleLimits.TITLE_MAX), AppTypography.Body15.copy(fontSize = 17.sp),
-                singleLine = true, tag = "style.compose.title", modifier = Modifier.padding(horizontal = Dimensions.gutter, vertical = 8.dp),
+            val bodyFocus = remember { FocusRequester() }
+            StyleTitleField(
+                s.title, onTitle, onNext = { bodyFocus.requestFocus() },
+                modifier = Modifier.padding(horizontal = Dimensions.gutter, vertical = 8.dp),
             )
-            PlainField(
-                s.body, onBody, stringResource(R.string.style_compose_body_hint), AppTypography.Body14,
-                singleLine = false, tag = "style.compose.body",
-                modifier = Modifier.padding(horizontal = Dimensions.gutter).heightIn(min = 120.dp),
-            )
+            StyleBodyField(s.body, onBody, bodyFocus, Modifier.padding(horizontal = Dimensions.gutter).heightIn(min = 120.dp))
             if (s.body.length > StyleLimits.BODY_MAX - 200) {
                 Text(stringResource(R.string.b3_cwrite_count, s.body.length, StyleLimits.BODY_MAX), style = AppTypography.Caption12, color = AppColors.TextHint,
                     modifier = Modifier.padding(horizontal = Dimensions.gutter))
@@ -160,21 +155,5 @@ private fun BodyInfoRow(label: String?, onClick: () -> Unit) {
         Spacer(Modifier.width(8.dp))
         Text(label ?: stringResource(R.string.style_body_register), style = AppTypography.Sub13, color = if (label == null) AppColors.TextHint else AppColors.TextHead)
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = AppColors.TextHint, modifier = Modifier.size(18.dp))
-    }
-}
-
-/** 테두리 없는 글자 칸 — 비었을 때 회색 안내. */
-@Composable
-private fun PlainField(
-    value: String, onChange: (String) -> Unit, hint: String, style: androidx.compose.ui.text.TextStyle,
-    singleLine: Boolean, tag: String, modifier: Modifier = Modifier,
-) {
-    Box(modifier.fillMaxWidth()) {
-        if (value.isEmpty()) Text(hint, style = style, color = AppColors.TextHint)
-        BasicTextField(
-            value, onChange, singleLine = singleLine, textStyle = style.copy(color = AppColors.TextHead), cursorBrush = SolidColor(AppColors.Primary),
-            keyboardOptions = KeyboardOptions(imeAction = if (singleLine) ImeAction.Next else ImeAction.Default),
-            modifier = Modifier.fillMaxWidth().testTag(tag),
-        )
     }
 }

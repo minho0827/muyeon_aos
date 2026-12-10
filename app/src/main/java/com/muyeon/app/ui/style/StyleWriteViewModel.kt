@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.muyeon.app.R
+import com.muyeon.app.ui.style.category.StyleCategoryUiState
 import com.muyeon.app.ui.style.write.StyleCropState
 import com.muyeon.app.ui.style.write.StyleDraftGate
 import com.muyeon.app.ui.style.write.StyleDraftSnapshot
@@ -24,6 +25,7 @@ import com.muyeon.domain.model.style.StyleBody
 import com.muyeon.domain.model.style.StyleBrand
 import com.muyeon.domain.model.style.StyleChip
 import com.muyeon.domain.model.style.StyleComposeOptions
+import com.muyeon.domain.model.style.StyleDraft
 import com.muyeon.domain.model.style.StyleImage
 import com.muyeon.domain.model.style.StyleLimits
 import com.muyeon.domain.model.style.StyleLinkCheck
@@ -32,6 +34,7 @@ import com.muyeon.domain.model.style.StylePhoto
 import com.muyeon.domain.model.style.StyleTag
 import com.muyeon.domain.model.style.StyleUserProduct
 import com.muyeon.domain.model.style.appendStyleHashtag
+import com.muyeon.domain.model.style.joinStyleTitleLines
 import com.muyeon.domain.model.style.limitStyleTitle
 import com.muyeon.domain.usecase.style.StyleComposeUseCase
 import com.muyeon.domain.usecase.style.StylePostUseCase
@@ -157,8 +160,8 @@ data class StyleWriteUiState(
     val freshTag: Pair<Int, Int>? = null,
     /** ★ 12-05 브랜드 고르기 목록(화면이 열릴 때 한 번). */
     val brands: List<StyleBrand> = emptyList(),
-    /** ★ 12-05 3차 태그 시트 "종류" 줄(못 받으면 앱 기본 목록). */
-    val categories: List<com.muyeon.domain.model.style.StyleCategory> = com.muyeon.domain.model.style.StyleCategories.DEFAULT,
+    /** ★ 12-10 종류 팝업(받는 중 · 내용 · 실패). */
+    val categories: StyleCategoryUiState = StyleCategoryUiState.Loading,
     /** ★ 12-06 상품 찾기 "내가 태그한 상품". null = 받는 중(뼈대 줄). */
     val myProducts: List<StyleUserProduct>? = null,
     val options: StyleComposeOptions = StyleComposeOptions.DEFAULT,
@@ -223,16 +226,23 @@ class StyleWriteViewModel(
     /** 서버에 저장된 내 체형이 있나(GET 결과·저장 뒤). */
     private var bodySaved = false
 
+    private var categoryJob: Job? = null
+
+    /** ★ 12-10 고치기로 연 글의 태그 id → 원래 종류(목록에 없는 종류도 그대로 다시 보낸다). */
+    private var originalCategories: Map<Long, String> = emptyMap()
+
     init {
         // ★ 12-05 브랜드 고르기 목록 — 실패하면 빈 목록(시트는 글자 칸만).
         viewModelScope.launch { val list = write.pickableBrands(); _state.update { it.copy(brands = list) } }
-        viewModelScope.launch { val cats = write.categories(); _state.update { it.copy(categories = cats) } }
+        loadCategories()
         viewModelScope.launch { val o = compose.options(); _state.update { it.copy(options = o) } }
         viewModelScope.launch { val c = compose.hashtagChips(); _state.update { it.copy(hashtags = c) } }
         viewModelScope.launch { val p = compose.myProducts(tokens.myUserId()); _state.update { it.copy(myProducts = p) } }
         when {
             editId != null -> viewModelScope.launch {
-                when (val r = posts.get(editId)) {
+                val r = posts.get(editId)
+                originalCategories = r.getOrNull()?.allTags.orEmpty().mapNotNull { t -> t.id?.let { id -> t.category?.let { id to it } } }.toMap()
+                when (r) {
                     is ApiResult.Success -> _state.update {
                         val p = r.data
                         it.copy(
@@ -526,7 +536,8 @@ class StyleWriteViewModel(
 
     // ── ★ 12-06 글쓰기 ──
 
-    fun onTitle(v: String) = _state.update { it.copy(title = limitStyleTitle(v.replace('\n', ' '))) }
+    /** ★ 12-10 줄바꿈은 빈칸 하나로(제목 칸은 두 줄까지 보이지만 줄바꿈은 없다). */
+    fun onTitle(v: String) = _state.update { it.copy(title = limitStyleTitle(joinStyleTitleLines(v))) }
     fun onBody(v: String) = _state.update { it.copy(body = v.take(StyleLimits.BODY_MAX)) }
     fun onHashtag(label: String) = _state.update { it.copy(body = appendStyleHashtag(it.body, label)) }
     fun pickGenre(code: String) = _state.update { it.copy(genre = if (it.genre == code) null else code) }
@@ -601,11 +612,14 @@ class StyleWriteViewModel(
         }
     }
 
+    /** ★ 12-10 보내도 되는 종류만([StyleCategoryTree.prepare]). */
+    private fun sendable(d: StyleDraft): StyleDraft = _state.value.categories.tree.prepare(d, originalCategories)
+
     /** [등록] — 새 글은 흐름을 닫고 띠가 올린다. 고치기는 바로 저장. */
     fun submit() {
         val s = _state.value
         if (s.submitting || s.loading) return
-        val draft = s.snapshot().toDraft()
+        val draft = sendable(s.snapshot().toDraft())
         when (write.validate(draft)) {
             WriteStylePostUseCase.Invalid.NoPhoto -> { _events.tryEmit(StyleWriteEvent.ToastRes(R.string.style_need_photo)); return }
             WriteStylePostUseCase.Invalid.TooManyTags -> { _events.tryEmit(StyleWriteEvent.ToastRes(R.string.style_tag_limit)); return }
@@ -616,7 +630,7 @@ class StyleWriteViewModel(
             saved[KEY_ACTIVE] = false
             viewModelScope.launch {
                 val (snap, dir) = files.detachForUpload(s.snapshot())
-                uploader.start(snap.toDraft(), dir)
+                uploader.start(sendable(snap.toDraft()), dir)
                 _events.tryEmit(StyleWriteEvent.Posted)
             }
             return
@@ -809,10 +823,17 @@ class StyleWriteViewModel(
         else { updateTags(sh.photoIndex) { tags -> tags.mapIndexed { i, t -> if (i == sh.tagIndex) tag else t } }; persist() }
     }
 
-    /** ★ 12-05 3차 종류 고르기 — 같은 것을 다시 누르면 해제. */
-    fun pickCategory(code: String) = _state.update { s ->
-        val sh = s.sheet ?: return@update s
-        s.copy(sheet = sh.copy(category = if (sh.category == code) null else code))
+    /** ★ 12-10 종류 팝업에서 고름 — null 은 '선택 안 함'. */
+    fun pickCategory(code: String?) = _state.update { s -> s.copy(sheet = s.sheet?.copy(category = code)) }
+
+    /** ★ 12-10 종류 목록 받기(처음 · [다시 시도]). 실패하면 앱 기본 목록으로 고를 수 있다. */
+    fun loadCategories() {
+        if (categoryJob?.isActive == true) return
+        _state.update { it.copy(categories = StyleCategoryUiState.Loading) }
+        categoryJob = viewModelScope.launch {
+            val tree = write.categories()
+            _state.update { it.copy(categories = if (tree == null) StyleCategoryUiState.Error else StyleCategoryUiState.Content(tree)) }
+        }
     }
 
     fun deleteSheetTag() {

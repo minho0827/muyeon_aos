@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import com.muyeon.app.auth.onAccountChanged
+import com.muyeon.app.navigation.collectAppResults
 
 data class HireUiState(
     val list: PagedList<JobCard> = PagedList(),
@@ -71,6 +72,8 @@ class HireViewModel(
         refresh()
         viewModelScope.launch { region.drop(1).collect { refresh() } }
         // ★ 2026-11-09 계정 바뀜 — 지원함·열람함·찜·나에게 맞는 공고를 비우고 다시.
+        // 공고를 고치거나 마감·삭제하고 돌아왔다 — 보던 만큼 조용히 다시 받는다(자리 그대로).
+        viewModelScope.collectAppResults(com.muyeon.app.result.ResultKeys.JOB_POSTINGS) { refresh() }
         onAccountChanged { _state.update { s -> s.copy(forMe = emptyList(), applied = emptySet(), viewed = emptySet(), liked = emptySet()) }; loadSide() }
     }
 
@@ -110,7 +113,8 @@ class HireViewModel(
         val f = _state.value.filter
         val codes = interestCodes().also { loadedCodes = it }
         job = viewModelScope.launch {
-            val r = fetchCursorPages(null, emptySet<Long>(), { it.id }) { c -> jobs.page(region.value, f, c, codes) }
+            val keep = if (pull) 0 else _state.value.list.items.size
+            val r = com.muyeon.domain.common.refetchCursorPages(keep, { it.id }) { c -> jobs.page(region.value, f, c, codes) }
             _state.update {
                 it.copy(isRefreshing = false, list = it.list.copy(items = if (r.pages > 0) r.items else it.list.items, cursor = it.list.cursor.applied(r),
                     isInitialLoading = false, errorMessage = if (r.pages == 0) r.error else null, moreError = null))

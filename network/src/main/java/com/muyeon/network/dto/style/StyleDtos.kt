@@ -10,6 +10,8 @@ import com.muyeon.domain.model.style.StyleComposeOption
 import com.muyeon.domain.model.style.StyleComposeOptions
 import com.muyeon.domain.model.style.StyleCategories
 import com.muyeon.domain.model.style.StyleCategory
+import com.muyeon.domain.model.style.StyleCategoryGroup
+import com.muyeon.domain.model.style.StyleCategoryTree
 import com.muyeon.domain.model.style.StylePopularSearch
 import com.muyeon.domain.model.style.StylePopularSearches
 import com.muyeon.domain.model.style.StyleChip
@@ -33,6 +35,7 @@ import com.muyeon.domain.model.style.StyleLinkStatus
 import com.muyeon.domain.model.style.StyleTag
 import com.muyeon.domain.model.style.StyleTagStat
 import com.muyeon.domain.model.style.StyleTotals
+import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 
 /**
@@ -60,7 +63,8 @@ data class StyleTagDto(
     val brandLogoUrl: String? = null, // ★ 12-05 브랜드 로고
     val productImage: String? = null, // ★ 12-05 상품 사진·가격
     val price: Long? = null,
-    val category: String? = null, // ★ 12-05 3차 무용복 종류
+    val category: String? = null, // ★ 12-05 3차 무용복 종류(★ 12-10 대분류)
+    val categoryCode: String? = null, // ★ 12-10 실제 고른 코드(대분류·소분류). 예전 서버는 칸이 없다
     val goUrl: String? = null, // ★ 12-05 나가기 주소·제휴
     val sponsored: Boolean? = null,
 ) {
@@ -77,7 +81,7 @@ data class StyleTagDto(
             brandLogoUrl = brandLogoUrl?.takeIf { it.isNotBlank() },
             productImage = productImage?.takeIf { it.isNotBlank() },
             price = price?.takeIf { it >= 0 }?.coerceAtMost(StyleLimits.PRICE_MAX.toLong())?.toInt(),
-            category = StyleCategories.normalize(category),
+            category = StyleCategories.picked(categoryCode, category),
             goUrl = goUrl?.takeIf { it.isNotBlank() },
             sponsored = sponsored == true,
         )
@@ -295,6 +299,10 @@ data class StyleTagBody(
     val price: Int? = null,
     /** ★ 12-05 3차 무용복 종류 코드(없으면 보내지 않음 = 서버 null). */
     val category: String? = null,
+    /** ★ 12-10 실제 고른 코드 — [twoLevel] 일 때만 보낸다([StyleTagBodyAdapterFactory]). */
+    val categoryCode: String? = null,
+    /** 소분류를 아는 서버인가 — true 면 종류 두 칸을 null 까지 또렷이 보낸다(해제 = null). */
+    @Json(ignore = true) val twoLevel: Boolean = false,
 )
 
 @JsonClass(generateAdapter = true)
@@ -342,7 +350,9 @@ data class StylePostBody(
                             brandLogo = t.newBrandLogo?.takeIf { t.brand?.isNotBlank() == true },
                             productImage = t.productImage,
                             price = t.price,
-                            category = StyleCategories.normalize(t.category),
+                            category = StyleCategories.normalize(t.category)?.let(StyleCategories::major),
+                            categoryCode = StyleCategories.normalize(t.category)?.takeIf { d.sendCategoryCode },
+                            twoLevel = d.sendCategoryCode,
                         )
                     },
                 )
@@ -441,7 +451,7 @@ data class StyleChipDto(val chipKey: String? = null, val label: String? = null, 
         val k = runCatching { StyleChipKind.valueOf(kind?.trim()?.uppercase().orEmpty()) }.getOrNull() ?: return null
         val v = value?.trim()?.takeIf { it.isNotEmpty() }
         if ((k == StyleChipKind.BRAND || k == StyleChipKind.KEYWORD) && v == null) return null
-        // ★ 12-05 3차 CATEGORY 는 아는 종류 코드만(모르는 코드는 서버가 400 — 칩을 버린다).
+        // ★ 12-10 CATEGORY 는 코드 모양만 본다(앱이 모르는 종류도 그대로 보여 준다).
         if (k == StyleChipKind.CATEGORY) return StyleCategories.normalize(v)?.let { StyleChip(key, name, k, it) }
         return StyleChip(key, name, k, v)
     }
@@ -493,6 +503,7 @@ data class StyleUserProductDto(
     val cover: String? = null,
     // ★ 12-05 종류 · 착용샷 미리보기
     val category: String? = null,
+    val categoryCode: String? = null, // ★ 12-10
     val wearImage: String? = null,
     val wearImageWidth: Int? = null,
     val wearImageHeight: Int? = null,
@@ -516,7 +527,7 @@ data class StyleUserProductDto(
             productImage = productImage?.takeIf { it.isNotBlank() },
             price = price?.takeIf { it >= 0 }?.coerceAtMost(StyleLimits.PRICE_MAX.toLong())?.toInt(),
             cover = cover?.takeIf { it.isNotBlank() },
-            category = StyleCategories.normalize(category),
+            category = StyleCategories.picked(categoryCode, category),
             wearImage = wearImage?.takeIf { it.isNotBlank() },
             wearImageWidth = wearImageWidth?.takeIf { it > 0 },
             wearImageHeight = wearImageHeight?.takeIf { it > 0 },
@@ -543,7 +554,7 @@ data class StyleUserProductsDto(
     fun toDomain(): StyleUserProductsPage = StyleUserProductsPage(
         items = items.orEmpty().mapNotNull { it.toDomain() },
         nextCursor = nextCursor?.takeIf { it.isNotBlank() && hasMore != false },
-        // 모르는 코드·0개는 버리고, 같은 코드는 한 번만
+        // 코드 모양이 틀린 것·0개는 버리고, 같은 코드는 한 번만
         categories = categories?.mapNotNull { c ->
             StyleCategories.normalize(c.code)?.takeIf { (c.count ?: 1) > 0 }?.let { StyleCategory(it, c.label?.trim().orEmpty()) }
         }?.distinctBy { it.code },
@@ -556,12 +567,18 @@ data class StyleUserProductsDto(
 data class StyleCategoryDto(val code: String? = null, val label: String? = null)
 
 @JsonClass(generateAdapter = true)
-data class StyleCategoriesDto(val items: List<StyleCategoryDto>? = null) {
-    /** 모르는 코드는 버린다. 이름이 비면 빈 글자(화면이 앱 문구로 채운다). */
-    fun toDomain(): List<StyleCategory> = items.orEmpty().mapNotNull { c ->
-        StyleCategories.normalize(c.code)?.let { StyleCategory(it, c.label?.trim().orEmpty()) }
-    }
+data class StyleCategoryGroupDto(val code: String? = null, val label: String? = null, val children: List<StyleCategoryDto>? = null)
+
+/** ★ 12-10 items(대분류, 예전 앱용) + groups(대분류·소분류). 예전 서버는 items 만. */
+@JsonClass(generateAdapter = true)
+data class StyleCategoriesDto(val items: List<StyleCategoryDto>? = null, val groups: List<StyleCategoryGroupDto>? = null) {
+    fun toDomain(): StyleCategoryTree = StyleCategoryTree.of(
+        items.toCategories(),
+        groups.orEmpty().map { g -> StyleCategoryGroup(g.code.orEmpty(), g.label.orEmpty(), g.children.toCategories()) },
+    )
 }
+
+private fun List<StyleCategoryDto>?.toCategories() = orEmpty().map { StyleCategory(it.code.orEmpty(), it.label.orEmpty()) }
 
 @JsonClass(generateAdapter = true)
 data class StylePopularSearchDto(val rank: Int? = null, val query: String? = null, val change: Int? = null, val isNew: Boolean? = null)

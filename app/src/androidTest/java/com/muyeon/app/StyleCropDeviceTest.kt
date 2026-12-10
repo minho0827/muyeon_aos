@@ -130,7 +130,8 @@ class StyleCropDeviceTest {
         repeat(6) { device.swipe(grid.centerX(), grid.bottom - grid.height() / 3, grid.centerX(), grid.top + 10, 20) }
         Thread.sleep(800)
         // 사진을 들여오는 중이면 칸이 다시 그려진다 — 찾은 칸이 사라지면 다시 찾는다.
-        val last = generateSequence { 0 }.take(10).firstNotNullOf {
+        val last = generateSequence { 0 }.take(20).firstNotNullOf {
+            instr.uiAutomation.serviceInfo = instr.uiAutomation.serviceInfo // 접근성 캐시 비우기
             runCatching { device.findObjects(By.res("style.pick.cell")).maxOf { it.visibleBounds.bottom } }.getOrElse { Thread.sleep(500); null }
         }
         val capsule = find("style.pick.ratio.capsule").visibleBounds.top

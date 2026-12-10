@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -114,10 +115,10 @@ fun StyleCardView(
                 Spacer(Modifier.width(3.dp))
                 Text("${card.likeCount}", style = AppTypography.Caption12, color = AppColors.TextHint)
             }
-            // ★ 12-06 제목이 있으면 본문 위 한 줄(굵게)
+            // ★ 12-06 제목이 있으면 본문 위(굵게) · ★ 12-10 두 줄까지
             card.title?.let {
-                Text(it, style = AppTypography.Sub13SemiBold, color = AppColors.TextHead, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 2.dp))
+                Text(it, style = AppTypography.Sub13SemiBold, color = AppColors.TextHead, maxLines = 2,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 2.dp).testTag("style.card.title"))
             }
             if (card.bodyPreview.isNotBlank()) {
                 Text(
