@@ -18,7 +18,7 @@ import org.koin.core.context.GlobalContext
 import org.koin.dsl.module
 
 /**
- * 디버그 전용 가짜 서버 — 진짜 앱 화면에서 스타일 흐름(목록·상세·고치기·태그·종류 팝업)을 돌린다. 모든 요청에 직접 답해 운영 서버로 나가는 것이 없다.
+ * 디버그 전용 가짜 서버 — 진짜 앱 화면에서 스타일 흐름(목록·상세·고치기·태그·종류 팝업)을 돌린다. [install] 뒤의 앱 요청(사용 기록 포함)에 직접 답한다 — 그 앞, 앱이 켜질 때 나가는 요청은 막지 못한다.
  *  앱을 완전히 끌 때까지 유지된다. 모르는 주소는 404.
  */
 object StyleFlowStub {
@@ -56,7 +56,9 @@ object StyleFlowStub {
                 }
             }
         }), allowOverride = true)
-        for (c in listOf(AppHttp.client, NativeHttp.sharedClient, koin.get<OkHttpClient>())) {
+        // 사용 기록(Analytics)은 자기 통신 객체로 운영 서버에 보낸다 — 시험 중 기록이 섞이지 않게 함께 막는다.
+        val analytics = com.muyeon.app.analytics.Analytics::class.java.getDeclaredField("http").apply { isAccessible = true }.get(com.muyeon.app.analytics.Analytics) as OkHttpClient
+        for (c in listOf(AppHttp.client, NativeHttp.sharedClient, koin.get<OkHttpClient>(), analytics)) {
             OkHttpClient::class.java.getDeclaredField("interceptors").apply { isAccessible = true }.set(c, listOf(Interceptor(::answer)))
         }
     }
