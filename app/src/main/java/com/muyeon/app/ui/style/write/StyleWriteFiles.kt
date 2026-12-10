@@ -1,7 +1,6 @@
 package com.muyeon.app.ui.style.write
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import com.muyeon.app.ui.common.UploadImagePreparer
@@ -14,7 +13,7 @@ import java.io.File
 /**
  * ★ 2026-12-06 스타일 올리기 — 기기 안 파일(사진·쓰던 글 JSON). 모두 cacheDir/style_draft/<계정>/ 아래.
  *   - 시스템 사진 고르기로 받은 사진은 바로 줄여(긴 변 2048, 방향 바로) "src_*.jpg" 로 복사한다(나중에 권한이 사라져도 쓰도록).
- *   - [다음]에서 고른 비율로 가운데를 잘라 "crop_*.jpg" 로. 서버 업로드는 [등록] 뒤 띠(StyleUploader)가 한 장씩.
+ *   - [다음]에서 보이는 그대로([cropRect]) 잘라 "crop_*.jpg" 로. 서버 업로드는 [등록] 뒤 띠(StyleUploader)가 한 장씩.
  *   - [등록]하면 글 폴더를 upload/<시각>/ 로 옮긴다(새 글을 바로 시작해도 올리는 사진이 지워지지 않게).
  *   계정이 바뀌면 그 계정 폴더는 그대로 두고 다른 폴더를 쓴다(로그아웃한 사람의 글이 다음 사람에게 보이지 않게).
  */
@@ -24,6 +23,7 @@ class StyleWriteFiles internal constructor(
     private val baseDir: () -> File,
     /** 기기 사진 주소(file://) → 파일 경로. */
     private val pathOf: (String) -> String,
+    private val exporter: StyleCropExporter = BitmapStyleCropExporter(context),
 ) {
     constructor(context: Context) : this(context, { context.cacheDir }, { Uri.parse(it).path.orEmpty() })
 
@@ -69,27 +69,34 @@ class StyleWriteFiles internal constructor(
         val bytes = UploadImagePreparer.prepare(context ?: return null, uri) ?: return null
         return withContext(Dispatchers.IO) {
             runCatching {
-                val f = File(draftDir(), "src_$id.jpg")
+                // 글마다 다른 이름 — 같은 이름이면 이미지 캐시가 앞 글의 사진을 보여 준다.
+                val f = File(draftDir(), "src_${id}_${System.currentTimeMillis().toString(36)}.jpg")
                 f.writeBytes(bytes)
                 val (w, h) = sizeOf(f)
-                StylePick(id, f.absolutePath, w, h)
+                StylePick(id, f.absolutePath, w, h, origin = uri.toString())
             }.getOrNull()
         }
     }
 
-    /** 고른 사진을 [ratio] 로 가운데 자르기 → crop_*.jpg. (파일 주소, 폭, 높이) 또는 null. */
-    suspend fun crop(pick: StylePick, ratio: StyleRatio): Triple<String, Int, Int>? = withContext(Dispatchers.Default) {
+    /**
+     * 고른 사진을 [ratio]·[state] 로 자르기 → crop_*.jpg. (파일 주소, 폭, 높이) 또는 null.
+     *   파일 이름에 자르기 상태를 넣는다 — 다시 자르면 다른 주소라 화면이 옛 그림을 보여 주지 않는다.
+     */
+    suspend fun crop(pick: StylePick, ratio: StyleRatio, state: StyleCropState): Triple<String, Int, Int>? = withContext(Dispatchers.Default) {
         runCatching {
-            val src = BitmapFactory.decodeFile(pick.path) ?: return@runCatching null
-            val r = centerCropRect(src.width, src.height, ratio.aspect)
-            val out = if (r[2] == src.width && r[3] == src.height) src else Bitmap.createBitmap(src, r[0], r[1], r[2], r[3])
-            val f = File(draftDir(), "crop_${pick.id}_${ratio.name.lowercase()}.jpg")
-            f.outputStream().use { out.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) }
-            val result = Triple(fileUri(f.absolutePath), out.width, out.height)
-            if (out !== src) out.recycle()
-            src.recycle()
-            result
+            val key = listOf(state.scale, state.cx, state.cy).joinToString("") { Integer.toHexString(it.toRawBits()) }
+            val f = File(draftDir(), "crop_${File(pick.path).nameWithoutExtension.removePrefix("src_")}_${ratio.name.lowercase()}_$key.jpg")
+            exporter.export(pick, ratio.aspect, state, f)?.let { (w, h) -> Triple(fileUri(f.absolutePath), w, h) }
         }.getOrNull()
+    }
+
+    /** 다시 잘라 쓰지 않게 된 crop_*.jpg 지우기 — 앞선 저장이 끝난 뒤 차례로. [keep] 은 지금 글의 사진 주소. */
+    fun pruneCropsLater(keep: Set<String>) {
+        serial.launch {
+            runCatching {
+                draftDir().listFiles { f -> f.name.startsWith("crop_") }?.forEach { if (fileUri(it.absolutePath) !in keep) it.delete() }
+            }
+        }
     }
 
     /**
@@ -145,9 +152,5 @@ class StyleWriteFiles internal constructor(
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(f.absolutePath, o)
         return o.outWidth.coerceAtLeast(1) to o.outHeight.coerceAtLeast(1)
-    }
-
-    private companion object {
-        const val JPEG_QUALITY = 90
     }
 }

@@ -49,6 +49,7 @@
     <!-- ★ 2026-12-06 스타일 올리기 흐름 -->
     <string name="style_pick_recent">最近项目</string>
     <string name="style_next">下一步</string>
+    <string name="style_pick_preview">照片预览</string>
     <string name="style_pick_multi">多选</string>
     <string name="style_pick_max">最多可选择10张照片</string>
     <string name="style_pick_add">添加照片</string>

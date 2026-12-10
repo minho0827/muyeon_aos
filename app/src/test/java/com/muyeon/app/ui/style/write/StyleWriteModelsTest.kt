@@ -3,14 +3,13 @@ package com.muyeon.app.ui.style.write
 import com.muyeon.domain.model.style.StyleImage
 import com.muyeon.domain.model.style.StylePhoto
 import com.muyeon.domain.model.style.StyleTag
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** ★ 2026-12-06 올리기 흐름 — 사진 고르기 번호 규칙 · 가운데 자르기 · 쓰던 글 JSON · 띠 진행 막대. */
+/** ★ 2026-12-06 올리기 흐름 — 사진 고르기 번호 규칙 · 쓰던 글 JSON · 띠 진행 막대. */
 class StyleWriteModelsTest {
     @Test fun 한장_고르기는_누른_사진만() {
         var s = StylePickSelection.EMPTY
@@ -56,16 +55,6 @@ class StyleWriteModelsTest {
         assertEquals(listOf("z"), one.selected)
     }
 
-    @Test fun 가운데_자르기() {
-        assertArrayEquals(intArrayOf(0, 0, 1000, 1000), centerCropRect(1000, 1000, 1f))
-        // 세로 사진 → 3:4
-        assertArrayEquals(intArrayOf(0, 166, 1000, 1333), centerCropRect(1000, 1666, 0.75f))
-        // 가로 사진 → 3:4 는 양옆을 자른다
-        assertArrayEquals(intArrayOf(400, 0, 1200, 1600), centerCropRect(2000, 1600, 0.75f))
-        // 4:3
-        assertArrayEquals(intArrayOf(0, 125, 1000, 750), centerCropRect(1000, 1000, 4f / 3f))
-    }
-
     @Test fun 쓰던_글_JSON_왕복() {
         val tag = StyleTag(id = 3, name = "레오타드", brand = "B", url = "https://a.com", x = 0.25f, y = 0.75f, bubbleSide = StyleTag.SIDE_LEFT, price = 39000, category = "LEOTARD")
         val d = StyleDraftSnapshot(
@@ -73,6 +62,7 @@ class StyleWriteModelsTest {
             listOf(StylePick("0", "/c/src_0.jpg", 2048, 1536)), StylePickSelection(listOf("0"), "0", true), StyleRatio.LANDSCAPE,
             listOf("0"), listOf(StyleImage(StylePhoto("file:///c/crop_0.jpg", 2048, 1536), listOf(tag))),
             "제목", "#발레 ", "ballet", listOf("practice", "stage"), 172, null,
+            crops = mapOf("0" to StyleCropState(2.5f, 0.25f, 0.75f)), appliedCrops = mapOf("0" to StyleCropState(1.5f, 0.5f, 0.375f)),
         )
         val back = StyleDraftCodec.decode(StyleDraftCodec.encode(d))!!
         assertEquals(d, back)
@@ -80,6 +70,20 @@ class StyleWriteModelsTest {
         assertNull(StyleDraftCodec.decode(null))
         assertEquals(172, back.toDraft().heightCm)
         assertEquals("제목", back.toDraft().title)
+    }
+
+    @Test fun 자르기_값이_없는_옛_쓰던_글도_읽는다() {
+        val d = StyleDraftSnapshot(
+            StyleWriteStep.TAG, StyleRatio.PORTRAIT, listOf(StylePick("0", "/c/src_0.jpg", 30, 40, origin = "content://x")),
+            StylePickSelection(listOf("0"), "0", false), StyleRatio.PORTRAIT, listOf("0"),
+            listOf(StyleImage(StylePhoto("file:///c/crop_0.jpg", 30, 40), emptyList())), "", "", null, emptyList(), null, null,
+        )
+        val old = org.json.JSONObject(StyleDraftCodec.encode(d)).apply { remove("crops"); remove("appliedCrops") }.toString()
+        val back = StyleDraftCodec.decode(old)!!
+        assertEquals(emptyMap<String, StyleCropState>(), back.crops)
+        assertEquals(emptyMap<String, StyleCropState>(), back.appliedCrops)
+        // 원본 주소는 쓰던 글에 두지 않는다
+        assertEquals(d.copy(picks = d.picks.map { it.copy(origin = null) }), back)
     }
 
     @Test fun 내용_있음() {

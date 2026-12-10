@@ -6,15 +6,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,10 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,17 +50,18 @@ import com.muyeon.app.ui.style.components.StyleBrandLogo
 import com.muyeon.app.ui.style.components.StyleTagEditHooks
 import com.muyeon.app.ui.style.components.StyleTagIndicator
 import com.muyeon.app.ui.style.components.StyleTagOverlay
-import com.muyeon.app.ui.style.components.imageRect
+import com.muyeon.app.ui.style.components.ImageRect
 import com.muyeon.app.ui.style.components.styleThumb
 import com.muyeon.app.ui.style.components.toImageRatio
 import com.muyeon.app.ui.theme.AppColors
 import com.muyeon.app.ui.theme.AppTypography
 import com.muyeon.app.ui.theme.Dimensions
+import com.muyeon.domain.model.style.StyleImage
 import com.muyeon.domain.model.style.StyleTag
 import com.muyeon.domain.model.style.formatStylePrice
 
 /**
- * ★ 2026-12-06 상품 태그 단계(참고 영상 21~68초) — 위 바(← · [다음]) · 사진 넘기기(첫 사진 비율, 아래 회색 띠에 막대 장 표시, 왼쪽 아래 태그 동그라미) ·
+ * ★ 2026-12-06 상품 태그 단계(참고 영상 21~68초) — 위 바(← · [다음]) · 사진 넘기기(고르기와 같은 자리·같은 크기, 아래에 막대 장 표시·왼쪽 아래 태그 동그라미) ·
  *   테두리 버튼 [상품 태그 추가하기] · 태그 없으면 "상품 태그를 추가해 보세요" · 있으면 상품 줄(사진·이름·가격·[수정]·✕).
  *   사진 빈 곳을 누르면 그 자리에 태그 추가 시작(상품 찾기 시트). 태그 끌기는 [StyleTagOverlay] 편집 모드.
  */
@@ -88,69 +86,88 @@ fun StyleTagStep(
             leftIcon = backIcon, leftLabel = stringResource(R.string.common_back), onLeft = onBack,
             right = { StyleFlowPill(stringResource(R.string.style_next), dark = false, enabled = s.images.isNotEmpty(), loading = false, tag = "style.tag.next", onClick = onNext) },
         )
-        Box(Modifier.fillMaxWidth().aspectRatio(s.frame).background(AppColors.ImagePlaceholder)) {
+        StylePhotoStage(AppColors.Surface, Modifier.testTag("style.tag.stage")) {
             HorizontalPager(pager, Modifier.fillMaxSize(), key = { it }) { p ->
-                val img = s.images.getOrNull(p) ?: return@HorizontalPager
-                // ★ 12-06 iOS 와 같게 — 틀은 첫 사진 비율, 비율이 다른 사진(고치기에서 섞인 글)은 틀 안에 맞춰 통째로 보인다.
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                BoxWithConstraints(Modifier.aspectRatio(img.photo.aspect)) {
-                    val w = constraints.maxWidth.toFloat()
-                    val h = constraints.maxHeight.toFloat()
-                    val latest by rememberUpdatedState(img)
-                    Box(
-                        Modifier.fillMaxSize().testTag("style.tag.photo").pointerInput(w, h, p) {
-                            detectTapGestures { o ->
-                                val rect = imageRect(w, h, latest.photo.aspect, ContentScale.Crop)
-                                toImageRatio(rect, o.x, o.y, w, h)?.let { (x, y) -> onTapAt(p, x, y) }
-                            }
-                        },
-                    ) {
-                        RemoteImage(img.photo.url, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                        StyleTagOverlay(
-                            img.tags, visible = true, imageAspect = img.photo.aspect, contentScale = ContentScale.Crop, animMillis = 200,
-                            edit = StyleTagEditHooks(
-                                onDrag = { ti, x, y -> onDrag(p, ti, x, y) },
-                                onTap = { ti -> onEditTag(p, ti) },
-                                onRelease = { ti -> onRelease(p, ti) },
-                                freshIndex = s.freshTag?.takeIf { it.first == p }?.second,
-                            ),
-                        )
-                    }
-                }
+                s.images.getOrNull(p)?.let { img ->
+                    StyleTagPhoto(
+                        img, freshIndex = s.freshTag?.takeIf { it.first == p }?.second,
+                        onTapAt = { x, y -> onTapAt(p, x, y) }, onDrag = { ti, x, y -> onDrag(p, ti, x, y) },
+                        onRelease = { ti -> onRelease(p, ti) }, onEditTag = { ti -> onEditTag(p, ti) },
+                    )
                 }
             }
-        }
-        // 사진 아래 회색 띠 — 막대 모양 장 표시
-        // ★ 12-06 영상 36~52초·iOS 와 같게 — 태그 표시는 사진 위가 아니라 이 띠 왼쪽. 이 사진에 태그가 없으면 숨김.
-        Box(Modifier.fillMaxWidth().height(36.dp).background(AppColors.SurfaceMuted), contentAlignment = Alignment.Center) {
-            if (s.images.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                repeat(s.images.size) { i ->
-                    Box(Modifier.width(14.dp).height(2.dp).clip(RoundedCornerShape(1.dp)).background(if (i == page) AppColors.TextHead else AppColors.DividerStrong))
-                }
-            }
-            if (s.images.getOrNull(page)?.tags.orEmpty().isNotEmpty()) {
-                StyleTagIndicator(on = true, modifier = Modifier.align(Alignment.CenterStart).padding(start = 2.dp).testTag("style.tag.indicator"),
-                    padding = PaddingValues(horizontal = 8.dp, vertical = 4.dp))
-            }
+            StyleTagStageMarks(s.images.size, page, tagged = s.images.getOrNull(page)?.tags.orEmpty().isNotEmpty())
         }
         Box(
-            Modifier.padding(Dimensions.spacingM).fillMaxWidth().height(40.dp).clip(RoundedCornerShape(8.dp))
+            Modifier.padding(horizontal = Dimensions.spacingM, vertical = Dimensions.spacingS).fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(8.dp))
                 .border(1.dp, AppColors.ChipBorder, RoundedCornerShape(8.dp)).clickable { onAddTag(page) }.testTag("style.tag.addButton"),
             contentAlignment = Alignment.Center,
         ) { Text(stringResource(R.string.style_tag_add), style = AppTypography.Sub13SemiBold, color = AppColors.TextHead) }
-        val tags = s.images.getOrNull(page)?.tags.orEmpty()
-        if (tags.isEmpty()) {
-            Box(Modifier.weight(1f).fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.TopCenter) {
-                Text(stringResource(R.string.style_tag_empty), style = AppTypography.Sub13, color = AppColors.TextHint, textAlign = TextAlign.Center)
-            }
-        } else {
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = Dimensions.spacingM, vertical = 4.dp)) {
-                items(tags.size, key = { "$page-$it" }) { i ->
-                    StyleTagProductRow(tags[i], onEdit = { onEditTag(page, i) }, onRemove = { onRemoveTag(page, i) })
+        StyleTagProductList(
+            page, s.images.getOrNull(page)?.tags.orEmpty(), onEdit = { onEditTag(page, it) }, onRemove = { onRemoveTag(page, it) },
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+        )
+    }
+}
+
+/** 사진 한 장 + 태그 — 자리 안에 통째로 맞춰 가운데. 사진 밖 여백은 눌러도 아무 일이 없다. */
+@Composable
+private fun StyleTagPhoto(
+    img: StyleImage, freshIndex: Int?, onTapAt: (Float, Float) -> Unit, onDrag: (Int, Float, Float) -> Unit,
+    onRelease: (Int) -> Unit, onEditTag: (Int) -> Unit,
+) {
+    val tapAt by rememberUpdatedState(onTapAt)
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.styleStageFrame(img.photo.aspect).testTag("style.tag.photo").pointerInput(Unit) {
+                detectTapGestures { o ->
+                    val w = size.width.toFloat()
+                    val h = size.height.toFloat()
+                    toImageRatio(ImageRect(0f, 0f, w, h), o.x, o.y, w, h)?.let { (x, y) -> tapAt(x, y) }
                 }
+            },
+        ) {
+            RemoteImage(img.photo.url, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            StyleTagOverlay(
+                img.tags, visible = true, imageAspect = img.photo.aspect, contentScale = ContentScale.Crop, animMillis = 200,
+                edit = StyleTagEditHooks(onDrag = onDrag, onTap = onEditTag, onRelease = onRelease, freshIndex = freshIndex),
+            )
+        }
+    }
+}
+
+/** 사진 자리 위 표시 — 아래 가운데 막대 장 표시(두 장부터) · 왼쪽 아래 태그 동그라미. 누르기는 아래 사진이 받는다. */
+@Composable
+private fun BoxScope.StyleTagStageMarks(pages: Int, page: Int, tagged: Boolean) {
+    if (pages > 1) {
+        Row(
+            Modifier.align(Alignment.BottomCenter).padding(bottom = Dimensions.spacingM).clip(CircleShape).background(AppColors.OverlayWhite)
+                .padding(horizontal = 6.dp, vertical = 4.dp).testTag("style.tag.pages"),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            repeat(pages) { i ->
+                Box(Modifier.width(14.dp).height(2.dp).clip(RoundedCornerShape(1.dp)).background(if (i == page) AppColors.TextHead else AppColors.ChipBorder))
             }
         }
     }
+    if (tagged) StyleTagIndicator(on = true, modifier = Modifier.align(Alignment.BottomStart).testTag("style.tag.indicator"))
+}
+
+/** 이 사진의 상품 줄들 — 없으면 안내 글. 여기만 스크롤된다. */
+@Composable
+private fun StyleTagProductList(page: Int, tags: List<StyleTag>, onEdit: (Int) -> Unit, onRemove: (Int) -> Unit, modifier: Modifier) {
+    LazyColumn(modifier.testTag("style.tag.list"), contentPadding = PaddingValues(horizontal = Dimensions.spacingM, vertical = 4.dp)) {
+        if (tags.isEmpty()) item(key = "empty") { StyleTagEmpty() }
+        items(tags.size, key = { "$page-$it" }) { i -> StyleTagProductRow(tags[i], onEdit = { onEdit(i) }, onRemove = { onRemove(i) }) }
+    }
+}
+
+@Composable
+private fun StyleTagEmpty() {
+    Text(
+        stringResource(R.string.style_tag_empty), Modifier.fillMaxWidth().padding(vertical = Dimensions.spacingXXL),
+        style = AppTypography.Sub13, color = AppColors.TextHint, textAlign = TextAlign.Center,
+    )
 }
 
 /** 상품 줄 — 사진 · 이름 · 가격(없으면 "-") · 브랜드 · [수정](밑줄) · 오른쪽 ✕. */

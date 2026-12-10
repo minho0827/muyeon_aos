@@ -256,6 +256,7 @@
     <!-- ★ 2026-12-06 스타일 올리기 흐름 -->
     <string name="style_pick_recent">Recents</string>
     <string name="style_next">Next</string>
+    <string name="style_pick_preview">Photo preview</string>
     <string name="style_pick_multi">Select multiple</string>
     <string name="style_pick_max">You can choose up to 10 photos</string>
     <string name="style_pick_add">Add photos</string>

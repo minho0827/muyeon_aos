@@ -143,7 +143,8 @@ fun StyleWriteScreen(
             ) { step ->
                 when (step) {
                     StyleWriteStep.PICK -> StylePickStep(
-                        s, onClose = tryBack, onAddPhotos = openPicker, onTap = vm::tapPick, onMulti = vm::setMulti, onRatio = vm::setRatio, onNext = vm::pickNext,
+                        s, onClose = tryBack, onAddPhotos = openPicker, onTap = vm::tapPick, onMulti = vm::setMulti, onRatio = vm::setRatio,
+                        onCrop = vm::setCrop, claimRatioPop = vm::claimRatioPop, onNext = vm::pickNext,
                     )
                     StyleWriteStep.TAG -> StyleTagStep(
                         s, pager, backIcon = if (vm.isEdit) R.drawable.ic_web_close else null, onBack = tryBack, onNext = vm::toCompose,

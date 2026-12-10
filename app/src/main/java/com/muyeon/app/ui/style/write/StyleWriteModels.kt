@@ -29,7 +29,11 @@ enum class StyleRatio(val aspect: Float, val label: String) {
 }
 
 /** 사진 고르기 격자 한 칸 — 시스템 사진 고르기로 받은 사진을 앱 캐시에 줄여 둔 것. [id] 는 이번 글 안에서 고유. */
-data class StylePick(val id: String, val path: String, val width: Int, val height: Int) {
+data class StylePick(
+    val id: String, val path: String, val width: Int, val height: Int,
+    /** 시스템 고르기가 준 원본 주소 — 이번 실행 동안만 읽을 수 있어 쓰던 글에는 두지 않는다(확대해 자를 때만 쓴다). */
+    val origin: String? = null,
+) {
     val uri: String get() = fileUri(path)
 }
 
@@ -37,14 +41,6 @@ fun fileUri(path: String): String = if (path.startsWith("file:")) path else "fil
 
 /** 기기 안 사진인가(아직 안 올림). */
 fun isLocalPhoto(url: String): Boolean = url.startsWith("file:") || url.startsWith("content:") || url.startsWith("/")
-
-/** 가운데 자르기 사각형 — [aspect](폭/높이) 로 [w]×[h] 의 가운데. (left, top, width, height). */
-fun centerCropRect(w: Int, h: Int, aspect: Float): IntArray {
-    if (w <= 0 || h <= 0 || aspect <= 0f) return intArrayOf(0, 0, w.coerceAtLeast(0), h.coerceAtLeast(0))
-    val cur = w.toFloat() / h
-    val (cw, ch) = if (cur > aspect) (h * aspect).toInt().coerceIn(1, w) to h else w to (w / aspect).toInt().coerceIn(1, h)
-    return intArrayOf((w - cw) / 2, (h - ch) / 2, cw, ch)
-}
 
 /**
  * 사진 고르기 — 다음 [고르기] 결과.
@@ -106,6 +102,10 @@ data class StyleDraftSnapshot(
     val styles: List<String>,
     val heightCm: Int?,
     val weightKg: Int?,
+    /** ★ 12-10 사진마다 지금 자르기 상태(고르기 칸 id → 상태). 없으면 기본. */
+    val crops: Map<String, StyleCropState> = emptyMap(),
+    /** ★ 12-10 [images] 를 자를 때 쓴 상태 — 지금 상태와 다르면 [다음]에서 다시 자른다. */
+    val appliedCrops: Map<String, StyleCropState> = emptyMap(),
 ) {
     val hasContent: Boolean
         get() = picks.isNotEmpty() || images.isNotEmpty() || title.isNotBlank() || body.isNotBlank()
@@ -162,6 +162,8 @@ object StyleDraftCodec {
         put("styles", JSONArray(d.styles))
         d.heightCm?.let { put("heightCm", it) }
         d.weightKg?.let { put("weightKg", it) }
+        put("crops", cropsJson(d.crops))
+        put("appliedCrops", cropsJson(d.appliedCrops))
     }.toString()
 
     fun decode(json: String?): StyleDraftSnapshot? = runCatching {
@@ -186,8 +188,22 @@ object StyleDraftCodec {
             styles = o.optJSONArray("styles").strings(),
             heightCm = if (o.has("heightCm")) o.optInt("heightCm") else null,
             weightKg = if (o.has("weightKg")) o.optInt("weightKg") else null,
+            crops = cropsOf(o.optJSONObject("crops")),
+            appliedCrops = cropsOf(o.optJSONObject("appliedCrops")),
         )
     }.getOrNull()
+
+    private fun cropsJson(m: Map<String, StyleCropState>) = JSONObject().apply {
+        m.forEach { (id, c) -> put(id, JSONObject().put("s", c.scale.toDouble()).put("x", c.cx.toDouble()).put("y", c.cy.toDouble())) }
+    }
+
+    /** 옛 쓰던 글에는 없다 — 빈 값(모두 기본 상태). */
+    private fun cropsOf(o: JSONObject?): Map<String, StyleCropState> = buildMap {
+        o?.keys()?.forEach { id ->
+            val c = o.optJSONObject(id) ?: return@forEach
+            put(id, StyleCropState(c.optDouble("s", 1.0).toFloat(), c.optDouble("x", 0.5).toFloat(), c.optDouble("y", 0.5).toFloat()))
+        }
+    }
 
     private fun imageJson(img: StyleImage) = JSONObject().apply {
         put("url", img.photo.url)

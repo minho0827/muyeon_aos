@@ -5,14 +5,18 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.muyeon.app.R
+import com.muyeon.app.ui.style.write.StyleCropState
 import com.muyeon.app.ui.style.write.StyleDraftGate
 import com.muyeon.app.ui.style.write.StyleDraftSnapshot
 import com.muyeon.app.ui.style.write.StylePick
 import com.muyeon.app.ui.style.write.StylePickSelection
 import com.muyeon.app.ui.style.write.StyleRatio
+import com.muyeon.app.ui.style.write.StyleRatioPopGate
 import com.muyeon.app.ui.style.write.StyleUploader
 import com.muyeon.app.ui.style.write.StyleWriteFiles
 import com.muyeon.app.ui.style.write.StyleWriteStep
+import com.muyeon.app.ui.style.write.cropRect
+import com.muyeon.app.ui.style.write.remapTagPoint
 import com.muyeon.domain.common.ApiResult
 import com.muyeon.domain.common.ErrorKind
 import com.muyeon.domain.common.TokenStore
@@ -133,6 +137,9 @@ data class StyleWriteUiState(
     val images: List<StyleImage> = emptyList(),
     /** [images] 와 같은 순서의 고르기 칸 id(고치기면 비어 있다). */
     val sources: List<String> = emptyList(),
+    /** ★ 12-10 사진마다 자르기 상태(고르기 칸 id → 상태, 없으면 기본) · [images] 를 자를 때 쓴 상태. */
+    val crops: Map<String, StyleCropState> = emptyMap(),
+    val appliedCrops: Map<String, StyleCropState> = emptyMap(),
     val title: String = "",
     val body: String = "",
     val genre: String? = null,
@@ -157,11 +164,11 @@ data class StyleWriteUiState(
     val options: StyleComposeOptions = StyleComposeOptions.DEFAULT,
     val hashtags: List<StyleChip> = emptyList(),
 ) {
-    val frame: Float get() = images.firstOrNull()?.photo?.aspect ?: ratio.aspect
     val previewPick: StylePick? get() = picks.firstOrNull { it.id == selection.preview }
+    fun cropOf(pickId: String): StyleCropState = crops[pickId] ?: StyleCropState.DEFAULT
     val bodyLabel: String? get() = StyleBody.label(heightCm, weightKg)
 
-    fun snapshot() = StyleDraftSnapshot(step, ratio, picks, selection, croppedRatio, sources, images, title, body, genre, styles, heightCm, weightKg)
+    fun snapshot() = StyleDraftSnapshot(step, ratio, picks, selection, croppedRatio, sources, images, title, body, genre, styles, heightCm, weightKg, crops, appliedCrops)
 }
 
 sealed interface StyleWriteEvent {
@@ -206,6 +213,11 @@ class StyleWriteViewModel(
         get() = saved.get<Boolean>(KEY_AUTO_PICK) == true
         set(v) { saved[KEY_AUTO_PICK] = v }
 
+    private val ratioPop = StyleRatioPopGate({ saved.get<Boolean>(KEY_RATIO_POP) == true }, { saved[KEY_RATIO_POP] = it })
+
+    /** ★ 12-10 비율 캡슐을 한 번 강조해도 되나 — 화면을 열 때마다 한 번만 true. */
+    fun claimRatioPop(): Boolean = ratioPop.claim()
+
     private var nextPickId = 0
 
     /** 서버에 저장된 내 체형이 있나(GET 결과·저장 뒤). */
@@ -241,7 +253,7 @@ class StyleWriteViewModel(
                     else s.copy(
                         loading = false, step = d.step, ratio = d.ratio, picks = d.picks, selection = d.selection, croppedRatio = d.croppedRatio,
                         sources = d.sources, images = d.images, title = d.title, body = d.body, genre = d.genre, styles = d.styles,
-                        heightCm = d.heightCm, weightKg = d.weightKg,
+                        heightCm = d.heightCm, weightKg = d.weightKg, crops = d.crops, appliedCrops = d.appliedCrops,
                     )
                 }
                 if (d != null) { autoPickDone = true; owned = true }
@@ -332,32 +344,64 @@ class StyleWriteViewModel(
     }
 
     fun setMulti(on: Boolean) = _state.update { it.copy(selection = it.selection.setMulti(on)) }
-    fun setRatio(r: StyleRatio) = _state.update { it.copy(ratio = r) }
 
-    /** [다음] — 고른 비율로 가운데를 잘라 태그 단계로. 같은 비율에 이미 자른 사진은 태그와 함께 그대로 쓴다. */
+    /** 비율은 모든 사진이 함께 쓴다 — 바꾸면 사진마다 맞춘 자리도 처음으로. */
+    fun setRatio(r: StyleRatio) {
+        ratioPop.cancel()
+        _state.update { if (it.ratio == r) it else it.copy(ratio = r, crops = emptyMap()) }
+    }
+
+    /** ★ 12-10 크게 보는 사진을 확대·이동한 뒤 손을 뗌. */
+    fun setCrop(pickId: String, c: StyleCropState) = _state.update {
+        when {
+            it.picks.none { p -> p.id == pickId } -> it
+            c == StyleCropState.DEFAULT -> it.copy(crops = it.crops - pickId)
+            else -> it.copy(crops = it.crops + (pickId to c))
+        }
+    }
+
+    /**
+     * [다음] — 보이는 그대로 잘라 태그 단계로. 비율·자르기가 그대로인 사진은 다시 자르지 않는다.
+     *   다시 자른 사진의 태그는 사진 속 같은 점으로 옮긴다(지우지 않는다).
+     */
     fun pickNext() {
         val s = _state.value
         if (s.cropping || s.importing > 0) return
         val chosen = s.selection.selected.mapNotNull { id -> s.picks.firstOrNull { it.id == id } }
         if (chosen.isEmpty()) return
+        ratioPop.cancel()
         _state.update { it.copy(cropping = true) }
         viewModelScope.launch {
-            val keep = s.croppedRatio == s.ratio
             val images = mutableListOf<StyleImage>()
             val sources = mutableListOf<String>()
             for (p in chosen) {
-                val old = if (keep) s.sources.indexOf(p.id).takeIf { it >= 0 }?.let { s.images.getOrNull(it) } else null
-                val img = old ?: files.crop(p, s.ratio)?.let { (url, w, h) -> StyleImage(StylePhoto(url, w, h), emptyList()) }
+                val img = croppedImage(s, p)
                 if (img == null) { _events.tryEmit(StyleWriteEvent.ToastRes(R.string.style_upload_failed)); continue }
                 images += img
                 sources += p.id
             }
             _state.update {
                 if (images.isEmpty()) it.copy(cropping = false)
-                else it.copy(cropping = false, images = images, sources = sources, croppedRatio = s.ratio, step = StyleWriteStep.TAG, freshTag = null)
+                else it.copy(
+                    cropping = false, images = images, sources = sources, croppedRatio = s.ratio,
+                    appliedCrops = s.crops.filterKeys { id -> id in sources }, step = StyleWriteStep.TAG, freshTag = null,
+                )
             }
             persist()
+            if (images.isNotEmpty()) files.pruneCropsLater(images.mapTo(mutableSetOf()) { it.photo.url })
         }
+    }
+
+    private suspend fun croppedImage(s: StyleWriteUiState, p: StylePick): StyleImage? {
+        val old = s.sources.indexOf(p.id).takeIf { it >= 0 }?.let { s.images.getOrNull(it) }
+        val now = s.cropOf(p.id)
+        val before = s.appliedCrops[p.id] ?: StyleCropState.DEFAULT
+        if (old != null && s.croppedRatio == s.ratio && before == now) return old
+        val (url, w, h) = files.crop(p, s.ratio, now) ?: return null
+        val from = cropRect(p.width, p.height, (s.croppedRatio ?: s.ratio).aspect, before)
+        val to = cropRect(p.width, p.height, s.ratio.aspect, now)
+        val tags = old?.tags.orEmpty().map { t -> remapTagPoint(t.x, t.y, from, to).let { (x, y) -> t.copy(x = x, y = y) } }
+        return StyleImage(StylePhoto(url, w, h), tags)
     }
 
     // ── 단계 ──
@@ -376,6 +420,7 @@ class StyleWriteViewModel(
             StyleWriteStep.TAG -> if (isEdit || s.picks.isEmpty()) null else StyleWriteStep.PICK
             StyleWriteStep.PICK -> null
         } ?: return false
+        ratioPop.cancel()
         _state.update { it.copy(step = prev) }
         persist()
         return true
@@ -786,6 +831,7 @@ class StyleWriteViewModel(
     private companion object {
         const val KEY_ACTIVE = "styleWrite.active"
         const val KEY_AUTO_PICK = "styleWrite.autoPick"
+        const val KEY_RATIO_POP = "styleWrite.ratioPop"
         const val KEY_OWNED = "styleWrite.owned"
         const val SEARCH_DEBOUNCE_MS = 250L
     }

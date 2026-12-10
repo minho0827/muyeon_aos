@@ -1723,6 +1723,8 @@
     <!-- ★ 2026-12-06 스타일 올리기 흐름 -->
     <string name="style_pick_recent">최근 항목</string>
     <string name="style_next">다음</string>
+    <string name="style_pick_preview">사진 미리보기</string>
+    <string name="style_pick_zoom" translatable="false">%1$sx</string>
     <string name="style_pick_multi">여러 항목 선택</string>
     <string name="style_pick_max">사진은 10장까지 고를 수 있어요</string>
     <string name="style_pick_add">사진 더 고르기</string>

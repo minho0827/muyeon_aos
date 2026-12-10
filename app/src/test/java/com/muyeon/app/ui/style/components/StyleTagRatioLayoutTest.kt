@@ -22,12 +22,13 @@ class StyleTagRatioLayoutTest {
     private val density = 2.625f
     private val points = listOf(0.05f to 0.05f, 0.95f to 0.05f, 0.5f to 0.5f, 0.05f to 0.95f, 0.95f to 0.95f)
 
-    /** 화면과 같은 틀 계산 — 편집기: 첫 사진 비율 그대로, 상세: StyleFrame.pager, 카드: StyleFrame.card(2열 격자 한 칸). */
+    /** 화면과 같은 틀 계산 — 편집기: 정사각 자리 안에 맞춤(styleStageFraction), 상세: StyleFrame.pager, 카드: StyleFrame.card(2열 격자 한 칸). */
     private fun containers(photo: StylePhoto, widthDp: Float): List<Triple<String, Float, Float>> {
         val w = widthDp * density
+        val stage = com.muyeon.app.ui.style.write.styleStageFraction(photo.aspect)
         val cardW = (widthDp - 16f * 2 - 8f) / 2f * density
         return listOf(
-            Triple("editor", w, w / photo.aspect),
+            Triple("editor", w * stage.first, w * stage.second),
             Triple("pager", w, w / StyleFrame.pager(photo)),
             Triple("card", cardW, cardW / StyleFrame.card(photo)),
         )
