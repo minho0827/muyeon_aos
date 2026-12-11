@@ -19,6 +19,8 @@ class ShopActions(
     val openBrand: (Long, String?) -> Unit,
     val openProduct: (Long, String?) -> Unit,
     val openUrl: (String) -> Unit,
+    /** ★ 12-11 브랜드 자사몰 — 둘째 값은 안내 토스트의 브랜드 이름. */
+    val openMall: (url: String, brand: String) -> Unit,
     val openSavedBrands: () -> Unit,
     val openSavedProducts: () -> Unit,
     val openPath: (String) -> Unit,
@@ -28,6 +30,11 @@ class ShopActions(
     /** ★ 12-06 내 브랜드면 브랜드 상세 [상품 관리] → 관리 목록. */
     val openManage: (Long) -> Unit = {},
 )
+
+/** ★ 12-11 상품 카드 누름 → 바로 쇼핑몰(앱 안 브라우저). 나가기 주소를 모르면(옛 서버) 상품 상세. */
+fun ShopActions.openProductCard(card: com.muyeon.domain.model.shop.ShopProductCard, from: String) {
+    card.outboundUrl(from)?.let(openUrl) ?: openProduct(card.id, from)
+}
 
 object ShopBrowseKeys {
     /** 알림 [보러가기] — 카테고리|브랜드 화면이 이 값이 바뀌면 브랜드 탭 · 관심 브랜드 칩으로 간다. */

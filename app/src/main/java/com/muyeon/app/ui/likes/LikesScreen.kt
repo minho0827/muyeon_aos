@@ -42,6 +42,7 @@ import com.muyeon.app.ui.likes.components.LikedProductCard
 import com.muyeon.app.ui.theme.AppColors
 import com.muyeon.app.ui.theme.Dimensions
 import com.muyeon.domain.model.scrap.LikedItem
+import com.muyeon.domain.model.shop.shopGoUrl
 import org.koin.androidx.compose.koinViewModel
 
 /**
@@ -50,7 +51,7 @@ import org.koin.androidx.compose.koinViewModel
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LikesScreen(onBack: () -> Unit, onOpenPath: (String) -> Unit, onBrowse: () -> Unit, viewModel: LikesViewModel = koinViewModel()) {
+fun LikesScreen(onBack: () -> Unit, onOpenPath: (String) -> Unit, onOpenUrl: (String) -> Unit, onBrowse: () -> Unit, viewModel: LikesViewModel = koinViewModel()) {
     val s by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     // rememberSaveable — 상세가 위에 쌓이면 이 화면은 컴포지션에서 빠져 remember 는 잊는다(찜을 풀고 와도 그대로 남던 것).
@@ -73,7 +74,8 @@ fun LikesScreen(onBack: () -> Unit, onOpenPath: (String) -> Unit, onBrowse: () -
     val closed = stringResource(R.string.likes_closed)
     val withdrawn = stringResource(R.string.likes_withdrawn)
     val deleted = stringResource(R.string.likes_deleted_item)
-    val open: (LikedItem) -> Unit = { i -> LikesLabels.path(i)?.let(onOpenPath) }
+    // ★ 12-11 관심 상품은 바로 쇼핑몰로(나가기 주소를 모르면 상품 상세).
+    val open: (LikedItem) -> Unit = { i -> i.goUrl?.let { onOpenUrl(shopGoUrl(it, "saved")) } ?: LikesLabels.path(i)?.let(onOpenPath) }
     val columns = remember(s.items) { LikesLabels.gridColumns(s.items) }
 
     Column(Modifier.fillMaxSize().background(AppColors.Surface).navigationBarsPadding()) {

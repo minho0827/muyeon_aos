@@ -1625,6 +1625,8 @@
     <string name="browser_copy">주소 복사</string>
     <string name="browser_share">공유</string>
     <string name="browser_open_external">기본 브라우저로 열기</string>
+    <string name="browser_mall_official">%1$s 공식몰</string>
+    <string name="browser_mall_notice">%1$s로 이동합니다.\n구매·배송은 해당 쇼핑몰에서 진행됩니다.</string>
     <string name="browser_copied">주소를 복사했어요</string>
     <string name="browser_back">이전 페이지</string>
     <string name="browser_forward">다음 페이지</string>

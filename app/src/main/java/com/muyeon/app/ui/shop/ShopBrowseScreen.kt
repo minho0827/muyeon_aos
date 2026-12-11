@@ -157,7 +157,7 @@ private fun ShopCategoryTabContent(ui: ShopBrowseUi, vm: ShopBrowseViewModel, ac
             onSeeAll = { c -> guard { actions.openProducts(c.id, null, c.name) } },
             onChild = { p, c -> guard { actions.openProducts(p.id, c.id, p.name) } },
             onBrand = { b -> guard { actions.openBrand(b.id, "category") } },
-            onProduct = { p -> guard { actions.openProduct(p.id, "category") } },
+            onProduct = { p -> guard { actions.openProductCard(p, "category") } },
             onScrap = { p -> if (!vm.toggleScrap(p)) actions.login() },
             onRetry = { c -> vm.loadHome(c.id, force = true) },
             onPrev = vm::prev,

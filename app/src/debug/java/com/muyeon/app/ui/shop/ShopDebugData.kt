@@ -119,6 +119,8 @@ class FakeShopRepository : ShopRepository {
         return ShopProductCard(
             p.id, p.name, img(p.id), ShopBrandRef(b.id, b.name, b.nameKo, b.logoUrl, b.verified), p.price, p.sale,
             ShopRules.discountRate(p.price, p.sale), p.soldOut, p.scrapCount, p.scrapped,
+            // ★ 12-11 카드를 누르면 바로 쇼핑몰 + 안내(가짜 상품이라 서버는 404 를 준다)
+            goUrl = "https://muyeon.co.kr/api/shop/go/${p.id}?mall=" + java.net.URLEncoder.encode("무신사 공식몰", "UTF-8"),
         )
     }
 

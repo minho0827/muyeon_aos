@@ -25,6 +25,7 @@ internal fun NavGraphBuilder.shopGraph(
         openBrand = { id, from -> navController.navigate(Screen.ShopBrand.build(id, from)) },
         openProduct = { id, from -> navController.navigate(Screen.ShopProduct.build(id, from)) },
         openUrl = { url -> navController.navigate(Screen.InAppBrowser.build(url)) },
+        openMall = { url, brand -> navController.navigate(Screen.InAppBrowser.build(url, brand = brand)) },
         openSavedBrands = { navController.openShopSavedBrands() },
         openSavedProducts = { navController.navigate(Screen.Likes.route) },
         openPath = onOpenPath,

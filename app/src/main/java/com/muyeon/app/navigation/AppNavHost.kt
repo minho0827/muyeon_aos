@@ -198,6 +198,7 @@ fun AppNavHost(
             com.muyeon.app.ui.likes.LikesScreen(
                 onBack = { navController.popBackStack() },
                 onOpenPath = onOpenPath,
+                onOpenUrl = { navController.navigateOnce(Screen.InAppBrowser.build(it)) },
                 onBrowse = {
                     navController.popBackStack(Screen.Main.route, inclusive = false)
                     onOpenPath("/home")

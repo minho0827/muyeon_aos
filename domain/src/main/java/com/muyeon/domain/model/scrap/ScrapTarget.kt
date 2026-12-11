@@ -33,6 +33,8 @@ data class LikedItem(
     val salePrice: Int? = null,
     val discountRate: Int = 0,
     val soldOut: Boolean = false,
+    /** ★ 12-11 관심 상품 나가기 주소(쇼핑몰로). */
+    val goUrl: String? = null,
 ) {
     val target: ScrapTarget? get() = ScrapTarget.entries.firstOrNull { it.serverType == targetType }
     /** 공고류(JOB·SUB·CASTING) 마감. */

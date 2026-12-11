@@ -24,7 +24,17 @@ data class ShopProductCard(
     val soldOut: Boolean = false,
     val scrapCount: Int = 0,
     val scrapped: Boolean = false,
-)
+    /** ★ 12-11 카드를 누르면 바로 열 나가기 주소. 없으면(옛 서버) 상품 상세를 연다. */
+    val goUrl: String? = null,
+) {
+    fun outboundUrl(from: String?): String? = goUrl?.let { shopGoUrl(it, from) }
+}
+
+/** 나가기 주소 + ?ch=aos&from=…. 웹 shopOutboundUrl·iOS shopGoUrl 과 같은 규칙. */
+fun shopGoUrl(go: String, from: String?): String = buildString {
+    append(go).append(if (go.contains('?')) '&' else '?').append("ch=aos")
+    if (!from.isNullOrBlank()) append("&from=").append(java.net.URLEncoder.encode(from, "UTF-8"))
+}
 
 /** 브랜드 줄(브랜드 탭·추천 브랜드·필터 브랜드 목록). */
 data class ShopBrandRow(
@@ -66,13 +76,7 @@ data class ShopProductDetail(
     /** 쇼핑몰 열 주소 — goUrl 이 있으면 ?ch=aos&from=…, 없으면(옛 서버) url 그대로. 웹 shopOutboundUrl·iOS outboundUrl 과 같은 규칙. */
     fun outboundUrl(from: String?): String? {
         if (url == null) return null
-        val go = goUrl ?: return url
-        val sep = if (go.contains('?')) '&' else '?'
-        val q = buildString {
-            append("ch=aos")
-            if (!from.isNullOrBlank()) append("&from=").append(java.net.URLEncoder.encode(from, "UTF-8"))
-        }
-        return go + sep + q
+        return goUrl?.let { shopGoUrl(it, from) } ?: url
     }
 }
 

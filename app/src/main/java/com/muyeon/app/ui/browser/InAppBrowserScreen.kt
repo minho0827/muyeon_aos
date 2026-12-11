@@ -40,6 +40,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -52,9 +54,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.muyeon.app.R
+import com.muyeon.app.ui.components.MuyeonToastData
+import com.muyeon.app.ui.components.MuyeonToastHost
 import com.muyeon.app.ui.shopdm.reservesSpace
 import com.muyeon.app.ui.theme.AppColors
 import com.muyeon.app.ui.theme.AppTypography
@@ -75,6 +80,8 @@ fun InAppBrowserScreen(
     tagId: Long? = null,
     /** 비로그인이 [메시지 보내기]를 눌렀을 때. */
     onLogin: () -> Unit = {},
+    /** ★ 12-11 브랜드 자사몰에서 연 때의 브랜드 이름 — "○○ 공식몰로 이동합니다" 안내. */
+    brand: String? = null,
 ) {
     val context = LocalContext.current
     val styleDm = com.muyeon.app.ui.shopdm.rememberStyleDmModel(postId, tagId)
@@ -85,6 +92,7 @@ fun InAppBrowserScreen(
     var canBack by remember { mutableStateOf(false) }
     var canForward by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
+    val mall = remember(url) { com.muyeon.domain.model.style.StyleOutlink.mallLabel(url) }
     val copied = stringResource(R.string.browser_copied)
 
     val web = remember {
@@ -187,6 +195,11 @@ fun InAppBrowserScreen(
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
             }
+            MallNoticeToast(
+                mall = brand?.let { stringResource(R.string.browser_mall_official, it) } ?: mall,
+                modifier = Modifier.align(Alignment.BottomCenter),
+                bottomPadding = if (reserve) (com.muyeon.app.ui.shopdm.StyleDmTimings.BAR_SLOT_DP + 8).dp else 16.dp,
+            )
         }
         HorizontalDivider(color = AppColors.Divider)
         Row(
@@ -198,6 +211,19 @@ fun InAppBrowserScreen(
             BarIcon(Icons.AutoMirrored.Filled.ArrowForward, stringResource(R.string.browser_forward), enabled = canForward) { web.goForward() }
         }
     }
+}
+
+/** ★ 12-11 쇼핑몰로 나갈 때 한 번 — "○○ 공식몰로 이동합니다. 구매·배송은 …". [mall] 을 모르면 띄우지 않는다. 화면이 돌아가도 다시 띄우지 않는다. */
+@Composable
+private fun MallNoticeToast(mall: String?, modifier: Modifier, bottomPadding: Dp) {
+    mall ?: return
+    val message = stringResource(R.string.browser_mall_notice, mall)
+    var told by rememberSaveable { mutableStateOf(false) }
+    var toast by remember { mutableStateOf<MuyeonToastData?>(null) }
+    LaunchedEffect(Unit) {
+        if (!told) { told = true; toast = MuyeonToastData(1L, message) }
+    }
+    MuyeonToastHost(toast, modifier, bottomPadding)
 }
 
 @Composable

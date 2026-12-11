@@ -197,7 +197,7 @@ private fun ShopBrandDetailContent(d: ShopBrandDetail, ui: ShopBrandDetailUi, vm
                     onShare = { shareBrand(context, d) },
                     onStyles = { guard { actions.openPath("/style?brand=" + android.net.Uri.encode(d.row.name)) } },
                     // ★ 12-07 자사몰은 상품 [판매처 가기] 처럼 앱 안 브라우저, 인스타그램은 밖으로 열어 앱이 있으면 인스타그램 앱으로.
-                    onShopUrl = { u -> guard { actions.openUrl(u) } },
+                    onShopUrl = { u -> guard { actions.openMall(u, d.row.name) } },
                     onInstagram = { u -> guard { openExternal(context, u) } },
                 )
             },
@@ -231,7 +231,7 @@ private fun ShopBrandDetailContent(d: ShopBrandDetail, ui: ShopBrandDetailUi, vm
                             onRefresh = { vm.refresh(key) },
                             onRetry = { vm.retry(key) },
                             onLoadMore = { if (key != ShopBrandTabKey.Home) vm.loadMore(key) },
-                            onOpen = { c -> guard { actions.openProduct(c.id, "brand") } },
+                            onOpen = { c -> guard { actions.openProductCard(c, "brand") } },
                             onScrap = { c -> if (!vm.toggleProductScrap(c)) actions.login() },
                             emptyTitle = stringResource(R.string.shop_empty_products),
                             columns = if (key == ShopBrandTabKey.Home) 3 else 2,

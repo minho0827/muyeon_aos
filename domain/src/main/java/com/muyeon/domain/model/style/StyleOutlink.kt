@@ -10,6 +10,14 @@ import java.net.URI
 object StyleOutlink {
     const val CHANNEL = "aos"
 
+    /** ★ 12-11 나가기 주소의 안내 글자(mall=프론투나인 공식몰) — 앱 안 브라우저가 "○○로 이동합니다" 로 보여 준다. 우리 나가기 주소가 아니면 null. */
+    fun mallLabel(url: String): String? {
+        val uri = runCatching { URI(url) }.getOrNull() ?: return null
+        if (uri.host?.removePrefix("www.") != "muyeon.co.kr" || uri.path?.contains("/go/") != true) return null
+        val raw = uri.rawQuery?.split('&')?.firstOrNull { it.startsWith("mall=") }?.removePrefix("mall=") ?: return null
+        return runCatching { java.net.URLDecoder.decode(raw, "UTF-8") }.getOrNull()?.trim()?.take(40)?.takeIf { it.isNotEmpty() }
+    }
+
     fun openUrl(goUrl: String?, url: String): String? {
         val go = goUrl?.trim().orEmpty()
         val uri = runCatching { URI(go) }.getOrNull()

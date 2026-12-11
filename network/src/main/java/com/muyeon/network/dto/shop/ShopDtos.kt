@@ -43,6 +43,7 @@ data class ShopProductCardDto(
     val soldOut: Boolean? = null,
     val scrapCount: Int? = null,
     val scrapped: Boolean? = null,
+    val goUrl: String? = null, // ★ 12-11
 ) {
     fun toDomain(): ShopProductCard? {
         val id = id ?: return null
@@ -57,6 +58,7 @@ data class ShopProductCardDto(
             soldOut = soldOut == true,
             scrapCount = scrapCount ?: 0,
             scrapped = scrapped == true,
+            goUrl = goUrl?.takeIf { it.isNotBlank() },
         )
     }
 }
@@ -140,7 +142,7 @@ data class ShopProductDetailDto(
     val goUrl: String? = null,
 ) {
     fun toDomain(): ShopProductDetail? {
-        val card = ShopProductCardDto(id, name, thumbnailUrl, brand, price, salePrice, discountRate, soldOut, scrapCount, scrapped).toDomain() ?: return null
+        val card = ShopProductCardDto(id, name, thumbnailUrl, brand, price, salePrice, discountRate, soldOut, scrapCount, scrapped, goUrl).toDomain() ?: return null
         val imgs = images.orEmpty().filter { it.isNotBlank() }
         return ShopProductDetail(
             card = card,

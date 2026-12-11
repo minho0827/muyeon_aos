@@ -39,6 +39,7 @@ data class ScrapEntryDto(
             salePrice = it.salePrice?.toInt(),
             discountRate = it.discountRate?.toInt() ?: 0,
             soldOut = it.soldOut == true,
+            goUrl = it.goUrl?.takeIf { s -> s.isNotBlank() },
         )
     }
 }
@@ -56,6 +57,7 @@ data class ScrapSummaryDto(
     /** ★ 2026-12-07 SHOP_PRODUCT 요약(name·thumbnailUrl·brandName·price·salePrice·discountRate·soldOut). */
     val thumbnailUrl: String? = null, val brandName: String? = null, val salePrice: Double? = null,
     val discountRate: Double? = null, val soldOut: Boolean? = null,
+    val goUrl: String? = null, // ★ 12-11 관심 상품 나가기 주소
 )
 
 /** `GET /me/scraps` 한 줄(대상 요약이 붙지만 찜 표시는 id 만 쓴다). */
