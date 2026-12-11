@@ -972,7 +972,7 @@
     <string name="recruit_hire_empty">공고가 없어요</string>
     <string name="recruit_hire_no_match">조건에 맞는 공고가 없어요</string>
     <string name="recruit_condition_reset">조건 초기화</string>
-    <string name="recruit_category_all">전체 카테고리</string>
+    <string name="recruit_category_all">카테고리</string>
     <string name="recruit_category_open">카테고리 열기</string>
     <string name="recruit_category_close">카테고리 닫기</string>
     <string name="recruit_region_all">전체 지역</string>

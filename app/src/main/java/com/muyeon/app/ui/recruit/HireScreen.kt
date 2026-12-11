@@ -7,11 +7,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,7 +25,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.muyeon.app.R
 import com.muyeon.app.ui.common.lifecycle.ForegroundEffect
 import com.muyeon.app.ui.components.MainTopBar
-import com.muyeon.app.ui.components.TopBarIconButton
 import com.muyeon.app.ui.main.MainTab
 import com.muyeon.app.ui.main.TabSelectedEffect
 import com.muyeon.app.ui.quote.RegionPickerSheet
@@ -37,8 +34,6 @@ import com.muyeon.app.ui.recruit.components.RecruitCategoryRail
 import com.muyeon.app.ui.recruit.components.RecruitConditionBar
 import com.muyeon.app.ui.shop.rememberShopGuard
 import com.muyeon.app.ui.theme.AppColors
-import com.muyeon.app.ui.theme.AppTypography
-import com.muyeon.app.ui.theme.Dimensions
 import com.muyeon.domain.model.recruit.RecruitRegion
 import org.koin.androidx.compose.koinViewModel
 
@@ -57,15 +52,12 @@ fun HireScreen(actions: RecruitActions, vm: HireViewModel = koinViewModel()) {
     val shown = s.codes.getOrNull(pager.targetPage)
 
     Column(Modifier.fillMaxSize().background(AppColors.Surface)) {
-        MainTopBar(stringResource(R.string.tab_recruit), chat = true) {
-            TopBarIconButton(R.drawable.ic_web_filter, stringResource(R.string.recruit_filter), onClick = { filterSheet = true })
-        }
+        MainTopBar(stringResource(R.string.tab_recruit), chat = true)
         RecruitConditionBar(
             category = s.categories.firstOrNull { it.code == shown }?.name,
-            region = s.region?.name, railOpen = s.railOpen, grid = s.grid,
-            onRail = { vm.setRail(!s.railOpen) }, onRegion = { regionSheet = true }, onGrid = vm::setGrid,
+            region = s.region?.name, filterOn = s.filter.isActive, railOpen = s.railOpen, grid = s.grid,
+            onRail = { vm.setRail(!s.railOpen) }, onRegion = { regionSheet = true }, onFilter = { filterSheet = true }, onGrid = vm::setGrid,
         )
-        if (s.filter.isActive) FilterOnLabel()
         Row(Modifier.weight(1f)) {
             AnimatedVisibility(s.railOpen, enter = expandHorizontally(), exit = shrinkHorizontally()) {
                 RecruitCategoryRail(
@@ -107,11 +99,5 @@ private fun rememberCategoryPager(s: HireUiState, onSettled: (String?) -> Unit):
     }
     return pager
 }
-
-@Composable
-private fun FilterOnLabel() = Text(
-    stringResource(R.string.recruit_filter_on), style = AppTypography.Caption12, color = AppColors.Primary,
-    modifier = Modifier.padding(start = Dimensions.spacingL, bottom = Dimensions.spacingS),
-)
 
 private const val ALL_KEY = "ALL"
