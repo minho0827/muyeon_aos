@@ -1577,7 +1577,7 @@
     <string name="style_menu_block">차단</string>
     <string name="style_menu_report">신고</string>
     <string name="style_delete_q">이 스타일을 지울까요?</string>
-    <string name="style_deleted">지웠어요</string>
+    <string name="style_deleted">삭제되었습니다.</string>
     <string name="style_hidden_badge">숨김</string>
     <string name="style_stats_title">스타일 통계</string>
     <string name="style_stat_view">조회</string>
