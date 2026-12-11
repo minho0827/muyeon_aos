@@ -16,10 +16,12 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.muyeon.app.R
 import com.muyeon.app.ui.common.ImageViewerActivity
@@ -27,6 +29,8 @@ import com.muyeon.app.ui.components.EmptyView
 import com.muyeon.app.ui.components.ImageCarousel
 import com.muyeon.app.ui.components.MainTopBar
 import com.muyeon.app.ui.components.PrimaryBottomButton
+import com.muyeon.app.ui.performance.components.BookingLeaveState
+import com.muyeon.app.ui.performance.components.BookingLeaveToast
 import com.muyeon.app.ui.performance.components.PerformanceDetailHead
 import com.muyeon.app.ui.performance.components.PerformanceDetailImages
 import com.muyeon.app.ui.performance.components.PerformanceInfoSection
@@ -58,33 +62,37 @@ fun PerformanceDetailScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(AppColors.Surface)) {
-        MainTopBar(title = stringResource(R.string.performance_detail_title), primary = false, onBack = onBack)
-        val d = state.detail
-        when {
-            state.isLoading && d == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AppColors.Primary) }
-            d == null -> EmptyView(title = stringResource(R.string.performance_detail_not_found))
-            else -> {
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                    val images = d.images.ifEmpty { listOfNotNull(d.summary.posterUrl) }
-                    ImageCarousel(
-                        images = images,
-                        fallbackRes = R.drawable.img_noimage_performance,
-                        onOpen = { i -> ImageViewerActivity.start(context, JSONArray(images.map { com.muyeon.app.ui.format.ImageUrls.resolve(it) }).toString(), i, allowSave = false) },
-                    )
-                    PerformanceDetailHead(d, liked = state.liked, onToggleLike = viewModel::toggleLike)
-                    if (d.detailType == "IMAGE" && d.detailImages.isNotEmpty()) PerformanceDetailImages(d.detailImages)
-                    else {
-                        PerformanceInfoSection(d)
-                        Spacer(Modifier.height(Dimensions.spacingXXL))
-                        PerformanceSourceSection(d, onOpenUrl = openUrl)
+    val leave = remember { BookingLeaveState() }
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().background(AppColors.Surface)) {
+            MainTopBar(title = stringResource(R.string.performance_detail_title), primary = false, onBack = onBack)
+            val d = state.detail
+            when {
+                state.isLoading && d == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AppColors.Primary) }
+                d == null -> EmptyView(title = stringResource(R.string.performance_detail_not_found))
+                else -> {
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                        val images = d.images.ifEmpty { listOfNotNull(d.summary.posterUrl) }
+                        ImageCarousel(
+                            images = images,
+                            fallbackRes = R.drawable.img_noimage_performance,
+                            onOpen = { i -> ImageViewerActivity.start(context, JSONArray(images.map { com.muyeon.app.ui.format.ImageUrls.resolve(it) }).toString(), i, allowSave = false) },
+                        )
+                        PerformanceDetailHead(d, liked = state.liked, onToggleLike = viewModel::toggleLike)
+                        if (d.detailType == "IMAGE" && d.detailImages.isNotEmpty()) PerformanceDetailImages(d.detailImages)
+                        else {
+                            PerformanceInfoSection(d)
+                            Spacer(Modifier.height(Dimensions.spacingXXL))
+                            PerformanceSourceSection(d, onOpenUrl = openUrl)
+                        }
+                        Spacer(Modifier.height(Dimensions.spacing3XL))
+                        // 예매 버튼이 없으면 내비게이션 바 아래로 글이 들어가지 않게.
+                        if (d.bookingUrl == null) Spacer(Modifier.navigationBarsPadding())
                     }
-                    Spacer(Modifier.height(Dimensions.spacing3XL))
-                    // 예매 버튼이 없으면 내비게이션 바 아래로 글이 들어가지 않게.
-                    if (d.bookingUrl == null) Spacer(Modifier.navigationBarsPadding())
+                    d.bookingUrl?.let { url -> PrimaryBottomButton(stringResource(R.string.performance_detail_booking), onClick = { leave.start(url) }) }
                 }
-                d.bookingUrl?.let { url -> PrimaryBottomButton(stringResource(R.string.performance_detail_booking), onClick = { openUrl(url) }) }
             }
         }
+        BookingLeaveToast(leave, onOpen = openUrl, Modifier.align(Alignment.BottomCenter).navigationBarsPadding(), bottomPadding = 88.dp)
     }
 }
