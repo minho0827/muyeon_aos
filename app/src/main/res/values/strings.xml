@@ -1869,4 +1869,11 @@
     <string name="style_upload_done">완료</string>
     <string name="style_a11y_body">체형 %1$s</string>
     <string name="style_chip_new_a11y">새 소식</string>
+    <!-- ★ 2026-12-09 주소 고르기(채용공고 근무지·학원 주소) — 카카오 검색 + 나머지 주소 -->
+    <string name="address_detail_label">나머지 주소(선택)</string>
+    <string name="address_detail_ph">예) 대양빌딩 3층 301호</string>
+    <string name="address_search_ph">도로명·건물명 검색</string>
+    <!-- iOS 주소 칸 빈 값 표시(Shell.strings 동기화용) -->
+    <string name="address_pick_ph">주소 검색(도로명·건물명)</string>
+    <string name="job_address_label">근무지 주소</string>
 </resources>

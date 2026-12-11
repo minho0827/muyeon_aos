@@ -15,6 +15,7 @@ import com.muyeon.app.ui.common.FormTextField
 import com.muyeon.app.ui.common.RequiredForm
 import com.muyeon.app.ui.common.RequiredHint
 import com.muyeon.app.ui.common.requiredField
+import com.muyeon.app.ui.common.market.AddressPickFields
 import com.muyeon.app.ui.jobposting.DetailImages
 import com.muyeon.app.ui.theme.Dimensions
 import com.muyeon.domain.usecase.academy.AcademyProfileUseCase
@@ -61,9 +62,15 @@ fun AcademyEditForm(s: AcademyEditUiState, form: RequiredForm, vm: AcademyEditVi
         FormField(stringResource(R.string.academy_edit_region)) {
             FormTextField(f.academyRegion, { v -> vm.edit { copy(academyRegion = v) } }, stringResource(R.string.academy_edit_region_ph), max = 50, tag = "academyEdit.region")
         }
-        FormField(stringResource(R.string.academy_edit_address)) {
-            FormTextField(f.academyAddress, { v -> vm.edit { copy(academyAddress = v) } }, stringResource(R.string.academy_edit_address_ph), max = 120, tag = "academyEdit.address")
-        }
+        // ★ 2026-12-09 학원 주소는 카카오 검색으로만 고른다(좌표 같이 저장) + 나머지 주소(선택).
+        AddressPickFields(
+            label = stringResource(R.string.academy_edit_address),
+            address = f.academyAddress, lat = f.academyLat, lng = f.academyLng, detail = f.academyAddressDetail,
+            name = f.academyName,
+            onPick = vm::pickAddress,
+            onDetailChange = { v -> vm.edit { copy(academyAddressDetail = v) } },
+            detailTag = "academyEdit.addressDetail",
+        )
         FormField(stringResource(R.string.academy_edit_hours)) {
             FormTextField(f.academyBusinessHours, { v -> vm.edit { copy(academyBusinessHours = v) } }, stringResource(R.string.academy_edit_hours_ph), max = 500, tag = "academyEdit.hours", minLines = 4)
         }

@@ -51,4 +51,17 @@ class AcademyProfileUseCaseTest {
         assertTrue(r is ApiResult.Error)
         assertNull(repo.saved)
     }
+
+    @Test fun `저장 — 고른 주소의 좌표·나머지 주소를 그대로 넘긴다`() = runBlocking {
+        val repo = Fake()
+        AcademyProfileUseCase(repo).save(full.copy(academyAddress = "서울 강남구 테헤란로 1", academyAddressDetail = "3층", academyLat = 37.5, academyLng = 127.0), "")
+        assertEquals(37.5, repo.saved!!.academyLat!!, 0.0)
+        assertEquals("3층", repo.saved!!.academyAddressDetail)
+    }
+
+    @Test fun `표시 주소 — 도로명 + 나머지, 주소가 없으면 빈 글자`() {
+        assertEquals("서울 강남구 테헤란로 1 3층", AcademyProfileForm(academyAddress = "서울 강남구 테헤란로 1", academyAddressDetail = " 3층 ").academyFullAddress)
+        assertEquals("옛 주소", AcademyProfileForm(academyAddress = "옛 주소").academyFullAddress)
+        assertEquals("", AcademyProfileForm(academyAddressDetail = "3층").academyFullAddress)
+    }
 }

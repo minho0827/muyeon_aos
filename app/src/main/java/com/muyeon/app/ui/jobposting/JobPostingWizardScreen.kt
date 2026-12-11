@@ -3,6 +3,8 @@ package com.muyeon.app.ui.jobposting
 import com.muyeon.app.R
 import com.muyeon.app.ui.common.requiredField
 import com.muyeon.app.ui.common.RequiredHint
+import com.muyeon.app.ui.common.market.AddressPickFields
+import androidx.compose.ui.res.stringResource
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -376,7 +378,15 @@ fun JobPostingWizardScreen(
                         DetailCutsLocked(onMembership = onOpenMembership)
                     }
                     JobField("학원명", form.academy.orEmpty(), "예) 미노발레아카데미") { form = form.copy(academy = it) }
-                    JobField("상세 주소", form.address.orEmpty(), "예) 강남구 테헤란로 …") { form = form.copy(address = it) }
+                    // ★ 2026-12-09 근무지 주소는 카카오 검색으로만 고른다(좌표 같이 저장) + 나머지 주소(선택).
+                    //  옛 공고의 자유 주소는 그대로 보이고, 바꾸려면 다시 검색한다.
+                    AddressPickFields(
+                        label = stringResource(R.string.job_address_label),
+                        address = form.address.orEmpty(), lat = form.lat, lng = form.lng,
+                        detail = form.addressDetail.orEmpty(), name = form.academy.orEmpty(),
+                        onPick = { a, la, ln -> form = form.copy(address = a, lat = la, lng = ln) },
+                        onDetailChange = { form = form.copy(addressDetail = it) },
+                    )
                     JobField("가까운 지하철역", form.subway.orEmpty(), "예) 강남역 도보 5분") { form = form.copy(subway = it) }
                     JobChips("고용 형태", JobFormOptions.employments, setOfNotNull(form.employment)) {
                         form = form.copy(employment = if (form.employment == it) null else it)

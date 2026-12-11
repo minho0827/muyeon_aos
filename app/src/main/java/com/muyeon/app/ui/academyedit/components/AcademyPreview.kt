@@ -70,7 +70,7 @@ fun AcademyPreview(form: AcademyProfileForm, keywords: List<String>, lessons: Li
                     }
                 }
                 PreviewSection(R.string.academy_preview_location) {
-                    PreviewCopy(form.academyAddress.ifBlank { form.academyRegion }, R.string.academy_preview_location_ph)
+                    PreviewCopy(form.academyFullAddress.ifBlank { form.academyRegion }, R.string.academy_preview_location_ph)
                 }
                 PreviewSection(R.string.academy_preview_link) { PreviewCopy(form.academyHomepage, R.string.academy_preview_link_ph) }
                 Spacer(Modifier.height(Dimensions.spacingXL))

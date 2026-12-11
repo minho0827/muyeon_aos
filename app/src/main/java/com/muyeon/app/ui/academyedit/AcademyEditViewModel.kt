@@ -69,6 +69,9 @@ class AcademyEditViewModel(private val useCase: AcademyProfileUseCase) : ViewMod
     }
 
     fun edit(block: AcademyProfileForm.() -> AcademyProfileForm) = _state.update { it.copy(form = it.form.block()) }
+    /** ★ 2026-12-09 카카오 검색으로 고른 학원 주소 — 주소와 좌표를 같이 바꾼다(옛 좌표가 남지 않게). */
+    fun pickAddress(address: String, lat: Double?, lng: Double?) =
+        edit { copy(academyAddress = address, academyLat = lat, academyLng = lng) }
     fun onKeywords(v: String) = _state.update { it.copy(keywordText = v) }
 
     /** 체크 묶음 하나 켜고 끄기(웹 toggle). */
