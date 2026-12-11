@@ -106,7 +106,6 @@ val domainModule = module {
     // 하단 [공연] 칸 점 — 마지막으로 본 시각을 쥐고 있어 하나만.
     single { com.muyeon.domain.usecase.home.TabUpdatesUseCase(get(), get()) }
     factory { com.muyeon.domain.usecase.recruit.JobListUseCase(get(), get()) }
-    factory { com.muyeon.domain.usecase.recruit.SeekerListUseCase(get()) }
     factory { com.muyeon.domain.usecase.recruit.SubListUseCase(get()) }
     factory { com.muyeon.domain.usecase.recruit.CreateSubUseCase(get()) }
     // ★ 2026-11-08 (b4) 약관·관심 지역·관심 조건 알림

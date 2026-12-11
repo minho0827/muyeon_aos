@@ -56,8 +56,6 @@
     <string name="tab_jobs">구인구직</string>
     <string name="tab_subs">대타공고</string>
     <string name="tab_casting">캐스팅</string>
-    <string name="tab_jobs_hire">구인</string>
-    <string name="tab_jobs_seek">구직</string>
     <string name="tab_recruit">채용</string>
     <string name="tab_subs_short">대타</string>
     <string name="tab_space">공간</string>
@@ -958,24 +956,28 @@
     <string name="home_banner_counter">%1$02d | %2$02d</string>
     <string name="home_banner_pause">자동 넘김 멈추기</string>
     <string name="home_banner_play">자동 넘김 다시 시작</string>
-    <!-- ★ 2026-11-08 채용 탭(구인·구직·대타) — 웹 JobBoard · SubList 와 같은 말 -->
+    <!-- ★ 2026-11-08 채용 탭(채용·대타) — 웹 JobBoard · SubList 와 같은 말 -->
     <string name="recruit_filter">필터</string>
     <string name="recruit_filter_on">필터 적용 중</string>
     <string name="recruit_filter_reset">초기화</string>
     <string name="recruit_filter_apply">적용</string>
     <string name="recruit_f_career">경력</string>
     <string name="recruit_f_salary">급여</string>
-    <string name="recruit_f_type">유형</string>
     <string name="recruit_f_genre">분야</string>
     <string name="recruit_f_target">대상</string>
     <string name="recruit_f_schedule">기간</string>
     <string name="recruit_f_count">타임 수</string>
     <string name="recruit_f_field">수업 분야</string>
-    <string name="recruit_type_teacher">강사</string>
-    <string name="recruit_type_dancer">무용수</string>
     <string name="recruit_for_me">나에게 맞는 공고</string>
-    <string name="recruit_hire_empty">이 지역에는 공고가 없어요.</string>
-    <string name="recruit_seek_empty">조건에 맞는 이력서가 없어요.</string>
+    <string name="recruit_hire_empty">공고가 없어요</string>
+    <string name="recruit_hire_no_match">조건에 맞는 공고가 없어요</string>
+    <string name="recruit_condition_reset">조건 초기화</string>
+    <string name="recruit_category_all">전체 카테고리</string>
+    <string name="recruit_category_open">카테고리 열기</string>
+    <string name="recruit_category_close">카테고리 닫기</string>
+    <string name="recruit_region_all">전체 지역</string>
+    <string name="recruit_region_pick">지역 선택</string>
+    <string name="recruit_load_failed">공고를 불러오지 못했어요</string>
     <string name="recruit_sub_empty">조건에 맞는 대타공고가 없어요.</string>
     <string name="recruit_create_job">채용공고 등록</string>
     <string name="recruit_create_resume">이력서 등록</string>

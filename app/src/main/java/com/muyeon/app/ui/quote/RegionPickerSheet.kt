@@ -48,6 +48,9 @@ fun RegionPickerSheet(
     /** "서울 전체" 같은 시/도 단위 선택 허용(활동·희망지역용). */
     allowSidoAll: Boolean = true,
     onPick: (name: String, code: String?) -> Unit,
+    /** ★ 12-11 맨 위 "전체 지역" 줄 — 이름을 주면 보인다(채용 탭). */
+    allLabel: String? = null,
+    onPickAll: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberMuyeonSheetState(skipPartiallyExpanded = true)
@@ -77,6 +80,12 @@ fun RegionPickerSheet(
                 }
             } else {
                 LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 520.dp)) {
+                    allLabel?.let { label ->
+                        item(key = "all") {
+                            RegionHeadRow(label) { onPickAll(); onDismiss() }
+                            HorizontalDivider(color = MuyeonColors.border)
+                        }
+                    }
                     groups.forEach { g ->
                         val open = expanded.contains(g.sido)
                         item(key = "sido-${g.sido}") {
@@ -121,6 +130,16 @@ fun RegionPickerSheet(
             }
         }
     }
+}
+
+@Composable
+private fun RegionHeadRow(name: String, onClick: () -> Unit) {
+    Text(
+        name,
+        fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp,
+        lineHeight = 18.sp, color = MuyeonColors.textHead,
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp),
+    )
 }
 
 @Composable

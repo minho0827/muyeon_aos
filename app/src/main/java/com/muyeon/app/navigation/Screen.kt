@@ -16,7 +16,6 @@ sealed class Screen(val route: String) {
     data object TabMy : Screen("tab/my")
     data object TabCasting : Screen("tab/casting")
     data object TabJobs : Screen("tab/jobs")
-    data object TabSeek : Screen("tab/seek")
     data object TabSubs : Screen("tab/subs")
     data object TabSpaces : Screen("tab/spaces")
     data object TabTransfers : Screen("tab/transfers")

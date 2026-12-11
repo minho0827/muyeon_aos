@@ -4,9 +4,8 @@ import com.muyeon.data.common.safeApiCall
 import com.muyeon.domain.common.ApiResult
 import com.muyeon.domain.common.CursorPage
 import com.muyeon.domain.model.recruit.JobCard
-import com.muyeon.domain.model.recruit.JobFilter
-import com.muyeon.domain.model.recruit.SeekFilter
-import com.muyeon.domain.model.recruit.SeekerCard
+import com.muyeon.domain.model.recruit.JobQuery
+import com.muyeon.domain.model.recruit.RecruitCategory
 import com.muyeon.domain.model.recruit.SubFilter
 import com.muyeon.domain.model.recruit.SubRow
 import com.muyeon.domain.model.region.ActiveRegion
@@ -20,17 +19,16 @@ class RecruitRepositoryImpl(private val api: RecruitApi, private val moshi: Mosh
     private fun ActiveRegion?.sido() = this?.takeIf { it.kind == ActiveRegion.SIDO }?.code
     private fun Set<String>.joined() = takeIf { it.isNotEmpty() }?.sorted()?.joinToString(",")
 
-    override suspend fun jobsPage(region: ActiveRegion?, regions: List<String>, filter: JobFilter, cursor: String?): ApiResult<CursorPage<JobCard>> =
-        safeApiCall(moshi) { api.jobsPage(region.code(), region.sido(), filter.careers.joined(), filter.salaries.joined(), cursor, PAGE, regions.takeIf { it.isNotEmpty() }?.joinToString(",")) }
-            .map { CursorPage(it.items.orEmpty().mapNotNull { d -> d.toDomain() }, it.next) }
+    override suspend fun jobsPage(query: JobQuery, cursor: String?): ApiResult<CursorPage<JobCard>> =
+        safeApiCall(moshi) {
+            api.jobsPage(null, null, query.filter.careers.joined(), query.filter.salaries.joined(), cursor, PAGE, query.region?.code, query.category)
+        }.map { CursorPage(it.items.orEmpty().mapNotNull { d -> d.toDomain() }, it.next) }
+
+    override suspend fun jobCategories(): ApiResult<List<RecruitCategory>> =
+        safeApiCall(moshi) { api.jobCategories() }.map { it.items.orEmpty().mapNotNull { d -> d.toDomain() }.distinctBy { c -> c.code } }
 
     override suspend fun jobsForMe(): ApiResult<List<JobCard>> =
         safeApiCall(moshi) { api.jobsForMe(FOR_ME) }.map { it.mapNotNull { d -> d.toDomain() } }
-
-    override suspend fun seekersPage(filter: SeekFilter, cursor: String?): ApiResult<CursorPage<SeekerCard>> =
-        safeApiCall(moshi) {
-            api.seekersPage(filter.types.joined(), filter.fields.joined(), filter.targets.joined(), filter.careers.joined(), cursor, PAGE)
-        }.map { CursorPage(it.items.orEmpty().mapNotNull { d -> d.toDomain() }, it.next) }
 
     override suspend fun subs(region: ActiveRegion?, filter: SubFilter): ApiResult<List<SubRow>> {
         val now = System.currentTimeMillis()

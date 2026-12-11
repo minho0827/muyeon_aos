@@ -41,7 +41,6 @@ object RecruitLabels {
     val TARGETS = listOf("KIDS", "ELEM", "TEEN", "EXAM", "MAJOR", "ADULT")
     val SCHEDULES = listOf("ONE_DAY", "SHORT", "REGULAR")
     val CLASS_COUNTS = listOf(1, 2, 3, 5)
-    val SEEK_TYPES = listOf("TEACHER", "DANCER")
 
     @StringRes
     fun target(code: String?): Int? = when (code) {
@@ -61,9 +60,6 @@ object RecruitLabels {
         "REGULAR" -> R.string.sub_schedule_regular
         else -> null
     }
-
-    @StringRes
-    fun seekType(code: String): Int = if (code == "DANCER") R.string.recruit_type_dancer else R.string.recruit_type_teacher
 
     /** 마감 표시 — '-' 상시 모집 · 0일 오늘 마감 · 그 밖 D-n. 지났거나 없으면 null(웹 deadlineInfo). [urgent] 3일 이하. */
     data class Deadline(@StringRes val res: Int, val days: Long, val urgent: Boolean)

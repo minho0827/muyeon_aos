@@ -12,8 +12,6 @@ class RecruitActions(
     val openPath: (String) -> Unit,
     val native: (String, Map<String, String>) -> Unit,
     val login: () -> Unit,
-    /** 채용 안 위쪽 탭(구인 ↔ 구직). */
-    val selectTab: (com.muyeon.app.ui.main.MainTab) -> Unit,
 )
 
 /** 찜 토스트·문구·로그인 — 세 목록이 같이 쓴다. */

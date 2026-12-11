@@ -22,20 +22,6 @@ data class JobCard(
     val createdAt: String?,
 )
 
-/** 구직(이력서) 카드 — 강사·무용수 공용(웹 seek 카드). */
-data class SeekerCard(
-    val id: Long,
-    /** TEACHER | DANCER. */
-    val role: String,
-    val name: String,
-    val image: String?,
-    val region: String?,
-    val genres: List<String>,
-    val fields: List<String>,
-    val career: String?,
-    val isNew: Boolean,
-)
-
 /** 대타공고 줄(웹 SubList 행 — 사진 없음). */
 data class SubRow(
     val id: Long,
@@ -57,16 +43,6 @@ data class SubRow(
 /** 구인 필터(여러 개 고름 — 비면 전체). */
 data class JobFilter(val careers: Set<String> = emptySet(), val salaries: Set<String> = emptySet()) {
     val isActive get() = careers.isNotEmpty() || salaries.isNotEmpty()
-}
-
-/** 구직 필터 — 강사 유형은 types·fields, 그 밖은 fields·targets·careers(웹 JobBoard seek). */
-data class SeekFilter(
-    val types: Set<String> = emptySet(),
-    val fields: Set<String> = emptySet(),
-    val targets: Set<String> = emptySet(),
-    val careers: Set<String> = emptySet(),
-) {
-    val isActive get() = types.isNotEmpty() || fields.isNotEmpty() || targets.isNotEmpty() || careers.isNotEmpty()
 }
 
 /** 대타 필터(한 개씩 고름 — null 이면 전체). 장르는 위 칩. */

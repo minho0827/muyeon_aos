@@ -2,7 +2,7 @@ package com.muyeon.network.api
 
 import com.muyeon.network.dto.common.CursorPageDto
 import com.muyeon.network.dto.recruit.JobCardDto
-import com.muyeon.network.dto.recruit.SeekerCardDto
+import com.muyeon.network.dto.recruit.JobCategoriesDto
 import com.muyeon.network.dto.recruit.SubRowDto
 import retrofit2.Response
 import com.muyeon.network.dto.recruit.CreatedIdDto
@@ -19,17 +19,15 @@ interface RecruitApi {
         @Query("regionCode") regionCode: String?, @Query("sido") sido: String?,
         @Query("career") career: String?, @Query("salary") salary: String?,
         @Query("cursor") cursor: String?, @Query("limit") limit: Int,
-        @Query("regions") regions: String? = null, // ★ 12-09 관심 지역(대표 + 추가) 코드 콤마 — 있으면 그 지역 + 지역무관 공고만
+        @Query("regions") regions: String? = null, // 지역 코드(시군구 5자리·시도 2자리) — 있으면 그 지역 + 지역무관 공고만
+        @Query("category") category: String? = null,
     ): Response<CursorPageDto<JobCardDto>>
 
     @GET(ApiEndpoints.Recruit.JOBS_FOR_ME)
     suspend fun jobsForMe(@Query("limit") limit: Int): Response<List<JobCardDto>>
 
-    @GET(ApiEndpoints.Recruit.SEEKERS_PAGE)
-    suspend fun seekersPage(
-        @Query("types") types: String?, @Query("fields") fields: String?, @Query("targets") targets: String?, @Query("careers") careers: String?,
-        @Query("cursor") cursor: String?, @Query("limit") limit: Int,
-    ): Response<CursorPageDto<SeekerCardDto>>
+    @GET(ApiEndpoints.Recruit.JOB_CATEGORIES)
+    suspend fun jobCategories(): Response<JobCategoriesDto>
 
     @GET(ApiEndpoints.Recruit.SUBS)
     suspend fun subs(

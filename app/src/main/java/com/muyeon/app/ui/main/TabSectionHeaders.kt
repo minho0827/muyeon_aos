@@ -10,7 +10,7 @@ import com.muyeon.app.ui.components.UnderlineTabs
 
 /**
  * ★ 2026-11-08 탭 안 나눔 머리 — 위 바(탭 이름 + 오른쪽 버튼) + 밑줄 글자 탭.
- *   채용 탭(채용 2계층의 첫 칸): 구인 · 구직 / 공간 탭: 대관 · 양도양수(화면 안에서 나눈다 — 사용자 결정 2026-11-08).
+ *   공간 탭: 대관 · 양도양수(화면 안에서 나눈다 — 사용자 결정 2026-11-08).
  */
 @Composable
 fun TabSectionHeader(
@@ -32,11 +32,7 @@ fun TabSectionHeader(
     }
 }
 
-val RECRUIT_SECTIONS = listOf(MainTab.JOBS, MainTab.SEEK)
 val SPACE_SECTIONS = listOf(MainTab.SPACES, MainTab.TRANSFERS)
 
 @Composable
 fun spaceTitle() = stringResource(R.string.tab_space)
-
-@Composable
-fun recruitTitle() = stringResource(R.string.tab_recruit)

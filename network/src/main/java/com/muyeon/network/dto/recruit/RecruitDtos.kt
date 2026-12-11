@@ -1,9 +1,8 @@
 package com.muyeon.network.dto.recruit
 
 import com.muyeon.domain.model.recruit.JobCard
-import com.muyeon.domain.model.recruit.SeekerCard
+import com.muyeon.domain.model.recruit.RecruitCategory
 import com.muyeon.domain.model.recruit.SubRow
-import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 
 /** jobs.service.ts listPage 카드(설명·사진 묶음 제외 + details{deadline}). */
@@ -28,17 +27,12 @@ data class JobCardDto(
 @JsonClass(generateAdapter = true)
 data class JobDetailsDto(val deadline: String? = null)
 
-/** profiles.service.ts listSeekersPage — teacherPreview/dancerPreview + _type("강사"/"무용수"). */
 @JsonClass(generateAdapter = true)
-data class SeekerCardDto(
-    val id: Long? = null, val name: String? = null, val image: String? = null, val region: String? = null,
-    val genres: List<String>? = null, val fields: List<String>? = null, val career: String? = null,
-    val isNew: Boolean? = null, @Json(name = "_type") val type: String? = null,
-) {
-    fun toDomain() = id?.let {
-        SeekerCard(it, if (type == "무용수") "DANCER" else "TEACHER", name.orEmpty(), image?.takeIf { s -> s.isNotBlank() },
-            region?.takeIf { s -> s.isNotBlank() }, genres.orEmpty(), fields.orEmpty(), career, isNew == true)
-    }
+data class JobCategoriesDto(val items: List<JobCategoryDto>? = null)
+
+@JsonClass(generateAdapter = true)
+data class JobCategoryDto(val code: String? = null, val name: String? = null) {
+    fun toDomain() = RecruitCategory(code?.trim().orEmpty(), name?.trim().orEmpty()).takeIf { it.code.isNotEmpty() && it.name.isNotEmpty() }
 }
 
 /** subs.service.ts list 행. 금액 변경은 웹 payChangeOf(constants/subDispatch.js)와 같은 규칙으로 계산. */
