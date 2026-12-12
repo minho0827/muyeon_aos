@@ -20,6 +20,7 @@ enum class CommunityTopic(@StringRes val title: Int) {
     KOREAN(R.string.community_topic_korean),
     CONTEMPORARY(R.string.community_topic_contemporary),
     STREET(R.string.community_topic_street),
+    PILATES(R.string.community_topic_pilates),
     EXAM(R.string.community_topic_exam),
     CONTEST(R.string.community_topic_contest),
     STAGE(R.string.community_topic_stage),

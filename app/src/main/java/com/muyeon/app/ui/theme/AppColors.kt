@@ -83,6 +83,7 @@ object CategoryColors {
         "실용무용" to PillColors(Color(0xFFFDE9DA), Color(0xFFB04E0E)),  // ★ 2026-11-09 글자 진하게(대비 2.6→4.5)
         "바레" to PillColors(Color(0xFFE6F0FD), Color(0xFF3B7BD4)),
         "발레핏" to PillColors(Color(0xFFFDE6E6), Color(0xFFD8564D)),
+        "필라테스" to PillColors(Color(0xFFE3F4F1), Color(0xFF1F7A6B)),
     )
     private val lessonType = mapOf(
         "체험" to PillColors(Color(0xFFEEE8FB), Color(0xFF7B5CC4)),

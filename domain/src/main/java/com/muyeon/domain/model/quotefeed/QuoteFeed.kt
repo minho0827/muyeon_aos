@@ -7,7 +7,7 @@ package com.muyeon.domain.model.quotefeed
  */
 data class QuoteFeedItem(
     val id: Long,
-    /** ballet·korean·modern·practical·musical·barre·balletfit·hobby — 없으면 null. */
+    /** ballet·korean·modern·practical·musical·barre·balletfit·pilates·hobby — 없으면 null. */
     val categoryId: String?,
     val region: String?,
     val days: List<String>,
@@ -29,5 +29,5 @@ data class QuoteFeedPage(val items: List<QuoteFeedItem>, val hasMore: Boolean, v
 
 /** 서버 견적 장르 id(웹 constants/quoteCategories QUOTE_CATEGORIES 순서). */
 object QuoteFeedCategories {
-    val ALL: List<String> = listOf("ballet", "korean", "modern", "practical", "musical", "barre", "balletfit", "hobby")
+    val ALL: List<String> = listOf("ballet", "korean", "modern", "practical", "musical", "barre", "balletfit", "pilates", "hobby")
 }

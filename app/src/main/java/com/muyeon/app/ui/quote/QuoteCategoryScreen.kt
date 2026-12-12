@@ -69,6 +69,7 @@ private val categoryImages: Map<String, Int> = mapOf(
     "modern" to R.drawable.img_genre_modern,
     "practical" to R.drawable.img_genre_practical,
     "balletfit" to R.drawable.img_genre_balletfit,
+    "pilates" to R.drawable.img_genre_pilates,
     "musical" to R.drawable.img_genre_musical,
 )
 
@@ -121,7 +122,7 @@ fun QuoteCategoryScreen(
             modifier = Modifier.padding(horizontal = SIDE).padding(top = SUBTITLE_TOP),
         )
 
-        // 그리드 전체를 가운데 정렬 — 마지막 행(1칸)도 가운데로 온다.
+        // 그리드 전체를 가운데 정렬 — 마지막 행(2칸)도 가운데로 온다.
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()

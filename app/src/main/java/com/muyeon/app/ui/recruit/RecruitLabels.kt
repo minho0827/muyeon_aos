@@ -19,6 +19,7 @@ object RecruitLabels {
         "현대무용" -> com.muyeon.app.R.drawable.job_thumb_modern
         "실용무용" -> com.muyeon.app.R.drawable.job_thumb_practical
         "발레핏" -> com.muyeon.app.R.drawable.job_thumb_balletfit
+        "필라테스" -> com.muyeon.app.R.drawable.job_thumb_pilates
         "뮤지컬" -> com.muyeon.app.R.drawable.job_thumb_musical
         else -> com.muyeon.app.R.drawable.job_thumb_default
     }
@@ -31,6 +32,7 @@ object RecruitLabels {
         "현대무용" -> com.muyeon.app.R.drawable.sub_thumb_modern
         "실용무용" -> com.muyeon.app.R.drawable.sub_thumb_practical
         "발레핏" -> com.muyeon.app.R.drawable.sub_thumb_balletfit
+        "필라테스" -> com.muyeon.app.R.drawable.sub_thumb_pilates
         "뮤지컬" -> com.muyeon.app.R.drawable.sub_thumb_musical
         else -> com.muyeon.app.R.drawable.sub_thumb_default
     }

@@ -349,6 +349,7 @@ private fun CommunityTopicField(selected: String, onSelect: (CommunityTopic) -> 
                 row.forEach { t ->
                     CommunityChoiceChip(stringResource(t.title), on = selected == t.name, tag = "community.topic.${t.name}", modifier = Modifier.weight(1f)) { onSelect(t) }
                 }
+                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

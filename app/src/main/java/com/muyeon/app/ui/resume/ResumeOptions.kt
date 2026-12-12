@@ -16,7 +16,7 @@ object ResumeOptions {
     )
 
     /** 전공/장르 — 웹 GENRES 와 동일. */
-    val genres = listOf("발레", "한국무용", "현대무용", "실용무용", "바레", "발레핏", "뮤지컬")
+    val genres = listOf("발레", "한국무용", "현대무용", "실용무용", "바레", "발레핏", "필라테스", "뮤지컬")
 
     /** 경력 버킷 — CareerLevel enum. */
     val careerLevels = listOf(

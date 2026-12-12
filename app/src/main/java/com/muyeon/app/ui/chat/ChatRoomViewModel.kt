@@ -1120,7 +1120,7 @@ class ChatRoomViewModel(
         /** 과목 코드 → 표시명(iOS ChatRoomViewModel.genreLabel 과 같은 표). */
         private val GENRE_LABELS = mapOf(
             "ballet" to "발레", "barre" to "바레", "korean" to "한국무용", "modern" to "현대무용",
-            "practical" to "실용무용", "balletfit" to "발레핏", "musical" to "뮤지컬",
+            "practical" to "실용무용", "balletfit" to "발레핏", "pilates" to "필라테스", "musical" to "뮤지컬",
         )
     }
 }

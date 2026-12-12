@@ -29,7 +29,7 @@ data class LessonBrowseFilter(
 )
 
 object LessonBrowseOptions {
-    val genres = listOf("발레", "바레", "한국무용", "현대무용", "실용무용", "발레핏", "뮤지컬")
+    val genres = listOf("발레", "바레", "한국무용", "현대무용", "실용무용", "발레핏", "필라테스", "뮤지컬")
 
     /** 시/도 — 코드 2자리(regionCode LIKE 프리픽스). 표준 행정구역 코드. */
     val sidos = listOf(

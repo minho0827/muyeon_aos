@@ -39,10 +39,10 @@ import java.util.TimeZone
  */
 object QuoteUi {
 
-    /** 카테고리 8종 (웹 QUOTE_CATEGORIES 와 동일). 문진용 QuoteCategory.all(7종)과 달리 'hobby' 포함. */
+    /** 카테고리 9종 (웹 QUOTE_CATEGORIES 와 동일). 문진용 QuoteCategory.all(8종)과 달리 'hobby' 포함. */
     val categoryLabels: Map<String, String> = mapOf(
         "ballet" to "발레", "barre" to "바레", "korean" to "한국무용", "modern" to "현대무용",
-        "practical" to "실용무용", "balletfit" to "발레핏", "musical" to "뮤지컬", "hobby" to "취미무용",
+        "practical" to "실용무용", "balletfit" to "발레핏", "pilates" to "필라테스", "musical" to "뮤지컬", "hobby" to "취미무용",
     )
 
     fun categoryLabel(id: String?): String {

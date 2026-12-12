@@ -867,6 +867,7 @@
     <string name="quote_cat_musical">뮤지컬</string>
     <string name="quote_cat_barre">바레</string>
     <string name="quote_cat_balletfit">발레핏</string>
+    <string name="quote_cat_pilates">필라테스</string>
     <string name="quote_cat_hobby">취미무용</string>
     <string name="quote_cat_lesson">레슨</string>
     <string name="day_mon">월</string>
@@ -1337,6 +1338,7 @@
     <string name="community_topic_korean">한국무용</string>
     <string name="community_topic_contemporary">현대무용</string>
     <string name="community_topic_street">실용무용</string>
+    <string name="community_topic_pilates">필라테스</string>
     <string name="community_topic_exam">입시</string>
     <string name="community_topic_contest">대회</string>
     <string name="community_topic_stage">공연</string>

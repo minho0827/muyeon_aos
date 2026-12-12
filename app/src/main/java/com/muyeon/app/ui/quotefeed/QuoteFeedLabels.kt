@@ -22,6 +22,7 @@ object QuoteFeedLabels {
         "musical" -> R.drawable.img_genre_musical
         "barre" -> R.drawable.img_genre_barre
         "balletfit" -> R.drawable.img_genre_balletfit
+        "pilates" -> R.drawable.img_genre_pilates
         else -> null
     }
 
@@ -34,6 +35,7 @@ object QuoteFeedLabels {
         "musical" -> R.string.quote_feed_cat_musical
         "barre" -> R.string.quote_feed_cat_barre
         "balletfit" -> R.string.quote_feed_cat_balletfit
+        "pilates" -> R.string.quote_feed_cat_pilates
         "hobby" -> R.string.quote_feed_cat_hobby
         else -> null
     }?.let { stringResource(it) }

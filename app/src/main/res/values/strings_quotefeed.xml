@@ -34,6 +34,7 @@
     <string name="quote_feed_cat_musical">뮤지컬</string>
     <string name="quote_feed_cat_barre">바레</string>
     <string name="quote_feed_cat_balletfit">발레핏</string>
+    <string name="quote_feed_cat_pilates">필라테스</string>
     <string name="quote_feed_cat_hobby">취미무용</string>
     <!-- 요일·시간대·레슨 형태 짧은 이름(웹 OPTION_LABELS) -->
     <string name="quote_feed_day_mon">월</string>

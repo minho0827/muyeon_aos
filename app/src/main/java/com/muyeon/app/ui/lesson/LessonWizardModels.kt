@@ -25,7 +25,7 @@ import java.util.Locale
  */
 object LessonOptions {
 
-    val genres = listOf("발레", "한국무용", "현대무용", "실용무용", "바레", "발레핏")
+    val genres = listOf("발레", "한국무용", "현대무용", "실용무용", "바레", "발레핏", "필라테스")
     val levels = listOf("입문", "초급", "중급", "고급", "전공")
 
     /** 요일 — value = 백엔드 dayOfWeek(0=일). 표시는 월~일 순. */

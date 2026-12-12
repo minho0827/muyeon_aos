@@ -91,6 +91,9 @@ data class QuoteCategory(
             QuoteCategory("balletfit", "발레핏", "발레핏 레슨", listOf(
                 QuoteOption("adult", "성인 발레핏"), QuoteOption("diet", "다이어트"),
                 QuoteOption("posture", "체형교정"), QuoteOption("group", "그룹"), QuoteOption("etc", "기타"))),
+            QuoteCategory("pilates", "필라테스", "필라테스 레슨", listOf(
+                QuoteOption("reformer", "기구 필라테스"), QuoteOption("mat", "매트 필라테스"),
+                QuoteOption("recommend", "강사님 추천 프로그램"))),
             QuoteCategory("musical", "뮤지컬", "뮤지컬 레슨", listOf(
                 QuoteOption("exam", "뮤지컬 입시(연기·노래·춤)"), QuoteOption("audition", "오디션 준비"),
                 QuoteOption("hobby", "취미 뮤지컬"), QuoteOption("workshop", "무대 워크숍"), QuoteOption("etc", "기타"))),

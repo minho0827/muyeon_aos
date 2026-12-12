@@ -89,6 +89,7 @@ fun communityTopicColor(t: CommunityTopic): Color = when (t) {
     CommunityTopic.KOREAN -> Color(0xFFF58232)
     CommunityTopic.CONTEMPORARY -> Color(0xFF9B7BF0)
     CommunityTopic.STREET -> Color(0xFF5B9BF5)
+    CommunityTopic.PILATES -> Color(0xFF1F9E8F)
     CommunityTopic.EXAM -> Color(0xFF2EC4B6)
     CommunityTopic.CONTEST -> Color(0xFFE0A800)
     CommunityTopic.STAGE -> Color(0xFF5CC46A)

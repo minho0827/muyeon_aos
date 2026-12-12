@@ -183,7 +183,7 @@ internal const val GUEST_QUOTE_SENT_TOAST = "고객에게 카카오톡으로 견
 /** 안내가 긴 토스트(비회원 발송 안내)는 조금 더 오래 띄운다. */
 internal fun quoteToastMillis(text: String): Long = if (text == GUEST_QUOTE_SENT_TOAST) 3500L else 1800L
 
-/** 견적 카테고리 칩(웹 QUOTE_CATEGORIES 7종 — 취미무용은 위저드에서 제거됨). */
+/** 견적 카테고리 칩(웹 QUOTE_CATEGORIES 8종 — 취미무용은 위저드에서 제거됨). */
 // iOS 그림자 — 덱 카드 .shadow(0.1, r12, y6). (그리드 셀은 2026-11-06 부터 테두리)
 private val deckInk = Color.Black.copy(alpha = 0.10f)
 
@@ -192,7 +192,7 @@ private const val FILTER_CHIP_ID = "__filter"
 
 private val BROWSE_CATEGORIES: List<Pair<String, String>> = listOf(
     "" to "전체", "ballet" to "발레", "barre" to "바레", "korean" to "한국무용",
-    "modern" to "현대무용", "practical" to "실용무용", "balletfit" to "발레핏", "musical" to "뮤지컬",
+    "modern" to "현대무용", "practical" to "실용무용", "balletfit" to "발레핏", "pilates" to "필라테스", "musical" to "뮤지컬",
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -348,7 +348,7 @@ private fun FilterChips(state: QuoteBrowseState, onReload: () -> Unit) {
     //  컨테이너 안에 가로 스크롤 면을 두면 같은 축의 제스처가 겹친다 — 칩 줄에서 밀면 탭이
     //  넘어가거나 거꾸로 그 영역에서 탭 전환이 먹히지 않는다.
     //
-    //  그래서 장르 8종·지역 전부를 늘어놓지 않는다. 강사가 실제로 오가는 건 자기 전공 한두 개라
+    //  그래서 장르 9종·지역 전부를 늘어놓지 않는다. 강사가 실제로 오가는 건 자기 전공 한두 개라
     //  [전체] + 내 전공 2개 + [필터] 면 한 줄에 들어간다. 나머지 장르와 지역은 시트가 맡는다
     //  (지금 고른 값은 항상 칩으로 보인다 — 무엇으로 걸러진 목록인지 알 수 있어야 한다).
     var sheetOpen by remember { mutableStateOf(false) }
