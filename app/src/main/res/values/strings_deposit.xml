@@ -2,10 +2,10 @@
 <!-- ★ 2026-12-14 채팅 예약금(muyeon-backend docs/lesson-deposit-client-spec.md). 한국어만(다른 언어 파일은 기존 방식대로 두지 않는다). -->
 <resources>
     <!-- 딜 바 버튼 -->
-    <string name="deposit_action_pay">예약금 결제하고 확정</string>
+    <string name="deposit_action_pay">예약금 결제</string>
     <string name="deposit_action_ask">예약금 요청</string>
     <string name="deposit_action_set">예약금 설정</string>
-    <string name="deposit_action_change">예약금 바꾸기</string>
+    <string name="deposit_action_change">예약금 변경</string>
     <!-- 딜 바 상태 글 -->
     <string name="deposit_status_student_requested">예약금 %1$s원 · 결제하면 확정</string>
     <string name="deposit_status_teacher_requested">예약금 %1$s원 · 결제 대기</string>
@@ -99,4 +99,11 @@
     <string name="payout_key_missing">잠시 후 다시 시도해 주세요.</string>
     <string name="payout_error">정산 계좌를 불러오지 못했어요</string>
     <string name="payout_note">정산은 한 달에 두 번 이 계좌로 보내 드려요. 예금주는 본인 이름이어야 해요.</string>
+    <!-- ★ 2026-12-14 딜 바 버튼 문구(iOS 와 같다, 딜 바 밖 버튼은 예전 문구 그대로) -->
+    <string name="dealbar_view_quotes">받은 제안</string>
+    <string name="dealbar_view_my_quote">내 견적</string>
+    <string name="dealbar_accept">채택</string>
+    <string name="dealbar_check_proposal">약속 확인</string>
+    <string name="dealbar_review">후기 쓰기</string>
+    <string name="dealbar_academy_info">학원 정보</string>
 </resources>

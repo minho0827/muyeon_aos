@@ -420,13 +420,15 @@ fun LessonProposalBubble(
         }
     }
 
+    // ★ 2026-12-14 크기 규칙(MuyeonSize) — 예약금 카드와 같은 너비(최대 320 고정)·여백·모서리 16. 웹·iOS 와 같다.
     Column(
         Modifier
-            .widthIn(max = 280.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .widthIn(max = com.muyeon.app.ui.common.MuyeonSize.chatCardMaxWidth)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(com.muyeon.app.ui.common.MuyeonSize.chatCardRadius))
             .background(MuyeonColors.surface)
-            .border(1.dp, MuyeonColors.primary.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
-            .padding(14.dp),
+            .border(1.dp, MuyeonColors.primary.copy(alpha = 0.4f), RoundedCornerShape(com.muyeon.app.ui.common.MuyeonSize.chatCardRadius))
+            .padding(com.muyeon.app.ui.common.MuyeonSize.chatCardPadding),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -434,10 +436,10 @@ fun LessonProposalBubble(
             Text(
                 "레슨 약속 제안",
                 fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp,
-                lineHeight = 16.sp, color = MuyeonColors.primary,
+                lineHeight = 16.sp, color = MuyeonColors.primary, maxLines = 1,
+                modifier = Modifier.weight(1f),
             )
-            Spacer(Modifier.weight(1f))
-            Chip(proposalStatusLabel(card.status), proposalStatusColor(card.status))
+            ProposalStatusBadge(proposalStatusLabel(card.status), proposalStatusColor(card.status))
         }
 
         Text(
@@ -507,7 +509,7 @@ fun LessonProposalBubble(
         if (card.status == "ACCEPTED" && !card.lessonDone && isMember && startMs != null && startMs > System.currentTimeMillis()) {
             ProposalButton(
                 if (busy) "확인 중…" else "약속 취소", filled = false, enabled = !busy,
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                modifier = Modifier.padding(top = 4.dp).fillMaxWidth(),
             ) { askMemberCancel() }
         }
         errorText?.let {
@@ -587,16 +589,35 @@ private fun ProposalButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    Text(
-        text,
-        fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, lineHeight = 16.sp,
-        color = if (filled) Color.White else MuyeonColors.primary, textAlign = TextAlign.Center,
-        modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
+    // ★ 2026-12-14 크기 규칙 — 카드 안 버튼 높이 44 · 모서리 10 · 15 SemiBold(채움·보조 같은 높이).
+    val size = com.muyeon.app.ui.common.MuyeonSize
+    Box(
+        modifier
+            .height(size.cardButtonHeight)
+            .clip(RoundedCornerShape(size.cardButtonRadius))
             .background(if (filled) MuyeonColors.primary else MuyeonColors.primary.copy(alpha = 0.08f))
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(vertical = 9.dp),
-    )
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            fontFamily = customFontFamily, fontWeight = FontWeight.SemiBold, fontSize = size.cardButtonText, lineHeight = 18.sp,
+            color = if (filled) Color.White else MuyeonColors.primary, textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** ★ 2026-12-14 약속 카드 상태 배지 — 크기 규칙(높이 24 · 좌우 8 · 12 SemiBold · 모서리 12), 예약금 카드 배지와 같다. */
+@Composable
+private fun ProposalStatusBadge(text: String, color: Color) {
+    val size = com.muyeon.app.ui.common.MuyeonSize
+    Box(
+        Modifier.height(size.badgeHeight).clip(RoundedCornerShape(size.badgeRadius)).background(color.copy(alpha = 0.14f))
+            .padding(horizontal = size.badgePadH),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, maxLines = 1, fontFamily = customFontFamily, fontWeight = FontWeight.SemiBold, fontSize = size.badgeText, lineHeight = 14.sp, color = color)
+    }
 }
 
 private fun proposalStatusLabel(s: String) = when (s) {

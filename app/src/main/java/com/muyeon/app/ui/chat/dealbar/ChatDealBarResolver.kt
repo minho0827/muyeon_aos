@@ -11,23 +11,27 @@ package com.muyeon.app.ui.chat.dealbar
  *  약속잡기 방(PROPOSAL): 강사 [약속잡기] … 확정 [일정 보기][레슨 완료] / 회원 [약속 확인하기] … 완료 [후기 보내기]
  *  공간·양도·채용·그 밖, 잠긴 방: 바를 숨긴다(첫 안내만).
  */
+/**
+ * ★ 2026-12-14 [labelRes] = 딜 바 버튼 문구(strings.xml, iOS 와 같은 짧은 명사형 — 3칸 줄에서도 안 잘린다).
+ *   [label] 은 딜 바 밖(진행 카드 등)에서 쓰는 예전 문구 그대로.
+ */
 enum class DealAction(val label: String, @androidx.annotation.StringRes val labelRes: Int? = null) {
-    VIEW_QUOTES("받은 제안 보기"),
-    VIEW_MY_QUOTE("견적 보기"),
-    ACCEPT("채택하기"),
+    VIEW_QUOTES("받은 제안 보기", com.muyeon.app.R.string.dealbar_view_quotes),
+    VIEW_MY_QUOTE("견적 보기", com.muyeon.app.R.string.dealbar_view_my_quote),
+    ACCEPT("채택하기", com.muyeon.app.R.string.dealbar_accept),
     HIRE("함께하기"),
     SCHEDULE("약속잡기"),
-    CHECK_PROPOSAL("약속 확인하기"),
+    CHECK_PROPOSAL("약속 확인하기", com.muyeon.app.R.string.dealbar_check_proposal),
     VIEW_LESSON("일정 보기"),
     COMPLETE_LESSON("레슨 완료"),
-    REVIEW("후기 보내기"),
+    REVIEW("후기 보내기", com.muyeon.app.R.string.dealbar_review),
     CALL("전화"),
-    ACADEMY_INFO("학원 정보 보기"),
+    ACADEMY_INFO("학원 정보 보기", com.muyeon.app.R.string.dealbar_academy_info),
     // ★ 2026-12-14 채팅 예약금(docs/lesson-deposit-client-spec.md) — 화면 글자는 strings_deposit.xml.
-    DEPOSIT_PAY("예약금 결제하고 확정", com.muyeon.app.R.string.deposit_action_pay),
+    DEPOSIT_PAY("예약금 결제", com.muyeon.app.R.string.deposit_action_pay),
     DEPOSIT_ASK("예약금 요청", com.muyeon.app.R.string.deposit_action_ask),
     DEPOSIT_SET("예약금 설정", com.muyeon.app.R.string.deposit_action_set),
-    DEPOSIT_CHANGE("예약금 바꾸기", com.muyeon.app.R.string.deposit_action_change),
+    DEPOSIT_CHANGE("예약금 변경", com.muyeon.app.R.string.deposit_action_change),
     ;
 
     val isDeposit: Boolean get() = this in DEPOSIT_ACTIONS

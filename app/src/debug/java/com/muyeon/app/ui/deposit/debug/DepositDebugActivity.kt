@@ -51,7 +51,7 @@ import androidx.compose.runtime.LaunchedEffect
  * ★ 2026-12-14 디버그 빌드 전용 — 로그인·서버 없이 채팅 예약금 화면을 진짜 컴포넌트로 그린다(출시 빌드에는 없다).
  *
  *   adb shell am start -S -n com.muyeon.app/.ui.deposit.debug.DepositDebugActivity --es screen bars
- *     screen = bars(딜 바 상태 전부) | cards(카드 상태 전부) | sheet(설정 시트) | settle(정산 목록) | payout(정산 계좌)
+ *     screen = bars(딜 바 상태 전부) | cards(카드 상태 전부) | proposal(레슨 약속 카드 — 누르지 말 것, 진짜 서버로 간다) | sheet(설정 시트) | settle(정산 목록) | payout(정산 계좌)
  *     --es role teacher|student (bars, cards)
  *     --es sheet content|empty|error · --es settle content|empty|error|clawback · --es payout empty|registered|error|keymissing
  *
@@ -70,6 +70,7 @@ class DepositDebugActivity : ResultActivity() {
         setEdgeContent {
             when (screen) {
                 "cards" -> Cards(teacher)
+                "proposal" -> Proposals(teacher)
                 "sheet" -> Sheet(repo)
                 "settle" -> DepositSettlementsScreen(
                     onBack = { finish() }, onOpenAccount = { toast("계좌 화면") },
@@ -154,6 +155,28 @@ class DepositDebugActivity : ResultActivity() {
                     onPay = { toast("결제") }, onCancelRequest = { toast("요청 취소") }, onStudentCancel = { toast("결제 취소") },
                 )
             }
+        }
+    }
+
+    /** 레슨 약속 카드(진짜 컴포넌트)를 예약금 카드와 나란히 — 너비·버튼·배지 크기 비교용. 버튼은 누르지 않는다. */
+    @Composable
+    private fun Proposals(teacher: Boolean) {
+        Column(
+            Modifier.fillMaxSize().background(Color(0xFFF6F6F6)).statusBarsPadding().verticalScroll(rememberScrollState()).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            listOf("PROPOSED", "AWAITING_PAYMENT", "ACCEPTED").forEach { st ->
+                Text(st, fontSize = 12.sp, color = Color.DarkGray)
+                com.muyeon.app.ui.chat.LessonProposalBubble(
+                    contentJson = """{"proposalId":1,"startAt":"2026-12-20T10:00:00.000Z","durationMin":60,"place":"강남 연습실","status":"$st","memberId":2,"totalPrice":50000,"depositAmount":20000}""",
+                    isProposer = teacher, currentUserId = if (teacher) 1 else 2, token = null, onChanged = {}, onOpenPayment = { toast("결제") },
+                )
+            }
+            Text("예약금 카드(비교)", fontSize = 12.sp, color = Color.DarkGray)
+            DepositRequestCard(
+                DepositCard(9, 20000, 50000, 30000, DepositCardStatus.REQUESTED), viewerIsTeacher = teacher, studentCanCancel = false, busy = false,
+                onPay = { toast("결제") }, onCancelRequest = { toast("요청 취소") }, onStudentCancel = {},
+            )
         }
     }
 
