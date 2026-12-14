@@ -27,6 +27,13 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
@@ -102,19 +109,21 @@ fun HomeScreen(isLoggedIn: Boolean, actions: HomeActions, viewModel: HomeViewMod
     val openLesson: (HomeLesson) -> Unit = { actions.openPath("/lessons/${it.id}") }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
 
-    // 강사·레슨 그리드를 따로 둔다 — 토글을 오가도 각자 스크롤 자리를 지킨다.
-    val teacherGrid = rememberLazyGridState()
-    val lessonGrid = rememberLazyGridState()
-    val grid = if (s.mode == HomeMode.TEACHERS) teacherGrid else lessonGrid
+    // ★ 2026-12-14 탭마다 따로 그리는 장(HorizontalPager) — 탭 누르기 · 좌우 넘기기 둘 다. 장마다 그리드·스크롤 자리를 따로 둔다.
+    //   강사·레슨도 각자 넘기기 상태를 둔다 — 토글을 오가도 각자 자리를 지킨다.
+    val teacherGrids = remember { mutableStateMapOf<String, LazyGridState>() }
+    val lessonGrids = remember { mutableStateMapOf<String, LazyGridState>() }
+    val teacherPager = rememberPagerState(teacherTabs.indexOfValue(s.teacherGenre)) { teacherTabs.size }
+    val lessonPager = rememberPagerState(lessonTabs.indexOfValue(s.lessonTab)) { lessonTabs.size }
     // 홈 칸 다시 누르기 — ★ 2026-11-16 PACERA 와 같은 규칙(iOS 와 같다): 지금 목록이 내려가 있으면 맨 위로,
     //  맨 위면 반대 토글(강사 ↔ 레슨)로. 2026-11-08 처음엔 누르면 바로 토글이었다.
     TabReselectEffect(MainTab.HOME) {
-        if (grid.isAtTop()) viewModel.setMode(if (s.mode == HomeMode.TEACHERS) HomeMode.LESSONS else HomeMode.TEACHERS)
+        val grid = if (s.mode == HomeMode.TEACHERS) teacherGrids[s.teacherGenre] else lessonGrids[s.lessonTab]
+        if (grid == null || grid.isAtTop()) viewModel.setMode(if (s.mode == HomeMode.TEACHERS) HomeMode.LESSONS else HomeMode.TEACHERS)
         else grid.animateScrollToItem(0)
     }
-    CursorLoadMoreEffect(teacherGrid, canLoad = s.mode == HomeMode.TEACHERS && s.artists.cursor.canAutoLoad && !s.artists.isLoadingMore, onLoadMore = viewModel::loadMoreArtists)
-    // ★ 11-10 레슨 한 줄 목록도 끝에 다다르면 더 받는다(전체보기 레슨 목록과 같은 방식).
-    CursorLoadMoreEffect(lessonGrid, canLoad = s.mode == HomeMode.LESSONS && s.lessonFeed.cursor.canAutoLoad && !s.lessonFeed.isLoadingMore, onLoadMore = viewModel::loadMoreLessons)
+    PagerTabSync(teacherPager, teacherTabs, s.teacherGenre, viewModel::selectTeacherGenre)
+    PagerTabSync(lessonPager, lessonTabs, s.lessonTab, viewModel::selectLessonTab)
 
     Column(Modifier.fillMaxSize().background(AppColors.Surface)) {
         HomeTopBar(
@@ -122,85 +131,33 @@ fun HomeScreen(isLoggedIn: Boolean, actions: HomeActions, viewModel: HomeViewMod
             chatUnread = com.muyeon.app.ui.floating.FloatingState.chatUnread,
             onChat = if (s.isLoggedIn) ({ actions.native("openChatList", emptyMap()) }) else null,
         )
-        if (s.mode == HomeMode.TEACHERS) UnderlineTabs(teacherTabs, s.teacherGenre, viewModel::selectTeacherGenre, trailing = orderButton)
-        else UnderlineTabs(lessonTabs, s.lessonTab, { t ->
-            if (t != s.lessonTab) scope.launch { lessonGrid.scrollToItem(0) }
-            viewModel.selectLessonTab(t)
-        }, trailing = orderButton)
-
-        PullToRefreshBox(s.isRefreshing, onRefresh = viewModel::pullRefresh, modifier = Modifier.fillMaxSize()) {
-            if (s.mode == HomeMode.TEACHERS) {
-                LazyVerticalGrid(
-                    GridCells.Fixed(2), Modifier.fillMaxSize(), teacherGrid,
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = tabBarBottomPadding()),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    val a = s.artists
-                    if (s.teacherGenre == HomeArtistsUseCase.ALL) item(key = "hero", span = FULL) {
-                        // 띠는 화면 끝까지(그리드 좌우 여백을 넘어선다).
-                        // 맨 위 넘기는 배너 — 사진 있는 강사(부스트 먼저, 서버 순서) 최대 10명.
-                        HomeBannerPager(
-                            a.items.filter { it.image != null }.take(BANNER_COUNT).map { t ->
-                                HomeBanner(t.id, t.image!!, t.name, t.genres.joinToString(" · ").ifBlank { null }) { openArtist(actions, t) }
-                            },
-                            onAll = null, modifier = Modifier.bleed(16.dp),
-                        )
-                    }
-                    item(key = "heading", span = FULL) { ArtistsHeading(s.teacherGenre.takeIf { it != HomeArtistsUseCase.ALL }) }
-                    when {
-                        a.items.isEmpty() && a.isInitialLoading -> Unit
-                        a.items.isEmpty() -> item(key = "empty", span = FULL) {
-                            EmptyView(stringResource(if (a.errorMessage != null) R.string.home_artists_failed else R.string.home_artists_empty),
-                                buttonText = a.errorMessage?.let { stringResource(R.string.common_retry) }, onButton = viewModel::pullRefresh)
-                        }
-                        else -> items(a.items, key = { it.id }) { t -> ArtistCard(t, onClick = { openArtist(actions, t) }) }
-                    }
-                    item(key = "more", span = FULL) { CursorListFooter(a.isLoadingMore, a.moreError, a.cursor.needsTap || a.moreError != null, viewModel::loadMoreArtists) }
-                    if (!a.cursor.hasMore && a.items.isNotEmpty()) footer(s, actions)
-                }
-            } else {
-                LazyVerticalGrid(
-                    GridCells.Fixed(2), Modifier.fillMaxSize(), lessonGrid,
-                    contentPadding = PaddingValues(bottom = tabBarBottomPadding()),
-                ) {
-                    // ★ 11-10 추천 탭 · 장르 탭 같은 배치 — 맨 위 '레슨을 찾는 회원들' 가로 줄(비면 안 그림) · 아래 레슨 한 줄 목록(끝없이 내려 받기).
-                    //   목록 줄은 전체보기 레슨 목록 '목록 보기'(LessonListRow) 그대로. 장르 칩·보기 전환은 홈에 없다(장르는 위 탭).
-                    val category = s.lessonGenre?.let { LessonGenres.QUOTE_CATEGORY[it] }
-                    // ★ 11-16 비면 칸 자체를 넣지 않는다 — 높이 0 칸이 맨 앞에 있으면 목록이 그 칸을 건너뛰어
-                    //  '맨 위'를 늘 아니라고 보고, 맨 위로 올리기도 끝나지 않았다(홈 칸 다시 누르기 실기기 확인).
-                    if (s.quoteFeed.isNotEmpty()) item(key = "quoteFeed", span = FULL) {
-                        QuoteFeedSection(
-                            s.quoteFeed,
-                            sentOf = { q -> s.quoteFeedPro && !q.isMine && !q.canRespond },
-                            onOpen = { q -> actions.openPath(QuoteFeedLabels.path(q, s.quoteFeedPro && !q.isMine && !q.canRespond)) },
-                            onAll = { actions.openPath(if (category != null) "/quoteFeed?category=$category" else "/quoteFeed") },
-                        )
-                    }
-                    val l = s.lessonFeed
-                    when {
-                        l.items.isEmpty() && l.isInitialLoading -> Unit
-                        // 못 읽었으면 다시 시도, 아니면 '아직 없어요'(장르 탭은 장르 문구).
-                        l.items.isEmpty() -> item(key = "empty", span = FULL) {
-                            EmptyView(
-                                stringResource(when {
-                                    l.errorMessage != null -> R.string.home_lessons_failed
-                                    s.lessonGenre != null -> R.string.home_lessons_genre_empty
-                                    else -> R.string.home_lessons_empty
-                                }),
-                                buttonText = l.errorMessage?.let { stringResource(R.string.common_retry) }, onButton = viewModel::retryLessons,
-                            )
-                        }
-                        else -> items(l.items, key = { "lesson-${it.id}" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "lessonRow" }) { lesson ->
-                            LessonListRow(lesson, lesson.id in s.likedLessons, onClick = { openLesson(lesson) }, onToggleLike = { viewModel.toggleLessonLike(lesson.id) })
-                        }
-                    }
-                    item(key = "lessonMore", span = FULL) { CursorListFooter(l.isLoadingMore, l.moreError, l.cursor.needsTap || l.moreError != null, viewModel::loadMoreLessons) }
-                    // 사업자 정보는 목록 끝(더 받을 게 없을 때) — 강사 그리드와 같다.
-                    if (l.items.isEmpty() || !l.cursor.hasMore) {
-                        item(key = "gap", span = FULL) { Spacer(Modifier.height(24.dp)) }
-                        footer(s, actions)
-                    }
-                }
+        // 밑줄은 넘기는 중에도 따라간다(반 넘게 넘기면 옆 탭) — 목록 받기는 멈춘 장 기준(PagerTabSync).
+        if (s.mode == HomeMode.TEACHERS) {
+            UnderlineTabs(teacherTabs, teacherTabs.getOrNull(teacherPager.currentPage)?.value ?: s.teacherGenre, { t ->
+                scope.launch { teacherPager.animateScrollToPage(teacherTabs.indexOfValue(t)) }
+            }, trailing = orderButton)
+            HorizontalPager(teacherPager, Modifier.fillMaxSize(), key = { teacherTabs[it].value }, beyondViewportPageCount = 1) { page ->
+                val genre = teacherTabs[page].value
+                HomeTeacherPage(
+                    genre = genre, state = s, isCurrent = genre == s.teacherGenre, actions = actions,
+                    grids = teacherGrids, onAppear = viewModel::ensureArtists, onRefresh = viewModel::pullRefresh,
+                    onLoadMore = viewModel::loadMoreArtists, onRetry = viewModel::retryArtists,
+                    footer = { footer(s, actions) },
+                )
+            }
+        } else {
+            UnderlineTabs(lessonTabs, lessonTabs.getOrNull(lessonPager.currentPage)?.value ?: s.lessonTab, { t ->
+                scope.launch { lessonPager.animateScrollToPage(lessonTabs.indexOfValue(t)) }
+            }, trailing = orderButton)
+            HorizontalPager(lessonPager, Modifier.fillMaxSize(), key = { lessonTabs[it].value }, beyondViewportPageCount = 1) { page ->
+                val tab = lessonTabs[page].value
+                HomeLessonPage(
+                    tab = tab, state = s, isCurrent = tab == s.lessonTab, actions = actions,
+                    grids = lessonGrids, onAppear = viewModel::ensureLessons, onRefresh = viewModel::pullRefresh,
+                    onLoadMore = viewModel::loadMoreLessons, onRetry = viewModel::retryLessons,
+                    onToggleLike = viewModel::toggleLessonLike,
+                    footer = { footer(s, actions) },
+                )
             }
         }
     }
@@ -212,23 +169,43 @@ fun HomeScreen(isLoggedIn: Boolean, actions: HomeActions, viewModel: HomeViewMod
     )
 }
 
-private const val BANNER_COUNT = 10
+internal const val BANNER_COUNT = 10
 
-private val FULL: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
+internal val FULL: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
 
 /** 그리드 좌우 여백을 넘어 화면 끝까지 그린다(COREO 첫 사진 띠). */
-private fun Modifier.bleed(side: androidx.compose.ui.unit.Dp) = layout { m, c ->
+internal fun Modifier.bleed(side: androidx.compose.ui.unit.Dp) = layout { m, c ->
     val extra = (side * 2).roundToPx()
     val p = m.measure(c.copy(minWidth = c.minWidth + extra, maxWidth = c.maxWidth + extra))
     layout(c.maxWidth, p.height) { p.place(-extra / 2, 0) }
 }
 
-private fun openProfile(actions: HomeActions, id: Long) = actions.native("openPublicProfile", mapOf("userId" to id.toString()))
+internal fun openProfile(actions: HomeActions, id: Long) = actions.native("openPublicProfile", mapOf("userId" to id.toString()))
 /** ★ 2026-11-15 홈 그리드의 무용수 카드는 무용수 상세로(구직 목록 SeekScreen 과 같은 길). */
-private fun openArtist(actions: HomeActions, t: TeacherCard) =
+internal fun openArtist(actions: HomeActions, t: TeacherCard) =
     if (t.isDancer) actions.openPath("/dancers/${t.id}") else openProfile(actions, t.id)
 
 /** 맨 아래 — 사업자 정보(법적 고지, 두 모드 공통). 공지는 홈에서 뺐다(사용자 결정 2026-11-08 — 나중에 MY). */
-private fun LazyGridScope.footer(s: HomeUiState, actions: HomeActions) {
+internal fun LazyGridScope.footer(s: HomeUiState, actions: HomeActions) {
     item(key = "legal", span = FULL) { Column(Modifier.padding(top = 32.dp)) { HomeLegalFooter(actions.openPath, actions.dial, actions.mail) } }
+}
+
+private fun List<ChipOption>.indexOfValue(v: String): Int = indexOfFirst { it.value == v }.coerceAtLeast(0)
+
+/**
+ * ★ 2026-12-14 탭 ↔ 넘기는 장 맞추기.
+ *   - 장이 멈추면(settledPage) 그 탭을 고른다(뷰모델 — 처음 보는 장만 받는다).
+ *   - 탭 목록이 바뀌면(순서 편집) 고른 탭이 있는 장으로 바로 옮긴다(움직임 없이).
+ */
+@Composable
+private fun PagerTabSync(pager: PagerState, tabs: List<ChipOption>, selected: String, onSelect: (String) -> Unit) {
+    val cur by androidx.compose.runtime.rememberUpdatedState(selected)
+    val select by androidx.compose.runtime.rememberUpdatedState(onSelect)
+    LaunchedEffect(pager, tabs) {
+        snapshotFlow { pager.settledPage }.collect { p -> tabs.getOrNull(p)?.value?.let { if (it != cur) select(it) } }
+    }
+    LaunchedEffect(tabs) {
+        val i = tabs.indexOfValue(selected)
+        if (!pager.isScrollInProgress && pager.currentPage != i) pager.scrollToPage(i)
+    }
 }

@@ -19,6 +19,12 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -40,11 +46,25 @@ fun UnderlineTabs(
 ) {
     Column(modifier.fillMaxWidth().background(AppColors.Surface)) {
       Box(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 8.dp, end = if (trailing != null) 64.dp else 8.dp)) {
+        // ★ 2026-12-14 좌우로 넘겨 탭이 바뀌면 고른 탭이 보이게 가로 줄을 따라 민다(가운데 쪽으로).
+        val scroll = rememberScrollState()
+        val bounds = remember { mutableStateMapOf<String, Pair<Int, Int>>() }
+        val sidePx = with(LocalDensity.current) { 48.dp.roundToPx() }
+        LaunchedEffect(selected, bounds[selected]) {
+            val (x, w) = bounds[selected] ?: return@LaunchedEffect
+            val view = scroll.viewportSize
+            if (view <= 0) return@LaunchedEffect
+            if (x < scroll.value + sidePx || x + w > scroll.value + view - sidePx * 2) {
+                scroll.animateScrollTo((x - (view - w) / 2).coerceIn(0, scroll.maxValue))
+            }
+        }
+        Row(Modifier.fillMaxWidth().horizontalScroll(scroll).padding(start = 8.dp, end = if (trailing != null) 64.dp else 8.dp)) {
             options.forEach { o ->
                 val on = o.value == selected
                 val color by animateColorAsState(if (on) AppColors.TextHead else AppColors.TextSub, label = "underlineTab")
-                Column(Modifier.width(IntrinsicSize.Max).clickable { onSelect(o.value) }.padding(horizontal = 12.dp)) {
+                Column(Modifier.width(IntrinsicSize.Max)
+                    .onGloballyPositioned { c -> bounds[o.value] = c.positionInParent().x.toInt() to c.size.width }
+                    .clickable { onSelect(o.value) }.padding(horizontal = 12.dp)) {
                     Text(o.text, style = AppTypography.Body15Medium.copy(fontWeight = if (on) FontWeight.Bold else FontWeight.Medium), color = color,
                         modifier = Modifier.padding(top = 12.dp, bottom = 10.dp))
                     Box(Modifier.fillMaxWidth().height(3.dp).background(if (on) AppColors.TextHead else AppColors.Surface))

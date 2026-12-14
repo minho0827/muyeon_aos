@@ -161,6 +161,19 @@ class NotificationApi(private val token: String?, private val activeType: String
     suspend fun markRead(id: Int): Result<Unit> = call("/notifications/$id/read", "PATCH").map { }
 
     /**
+     * ★ 2026-12-14 고른 알림 여러 개 읽음 — 이번에 실제로 읽음이 된 id(실행취소는 이것만 되돌린다).
+     */
+    suspend fun markReadMany(ids: Collection<Int>): Result<List<Int>> =
+        call("/notifications/read", "PATCH", JSONObject().put("ids", JSONArray(ids.toList())).toString()).mapCatching { body ->
+            val arr = JSONObject(body.ifBlank { "{}" }).optJSONArray("changedIds") ?: JSONArray()
+            List(arr.length()) { arr.getInt(it) }
+        }
+
+    /** ★ 2026-12-14 읽음 실행취소 — markReadMany 가 돌려준 id 만 보낸다. */
+    suspend fun markUnreadMany(ids: Collection<Int>): Result<Unit> =
+        call("/notifications/unread", "PATCH", JSONObject().put("ids", JSONArray(ids.toList())).toString()).map { }
+
+    /**
      * 모두 읽음. 종류 칩이 걸려 있으면 그 종류만 읽는다.
      *  화면에 '대타'만 띄운 채 전부가 읽히면 보지도 못한 알림을 잃는다(읽음은 개별 취소가 없다).
      */
