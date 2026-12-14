@@ -88,6 +88,7 @@ val apiModule = module {
     single<com.muyeon.network.api.PointsApi> { get<Retrofit>().create(com.muyeon.network.api.PointsApi::class.java) } // ★ 12-08 포인트
     single<com.muyeon.network.api.BenefitsApi> { get<Retrofit>().create(com.muyeon.network.api.BenefitsApi::class.java) } // ★ 12-08 포인트 혜택
     single<com.muyeon.network.api.GiftEventsApi> { get<Retrofit>().create(com.muyeon.network.api.GiftEventsApi::class.java) } // ★ 12-08 스타일탭 오픈 이벤트
+    single<com.muyeon.network.api.LessonDepositApi> { get<Retrofit>().create(com.muyeon.network.api.LessonDepositApi::class.java) } // ★ 12-14 채팅 예약금
 }
 
 fun networkModules(): List<Module> = listOf(networkModule, apiModule)

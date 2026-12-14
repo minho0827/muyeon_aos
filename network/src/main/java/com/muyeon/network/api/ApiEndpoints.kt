@@ -331,4 +331,19 @@ object ApiEndpoints {
         /** ★ 2026-12-09 스타일 탭 '이벤트' 칩 카드. */
         const val LIST = "$API/gift-events/list"                                   // GET(로그인 없이) → { items:[{ code, title, startsAt, endsAt, state(progress|off|ended), path, imageUrl }] }
     }
+
+    /**
+     * ★ 2026-12-14 채팅 예약금 — lesson-deposits.controller.ts. /lesson-deposits 아래 경로는 서버 스위치가 꺼져 있으면 404.
+     *   /me/deposit-settlements · /me/payout-account(MyDepositSettlementsController)는 스위치와 상관없이 열려 있다.
+     */
+    object LessonDeposits {
+        const val OPTIONS = "$API/lesson-deposits/options"            // GET roomId → { choices, feeRate, consentRequired, consentDocKey, consentVersion }
+        const val CONSENT = "$API/lesson-deposits/consent"            // POST(강사) → { ok, consentRequired, … }
+        const val SET = "$API/lesson-deposits"                        // POST(강사) { roomId, amount } · 428 DEPOSIT_CONSENT_REQUIRED
+        const val ASK = "$API/lesson-deposits/ask"                    // POST(학생) { roomId } · 429 DEPOSIT_ASK_THROTTLED
+        const val ONE = "$API/lesson-deposits/{id}"                   // DELETE(강사) 결제 전 요청 취소
+        const val CANCEL = "$API/lesson-deposits/{id}/cancel"         // POST(학생) 결제 뒤 취소 → { ok, refundAmount, status }
+        const val SETTLEMENTS = "$API/me/deposit-settlements"         // GET cursor → { items, nextCursor, summary: { pendingTotal, readyTotal, paidTotal, clawbackTotal, thisRound: { cutoffDate, amount } } }
+        const val PAYOUT_ACCOUNT = "$API/me/payout-account"           // GET · PUT { bankCode, bankName, accountNumber, holderName } · 503 PAYOUT_KEY_MISSING
+    }
 }

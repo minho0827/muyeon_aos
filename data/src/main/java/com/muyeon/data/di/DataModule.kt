@@ -52,6 +52,7 @@ val dataModule = module {
     single<com.muyeon.domain.repository.StyleRepository> { com.muyeon.data.repository.StyleRepositoryImpl(get(), get(), get()) }
     // ★ 2026-12-08 포인트
     single<com.muyeon.domain.repository.PointsRepository> { com.muyeon.data.repository.PointsRepositoryImpl(get(), get()) }
+    single<com.muyeon.domain.repository.LessonDepositRepository> { com.muyeon.data.repository.LessonDepositRepositoryImpl(get(), get()) } // ★ 12-14 채팅 예약금
     single<com.muyeon.domain.repository.BenefitsRepository> { com.muyeon.data.repository.BenefitsRepositoryImpl(get(), get()) }
     // ★ 2026-12-08 스타일탭 오픈 이벤트(좋아요 10개 → 기프티콘)
     single<com.muyeon.domain.repository.GiftEventsRepository> { com.muyeon.data.repository.GiftEventsRepositoryImpl(get(), get()) }
