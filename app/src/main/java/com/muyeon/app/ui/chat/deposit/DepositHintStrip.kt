@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import com.muyeon.app.R
 import com.muyeon.app.theme.customFontFamily
 import com.muyeon.app.ui.common.MuyeonColors
+import com.muyeon.app.ui.common.MuyeonTone
 import com.muyeon.app.ui.common.MuyeonSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
@@ -48,12 +49,12 @@ fun DepositHintStrip(roomId: Int, hint: String) {
 fun DepositHintLine(hint: String, onClose: () -> Unit) {
     // 크기 규칙: 높이 최소 44 · 안쪽 여백 좌우 16 위아래 12 · 글자 13 · [닫기] 13 고정 너비.
     Row(
-        Modifier.fillMaxWidth().background(MuyeonColors.primary.copy(alpha = 0.08f))
+        Modifier.fillMaxWidth().background(MuyeonTone.OR50)
             .heightIn(min = MuyeonSize.hintMinHeight).padding(start = MuyeonSize.hintPadH).testTag("dealbar.hint"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            hint, color = MuyeonColors.textHead, modifier = Modifier.weight(1f).padding(vertical = MuyeonSize.hintPadV),
+            hint, color = MuyeonTone.OR800, modifier = Modifier.weight(1f).padding(vertical = MuyeonSize.hintPadV),
             fontFamily = customFontFamily, fontWeight = FontWeight.Medium, fontSize = MuyeonSize.hintText, lineHeight = 18.sp,
         )
         Box(
@@ -62,7 +63,7 @@ fun DepositHintLine(hint: String, onClose: () -> Unit) {
             contentAlignment = Alignment.CenterEnd,
         ) {
             Text(
-                stringResource(R.string.deposit_hint_close), color = MuyeonColors.textSub, maxLines = 1,
+                stringResource(R.string.deposit_hint_close), color = MuyeonTone.OR600, maxLines = 1,
                 fontFamily = customFontFamily, fontWeight = FontWeight.SemiBold, fontSize = MuyeonSize.hintText, lineHeight = 16.sp,
             )
         }

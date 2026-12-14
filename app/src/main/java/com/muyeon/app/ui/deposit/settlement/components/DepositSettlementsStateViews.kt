@@ -30,7 +30,7 @@ import com.muyeon.domain.model.deposit.PayoutAccount
 @Composable
 fun DepositSettlementsLoading() {
     Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("deposit.settlements.loading"), contentAlignment = Alignment.TopCenter) {
-        CircularProgressIndicator(color = AppColors.Primary, strokeWidth = 2.dp, modifier = Modifier.padding(top = Dimensions.emptyTop).size(28.dp))
+        CircularProgressIndicator(color = com.muyeon.app.ui.common.MuyeonTone.OR500, strokeWidth = 2.dp, modifier = Modifier.padding(top = Dimensions.emptyTop).size(28.dp))
     }
 }
 

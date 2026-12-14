@@ -38,7 +38,7 @@ fun DepositSummaryHeader(summary: DepositSettlementSummary, modifier: Modifier =
         if (summary.clawbackTotal > 0) {
             Text(
                 stringResource(R.string.deposit_settle_clawback, HomeLabels.won(summary.clawbackTotal)),
-                style = AppTypography.Sub13SemiBold, color = AppColors.Danger, modifier = Modifier.padding(top = Dimensions.spacingXS),
+                style = AppTypography.Sub13SemiBold, color = com.muyeon.app.ui.common.MuyeonTone.OR800, modifier = Modifier.padding(top = Dimensions.spacingXS),
             )
         }
     }
@@ -46,10 +46,10 @@ fun DepositSummaryHeader(summary: DepositSettlementSummary, modifier: Modifier =
 
 @Composable
 private fun SumTile(label: String, amount: Int, note: String?, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(Dimensions.spacingM)).background(AppColors.SurfaceMuted).padding(Dimensions.spacingL)) {
+    Column(modifier.clip(RoundedCornerShape(Dimensions.spacingM)).background(com.muyeon.app.ui.common.MuyeonTone.OR50).padding(Dimensions.spacingL)) {
         Text(label, style = AppTypography.Sub13, color = AppColors.TextSub)
-        Text(stringResource(R.string.deposit_settle_row_net, HomeLabels.won(amount)), style = AppTypography.Title18, color = AppColors.TextHead, modifier = Modifier.padding(top = Dimensions.spacingXS))
-        note?.let { Text(it, style = AppTypography.Caption12, color = AppColors.Primary, modifier = Modifier.padding(top = Dimensions.spacingXXS)) }
+        Text(stringResource(R.string.deposit_settle_row_net, HomeLabels.won(amount)), style = AppTypography.Title18, color = com.muyeon.app.ui.common.MuyeonTone.OR700, modifier = Modifier.padding(top = Dimensions.spacingXS))
+        note?.let { Text(it, style = AppTypography.Caption12, color = com.muyeon.app.ui.common.MuyeonTone.OR800, modifier = Modifier.padding(top = Dimensions.spacingXXS)) }
     }
 }
 

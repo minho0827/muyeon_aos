@@ -37,7 +37,7 @@ fun BankPickerSheet(selected: String, onPick: (String) -> Unit, onDismiss: () ->
                 Text(
                     b.name,
                     style = if (on) AppTypography.Body14SemiBold.copy(fontSize = AppTypography.Body15.fontSize) else AppTypography.Body15,
-                    color = if (on) AppColors.Primary else AppColors.TextHead,
+                    color = if (on) com.muyeon.app.ui.common.MuyeonTone.OR700 else AppColors.TextHead,
                     modifier = Modifier.fillMaxWidth().clickable { onPick(b.code) }
                         .padding(horizontal = Dimensions.gutter, vertical = Dimensions.spacingL).testTag("payout.bank.${b.code}"),
                 )

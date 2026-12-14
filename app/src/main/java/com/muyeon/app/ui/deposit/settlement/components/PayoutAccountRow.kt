@@ -40,7 +40,7 @@ fun PayoutAccountRow(account: PayoutAccount?, onClick: () -> Unit, modifier: Mod
         ) {
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.deposit_settle_account), style = AppTypography.CardTitle16, color = AppColors.TextHead)
-                Text(desc, style = AppTypography.Caption12, color = if (account?.registered == true) AppColors.TextSub else AppColors.Primary)
+                Text(desc, style = AppTypography.Caption12, color = if (account?.registered == true) AppColors.TextSub else com.muyeon.app.ui.common.MuyeonTone.OR800)
             }
             Icon(painterResource(R.drawable.ic_web_arrow_right_bold), contentDescription = null, tint = AppColors.TextHint, modifier = Modifier.size(Dimensions.iconL))
         }

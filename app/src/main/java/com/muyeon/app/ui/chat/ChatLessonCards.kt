@@ -426,20 +426,20 @@ fun LessonProposalBubble(
             .widthIn(max = com.muyeon.app.ui.common.MuyeonSize.chatCardMaxWidth)
             .fillMaxWidth()
             .clip(RoundedCornerShape(com.muyeon.app.ui.common.MuyeonSize.chatCardRadius))
-            .background(MuyeonColors.surface)
-            .border(1.dp, MuyeonColors.primary.copy(alpha = 0.4f), RoundedCornerShape(com.muyeon.app.ui.common.MuyeonSize.chatCardRadius))
+            .background(Color.White)
+            .border(1.dp, com.muyeon.app.ui.common.MuyeonTone.OR200, RoundedCornerShape(com.muyeon.app.ui.common.MuyeonSize.chatCardRadius))
             .padding(com.muyeon.app.ui.common.MuyeonSize.chatCardPadding),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(Icons.Filled.EventAvailable, null, tint = MuyeonColors.primary, modifier = Modifier.size(14.dp))
+            Icon(Icons.Filled.EventAvailable, null, tint = com.muyeon.app.ui.common.MuyeonTone.OR500, modifier = Modifier.size(14.dp))
             Text(
                 "레슨 약속 제안",
                 fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp,
-                lineHeight = 16.sp, color = MuyeonColors.primary, maxLines = 1,
+                lineHeight = 16.sp, color = com.muyeon.app.ui.common.MuyeonTone.OR900, maxLines = 1,
                 modifier = Modifier.weight(1f),
             )
-            ProposalStatusBadge(proposalStatusLabel(card.status), proposalStatusColor(card.status))
+            ProposalStatusBadge(proposalStatusLabel(card.status), proposalStatusColors(card.status))
         }
 
         Text(
@@ -595,24 +595,27 @@ private fun ProposalButton(
         modifier
             .height(size.cardButtonHeight)
             .clip(RoundedCornerShape(size.cardButtonRadius))
-            .background(if (filled) MuyeonColors.primary else MuyeonColors.primary.copy(alpha = 0.08f))
+            // 색 규칙: 주 = OR500 채움 + 흰 / 보조 = 흰 바탕 + OR200 테두리 + OR800 글자.
+            .background(if (filled) com.muyeon.app.ui.common.MuyeonTone.OR500 else Color.White)
+            .then(if (filled) Modifier else Modifier.border(1.dp, com.muyeon.app.ui.common.MuyeonTone.OR200, RoundedCornerShape(size.cardButtonRadius)))
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             fontFamily = customFontFamily, fontWeight = FontWeight.SemiBold, fontSize = size.cardButtonText, lineHeight = 18.sp,
-            color = if (filled) Color.White else MuyeonColors.primary, textAlign = TextAlign.Center,
+            color = if (filled) Color.White else com.muyeon.app.ui.common.MuyeonTone.OR800, textAlign = TextAlign.Center,
         )
     }
 }
 
 /** ★ 2026-12-14 약속 카드 상태 배지 — 크기 규칙(높이 24 · 좌우 8 · 12 SemiBold · 모서리 12), 예약금 카드 배지와 같다. */
 @Composable
-private fun ProposalStatusBadge(text: String, color: Color) {
+private fun ProposalStatusBadge(text: String, colors: Pair<Color, Color>) {
+    val (bg, color) = colors
     val size = com.muyeon.app.ui.common.MuyeonSize
     Box(
-        Modifier.height(size.badgeHeight).clip(RoundedCornerShape(size.badgeRadius)).background(color.copy(alpha = 0.14f))
+        Modifier.height(size.badgeHeight).clip(RoundedCornerShape(size.badgeRadius)).background(bg)
             .padding(horizontal = size.badgePadH),
         contentAlignment = Alignment.Center,
     ) {
@@ -630,10 +633,11 @@ private fun proposalStatusLabel(s: String) = when (s) {
     else -> s
 }
 
-private fun proposalStatusColor(s: String) = when (s) {
-    "ACCEPTED" -> MuyeonColors.green
-    "PROPOSED", "AWAITING_PAYMENT" -> MuyeonColors.primary
-    else -> MuyeonColors.secondary
+/** ★ 2026-12-14 색 규칙(톤온톤) — (바탕, 글자). 수락됨 = OR700+흰 / 대기·결제 대기 = OR100+OR800 / 끝남 = WARM100+WARM700. */
+private fun proposalStatusColors(s: String): Pair<Color, Color> = when (s) {
+    "ACCEPTED" -> com.muyeon.app.ui.common.MuyeonTone.OR700 to Color.White
+    "PROPOSED", "AWAITING_PAYMENT" -> com.muyeon.app.ui.common.MuyeonTone.OR100 to com.muyeon.app.ui.common.MuyeonTone.OR800
+    else -> com.muyeon.app.ui.common.MuyeonTone.WARM100 to com.muyeon.app.ui.common.MuyeonTone.WARM700
 }
 
 /** iOS LessonProposalFormat.dateTime — "8월 12일(화) 오후 3:00". */

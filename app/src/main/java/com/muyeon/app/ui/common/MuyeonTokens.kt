@@ -101,3 +101,20 @@ object MuyeonSize {
     val inputRadius = 10.dp
     val inputText = 15.sp
 }
+
+/**
+ * ★ 2026-12-14 예약금 UI 색(톤온톤) — 브랜드 주황 한 색의 밝기 단계만. 초록·빨강·파랑은 쓰지 않는다.
+ *   회색 대신 따뜻한 회색(WARM). docs/lesson-deposit-client-spec.md '색 규칙'.
+ */
+object MuyeonTone {
+    val OR50 = Color(0xFFFFF6EF)    // 안내 띠 바탕 · 선택 칩 바탕 · 내역 상자 바탕
+    val OR100 = Color(0xFFFFEBDC)   // 배지 바탕(대기·지급 예정)
+    val OR200 = Color(0xFFFDD5B8)   // 카드 테두리 · 보조 버튼 테두리
+    val OR500 = Color(0xFFF58232)   // 주 버튼 · 강조 테두리 · 선택 칩 테두리 · 원 아이콘
+    val OR600 = Color(0xFFE0691A)   // 눌림 · 강조 점 · [닫기]
+    val OR700 = Color(0xFFC2540F)   // 금액 글자 · 진한 배지 바탕(흰 글자)
+    val OR800 = Color(0xFF9A4510)   // 배지 글자 · 안내 띠 글자 · 보조 버튼 글자
+    val OR900 = Color(0xFF7A3A0C)   // 카드 제목
+    val WARM100 = Color(0xFFF6EFEA) // 끝난 상태 배지 바탕
+    val WARM700 = Color(0xFF7D5F4B) // 끝난 상태 배지 글자
+}

@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.muyeon.app.ui.common.MuyeonColors
+import com.muyeon.app.ui.common.MuyeonTone
 import com.muyeon.app.ui.common.MuyeonSize
 import com.muyeon.app.theme.customFontFamily
 
@@ -44,7 +45,7 @@ fun ChatDealBar(
         val depositLine = depositStatusText(model.depositStatus)
         if (depositLine != null) {
             Text(
-                depositLine, color = if (model.statusEmphasis) MuyeonColors.primary else MuyeonColors.textSub,
+                depositLine, color = MuyeonTone.OR700,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                 fontFamily = customFontFamily, fontWeight = FontWeight.Medium, fontSize = MuyeonSize.dealStatusText, lineHeight = 16.sp,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp).testTag("dealbar.depositStatus"),

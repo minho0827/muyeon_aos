@@ -24,7 +24,7 @@ import com.muyeon.app.ui.theme.Dimensions
 @Composable
 fun PayoutAccountLoading() {
     Box(Modifier.fillMaxSize().testTag("payout.loading"), contentAlignment = Alignment.TopCenter) {
-        CircularProgressIndicator(color = AppColors.Primary, strokeWidth = 2.dp, modifier = Modifier.padding(top = Dimensions.emptyTop).size(28.dp))
+        CircularProgressIndicator(color = com.muyeon.app.ui.common.MuyeonTone.OR500, strokeWidth = 2.dp, modifier = Modifier.padding(top = Dimensions.emptyTop).size(28.dp))
     }
 }
 

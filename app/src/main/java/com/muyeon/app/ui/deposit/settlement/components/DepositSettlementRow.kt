@@ -65,16 +65,17 @@ fun DepositSettlementRow(item: DepositSettlement, modifier: Modifier = Modifier)
 
 @Composable
 private fun SettlementStatusPill(status: SettlementStatus) {
-    val (label, fg) = when (status) {
-        SettlementStatus.HOLD -> R.string.deposit_settle_status_hold to AppColors.TextSub
-        SettlementStatus.READY -> R.string.deposit_settle_status_ready to AppColors.Primary
-        SettlementStatus.PAID -> R.string.deposit_settle_status_paid to AppColors.Positive
-        SettlementStatus.CANCELED -> R.string.deposit_settle_status_canceled to AppColors.TextHint
+    // 색 규칙: 보류·취소 = WARM100+WARM700 / 지급 예정 = OR100+OR800 / 지급 완료 = OR700+흰.
+    val (label, bg, fg) = when (status) {
+        SettlementStatus.HOLD -> Triple(R.string.deposit_settle_status_hold, com.muyeon.app.ui.common.MuyeonTone.WARM100, com.muyeon.app.ui.common.MuyeonTone.WARM700)
+        SettlementStatus.READY -> Triple(R.string.deposit_settle_status_ready, com.muyeon.app.ui.common.MuyeonTone.OR100, com.muyeon.app.ui.common.MuyeonTone.OR800)
+        SettlementStatus.PAID -> Triple(R.string.deposit_settle_status_paid, com.muyeon.app.ui.common.MuyeonTone.OR700, androidx.compose.ui.graphics.Color.White)
+        SettlementStatus.CANCELED -> Triple(R.string.deposit_settle_status_canceled, com.muyeon.app.ui.common.MuyeonTone.WARM100, com.muyeon.app.ui.common.MuyeonTone.WARM700)
         SettlementStatus.UNKNOWN -> return
     }
     // 크기 규칙: 상태 배지 높이 24 · 좌우 여백 8 · 글자 12 SemiBold · 모서리 12(채팅 카드 배지와 같다).
     androidx.compose.foundation.layout.Box(
-        Modifier.height(MuyeonSize.badgeHeight).clip(RoundedCornerShape(MuyeonSize.badgeRadius)).background(fg.copy(alpha = 0.12f))
+        Modifier.height(MuyeonSize.badgeHeight).clip(RoundedCornerShape(MuyeonSize.badgeRadius)).background(bg)
             .padding(horizontal = MuyeonSize.badgePadH),
         contentAlignment = Alignment.Center,
     ) {

@@ -25,8 +25,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.muyeon.app.R
+import androidx.compose.ui.graphics.Color
 import com.muyeon.app.theme.customFontFamily
 import com.muyeon.app.ui.common.MuyeonColors
+import com.muyeon.app.ui.common.MuyeonTone
 import com.muyeon.app.ui.common.MuyeonSize
 import androidx.compose.ui.text.style.TextOverflow
 import com.muyeon.app.ui.home.HomeLabels
@@ -58,23 +60,23 @@ fun DepositRequestCard(
             .widthIn(max = MuyeonSize.chatCardMaxWidth)
             .fillMaxWidth()
             .clip(shape)
-            .background(MuyeonColors.surface)
-            .border(1.dp, MuyeonColors.primary.copy(alpha = 0.4f), shape)
+            .background(Color.White)
+            .border(1.dp, MuyeonTone.OR200, shape)
             .padding(MuyeonSize.chatCardPadding)
             .testTag("deposit.card.${card.depositId}"),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(painterResource(R.drawable.ic_deposit_won), null, tint = MuyeonColors.primary, modifier = Modifier.size(16.dp))
+            Icon(painterResource(R.drawable.ic_deposit_won), null, tint = MuyeonTone.OR500, modifier = Modifier.size(16.dp))
             Text(
-                stringResource(R.string.deposit_card_title), color = MuyeonColors.primary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                stringResource(R.string.deposit_card_title), color = MuyeonTone.OR900, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
                 fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, lineHeight = 16.sp,
             )
             DepositStatusBadge(card.status)
         }
         Text(
-            stringResource(R.string.deposit_card_amount, HomeLabels.won(card.amount)), color = MuyeonColors.primary,
+            stringResource(R.string.deposit_card_amount, HomeLabels.won(card.amount)), color = MuyeonTone.OR700,
             fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = 28.sp,
         )
         val fee = card.lessonFee
@@ -124,18 +126,24 @@ private fun NoteLine(text: String) {
 
 @Composable
 fun DepositStatusBadge(status: DepositCardStatus) {
-    val (label, color) = when (status) {
-        DepositCardStatus.REQUESTED -> R.string.deposit_card_status_requested to MuyeonColors.orange
-        DepositCardStatus.PAID -> R.string.deposit_card_status_paid to MuyeonColors.green
-        DepositCardStatus.REFUNDED -> R.string.deposit_card_status_refunded to MuyeonColors.secondary
-        DepositCardStatus.PARTIAL_REFUNDED -> R.string.deposit_card_status_partial to MuyeonColors.secondary
-        DepositCardStatus.CANCELED -> R.string.deposit_card_status_canceled to MuyeonColors.secondary
-        DepositCardStatus.EXPIRED -> R.string.deposit_card_status_expired to MuyeonColors.secondary
+    // 색 규칙: 결제 대기 = OR100 + OR800 / 결제 완료 = OR700 + 흰 / 끝난 상태 = WARM100 + WARM700.
+    val label = when (status) {
+        DepositCardStatus.REQUESTED -> R.string.deposit_card_status_requested
+        DepositCardStatus.PAID -> R.string.deposit_card_status_paid
+        DepositCardStatus.REFUNDED -> R.string.deposit_card_status_refunded
+        DepositCardStatus.PARTIAL_REFUNDED -> R.string.deposit_card_status_partial
+        DepositCardStatus.CANCELED -> R.string.deposit_card_status_canceled
+        DepositCardStatus.EXPIRED -> R.string.deposit_card_status_expired
         DepositCardStatus.UNKNOWN -> return
+    }
+    val (bg, color) = when (status) {
+        DepositCardStatus.REQUESTED -> MuyeonTone.OR100 to MuyeonTone.OR800
+        DepositCardStatus.PAID -> MuyeonTone.OR700 to Color.White
+        else -> MuyeonTone.WARM100 to MuyeonTone.WARM700
     }
     // 크기 규칙: 높이 24 · 좌우 여백 8 · 글자 12 SemiBold · 모서리 12.
     Box(
-        Modifier.height(MuyeonSize.badgeHeight).clip(RoundedCornerShape(MuyeonSize.badgeRadius)).background(color.copy(alpha = 0.14f))
+        Modifier.height(MuyeonSize.badgeHeight).clip(RoundedCornerShape(MuyeonSize.badgeRadius)).background(bg)
             .padding(horizontal = MuyeonSize.badgePadH).testTag("deposit.card.status.${status.name}"),
         contentAlignment = Alignment.Center,
     ) {

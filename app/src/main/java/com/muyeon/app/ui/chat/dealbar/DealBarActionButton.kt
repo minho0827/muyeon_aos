@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.muyeon.app.ui.common.MuyeonColors
+import com.muyeon.app.ui.common.MuyeonTone
 import com.muyeon.app.ui.common.MuyeonSize
 import com.muyeon.app.theme.customFontFamily
 
@@ -66,10 +67,10 @@ fun DealBarActionButton(
     sized: Boolean = false,
 ) {
     val shape = RoundedCornerShape(if (sized) MuyeonSize.dealButtonRadius else 10.dp)
-    val bg = if (primary) MuyeonColors.primary else Color.White
+    val bg = if (primary) (if (sized) MuyeonTone.OR500 else MuyeonColors.primary) else Color.White
     val fg = if (primary) Color.White else MuyeonColors.textHead
     val border = when {
-        highlighted -> Modifier.border(if (sized) MuyeonSize.highlightRing else 2.dp, MuyeonColors.primary, shape)
+        highlighted -> Modifier.border(if (sized) MuyeonSize.highlightRing else 2.dp, MuyeonTone.OR500, shape)
         primary -> Modifier
         else -> Modifier.border(1.dp, MuyeonColors.border, shape)
     }
@@ -111,7 +112,9 @@ fun DealBarActionButton(
                     .offset(x = if (sized) (-4).dp else 2.dp, y = if (sized) 4.dp else (-2).dp)
                     .size(MuyeonSize.highlightDot)
                     .clip(CircleShape)
-                    .background(MuyeonColors.danger)
+                    // 색 규칙: 빨간 점 금지 — OR600 점 + 흰 테두리 1.5.
+                    .background(MuyeonTone.OR600)
+                    .border(MuyeonSize.highlightRing, Color.White, CircleShape)
                     .semantics { contentDescription = dotDesc }
                     .testTag("dealbar.${action.name}.dot"),
             )

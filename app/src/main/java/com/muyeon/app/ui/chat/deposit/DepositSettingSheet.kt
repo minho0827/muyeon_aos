@@ -34,11 +34,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.muyeon.app.R
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.height
 import com.muyeon.app.ui.common.MuyeonSize
 import com.muyeon.app.theme.customFontFamily
 import com.muyeon.app.ui.common.MuyeonColors
+import com.muyeon.app.ui.common.MuyeonTone
 import com.muyeon.app.ui.common.MuyeonLayout
 import com.muyeon.app.ui.common.rememberMuyeonSheetState
 import com.muyeon.app.ui.home.HomeLabels
@@ -87,7 +91,7 @@ fun DepositSettingSheet(
 @Composable
 fun DepositSheetLoading() {
     Box(Modifier.fillMaxWidth().heightIn(min = 180.dp).testTag("deposit.sheet.loading"), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(color = MuyeonColors.primary, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
+        CircularProgressIndicator(color = MuyeonTone.OR500, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
     }
 }
 
@@ -158,7 +162,7 @@ fun DepositSheetContent(
 /** 고른 금액 아래 개조식 줄 — 1회 레슨비(있을 때) · 지금 받는 예약금 · 레슨 날 받을 금액 · 정산 예정. */
 @Composable
 fun DepositBreakdown(amount: Int, feeRate: Double, lessonFee: Int?) {
-    Column(Modifier.fillMaxWidth().padding(top = 14.dp).clip(RoundedCornerShape(12.dp)).background(MuyeonColors.groupedBg).padding(14.dp),
+    Column(Modifier.fillMaxWidth().padding(top = 14.dp).clip(RoundedCornerShape(12.dp)).background(MuyeonTone.OR50).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         lessonFee?.let { BreakdownLine(stringResource(R.string.deposit_sheet_line_fee), it) }
         BreakdownLine(stringResource(R.string.deposit_sheet_line_now), amount)
@@ -182,7 +186,7 @@ private fun BreakdownLine(label: String, value: Int, strong: Boolean = false) {
         Text(label, color = MuyeonColors.textSub, fontFamily = customFontFamily, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.weight(1f))
         Text(
             stringResource(R.string.deposit_sheet_amount, HomeLabels.won(value)),
-            color = if (strong) MuyeonColors.primary else MuyeonColors.textHead,
+            color = if (strong) MuyeonTone.OR700 else MuyeonColors.textHead,
             fontFamily = customFontFamily, fontWeight = if (strong) FontWeight.Bold else FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 19.sp,
         )
     }
@@ -193,15 +197,15 @@ private fun AmountChip(value: Int, selected: Boolean, enabled: Boolean, onClick:
     val shape = RoundedCornerShape(MuyeonSize.chipRadius)
     Box(
         modifier.height(MuyeonSize.chipHeight).clip(shape)
-            .background(if (selected) MuyeonColors.primary.copy(alpha = 0.08f) else MuyeonColors.surface)
-            .border(if (selected) MuyeonSize.highlightRing else 1.dp, if (selected) MuyeonColors.primary else MuyeonColors.border, shape)
+            .background(if (selected) MuyeonTone.OR50 else Color.White)
+            .border(if (selected) MuyeonSize.highlightRing else 1.dp, if (selected) MuyeonTone.OR500 else MuyeonColors.border, shape)
             .clickable(enabled = enabled, role = Role.RadioButton, onClick = onClick)
             .testTag("deposit.chip.$value"),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             stringResource(R.string.deposit_sheet_chip, HomeLabels.won(value)),
-            color = if (selected) MuyeonColors.primary else MuyeonColors.textHead, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            color = if (selected) MuyeonTone.OR700 else MuyeonColors.textHead, maxLines = 1, overflow = TextOverflow.Ellipsis,
             fontFamily = customFontFamily, fontWeight = FontWeight.SemiBold, fontSize = MuyeonSize.chipText, lineHeight = 20.sp,
         )
     }
@@ -216,7 +220,7 @@ private fun ConsentRow(checked: Boolean, enabled: Boolean, onConsent: (Boolean) 
         ) {
             Checkbox(
                 checked = checked, onCheckedChange = null, enabled = enabled,
-                colors = CheckboxDefaults.colors(checkedColor = MuyeonColors.primary, uncheckedColor = MuyeonColors.chevron),
+                colors = CheckboxDefaults.colors(checkedColor = MuyeonTone.OR500, uncheckedColor = MuyeonColors.chevron),
             )
             Text(
                 stringResource(R.string.deposit_sheet_consent), color = MuyeonColors.textHead,
@@ -247,11 +251,14 @@ internal fun SheetButton(
     val card = size == DepositButtonSize.CARD
     val shape = RoundedCornerShape(if (card) MuyeonSize.cardButtonRadius else MuyeonSize.bottomButtonRadius)
     val canTap = enabled && !loading
+    // 색 규칙(톤온톤): 주 = OR500 채움(눌림 OR600) · 보조 = 흰 바탕 + OR200 테두리 + OR800 글자.
+    val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by press.collectIsPressedAsState()
     Box(
         modifier.fillMaxWidth().height(if (card) MuyeonSize.cardButtonHeight else MuyeonSize.bottomButtonHeight).clip(shape)
-            .background(if (filled) (if (enabled || loading) MuyeonColors.primary else MuyeonColors.placeholder) else MuyeonColors.surface)
-            .then(if (filled) Modifier else Modifier.border(1.dp, MuyeonColors.border, shape))
-            .clickable(enabled = canTap, role = Role.Button, onClick = onClick)
+            .background(if (filled) (if (enabled || loading) (if (pressed) MuyeonTone.OR600 else MuyeonTone.OR500) else MuyeonColors.placeholder) else (if (pressed) MuyeonTone.OR50 else Color.White))
+            .then(if (filled) Modifier else Modifier.border(1.dp, MuyeonTone.OR200, shape))
+            .clickable(interactionSource = press, indication = null, enabled = canTap, role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp)
             .testTag(tag),
         contentAlignment = Alignment.Center,
@@ -260,7 +267,7 @@ internal fun SheetButton(
             CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
         } else {
             Text(
-                text, color = if (filled) (if (enabled) Color.White else MuyeonColors.hint) else MuyeonColors.textHead,
+                text, color = if (filled) (if (enabled) Color.White else MuyeonColors.hint) else MuyeonTone.OR800,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                 fontFamily = customFontFamily, fontWeight = if (card) FontWeight.SemiBold else FontWeight.Bold,
                 fontSize = if (card) MuyeonSize.cardButtonText else MuyeonSize.bottomButtonText, lineHeight = 20.sp,
