@@ -1889,4 +1889,5 @@
     <string name="noti_read_done">%1$d개 읽음</string>
     <string name="noti_undo">실행취소</string>
     <string name="noti_action_failed">처리하지 못했어요</string>
+    <string name="noti_list_failed">알림 불러오기 실패</string>
 </resources>

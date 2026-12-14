@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -60,241 +61,138 @@ import com.muyeon.app.ui.components.EmptyView
  *    앱에 표를 두지 말 것 — 알림 설정 화면·웹·iOS 와 즉시 어긋난다.
  * ⚠️ 칩은 목록을 좁힐 뿐이고 '전체'에는 모든 알림이 그대로 있다.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun NotificationListScreen(
     api: NotificationApi,
     onClose: () -> Unit,
     onOpen: (AppNotification) -> Unit,
 ) {
-    var items by remember { mutableStateOf<List<AppNotification>>(emptyList()) }
-    var category by remember { mutableStateOf(NotiCategory.ALL) }
-    // ★ 2026-11-06 목록 필터(기간·안 읽음) — 화면을 떠나면 버린다.
-    var filter by remember { mutableStateOf(com.muyeon.app.ui.common.ListFilter()) }
-    var filterSheet by remember { mutableStateOf(false) }
-    var chips by remember { mutableStateOf<List<NotiCategory>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
-    var loadingMore by remember { mutableStateOf(false) }
-    var reachedEnd by remember { mutableStateOf(false) }
-    var refreshing by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    // ★ 2026-12-14 방금 소켓으로 들어온 알림 — 잠깐 강조색이 남았다 흐려진다(행이 스스로 지운다).
-    var freshIds by remember { mutableStateOf<Set<Int>>(emptySet()) }
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-
-    suspend fun reload() {
-        loading = items.isEmpty()
-        reachedEnd = false
-        api.list(null, 20, category, filter).onSuccess { items = it; reachedEnd = it.size < 20 }
-        loading = false
-    }
-
-    /** 칩 재조회. 실패하면 기존 칩을 유지한다 — 칩이 통째로 사라지는 쪽이 더 나쁘다. */
-    suspend fun loadChips() {
-        val fresh = api.categories()
-        if (fresh.isEmpty()) return
-        chips = fresh
-        // 보던 칩이 사라졌으면(유형 전환 등) '전체'로 되돌린다 — 빈 목록에 갇히지 않게.
-        if (category != NotiCategory.ALL && fresh.none { it.key == category }) {
-            category = NotiCategory.ALL
-        }
-    }
-
-    // 칩·필터가 바뀌면 커서를 버리고 처음부터.
-    LaunchedEffect(category, filter) { reload() }
-    LaunchedEffect(Unit) { loadChips() }
-    // ★ 2026-12-14 길게 눌러 고르기 — 비어 있으면 고르는 중이 아니다.
-    var selectedIds by remember { mutableStateOf<Set<Int>>(emptySet()) }
-    val selecting = selectedIds.isNotEmpty()
-    var acting by remember { mutableStateOf(false) }
-    // 처리 뒤 실행취소 — 이번에 실제로 읽음이 된 id · '안 읽음만' 필터라 목록에서 뺀 행(자리 그대로 되돌린다).
-    var undo by remember { mutableStateOf<NotiReadUndo?>(null) }
+    // ★ 2026-12-14 칩마다 장 하나(좌우로 넘김) — 장마다 목록·스크롤 따로. 상태는 NotiListState 하나가 쥔다.
+    val s = remember { NotiListState(api, scope) }
+    var filterSheet by remember { mutableStateOf(false) }
     val failedText = stringResource(R.string.noti_action_failed)
+    val onChanged = { markNotificationsChanged(ctx) }
+    val onFailed = { android.widget.Toast.makeText(ctx, failedText, android.widget.Toast.LENGTH_SHORT).show() }
 
-    fun readSelected() {
-        if (acting || selectedIds.isEmpty()) return
-        val ids = selectedIds
-        val before = items
-        val unreadOnly = filter.status == NOTI_STATUS_UNREAD
-        acting = true
-        selectedIds = emptySet()
-        // 먼저 화면에 반영(바탕이 흐려진다 · 안 읽음만 보는 중이면 행이 접히며 빠진다), 실패하면 되돌린다.
-        val removed = if (unreadOnly) before.withIndex().filter { it.value.id in ids && !it.value.isRead }.map { it.index to it.value } else emptyList()
-        items = before.mapNotNull { n ->
-            when {
-                n.id !in ids -> n
-                unreadOnly && !n.isRead -> null
-                else -> n.copy(isRead = true)
+    val tabs = s.tabs
+    val pager = androidx.compose.foundation.pager.rememberPagerState { tabs.size }
+    // 장마다 스크롤 자리 — 장이 화면 밖으로 나가 지워졌다 다시 그려져도 그 자리.
+    val lists = remember { mutableStateMapOf<String, androidx.compose.foundation.lazy.LazyListState>() }
+    fun listStateOf(cat: String) = lists.getOrPut(cat) { androidx.compose.foundation.lazy.LazyListState() }
+
+    // ★ 2026-12-14 아래로 굴리면 칩 줄이 접히고, 위로 굴리면 다시 편다(Gmail 검색줄과 같은 결).
+    var chipsShown by remember { mutableStateOf(true) }
+    val hideOnScroll = remember {
+        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+            override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+                if (available.y < -8f) chipsShown = false else if (available.y > 8f) chipsShown = true
+                return androidx.compose.ui.geometry.Offset.Zero
             }
-        }
-        scope.launch {
-            api.markReadMany(ids).onSuccess { changed ->
-                markNotificationsChanged(ctx)
-                loadChips()
-                if (changed.isNotEmpty()) undo = NotiReadUndo(changed, removed)
-            }.onFailure {
-                items = before
-                android.widget.Toast.makeText(ctx, failedText, android.widget.Toast.LENGTH_SHORT).show()
-            }
-            acting = false
         }
     }
 
-    fun undoRead(u: NotiReadUndo) {
-        undo = null
-        val changed = u.changedIds.toSet()
-        var restored = items.map { if (it.id in changed) it.copy(isRead = false) else it }
-        // 뺐던 행은 원래 자리로(앞에서부터 끼워 넣어야 뒤 자리가 맞는다).
-        u.removed.sortedBy { it.first }.forEach { (i, n) ->
-            if (restored.none { it.id == n.id }) restored = restored.toMutableList().apply { add(i.coerceAtMost(size), n.copy(isRead = false)) }
-        }
-        items = restored
-        scope.launch {
-            api.markUnreadMany(u.changedIds).onSuccess { markNotificationsChanged(ctx); loadChips() }
-                .onFailure { android.widget.Toast.makeText(ctx, failedText, android.widget.Toast.LENGTH_SHORT).show() }
-        }
+    LaunchedEffect(Unit) { s.loadChips() }
+    // 멈춘 장 = 지금 장. 바뀌면 고르기·실행취소를 끝내고 칩 줄을 편다.
+    val tabsNow by rememberUpdatedState(tabs)
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.settledPage }.collect { i -> tabsNow.getOrNull(i)?.let { s.select(it); chipsShown = true } }
     }
-
-    // 실행취소 띠는 4초 뒤 스스로 내려간다(다른 걸 하면 바로 — 칩·필터 바꿈).
-    LaunchedEffect(undo) { if (undo != null) { kotlinx.coroutines.delay(4000); undo = null } }
-    LaunchedEffect(category, filter) { selectedIds = emptySet(); undo = null }
+    // 보던 칩이 사라져 '전체'로 돌아갔을 때(유형 전환 등) 장도 맞춘다.
+    LaunchedEffect(s.current, tabs) {
+        val i = tabs.indexOf(s.current)
+        if (i >= 0 && i != pager.currentPage && !pager.isScrollInProgress) pager.scrollToPage(i)
+    }
+    // 실행취소 띠는 4초 뒤 스스로 내려간다(장·필터를 바꾸면 바로).
+    LaunchedEffect(s.undo) { if (s.undo != null) { kotlinx.coroutines.delay(4000); s.undo = null } }
     // 고르는 중 뒤로(제스처·시스템) = 고르기 끝내기. 화면은 닫지 않는다.
-    androidx.activity.compose.BackHandler(enabled = selecting) { selectedIds = emptySet() }
-    // ★ 2026-12-14 실시간 — 서버 알림이 오면 첫 장만 다시 받아 새 것만 맨 위에 끼운다(iOS onSocket 과 같다).
-    //  전체를 다시 받지 않는다 — 읽은 페이지·스크롤 자리를 지킨다. 맨 위를 보고 있을 때만 새 행이 보이게 맨 위로.
-    LaunchedEffect(category, filter) {
+    androidx.activity.compose.BackHandler(enabled = s.selecting) { s.selectedIds = emptySet() }
+    // ★ 실시간 — 서버 알림이 오면 지금 장 첫 쪽만 다시 받아 새 것만 맨 위에(iOS onSocket 과 같다).
+    //  맨 위를 보고 있을 때만 새 행이 보이게 맨 위로.
+    LaunchedEffect(Unit) {
         com.muyeon.app.chat.socket.ChatEventBus.events.collect { e ->
             if (e !is com.muyeon.app.chat.socket.ChatEvent.ServerNotification) return@collect
-            val fresh = api.list(null, 20, category, filter).getOrNull() ?: return@collect
-            val known = items.mapTo(HashSet()) { it.id }
-            val newOnes = fresh.filterNot { it.id in known }
-            if (newOnes.isEmpty()) return@collect
-            val wasTop = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 24
-            items = newOnes + items
-            freshIds = freshIds + newOnes.map { it.id }
-            loadChips()
-            if (wasTop) listState.animateScrollToItem(0)
+            val st = listStateOf(s.current)
+            val wasTop = st.firstVisibleItemIndex == 0 && st.firstVisibleItemScrollOffset < 24
+            if (s.onServerNotification() && wasTop) st.animateScrollToItem(0)
         }
     }
 
     // 10-27 목록 화면 틀(ui/common/MuyeonListKit) — ✕ + 왼쪽 굵은 제목, 캡슐 탭, 회색 바탕 위 흰 카드.
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(com.muyeon.app.ui.common.MuyeonList.pageBg)) {
-        // ★ 2026-12-14 고르는 중이면 위 줄이 [✕ N개 선택 · 전체 선택 · 읽음] 줄로 바뀐다(0.12초 겹쳐 바뀜 — Gmail 과 같은 자리).
-        androidx.compose.animation.Crossfade(selecting, animationSpec = androidx.compose.animation.core.tween(120), label = "notiHeader") { sel ->
+        // 고르는 중이면 위 줄이 [✕ N개 선택 · 전체 선택 · 읽음] 줄로 바뀐다(0.12초 겹쳐 바뀜 — Gmail 과 같은 자리).
+        androidx.compose.animation.Crossfade(s.selecting, animationSpec = androidx.compose.animation.core.tween(120), label = "notiHeader") { sel ->
             if (sel) {
-                val visibleIds = items.map { it.id }.toSet()
+                val visibleIds = s.page(s.current).items.map { it.id }.toSet()
                 NotiSelectionHeader(
-                    count = selectedIds.size,
-                    allSelected = visibleIds.isNotEmpty() && selectedIds.containsAll(visibleIds),
-                    canRead = !acting && items.any { it.id in selectedIds && !it.isRead },
-                    onClose = { selectedIds = emptySet() },
-                    onToggleAll = { selectedIds = if (selectedIds.containsAll(visibleIds)) emptySet() else visibleIds },
-                    onRead = ::readSelected,
+                    count = s.selectedIds.size,
+                    allSelected = visibleIds.isNotEmpty() && s.selectedIds.containsAll(visibleIds),
+                    canRead = !s.acting && s.page(s.current).items.any { it.id in s.selectedIds && !it.isRead },
+                    onClose = { s.selectedIds = emptySet() },
+                    onToggleAll = { s.selectedIds = if (s.selectedIds.containsAll(visibleIds)) emptySet() else visibleIds },
+                    onRead = { s.readSelected(onChanged, onFailed) },
                 )
             } else {
                 com.muyeon.app.ui.common.MuyeonListHeader("알림", onClose = onClose) {
-                    // 알림 설정으로 가는 톱니(iOS·PaceERA 와 같은 자리) — 알림이 시끄럽다고 느낀
-                    //  사람이 설정을 찾으려고 MY 까지 돌아가지 않게, 느낀 자리에서 바로 연다.
+                    // 알림 설정으로 가는 톱니 — 시끄럽다고 느낀 자리에서 바로 연다.
                     com.muyeon.app.ui.common.MuyeonHeaderIcon(Icons.Outlined.Settings, "알림 설정") { NotificationSettingsActivity.start(ctx) }
                 }
             }
         }
 
-        // 종류 캡슐 탭(고름=검정) + 오른쪽 필터. ★ 2026-11-08 '모두 읽음' 버튼 제거(사용자 요청).
-        com.muyeon.app.ui.common.MuyeonPillTabs(
-            listOf(com.muyeon.app.ui.common.MuyeonPillTab(NotiCategory.ALL, "전체")) + chips.map { com.muyeon.app.ui.common.MuyeonPillTab(it.key, it.label) },
-            category, { category = it }, tagPrefix = "noti.tab",
-            leadingPills = filter.appliedPills(notiStatusOptions) { filter = it },
+        // 종류 캡슐 탭(고름=검정, 넘기는 중에도 장을 따라간다) + 오른쪽 필터. '모두 읽음' 없음.
+        androidx.compose.animation.AnimatedVisibility(
+            visible = chipsShown || s.selecting,
+            enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(200)) + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200)),
+            exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(200)) + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150)),
         ) {
-            com.muyeon.app.ui.common.ListFilterButton(filter.isActive, { filterSheet = true }, tag = "noti.filter")
+            com.muyeon.app.ui.common.MuyeonPillTabs(
+                listOf(com.muyeon.app.ui.common.MuyeonPillTab(NotiCategory.ALL, "전체")) + s.chips.map { com.muyeon.app.ui.common.MuyeonPillTab(it.key, it.label) },
+                tabs.getOrElse(pager.currentPage) { NotiCategory.ALL },
+                { cat -> val i = tabs.indexOf(cat); if (i >= 0) scope.launch { pager.animateScrollToPage(i) } },
+                tagPrefix = "noti.tab",
+                leadingPills = s.filter.appliedPills(notiStatusOptions) { s.applyFilter(it) },
+            ) {
+                com.muyeon.app.ui.common.ListFilterButton(s.filter.isActive, { filterSheet = true }, tag = "noti.filter")
+            }
         }
 
-        when {
-            loading -> Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
-                CircularProgressIndicator(color = MuyeonColors.primary)
-            }
-            items.isEmpty() && filter.isActive -> Box(Modifier.weight(1f).fillMaxWidth()) {
-                com.muyeon.app.ui.common.ListFilterEmpty({ filter = com.muyeon.app.ui.common.ListFilter() })
-            }
-            items.isEmpty() -> Box(Modifier.weight(1f).fillMaxWidth()) {
-                EmptyView(
-                    when {
-                        category != NotiCategory.ALL ->
-                            stringResource(R.string.notification_list_empty_category, chips.firstOrNull { it.key == category }?.label ?: stringResource(R.string.notification_list_empty_kind))
-                        else -> stringResource(R.string.notification_list_empty)
-                    },
-                    content = stringResource(R.string.notification_list_empty_desc),
-                )
-            }
-            else -> PullToRefreshBox(
-                isRefreshing = refreshing,
-                onRefresh = { scope.launch { refreshing = true; reload(); refreshing = false } },
-                modifier = Modifier.weight(1f),
-            ) {
-                LazyColumn(
-                    Modifier.fillMaxSize(),
-                    state = listState,
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    itemsIndexed(items, key = { _, n -> n.id }) { idx, n ->
-                        // ★ 12-14 들어오고·빠지고·자리 바뀜이 움직임으로 보이게(새 알림 = 위에서 밀려 내려옴).
-                        NotificationRow(
-                            n, isFresh = n.id in freshIds, onFreshShown = { freshIds = freshIds - n.id },
-                            selecting = selecting, selected = n.id in selectedIds,
-                            onLongClick = { if (!acting) selectedIds = selectedIds + n.id },
-                            modifier = Modifier.animateItem(
-                                fadeInSpec = androidx.compose.animation.core.tween(220),
-                                placementSpec = androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing),
-                                fadeOutSpec = androidx.compose.animation.core.tween(180),
-                            ),
-                        ) {
-                            // 고르는 중엔 누르기 = 고름 넣고 빼기(화면 이동 없음).
-                            if (selecting) { selectedIds = if (n.id in selectedIds) selectedIds - n.id else selectedIds + n.id; return@NotificationRow }
-                            scope.launch {
-                                if (!n.isRead) {
-                                    api.markRead(n.id)
-                                    // 한 건만 읽어도 웹 배지 숫자가 바뀐다 — 모두 읽음과 같은 결과 키.
-                                    markNotificationsChanged(ctx)
-                                    items = items.map { if (it.id == n.id) it.copy(isRead = true) else it }
-                                    // 어느 칩의 숫자가 줄어야 하는지는 서버만 안다(type→카테고리 매핑이 서버에 있다).
-                                    loadChips()
-                                }
-                                onOpen(n)
-                            }
-                        }
-
-                        // 마지막 항목 도달 → 다음 페이지(커서 = 마지막 id)
-                        if (idx == items.lastIndex && !reachedEnd && !loadingMore) {
-                            LaunchedEffect(n.id) {
-                                loadingMore = true
-                                api.list(n.id, 20, category, filter).onSuccess { more ->
-                                    items = items + more.filterNot { m -> items.any { it.id == m.id } }
-                                    reachedEnd = more.size < 20
-                                }
-                                loadingMore = false
-                            }
-                        }
-                    }
+        androidx.compose.foundation.pager.HorizontalPager(
+            state = pager,
+            modifier = Modifier.weight(1f).fillMaxWidth().nestedScroll(hideOnScroll),
+            beyondViewportPageCount = 1,
+            key = { tabs.getOrElse(it) { it } },
+            // 고르는 중에도 넘길 수 있다 — 장이 바뀌면 고르기가 끝난다(iOS 와 같다).
+            //  넘기기를 막으면 가로 밀기가 행 누르기로 잡혀 고름이 하나 더 들어갔다(실기기 S20).
+        ) { i ->
+            val cat = tabs.getOrElse(i) { NotiCategory.ALL }
+            NotiListPage(s, cat, listStateOf(cat)) { n ->
+                // 고르는 중엔 누르기 = 고름 넣고 빼기(화면 이동 없음).
+                if (s.selecting) {
+                    s.selectedIds = if (n.id in s.selectedIds) s.selectedIds - n.id else s.selectedIds + n.id
+                } else {
+                    if (!n.isRead) s.markOneRead(n.id, onChanged)
+                    onOpen(n)
                 }
             }
         }
     }
 
     NotiUndoBar(
-        visible = undo != null && !selecting,
-        text = stringResource(R.string.noti_read_done, undo?.changedIds?.size ?: 0),
-        onUndo = { undo?.let(::undoRead) },
+        visible = s.undo != null && !s.selecting,
+        text = stringResource(R.string.noti_read_done, s.undo?.changedIds?.size ?: 0),
+        onUndo = { s.undoRead(onChanged, onFailed) },
         modifier = Modifier.align(Alignment.BottomCenter),
     )
     }
 
     if (filterSheet) {
         com.muyeon.app.ui.common.ListFilterSheet(
-            filter, notiStatusOptions,
-            onApply = { filter = it; filterSheet = false },
+            s.filter, notiStatusOptions,
+            onApply = { s.applyFilter(it); filterSheet = false },
             onDismiss = { filterSheet = false },
         )
     }
@@ -310,7 +208,7 @@ fun NotificationListScreen(
  *  iOS `NotificationListView.row` 와 같은 규칙이다.
  */
 @Composable
-private fun NotificationRow(
+internal fun NotificationRow(
     n: AppNotification,
     isFresh: Boolean = false,
     onFreshShown: () -> Unit = {},
@@ -431,5 +329,3 @@ class NotificationActivity : ResultActivity() {
     }
 }
 
-/** ★ 2026-12-14 읽음 실행취소 재료 — 이번에 읽음이 된 id · 목록에서 뺀 행(원래 자리, 행). */
-private data class NotiReadUndo(val changedIds: List<Int>, val removed: List<Pair<Int, AppNotification>>)
