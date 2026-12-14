@@ -24,12 +24,30 @@ data class NotiPage(
 data class NotiReadUndo(val changedIds: List<Int>, val removed: Map<String, List<Pair<Int, AppNotification>>>)
 
 /**
+ * ★ 2026-12-14 알림을 보던 자리 — 탭 위 상세(공고·대타 등)를 열며 알림 화면이 닫혔다가 뒤로 나와 다시 열릴 때 그대로 되살린다.
+ *  메모리에만 둔다(앱이 죽으면 처음부터 받는다).
+ */
+data class NotiListSnapshot(
+    val pages: Map<String, NotiPage>,
+    val chips: List<NotiCategory>,
+    val filter: ListFilter,
+    val current: String,
+    /** 장마다 (첫 보이는 행, 그 안 위치). */
+    val scroll: Map<String, Pair<Int, Int>>,
+) {
+    companion object {
+        /** 마지막으로 행을 눌러 떠난 자리. reopen 일 때만 쓴다. */
+        var last: NotiListSnapshot? = null
+    }
+}
+
+/**
  * ★ 2026-12-14 알림 목록 화면 상태 — 칩(종류)마다 장 하나씩.
  *   - 장은 처음 보일 때만 받는다([ensure]). 필터가 바뀌면 모든 장을 버린다(조건이 바뀌었다).
  *   - 읽음·안 읽음은 같은 알림이 여러 장(전체 + 그 종류)에 있으니 **모든 장에** 반영한다.
  *   - 실시간 새 알림은 지금 장에 끼우고, 다른 장은 버려 두었다가 보일 때 다시 받는다.
  */
-class NotiListState(private val api: NotificationApi, private val scope: CoroutineScope) {
+class NotiListState(private val api: NotificationApi, private val scope: CoroutineScope, restore: NotiListSnapshot? = null) {
     var pages by mutableStateOf<Map<String, NotiPage>>(emptyMap())
         private set
     var chips by mutableStateOf<List<NotiCategory>>(emptyList())
@@ -46,6 +64,12 @@ class NotiListState(private val api: NotificationApi, private val scope: Corouti
     var freshIds by mutableStateOf<Set<Int>>(emptySet())
 
     private val jobs = HashMap<String, Job>()
+
+    init {
+        restore?.let { r -> pages = r.pages.mapValues { it.value.copy(loadingMore = false, refreshing = false) }; chips = r.chips; filter = r.filter; current = r.current }
+    }
+
+    fun snapshot(scroll: Map<String, Pair<Int, Int>>) = NotiListSnapshot(pages, chips, filter, current, scroll)
 
     val tabs: List<String> get() = listOf(NotiCategory.ALL) + chips.map { it.key }
     val selecting: Boolean get() = selectedIds.isNotEmpty()
@@ -125,15 +149,14 @@ class NotiListState(private val api: NotificationApi, private val scope: Corouti
         pages = pages.mapValues { (_, p) -> p.copy(items = p.items.map { if (it.id in ids) it.copy(isRead = read) else it }) }
     }
 
-    /** 한 건 열기 전 읽음(낙관적). */
-    fun markOneRead(id: Int, onChanged: () -> Unit) {
+    /**
+     * 한 건 열기 전 읽음 — 서버 반영까지 기다린다(열면서 이 화면이 닫히는 이동도 있다: 그때 요청이 끊기면 안 읽음으로 남는다).
+     */
+    suspend fun markOneRead(id: Int) {
         setRead(setOf(id), true)
-        scope.launch {
-            api.markRead(id)
-            onChanged()
-            // 어느 칩의 숫자가 줄어야 하는지는 서버만 안다(type→카테고리 매핑이 서버에 있다).
-            loadChips()
-        }
+        api.markRead(id)
+        // 어느 칩의 숫자가 줄어야 하는지는 서버만 안다(type→카테고리 매핑이 서버에 있다).
+        scope.launch { loadChips() }
     }
 
     /** 고른 것 읽음 — 먼저 화면에 반영('안 읽음만' 보는 중이면 행이 접히며 빠진다), 실패하면 되돌린다. */

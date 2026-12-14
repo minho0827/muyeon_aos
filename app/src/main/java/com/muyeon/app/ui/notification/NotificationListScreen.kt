@@ -67,20 +67,26 @@ fun NotificationListScreen(
     api: NotificationApi,
     onClose: () -> Unit,
     onOpen: (AppNotification) -> Unit,
+    /** ★ 2026-12-14 상세에서 뒤로 나와 다시 열림 — 보던 장·목록·스크롤 그대로. */
+    restore: NotiListSnapshot? = null,
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     // ★ 2026-12-14 칩마다 장 하나(좌우로 넘김) — 장마다 목록·스크롤 따로. 상태는 NotiListState 하나가 쥔다.
-    val s = remember { NotiListState(api, scope) }
+    val s = remember { NotiListState(api, scope, restore) }
     var filterSheet by remember { mutableStateOf(false) }
     val failedText = stringResource(R.string.noti_action_failed)
     val onChanged = { markNotificationsChanged(ctx) }
     val onFailed = { android.widget.Toast.makeText(ctx, failedText, android.widget.Toast.LENGTH_SHORT).show() }
 
     val tabs = s.tabs
-    val pager = androidx.compose.foundation.pager.rememberPagerState { tabs.size }
+    val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = tabs.indexOf(s.current).coerceAtLeast(0)) { tabs.size }
     // 장마다 스크롤 자리 — 장이 화면 밖으로 나가 지워졌다 다시 그려져도 그 자리.
-    val lists = remember { mutableStateMapOf<String, androidx.compose.foundation.lazy.LazyListState>() }
+    val lists = remember {
+        mutableStateMapOf<String, androidx.compose.foundation.lazy.LazyListState>().apply {
+            restore?.scroll?.forEach { (cat, pos) -> put(cat, androidx.compose.foundation.lazy.LazyListState(pos.first, pos.second)) }
+        }
+    }
     fun listStateOf(cat: String) = lists.getOrPut(cat) { androidx.compose.foundation.lazy.LazyListState() }
 
     // ★ 2026-12-14 아래로 굴리면 칩 줄이 접히고, 위로 굴리면 다시 편다(Gmail 검색줄과 같은 결).
@@ -173,8 +179,10 @@ fun NotificationListScreen(
                 // 고르는 중엔 누르기 = 고름 넣고 빼기(화면 이동 없음).
                 if (s.selecting) {
                     s.selectedIds = if (n.id in s.selectedIds) s.selectedIds - n.id else s.selectedIds + n.id
-                } else {
-                    if (!n.isRead) s.markOneRead(n.id, onChanged)
+                } else scope.launch {
+                    if (!n.isRead) { s.markOneRead(n.id); onChanged() }
+                    // 열면서 이 화면이 닫히는 이동(탭 위 상세)도 있다 — 돌아오면 이 자리로.
+                    NotiListSnapshot.last = s.snapshot(lists.mapValues { it.value.firstVisibleItemIndex to it.value.firstVisibleItemScrollOffset })
                     onOpen(n)
                 }
             }
@@ -290,6 +298,11 @@ class NotificationActivity : ResultActivity() {
         fun intent(context: Context): Intent = Intent(context, NotificationActivity::class.java)
 
         fun start(context: Context) = context.launchScreen(intent(context))
+
+        private const val EXTRA_RESTORE = "muyeon.noti.restore"
+
+        /** ★ 2026-12-14 알림에서 연 탭 위 상세에서 뒤로 나옴 — 보던 자리 그대로 다시 연다. */
+        fun reopen(context: Context) = context.launchScreen(intent(context).putExtra(EXTRA_RESTORE, true))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -299,7 +312,8 @@ class NotificationActivity : ResultActivity() {
                 // 활동유형은 서버가 칩 구성을 정하는 기준이다(X-Active-Type).
                 NotificationApi(TokenManager.getAccessToken(this), ActiveRole.current(this))
             }
-            NotificationListScreen(api = api, onClose = { finish() }, onOpen = ::route)
+            val restore = remember { if (intent.getBooleanExtra(EXTRA_RESTORE, false)) NotiListSnapshot.last else null }
+            NotificationListScreen(api = api, onClose = { finish() }, onOpen = ::route, restore = restore)
         }
     }
 
@@ -324,7 +338,33 @@ class NotificationActivity : ResultActivity() {
                 val cid = n.data["commentId"]?.toLongOrNull()?.takeIf { n.type == "STYLE_COMMENT" || n.type == "STYLE_REPLY" || n.type == "STYLE_MENTION" }
                 NativeWebRoute.openWebAndFinish(this, "/style/post/$postId" + (cid?.let { "?commentId=$it" } ?: ""))
             }
-            !n.linkUrl.isNullOrEmpty() -> NativeWebRoute.openWebAndFinish(this, n.linkUrl)
+            !n.linkUrl.isNullOrEmpty() -> openLink(n.linkUrl)
+        }
+    }
+
+    /**
+     * ★ 2026-12-14 알림 주소 열기 — 뒤로 가면 알림 목록으로 돌아오게(예전엔 모두 앱 루트로 넘기고 이 화면을 닫아 홈으로 갔다).
+     *  - 따로 뜨는 앱 화면(견적·레슨 허브 등)·웹 창: 이 화면 위에 연다.
+     *  - 탭 위 상세(공고·대타·지원 내역 등): 앱 루트가 연다 — 뒤로 나오면 루트가 알림을 보던 자리 그대로 다시 연다.
+     *  - 탭 주소(/home 등)·로그인: 예전대로(탭으로 가며 닫힌다).
+     */
+    private fun openLink(url: String) {
+        val base = com.muyeon.app.utils.Constants.getBaseUrl(this).trimEnd('/')
+        val path = if (url.startsWith(base)) url.removePrefix(base).ifEmpty { "/" } else url
+        if (!path.startsWith("/") || com.muyeon.app.ui.auth.LoginActivity.isLoginPath(path)) {
+            NativeWebRoute.openWebAndFinish(this, url); return
+        }
+        when (val t = com.muyeon.app.navigation.NativeRoutes.resolve(path)) {
+            is com.muyeon.app.navigation.NativeRoutes.Target.Tab -> NativeWebRoute.openWebAndFinish(this, path)
+            is com.muyeon.app.navigation.NativeRoutes.Target.Route -> {
+                com.muyeon.app.ui.main.MainActivity.openPath(this, path, returnToNotifications = true)
+                finish()
+            }
+            is com.muyeon.app.navigation.NativeRoutes.Target.Action ->
+                if (!com.muyeon.app.webview.NativeActionRouter.open(this, t.action, org.json.JSONObject(t.data))) {
+                    com.muyeon.app.webview.WebViewActivity.startPath(this, path)
+                }
+            null -> com.muyeon.app.webview.WebViewActivity.startPath(this, path)
         }
     }
 }

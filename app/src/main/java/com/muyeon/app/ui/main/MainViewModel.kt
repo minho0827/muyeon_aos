@@ -87,10 +87,13 @@ class MainViewModel(
     /** 탭 위 앱 화면 열기 요청(바깥 NavHost 경로) — 푸시·링크·웹 창에서 온 상세 주소. */
     // ★ 2026-11-08 Channel — 앱을 막 켠 순간(푸시·링크) 화면이 아직 받기 전이면 SharedFlow 는 그냥 버렸다(상세 대신 홈).
     //  Channel 은 받을 때까지 쥐고 있다가 한 번만 넘긴다.
-    private val _routes = kotlinx.coroutines.channels.Channel<String>(kotlinx.coroutines.channels.Channel.BUFFERED)
-    val routes: kotlinx.coroutines.flow.Flow<String> = _routes.receiveAsFlow()
+    private val _routes = kotlinx.coroutines.channels.Channel<RouteRequest>(kotlinx.coroutines.channels.Channel.BUFFERED)
+    val routes: kotlinx.coroutines.flow.Flow<RouteRequest> = _routes.receiveAsFlow()
 
-    fun openRoute(route: String) { _routes.trySend(route) }
+    /** [returnToNotifications] — 알림에서 연 상세: 그 화면에서 뒤로 나오면 알림을 보던 자리 그대로 다시 연다. */
+    fun openRoute(route: String, returnToNotifications: Boolean = false) { _routes.trySend(RouteRequest(route, returnToNotifications)) }
+
+    data class RouteRequest(val route: String, val returnToNotifications: Boolean = false)
 
     /** ★ 12-09 주소로 탭을 열 때 — 탭 위에 쌓인 앱 화면(공지 상세 등)을 닫는다(iOS openPath 가 path 를 비우는 것과 같다). */
     private val _toTabs = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)

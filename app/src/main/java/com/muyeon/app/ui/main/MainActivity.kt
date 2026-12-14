@@ -241,7 +241,8 @@ class MainActivity : ComponentActivity(), ResultHost {
         }
         intent.getStringExtra(EXTRA_PATH)?.takeIf { it.isNotEmpty() }?.let { path ->
             intent.removeExtra(EXTRA_PATH)
-            openPath(path, viaLink = false)
+            val backToNoti = intent.getBooleanExtra(EXTRA_RETURN_NOTI, false).also { intent.removeExtra(EXTRA_RETURN_NOTI) }
+            openPath(path, viaLink = false, returnToNotifications = backToNoti)
         }
     }
 
@@ -258,7 +259,7 @@ class MainActivity : ComponentActivity(), ResultHost {
         WebViewActivity.startPath(this, path)
     }
 
-    private fun openPath(urlOrPath: String, viaLink: Boolean) {
+    private fun openPath(urlOrPath: String, viaLink: Boolean, returnToNotifications: Boolean = false) {
         val base = com.muyeon.app.utils.Constants.getBaseUrl(this).trimEnd('/')
         val path = if (urlOrPath.startsWith(base)) urlOrPath.removePrefix(base).ifEmpty { "/" } else urlOrPath
         if (com.muyeon.app.ui.auth.LoginActivity.isLoginPath(path)) { com.muyeon.app.ui.auth.LoginActivity.startFromPath(this, path); return }
@@ -272,7 +273,7 @@ class MainActivity : ComponentActivity(), ResultHost {
                 else viewModel.selectTab(target.tab)
                 return
             }
-            is com.muyeon.app.navigation.NativeRoutes.Target.Route -> { openRoute(target, path); return }
+            is com.muyeon.app.navigation.NativeRoutes.Target.Route -> { openRoute(target, path, returnToNotifications); return }
             is com.muyeon.app.navigation.NativeRoutes.Target.Action -> {
                 if (com.muyeon.app.webview.NativeActionRouter.open(this, target.action, org.json.JSONObject(target.data))) return
             }
@@ -282,12 +283,12 @@ class MainActivity : ComponentActivity(), ResultHost {
     }
 
     /** 탭 위 앱 화면 — 로그인해야 보는 화면인데 비회원이면 앱 로그인 화면부터(마치면 [path] 로 openPath — 그 주소가 다시 이 화면을 연다). */
-    private fun openRoute(t: com.muyeon.app.navigation.NativeRoutes.Target.Route, path: String) {
+    private fun openRoute(t: com.muyeon.app.navigation.NativeRoutes.Target.Route, path: String, returnToNotifications: Boolean = false) {
         if (t.auth && TokenManager.getAccessToken(this).isNullOrBlank()) {
             com.muyeon.app.ui.auth.LoginActivity.start(this, path)
             return
         }
-        viewModel.openRoute(t.route)
+        viewModel.openRoute(t.route, returnToNotifications)
     }
 
     private fun onEvent(e: MainEvent) {
@@ -329,6 +330,8 @@ class MainActivity : ComponentActivity(), ResultHost {
     companion object {
         const val EXTRA_TAB = "muyeon.main.tab"
         const val EXTRA_PATH = "muyeon.main.path"
+        /** ★ 2026-12-14 알림에서 연 탭 위 상세 — 뒤로 나오면 알림을 다시 연다. */
+        const val EXTRA_RETURN_NOTI = "muyeon.main.returnNoti"
         /** 푸시·링크 목적지(기존 WebViewActivity 와 같은 키 — SplashActivity·FCM 이 이 키로 싣는다). */
         const val EXTRA_NOTIFICATION_URL = "notification_url"
         /** ★ 2026-12-05 스타일 알림 data.type(서버 style.service notifySafe). */
@@ -351,8 +354,9 @@ class MainActivity : ComponentActivity(), ResultHost {
         }
 
         /** 경로로 — 앱 탭 주소면 탭, 아니면 웹 창(위 창들은 닫힌다). NativeWebRoute 가 쓴다. */
-        fun openPath(context: Context, path: String) {
+        fun openPath(context: Context, path: String, returnToNotifications: Boolean = false) {
             val i = intent(context).putExtra(EXTRA_PATH, path)
+            if (returnToNotifications) i.putExtra(EXTRA_RETURN_NOTI, true)
             if (!isAlive) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             context.startActivity(i)
         }

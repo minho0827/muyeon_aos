@@ -33,23 +33,32 @@ fun AppNavHost(
     navController: NavHostController = rememberNavController(),
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    // ★ 2026-12-14 알림에서 연 상세 — 그 아래 화면(id)으로 돌아오면 알림을 보던 자리 그대로 다시 연다.
+    val notiReturn = androidx.compose.runtime.remember { arrayOfNulls<String>(1) }
     // 푸시·링크·웹 창에서 온 상세 열기 — 같은 화면(같은 인자)이 이미 맨 위면 다시 쌓지 않는다.
     androidx.compose.runtime.LaunchedEffect(navController) {
-        mainViewModel.routes.collect { route ->
+        mainViewModel.routes.collect { req ->
+            val route = req.route
+            val below = navController.currentBackStackEntry?.id
             val top = navController.currentBackStackEntry
             val topRoute = top?.destination?.route?.let { pattern ->
                 top.arguments?.keySet()?.fold(pattern) { acc, k -> acc.replace("{$k}", top.arguments?.get(k)?.toString().orEmpty()) } ?: pattern
             }
             if (topRoute != route) navController.navigateRoute(route) // ★ 12-05 상대 스타일 페이지는 같은 사람이 쌓여 있으면 그 자리로
+            notiReturn[0] = if (req.returnToNotifications && topRoute != route) below else null
         }
     }
     // ★ 12-09 주소로 탭을 열 때(이벤트 [스타일 올리기] 등) 탭 위 화면을 닫는다 — 공지 상세가 남아 스타일 탭·올리기 시트를 가리던 문제.
     androidx.compose.runtime.LaunchedEffect(navController) {
-        mainViewModel.toTabs.collect { navController.popBackStack(Screen.Main.route, inclusive = false) }
+        mainViewModel.toTabs.collect { notiReturn[0] = null; navController.popBackStack(Screen.Main.route, inclusive = false) }
     }
     // 플로팅(채팅 버튼) 표시는 웹 주소 기준 — 탭 위 상세에 들어가면 상세 주소를 알려 숨기고, 탭으로 돌아오면 탭 주소.
     androidx.compose.runtime.LaunchedEffect(navController) {
         navController.currentBackStackEntryFlow.collect { entry ->
+            if (notiReturn[0] != null && entry.id == notiReturn[0]) {
+                notiReturn[0] = null
+                com.muyeon.app.ui.notification.NotificationActivity.reopen(context)
+            }
             val route = entry.destination.route
             val fs = com.muyeon.app.ui.floating.FloatingState
             fs.shellDetailRoute = if (route == Screen.Main.route) null else "/" + (route ?: "detail")
