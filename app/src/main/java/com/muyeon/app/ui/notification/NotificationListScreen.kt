@@ -194,7 +194,13 @@ fun NotificationListScreen(
     NotiUndoBar(
         visible = s.undo != null && !s.selecting,
         text = stringResource(if (s.undo?.deleted == true) R.string.noti_delete_done else R.string.noti_read_done, s.undo?.changedIds?.size ?: 0),
-        onUndo = { s.undoRead(onChanged, onFailed) },
+        onUndo = {
+            // 맨 위를 보던 중이면 되살린 행이 보이게 맨 위로(목록은 보던 행을 붙잡고 있어 맨 위 행이 화면 위로 숨는다).
+            val st = listStateOf(s.current)
+            val wasTop = st.firstVisibleItemIndex == 0 && st.firstVisibleItemScrollOffset < 24
+            s.undoRead(onChanged, onFailed)
+            if (wasTop) scope.launch { st.animateScrollToItem(0) }
+        },
         modifier = Modifier.align(Alignment.BottomCenter),
     )
     }
