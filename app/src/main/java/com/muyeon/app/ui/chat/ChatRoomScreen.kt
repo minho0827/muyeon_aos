@@ -807,6 +807,8 @@ fun ChatRoomScreen(
             totalPrice = vm.memberBookingContext?.priceAmount ?: 0,
             depositAmount = vm.memberBookingContext?.takeIf { it.paymentMode == "DEPOSIT" }?.depositAmount ?: 0,
             terms = vm.quoteContext?.lessonTerms,
+            // ★ 12-14 채팅 예약금이 켜진 방 — 예약금은 채팅의 예약금 카드로 결제한다(약속 제안 쪽 금액 안내를 바꾼다).
+            chatDeposit = vm.deposit?.let { it.state != com.muyeon.domain.model.deposit.RoomDepositState.UNAVAILABLE } == true,
             onSent = { showProposal = false; vm.toast = "약속을 제안했어요."; vm.reloadContext() },
             onDismiss = { showProposal = false; vm.reloadContext() },
         )

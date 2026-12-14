@@ -41,6 +41,6 @@ fun MemberProposalForm(s: ProposalFormState) {
         ProposalPlaceField(s.place) { s.place = it }
     }
     ProposalMemoField(s.memo) { s.memo = it }
-    ProposalDepositCard(s.totalPrice, s.depositAmount, s.refundPolicy.bulletText, s.policyAgreed) { s.policyAgreed = it }
+    ProposalDepositCard(s.totalPrice, s.depositAmount, s.refundPolicy.bulletText, s.policyAgreed, s.chatDeposit) { s.policyAgreed = it }
     ProposalError(s.errorText)
 }

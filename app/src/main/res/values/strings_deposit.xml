@@ -110,4 +110,6 @@
     <string name="dealbar_check_proposal">약속 확인</string>
     <string name="dealbar_review">후기 쓰기</string>
     <string name="dealbar_academy_info">학원 정보</string>
+    <!-- ★ 12-14 약속잡기 시트 — 채팅 예약금이 켜진 방 -->
+    <string name="proposal_deposit_in_chat">예약금은 채팅의 예약금 카드로 결제해요.</string>
 </resources>

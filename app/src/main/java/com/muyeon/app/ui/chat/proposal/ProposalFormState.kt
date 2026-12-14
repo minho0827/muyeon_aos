@@ -28,6 +28,8 @@ class ProposalFormState(
     initialPolicy: LessonRefundPolicy,
     /** ★ 2026-11-27 견적에 적힌 수업 조건 — 강사는 미리 채움(수정 가능), 회원은 있으면 고정. */
     terms: LessonTerms? = null,
+    /** ★ 2026-12-14 채팅 예약금이 켜진 방 — 예약금은 채팅 카드로 결제(이 제안은 결제 없음 또는 그 예약금과 연결). */
+    val chatDeposit: Boolean = false,
 ) {
     /** 회원 화면에서 바꿀 수 없는 길이·장소(강사님 견적). 강사는 언제나 null(수정 가능). */
     val fixedDurationMin: Int? = if (isTeacher) null else terms?.memberFixedDuration

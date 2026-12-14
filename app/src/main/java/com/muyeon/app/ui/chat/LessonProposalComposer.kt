@@ -123,6 +123,8 @@ fun LessonProposalComposer(
     initialCalendarId: Int? = null,
     /** ★ 2026-11-27 견적에 적힌 수업 조건(quoteContext.lessonTerms) — 강사는 미리 채움, 회원은 있으면 고정. */
     terms: com.muyeon.app.ui.chat.proposal.LessonTerms? = null,
+    /** ★ 2026-12-14 채팅 예약금이 켜진 방(방 상세 deposit 있음, UNAVAILABLE 아님) — 금액 안내 대신 "채팅의 예약금 카드로 결제". */
+    chatDeposit: Boolean = false,
     onSent: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -131,7 +133,7 @@ fun LessonProposalComposer(
         ProposalFormState(
             api, roomId, isTeacher, totalPrice, depositAmount,
             initialStartAt, initialDurationMin, initialPlace, initialMemo, initialCalendarId,
-            LessonRefundPolicyRepo.current(), terms,
+            LessonRefundPolicyRepo.current(), terms, chatDeposit,
         )
     }
     LaunchedEffect(Unit) { state.refundPolicy = LessonRefundPolicyRepo.get() }
