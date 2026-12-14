@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ★ 2026-12-14 채팅 예약금(muyeon-backend docs/lesson-deposit-client-spec.md). 한국어만(다른 언어 파일은 기존 방식대로 두지 않는다). -->
+<resources>
+    <!-- 딜 바 버튼 -->
+    <string name="deposit_action_pay">예약금 결제하고 확정</string>
+    <string name="deposit_action_ask">예약금 요청</string>
+    <string name="deposit_action_set">예약금 설정</string>
+    <string name="deposit_action_change">예약금 바꾸기</string>
+    <!-- 딜 바 상태 글 -->
+    <string name="deposit_status_student_requested">예약금 %1$s원 · 결제하면 확정</string>
+    <string name="deposit_status_teacher_requested">예약금 %1$s원 · 결제 대기</string>
+    <string name="deposit_status_paid">레슨 확정</string>
+    <!-- 안내 띠 -->
+    <string name="deposit_hint_close">닫기</string>
+    <string name="deposit_highlight_dot">새 안내</string>
+    <!-- 요청·결과 문구 -->
+    <string name="deposit_ask_done">강사님께 예약금 설정을 요청했어요.</string>
+    <string name="deposit_set_done">예약금을 보냈어요.</string>
+    <string name="deposit_cancel_request_done">예약금 요청을 취소했어요.</string>
+    <string name="deposit_student_cancel_done">예약금을 취소했어요.</string>
+    <string name="deposit_payment_title">예약금 결제</string>
+    <string name="deposit_paid_done">레슨이 확정됐어요.</string>
+
+    <!-- 설정 시트 -->
+    <string name="deposit_sheet_title">예약금 설정</string>
+    <string name="deposit_sheet_desc">학생이 결제하면 레슨이 확정되고 서로 휴대폰 번호가 공개돼요.</string>
+    <string name="deposit_sheet_chip">%1$s원</string>
+    <string name="deposit_sheet_line_fee">1회 레슨비</string>
+    <string name="deposit_sheet_line_now">지금 받는 예약금</string>
+    <string name="deposit_sheet_line_remaining">레슨 날 받을 금액</string>
+    <string name="deposit_sheet_line_net">정산 예정</string>
+    <string name="deposit_sheet_amount">%1$s원</string>
+    <string name="deposit_sheet_net_note">수수료 %1$s%%를 뺀 금액이에요.</string>
+    <string name="deposit_sheet_consent">예약금 정산 약관 동의</string>
+    <string name="deposit_sheet_consent_view">보기</string>
+    <string name="deposit_sheet_send">예약금 보내기</string>
+    <string name="deposit_sheet_empty">이 견적 금액으로는 예약금을 받을 수 없어요</string>
+    <string name="deposit_sheet_error">예약금 정보를 불러오지 못했어요</string>
+    <string name="deposit_sheet_pick">금액을 골라 주세요</string>
+
+    <!-- 카드 -->
+    <string name="deposit_card_title">예약금</string>
+    <string name="deposit_card_amount">%1$s원</string>
+    <string name="deposit_card_sub">1회 레슨비 %1$s원 · 레슨 날 %2$s원</string>
+    <string name="deposit_card_status_requested">결제 대기</string>
+    <string name="deposit_card_status_paid">결제 완료</string>
+    <string name="deposit_card_status_refunded">환불됨</string>
+    <string name="deposit_card_status_partial">일부 환불</string>
+    <string name="deposit_card_status_canceled">취소됨</string>
+    <string name="deposit_card_status_expired">마감</string>
+    <string name="deposit_card_student_note1">· 결제하면 레슨 확정</string>
+    <string name="deposit_card_student_note2">· 서로 휴대폰 번호 공개</string>
+    <string name="deposit_card_pay">예약금 결제하기</string>
+    <string name="deposit_card_teacher_waiting">학생 결제 대기</string>
+    <string name="deposit_card_cancel_request">요청 취소</string>
+    <string name="deposit_card_student_cancel">예약금 취소</string>
+    <!-- 확인 창 -->
+    <string name="deposit_cancel_request_q">예약금 요청을 취소할까요?</string>
+    <string name="deposit_cancel_request_body">학생은 이 요청으로 결제할 수 없게 돼요.</string>
+    <string name="deposit_cancel_request_ok">요청 취소</string>
+    <string name="deposit_student_cancel_q">예약금을 취소할까요?</string>
+    <string name="deposit_student_cancel_body">예상 환불 %1$s원\n%2$s</string>
+    <string name="deposit_student_cancel_ok">예약금 취소</string>
+    <string name="deposit_keep">그대로 두기</string>
+
+    <!-- MY 정산 -->
+    <string name="my_menu_deposit_settlements">예약금 정산</string>
+    <string name="my_desc_deposit_settlements">예약금 정산 예정·내역과 정산 계좌</string>
+    <string name="deposit_settle_title">예약금 정산</string>
+    <string name="deposit_settle_pending">정산 예정</string>
+    <string name="deposit_settle_round">다음 지급</string>
+    <string name="deposit_settle_round_date">%1$s 지급 예정</string>
+    <string name="deposit_settle_paid_total">지급 완료 누계 %1$s원</string>
+    <string name="deposit_settle_clawback">돌려받을 금액 %1$s원</string>
+    <string name="deposit_settle_account">정산 계좌</string>
+    <string name="deposit_settle_account_none">정산 받을 계좌를 등록해 주세요</string>
+    <string name="deposit_settle_row_gross">예약금 %1$s원</string>
+    <string name="deposit_settle_row_fee">수수료 %1$s원</string>
+    <string name="deposit_settle_row_net">%1$s원</string>
+    <string name="deposit_settle_status_hold">보류</string>
+    <string name="deposit_settle_status_ready">지급 예정</string>
+    <string name="deposit_settle_status_paid">지급 완료</string>
+    <string name="deposit_settle_status_canceled">취소</string>
+    <string name="deposit_settle_student_unknown">학생</string>
+    <string name="deposit_settle_empty">아직 정산 내역이 없어요</string>
+    <string name="deposit_settle_error">정산 내역을 불러오지 못했어요</string>
+
+    <!-- 정산 계좌 -->
+    <string name="payout_title">정산 계좌</string>
+    <string name="payout_bank">은행</string>
+    <string name="payout_bank_pick">은행을 골라 주세요</string>
+    <string name="payout_number">계좌번호</string>
+    <string name="payout_number_hint">숫자만 입력해 주세요</string>
+    <string name="payout_holder">예금주</string>
+    <string name="payout_holder_hint">예금주 이름</string>
+    <string name="payout_saved_number">저장된 계좌 %1$s</string>
+    <string name="payout_save">저장하기</string>
+    <string name="payout_saved">정산 계좌를 저장했어요.</string>
+    <string name="payout_key_missing">잠시 후 다시 시도해 주세요.</string>
+    <string name="payout_error">정산 계좌를 불러오지 못했어요</string>
+    <string name="payout_note">정산은 한 달에 두 번 이 계좌로 보내 드려요. 예금주는 본인 이름이어야 해요.</string>
+</resources>

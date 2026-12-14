@@ -48,3 +48,56 @@ object MuyeonLayout {
     val headerSize = 15.sp      // 섹션 제목
     val captionSize = 13.sp     // 보조 설명
 }
+
+/**
+ * ★ 2026-12-14 컴포넌트 크기 규칙(docs/lesson-deposit-client-spec.md '크기 규칙') — 크기는 모두 고정값.
+ *   글자가 길면 글자를 줄이지 않고 한 줄 말줄임(…). 글자 자동 축소 금지. 같은 줄 버튼은 같은 너비(weight 1).
+ *   지금은 채팅 예약금 UI 와, 예약금 버튼이 같이 나오는 딜 바 줄에 쓴다.
+ */
+object MuyeonSize {
+    // 딜 바 버튼
+    val dealButtonHeight = 40.dp
+    val dealButtonRadius = 10.dp
+    val dealButtonText = 14.sp
+    val dealButtonIcon = 16.dp
+    val dealButtonIconGap = 4.dp
+    val dealButtonPadH = 8.dp
+    val dealButtonGap = 8.dp
+    val dealStatusText = 13.sp
+    // 강조
+    val highlightDot = 8.dp
+    val highlightRing = 1.5.dp
+    // 안내 띠
+    val hintMinHeight = 44.dp
+    val hintPadH = 16.dp
+    val hintPadV = 12.dp
+    val hintText = 13.sp
+    val hintCloseWidth = 48.dp
+    // 채팅 카드
+    val chatCardMaxWidth = 320.dp
+    val chatCardPadding = 16.dp
+    val chatCardRadius = 16.dp
+    val cardButtonHeight = 44.dp
+    val cardButtonRadius = 10.dp
+    val cardButtonText = 15.sp
+    // 상태 배지
+    val badgeHeight = 24.dp
+    val badgePadH = 8.dp
+    val badgeText = 12.sp
+    val badgeRadius = 12.dp
+    // 금액 칩
+    val chipHeight = 48.dp
+    val chipGap = 8.dp
+    val chipText = 16.sp
+    val chipRadius = 10.dp
+    // 화면 아래 주 버튼
+    val bottomButtonHeight = 52.dp
+    val bottomButtonRadius = 12.dp
+    val bottomButtonText = 16.sp
+    // 목록 행 · 입력 칸
+    val listRowMinHeight = 64.dp
+    val listRowPadH = 20.dp
+    val inputHeight = 48.dp
+    val inputRadius = 10.dp
+    val inputText = 15.sp
+}

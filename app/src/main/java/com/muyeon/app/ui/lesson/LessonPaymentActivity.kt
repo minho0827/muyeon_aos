@@ -72,6 +72,30 @@ class LessonPaymentActivity : ComponentActivity() {
         /** 다른 결제 웹 경로(예: 공간 대관 `/spacePay/{id}`)를 같은 결제 창으로 연다 — 신호·닫기 규칙은 같다. */
         fun pathIntent(context: Context, path: String, title: String): Intent =
             Intent(context, LessonPaymentActivity::class.java).putExtra(EXTRA_PATH, path).putExtra(EXTRA_TITLE, title)
+
+        /** ★ 2026-12-14 채팅 예약금 결제 창 — 연 채팅방에 이 번호를 그대로 돌려준다. */
+        const val EXTRA_DEPOSIT_ID = "depositId"
+        private const val STATE_PAID = "state.paid"
+
+        /**
+         * ★ 2026-12-14 채팅 예약금 결제 — 웹 /lesson-deposits/:id/payment(웹 결과 kind=deposit&pid=id).
+         *  결과는 '내 예약'으로 보내지 않는다. 창을 연 채팅방이 [DepositContract] 로 받아 그 방을 다시 읽는다.
+         */
+        fun depositIntent(context: Context, depositId: Int, title: String): Intent =
+            pathIntent(context, "/lesson-deposits/$depositId/payment", title).putExtra(EXTRA_DEPOSIT_ID, depositId)
+    }
+
+    /** ★ 2026-12-14 예약금 결제 창이 돌려주는 값 — 결제 성공 신호(paymentCompleted)를 받았는지 + 연 예약금 번호. */
+    data class DepositPaymentResult(val depositId: Int, val paid: Boolean)
+
+    /** ★ 2026-12-14 채팅방 → 예약금 결제 창 계약. 입력 = (예약금 번호, 제목줄 문구). 결제·실패·닫음 모두 결과가 온다. */
+    class DepositContract : ActivityResultContract<Pair<Int, String>, DepositPaymentResult>() {
+        override fun createIntent(context: Context, input: Pair<Int, String>): Intent =
+            depositIntent(context, input.first, input.second)
+        override fun parseResult(resultCode: Int, intent: Intent?): DepositPaymentResult = DepositPaymentResult(
+            depositId = intent?.getIntExtra(EXTRA_DEPOSIT_ID, 0) ?: 0,
+            paid = intent?.getBooleanExtra(EXTRA_PAID, false) == true,
+        )
     }
 
     /** 결제 웹 경로 + 제목줄 문구. */
@@ -92,8 +116,17 @@ class LessonPaymentActivity : ComponentActivity() {
     }
 
     private fun finishWithResult() {
-        setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_PAID, paid))
+        val result = Intent().putExtra(EXTRA_PAID, paid)
+        // ★ 12-14 예약금 결제 창이면 연 예약금 번호를 같이 돌려준다(채팅방이 받는다).
+        intent.getIntExtra(EXTRA_DEPOSIT_ID, 0).takeIf { it > 0 }?.let { result.putExtra(EXTRA_DEPOSIT_ID, it) }
+        setResult(Activity.RESULT_OK, result)
         finish()
+    }
+
+    /** ★ 12-14 결제 성공 신호는 창이 다시 만들어져도(다크 모드 전환·프로세스 종료) 잊지 않는다. */
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_PAID, paid)
     }
 
     /** 웹 → 결제 창 신호. 다른 동작(화면 이동 등)은 이 창에서 받지 않는다. */
@@ -115,6 +148,7 @@ class LessonPaymentActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        paid = savedInstanceState?.getBoolean(STATE_PAID, false) ?: false
         val reservationId = intent.getIntExtra(EXTRA_RESERVATION_ID, 0)
         val path = intent.getStringExtra(EXTRA_PATH)?.takeIf { it.startsWith("/") }
         val title = intent.getStringExtra(EXTRA_TITLE)?.takeIf { it.isNotBlank() } ?: "예약금 결제"

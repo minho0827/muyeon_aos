@@ -123,6 +123,7 @@ object ChatGrouping {
 
     private val STANDALONE_TYPES = setOf(
         "SYSTEM", "QUOTE_REQUEST", "SURVEY_UPDATE", "LESSON_CARD", "SURVEY_CARD", "LESSON_PROPOSAL",
+        com.muyeon.domain.model.deposit.DepositRules.CARD_TYPE, // ★ 12-14 예약금 카드
     )
 
     private fun standsAlone(m: ChatMessage): Boolean = !m.isDeleted && m.type in STANDALONE_TYPES

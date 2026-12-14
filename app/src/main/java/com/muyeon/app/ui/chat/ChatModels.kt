@@ -462,6 +462,8 @@ data class ChatRoomDetail(
     val origin: com.muyeon.app.ui.shopdm.ChatRoomOrigin? = null,
     // ★ 2026-12-06 상대가 브랜드 쪽이면 간판(손님 쪽만). 옛 서버·브랜드 아닌 방은 null.
     val counterpartBrand: ChatBrand? = null,
+    // ★ 2026-12-14 채팅 예약금 — 서버 스위치가 꺼져 있거나 옛 서버면 null(새 UI 전부 숨김).
+    val deposit: com.muyeon.domain.model.deposit.RoomDeposit? = null,
 ) {
     companion object {
         /**
@@ -515,6 +517,7 @@ data class ChatRoomDetail(
             myRequestState = com.muyeon.app.ui.shopdm.ChatRequestStates.of(o.stringOrNull("myRequestState")),
             origin = com.muyeon.app.ui.shopdm.ChatRoomOrigin.from(o.optJSONObject("origin")),
             counterpartBrand = ChatBrand.from(o.optJSONObject("counterpartBrand")),
+            deposit = com.muyeon.app.ui.chat.deposit.DepositJson.room(o.optJSONObject("deposit")),
         )
     }
 }

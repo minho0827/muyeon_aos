@@ -404,8 +404,13 @@ fun ChatRoomScreen(
         return
     }
 
+    // ★ 2026-12-14 채팅 예약금 — 설정 시트·확인 창·결제 창(결과를 받은 뒤 방 새로 고침). deposit null 이면 아무것도 안 그린다.
+    val deposit = com.muyeon.app.ui.chat.deposit.rememberChatDepositHost(vm)
+    val depositBusy by deposit.vm.busy.collectAsState()
+
     /** ★ 2026-11-14 상단 고정 바 버튼 — 기존 동작(채택 확인·약속 작성·레슨 상세·후기)을 그대로 쓴다. */
     fun onDealAction(a: com.muyeon.app.ui.chat.dealbar.DealAction) {
+        if (deposit.onDealAction(a)) return
         when (a) {
             DealAction.VIEW_QUOTES, DealAction.VIEW_MY_QUOTE -> onQuoteHeader()
             DealAction.ACCEPT, DealAction.HIRE -> {
@@ -419,6 +424,7 @@ fun ChatRoomScreen(
             DealAction.REVIEW -> startReviewFlow()
             DealAction.CALL -> vm.contact.phone?.let { com.muyeon.app.ui.chat.dealbar.dialPhone(context, it) }
             DealAction.ACADEMY_INFO -> openOpponentProfile()
+            DealAction.DEPOSIT_PAY, DealAction.DEPOSIT_ASK, DealAction.DEPOSIT_SET, DealAction.DEPOSIT_CHANGE -> Unit
         }
     }
 
@@ -446,6 +452,7 @@ fun ChatRoomScreen(
             onProposalChanged = { vm.reloadContext() },
             onOpenProposalPayment = openProposalPayment,
             onSubAction = onSubAction,
+            depositBusy = depositBusy,
         )
 
         // 메시지 목록 빈 곳을 누르면 키보드를 내린다(iOS 와 같다, PACERA c5611acf).
@@ -541,6 +548,8 @@ fun ChatRoomScreen(
                             currentUserId = vm.currentUserId,
                             // 예약금 결제는 웹 결제 화면(iOS LessonPaymentWebView 와 같은 경로)으로 넘긴다.
                             onOpenProposalPayment = openProposalPayment,
+                            deposit = deposit,
+                            depositBusy = depositBusy,
                             token = vm.tokenForCards,
                             onLongPress = { openActions(m) },
                             // 잠긴 방은 반응 칩을 눌러도 토글하지 않는다(서버 ROOM_LOCKED — 보기만).
@@ -1398,6 +1407,9 @@ private fun MessageBubble(
     onReplyQuoteClick: (Int) -> Unit = {},
     /** ★ 2026-12-05 상품 링크 카드 누름. */
     onOpenCard: (com.muyeon.app.ui.shopdm.ChatLinkCardContent) -> Unit = {},
+    /** ★ 2026-12-14 예약금 카드(DEPOSIT_REQUEST) 버튼. null(길게 누르기 미리보기)이면 버튼 없이 그린다. */
+    deposit: com.muyeon.app.ui.chat.deposit.ChatDepositController? = null,
+    depositBusy: Boolean = false,
 ) {
     // ★ 12-06 상대 사진 — 메시지에 브랜드 간판이 실렸으면 그 로고, 아니면 방 기준(브랜드 방이면 로고, 아니면 상대 사진).
     val avatarIsBrand = message.senderBrand != null || opponentIsBrand
@@ -1465,6 +1477,30 @@ private fun MessageBubble(
                         onOpen = onOpenSurvey,
                     )
                 }
+                return
+            }
+            // ★ 2026-12-14 채팅 예약금 카드(LESSON_PROPOSAL 카드와 같은 자리). 버튼은 카드 status 만 믿는다.
+            com.muyeon.domain.model.deposit.DepositRules.CARD_TYPE -> {
+                val card = com.muyeon.app.ui.chat.deposit.DepositJson.card(message.content)
+                if (card != null) {
+                    Row(
+                        Modifier.fillMaxWidth().shake(highlighted),
+                        horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start,
+                    ) {
+                        com.muyeon.app.ui.chat.deposit.DepositRequestCard(
+                            card = card,
+                            viewerIsTeacher = isMine,
+                            studentCanCancel = deposit?.studentCanCancel(card) == true,
+                            busy = depositBusy || deposit == null,
+                            onPay = { deposit?.pay(card) },
+                            onCancelRequest = { deposit?.cancelRequest(card) },
+                            onStudentCancel = { deposit?.studentCancel(card) },
+                        )
+                    }
+                    return
+                }
+                // 모양이 틀린 카드 — JSON 원문을 보이지 않게 한 줄 안내로.
+                SystemNoticeBubble("SYSTEM", stringResource(com.muyeon.app.R.string.deposit_card_title))
                 return
             }
             // 레슨 약속 제안은 전용 카드로 렌더(iOS LessonProposalCardBubble).

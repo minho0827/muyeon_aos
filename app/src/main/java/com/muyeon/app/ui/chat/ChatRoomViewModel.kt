@@ -100,6 +100,8 @@ class ChatRoomViewModel(
     // ★ 2026-12-05 메시지 요청 — PENDING 이면 입력칸 대신 [수락]·[삭제]·[차단]. 방 출처(스타일 글) — 맨 위 상대 묶음·안전 안내.
     var myRequestState by mutableStateOf(com.muyeon.app.ui.shopdm.ChatRequestStates.NONE)
     var origin by mutableStateOf<com.muyeon.app.ui.shopdm.ChatRoomOrigin?>(null)
+    /** ★ 2026-12-14 채팅 예약금(방 상세 deposit). null = 서버 스위치 꺼짐 — 바·카드는 예전과 같다. */
+    var deposit by mutableStateOf<com.muyeon.domain.model.deposit.RoomDeposit?>(null)
     var requestBusy by mutableStateOf(false)
     /** 요청 대기 중 보내기 한도 안내(strings_shopdm) — 화면이 넣는다. */
     var styleDmLimitText: String? = null
@@ -377,6 +379,7 @@ class ChatRoomViewModel(
             subContexts = d.subContexts
             myRequestState = d.myRequestState
             origin = d.origin
+            deposit = d.deposit
         }
     }
 
@@ -454,6 +457,7 @@ class ChatRoomViewModel(
             hasQuote = quoteContext != null,
             // ★ 11-14 시작 시각을 모르면 막지 않는다(서버가 시작 전 완료를 한 번 더 막는다).
             lessonStarted = (dealStartMillis ?: 0L) <= System.currentTimeMillis(),
+            deposit = deposit,
         )
     }
 

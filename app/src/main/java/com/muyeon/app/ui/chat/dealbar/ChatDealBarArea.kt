@@ -27,6 +27,8 @@ fun ChatDealBarArea(
     onProposalChanged: () -> Unit,
     onOpenProposalPayment: (Int) -> Unit,
     onSubAction: (SubAction, SubCardItem) -> Unit = { _, _ -> },
+    /** ★ 2026-12-14 예약금 요청 중(예약금 버튼 막기). */
+    depositBusy: Boolean = false,
 ) {
     val cards = ChatTopCards.resolve(vm.topInput())
     Column(Modifier.fillMaxWidth()) {
@@ -34,7 +36,11 @@ fun ChatDealBarArea(
         // ★ 2026-11-16 방 맥락 → 카드 표(ChatTopCards). 레슨 바와 대타 카드가 함께 걸리면 둘 다 보인다.
         cards.forEach { card ->
             when (card) {
-                is ChatTopCard.Lesson -> ChatDealBar(card.model, onAction, onOpenCycles)
+                is ChatTopCard.Lesson -> {
+                    ChatDealBar(card.model, onAction, onOpenCycles, depositBusy)
+                    // ★ 2026-12-14 예약금 강조 안내 한 줄(서버 hint 가 있을 때만).
+                    card.model.hint?.let { com.muyeon.app.ui.chat.deposit.DepositHintStrip(vm.roomId, it) }
+                }
                 is ChatTopCard.Sub -> {
                     SubContextCard(card.model, onSubAction)
                     SubNoticeOnce(vm.roomId)

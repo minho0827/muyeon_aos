@@ -11,7 +11,7 @@ package com.muyeon.app.ui.chat.dealbar
  *  약속잡기 방(PROPOSAL): 강사 [약속잡기] … 확정 [일정 보기][레슨 완료] / 회원 [약속 확인하기] … 완료 [후기 보내기]
  *  공간·양도·채용·그 밖, 잠긴 방: 바를 숨긴다(첫 안내만).
  */
-enum class DealAction(val label: String) {
+enum class DealAction(val label: String, @androidx.annotation.StringRes val labelRes: Int? = null) {
     VIEW_QUOTES("받은 제안 보기"),
     VIEW_MY_QUOTE("견적 보기"),
     ACCEPT("채택하기"),
@@ -23,6 +23,28 @@ enum class DealAction(val label: String) {
     REVIEW("후기 보내기"),
     CALL("전화"),
     ACADEMY_INFO("학원 정보 보기"),
+    // ★ 2026-12-14 채팅 예약금(docs/lesson-deposit-client-spec.md) — 화면 글자는 strings_deposit.xml.
+    DEPOSIT_PAY("예약금 결제하고 확정", com.muyeon.app.R.string.deposit_action_pay),
+    DEPOSIT_ASK("예약금 요청", com.muyeon.app.R.string.deposit_action_ask),
+    DEPOSIT_SET("예약금 설정", com.muyeon.app.R.string.deposit_action_set),
+    DEPOSIT_CHANGE("예약금 바꾸기", com.muyeon.app.R.string.deposit_action_change),
+    ;
+
+    val isDeposit: Boolean get() = this in DEPOSIT_ACTIONS
+
+    companion object {
+        val DEPOSIT_ACTIONS = setOf(DEPOSIT_PAY, DEPOSIT_ASK, DEPOSIT_SET, DEPOSIT_CHANGE)
+    }
+}
+
+/** ★ 2026-12-14 예약금이 정한 상태 글(문구는 화면이 strings 로 그린다). null 이면 기존 [DealBarModel.status]. */
+sealed interface DepositStatusLine {
+    /** 학생 · 결제 대기 — "예약금 N원 · 결제하면 확정"(주황). */
+    data class StudentRequested(val amount: Int) : DepositStatusLine
+    /** 강사 · 결제 대기 — "예약금 N원 · 결제 대기". */
+    data class TeacherRequested(val amount: Int) : DepositStatusLine
+    /** 결제 완료 — "레슨 확정". */
+    data object Paid : DepositStatusLine
 }
 
 /** 바 위 요약 줄 + 버튼(최대 3개). */
@@ -33,6 +55,12 @@ data class DealBarModel(
     val detail: String?,           // 가격 또는 일정 한 줄
     val actions: List<DealAction>,
     val cyclesCount: Int,
+    /** ★ 12-14 예약금 상태 글(있으면 [status] 대신). */
+    val depositStatus: DepositStatusLine? = null,
+    /** ★ 12-14 금액 이야기 뒤 아직 다음 행동 전 — 이 버튼에 주황 테두리 + 빨간 점. */
+    val highlightAction: DealAction? = null,
+    /** ★ 12-14 바 아래 한 줄 안내(서버 deposit.hint 그대로). */
+    val hint: String? = null,
 )
 
 /** 방 상세에서 모은 값(VM 이 채운다). 단계 값은 서버 progress.step 그대로. */
@@ -53,6 +81,8 @@ data class DealBarInput(
     val hasQuote: Boolean,         // 예전 서버 추정용
     /** ★ 2026-11-14 레슨 시작 시각이 지났는가 — [레슨 완료]는 시작 뒤에만(시작 전 오탭 → 회원 후기 요청 방지). */
     val lessonStarted: Boolean = true,
+    /** ★ 2026-12-14 방 상세 deposit — null(서버 스위치 꺼짐·옛 서버)이면 바는 예전과 똑같다. */
+    val deposit: com.muyeon.domain.model.deposit.RoomDeposit? = null,
 )
 
 object ChatDealBarResolver {
@@ -68,15 +98,77 @@ object ChatDealBarResolver {
             "ACADEMY_TEACHER" -> academyActions(i, step, pro)
             else -> return null
         }
-        if (actions.isEmpty()) return null
-        return DealBarModel(
+        val base = DealBarModel(
             title = i.title?.takeIf { it.isNotBlank() } ?: if (pair == "ACADEMY_TEACHER") "학원 강사 제안" else "레슨",
             status = statusText(pair, step, pro),
             statusEmphasis = actions.firstOrNull() in setOf(DealAction.ACCEPT, DealAction.HIRE, DealAction.CHECK_PROPOSAL, DealAction.COMPLETE_LESSON, DealAction.REVIEW),
             detail = if (step == "SCHEDULED" || step == "DONE") i.scheduleText ?: i.priceText else i.priceText,
-            actions = actions.take(3),
+            actions = actions.take(MAX_ACTIONS),
             cyclesCount = i.cyclesCount,
         )
+        val withDeposit = if (pair == "MEMBER_TEACHER") applyDeposit(base, actions, i.deposit) else base
+        return withDeposit.takeIf { it.actions.isNotEmpty() }
+    }
+
+    const val MAX_ACTIONS = 3
+
+    /**
+     * ★ 2026-12-14 채팅 예약금 — 기존 버튼 위에 얹는다(docs/lesson-deposit-client-spec.md 딜 바 표).
+     *  deposit null · UNAVAILABLE 이면 그대로. 버튼은 서버 can* 값만 믿는다(상태 글만 state 로 고른다).
+     *  버튼이 3개를 넘으면 가장 덜 중요한 기존 버튼부터 뺀다([dropLeastImportant]: 받은 제안 보기 → 견적 보기 → 전화).
+     */
+    fun applyDeposit(base: DealBarModel, existing: List<DealAction>, d: com.muyeon.domain.model.deposit.RoomDeposit?): DealBarModel {
+        if (d == null) return base
+        val st = d.state
+        if (st == com.muyeon.domain.model.deposit.RoomDepositState.UNAVAILABLE) return base
+        val requested = st == com.muyeon.domain.model.deposit.RoomDepositState.REQUESTED
+        val paid = st == com.muyeon.domain.model.deposit.RoomDepositState.PAID
+        val amount = d.amount ?: 0
+        var actions = existing
+        var emphasis = base.statusEmphasis
+        var status: DepositStatusLine? = null
+        if (d.isTeacher) {
+            when {
+                requested -> {
+                    status = DepositStatusLine.TeacherRequested(amount)
+                    if (d.canSet) actions = existing + DealAction.DEPOSIT_CHANGE
+                }
+                paid -> status = null
+                d.canSet -> { actions = listOf(DealAction.DEPOSIT_SET) + existing; emphasis = true }
+            }
+        } else {
+            when {
+                requested && d.canPay -> {
+                    status = DepositStatusLine.StudentRequested(amount)
+                    // 결제가 곧 채택이다 — 채택 버튼은 빼고(결제 없이 채택하는 길을 열어 두지 않는다) 결제를 첫 자리에.
+                    actions = listOf(DealAction.DEPOSIT_PAY) + existing.filter { it != DealAction.ACCEPT && it != DealAction.HIRE }
+                    emphasis = true
+                }
+                paid -> status = DepositStatusLine.Paid
+                d.canRequest -> actions = existing + DealAction.DEPOSIT_ASK
+            }
+        }
+        actions = dropLeastImportant(actions.distinct())
+        val ring = if (d.highlight) actions.firstOrNull { it.isDeposit } else null
+        return base.copy(
+            actions = actions,
+            statusEmphasis = emphasis,
+            depositStatus = status,
+            highlightAction = ring,
+            hint = d.hint?.takeIf { it.isNotBlank() && d.highlight },
+        )
+    }
+
+    /** 3개를 넘으면 덜 중요한 기존 버튼부터 뺀다. 예약금 버튼은 빼지 않는다. */
+    private val DROP_ORDER = listOf(DealAction.VIEW_QUOTES, DealAction.VIEW_MY_QUOTE, DealAction.CALL, DealAction.VIEW_LESSON)
+
+    fun dropLeastImportant(actions: List<DealAction>): List<DealAction> {
+        var out = actions
+        for (a in DROP_ORDER) {
+            if (out.size <= MAX_ACTIONS) break
+            out = out - a
+        }
+        return out.take(MAX_ACTIONS)
     }
 
     private fun scheduleAction(i: DealBarInput): DealAction? = when {
