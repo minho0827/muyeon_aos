@@ -137,9 +137,11 @@ fun NotificationListScreen(
                     count = s.selectedIds.size,
                     allSelected = visibleIds.isNotEmpty() && s.selectedIds.containsAll(visibleIds),
                     canRead = !s.acting && s.page(s.current).items.any { it.id in s.selectedIds && !it.isRead },
+                    canDelete = !s.acting,
                     onClose = { s.selectedIds = emptySet() },
                     onToggleAll = { s.selectedIds = if (s.selectedIds.containsAll(visibleIds)) emptySet() else visibleIds },
                     onRead = { s.readSelected(onChanged, onFailed) },
+                    onDelete = { s.deleteSelected(onChanged, onFailed) },
                 )
             } else {
                 com.muyeon.app.ui.common.MuyeonListHeader("알림", onClose = onClose) {
@@ -191,7 +193,7 @@ fun NotificationListScreen(
 
     NotiUndoBar(
         visible = s.undo != null && !s.selecting,
-        text = stringResource(R.string.noti_read_done, s.undo?.changedIds?.size ?: 0),
+        text = stringResource(if (s.undo?.deleted == true) R.string.noti_delete_done else R.string.noti_read_done, s.undo?.changedIds?.size ?: 0),
         onUndo = { s.undoRead(onChanged, onFailed) },
         modifier = Modifier.align(Alignment.BottomCenter),
     )
@@ -336,7 +338,7 @@ class NotificationActivity : ResultActivity() {
             (n.data["stylePostId"]?.toLongOrNull() ?: 0L) > 0L -> {
                 val postId = n.data["stylePostId"]!!.toLong()
                 val cid = n.data["commentId"]?.toLongOrNull()?.takeIf { n.type == "STYLE_COMMENT" || n.type == "STYLE_REPLY" || n.type == "STYLE_MENTION" }
-                NativeWebRoute.openWebAndFinish(this, "/style/post/$postId" + (cid?.let { "?commentId=$it" } ?: ""))
+                openLink("/style/post/$postId" + (cid?.let { "?commentId=$it" } ?: ""))
             }
             !n.linkUrl.isNullOrEmpty() -> openLink(n.linkUrl)
         }

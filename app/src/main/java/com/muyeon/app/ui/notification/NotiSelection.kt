@@ -41,7 +41,7 @@ import com.muyeon.app.ui.common.MuyeonColors
 
 /**
  * ★ 2026-12-14 알림 길게 눌러 고르기 — 고르는 동안 위 제목줄 대신 나오는 줄.
- *   [✕ N개 선택 ········ 전체 선택 | 읽음]. ✕ · 시스템 뒤로 = 고르기 끝내기.
+ *   [✕ N개 선택 ········ 전체 선택 | 읽음 | 삭제]. ✕ · 시스템 뒤로 = 고르기 끝내기.
  *   읽음은 고른 것 중 안 읽은 게 있을 때만 켠다(누르는 중엔 꺼 둔다 — 연타 방지).
  */
 @Composable
@@ -49,15 +49,18 @@ internal fun NotiSelectionHeader(
     count: Int,
     allSelected: Boolean,
     canRead: Boolean,
+    canDelete: Boolean,
     onClose: () -> Unit,
     onToggleAll: () -> Unit,
     onRead: () -> Unit,
+    onDelete: () -> Unit,
 ) {
     com.muyeon.app.ui.common.MuyeonListHeader(
         stringResource(R.string.noti_select_count, count), onClose = onClose, backTag = "noti.select.close",
     ) {
         NotiHeaderText(stringResource(if (allSelected) R.string.noti_select_none else R.string.noti_select_all), true, "noti.select.all", onToggleAll)
         NotiHeaderText(stringResource(R.string.noti_select_read), canRead, "noti.select.read", onRead, bold = true)
+        NotiHeaderText(stringResource(R.string.noti_select_delete), canDelete, "noti.select.delete", onDelete, bold = true)
     }
 }
 

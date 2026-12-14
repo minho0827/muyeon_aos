@@ -20,8 +20,15 @@ data class NotiPage(
     val failed: Boolean = false,
 )
 
-/** 읽음 실행취소 재료 — 이번에 읽음이 된 id · '안 읽음만' 필터라 목록에서 뺀 행(칩 → [원래 자리, 행]). */
-data class NotiReadUndo(val changedIds: List<Int>, val removed: Map<String, List<Pair<Int, AppNotification>>>)
+/**
+ * 실행취소 재료 — 이번에 바뀐 id · 목록에서 뺀 행(칩 → [원래 자리, 행]).
+ *  읽음: '안 읽음만' 필터라 뺀 행만. 삭제: 지운 행 모두(읽음 여부 그대로 되살린다).
+ */
+data class NotiReadUndo(
+    val changedIds: List<Int>,
+    val removed: Map<String, List<Pair<Int, AppNotification>>>,
+    val deleted: Boolean = false,
+)
 
 /**
  * ★ 2026-12-14 알림을 보던 자리 — 탭 위 상세(공고·대타 등)를 열며 알림 화면이 닫혔다가 뒤로 나와 다시 열릴 때 그대로 되살린다.
@@ -192,21 +199,54 @@ class NotiListState(private val api: NotificationApi, private val scope: Corouti
         }
     }
 
-    /** 실행취소 — 읽음이 된 것만 안 읽음으로, 뺐던 행은 원래 자리로(앞에서부터 끼워야 뒤 자리가 맞는다). */
+    /**
+     * ★ 2026-12-14 고른 것 지우기 — 먼저 모든 장에서 행을 뺀다(접히며 빠진다), 실패하면 되돌린다.
+     *  서버는 행을 남기고 지운 때만 찍는다 — 실행취소로 되살린다.
+     */
+    fun deleteSelected(onChanged: () -> Unit, onFailed: () -> Unit) {
+        if (acting || selectedIds.isEmpty()) return
+        val ids = selectedIds
+        val before = pages
+        acting = true
+        selectedIds = emptySet()
+        val removed = pages.mapValues { (_, p) ->
+            p.items.withIndex().filter { it.value.id in ids }.map { it.index to it.value }
+        }.filterValues { it.isNotEmpty() }
+        pages = pages.mapValues { (_, p) -> p.copy(items = p.items.filterNot { it.id in ids }) }
+        scope.launch {
+            api.deleteMany(ids).onSuccess { changed ->
+                onChanged()
+                loadChips()
+                if (changed.isNotEmpty()) undo = NotiReadUndo(changed, removed, deleted = true)
+            }.onFailure {
+                pages = before
+                onFailed()
+            }
+            acting = false
+        }
+    }
+
+    /**
+     * 실행취소 — 읽음: 읽음이 된 것만 안 읽음으로 · 삭제: 지운 행을 그대로 되살린다.
+     *  뺐던 행은 원래 자리로(앞에서부터 끼워야 뒤 자리가 맞는다).
+     */
     fun undoRead(onChanged: () -> Unit, onFailed: () -> Unit) {
         val u = undo ?: return
         undo = null
         val changed = u.changedIds.toSet()
-        setRead(changed, false)
+        if (!u.deleted) setRead(changed, false)
         u.removed.forEach { (cat, rows) ->
             put(cat) { p ->
                 val list = p.items.toMutableList()
-                rows.sortedBy { it.first }.forEach { (i, n) -> if (list.none { it.id == n.id }) list.add(i.coerceAtMost(list.size), n.copy(isRead = false)) }
+                rows.sortedBy { it.first }.forEach { (i, n) ->
+                    if (n.id in changed && list.none { it.id == n.id }) list.add(i.coerceAtMost(list.size), if (u.deleted) n else n.copy(isRead = false))
+                }
                 p.copy(items = list)
             }
         }
         scope.launch {
-            api.markUnreadMany(u.changedIds).onSuccess { onChanged(); loadChips() }.onFailure { onFailed() }
+            val r = if (u.deleted) api.restoreMany(u.changedIds) else api.markUnreadMany(u.changedIds)
+            r.onSuccess { onChanged(); loadChips() }.onFailure { onFailed() }
         }
     }
 
