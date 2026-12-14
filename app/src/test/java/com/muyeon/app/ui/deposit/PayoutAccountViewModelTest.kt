@@ -45,13 +45,14 @@ class PayoutAccountViewModelTest {
     private val tokens = object : TokenStore { override fun accessToken() = "t"; override fun myUserId() = 1L }
 
     private class Repo : LessonDepositRepository {
-        var account = PayoutAccount(false, null, null, null, null)
+        var account = PayoutAccount(false, null, null, null, null, identityVerified = true, verifiedNameMasked = "김*용")
+        var loads = 0
         var save: ApiResult<PayoutAccount>? = null
         val saves = mutableListOf<PayoutAccountInput>()
-        override suspend fun payoutAccount(): ApiResult<PayoutAccount> = ApiResult.Success(account)
+        override suspend fun payoutAccount(): ApiResult<PayoutAccount> { loads++; return ApiResult.Success(account) }
         override suspend fun savePayoutAccount(input: PayoutAccountInput): ApiResult<PayoutAccount> {
             saves += input; delay(50)
-            return save ?: ApiResult.Success(PayoutAccount(true, input.bankCode, input.bankName, "******7890", input.holderName))
+            return save ?: ApiResult.Success(PayoutAccount(true, input.bankCode, input.bankName, "******7890", input.holderName, true, "김*용"))
         }
         override suspend fun options(roomId: Int): ApiResult<DepositOptions> = error("x")
         override suspend fun consent(): ApiResult<Unit> = error("x")
@@ -126,5 +127,39 @@ class PayoutAccountViewModelTest {
         advanceUntilIdle()
         assertEquals(com.muyeon.app.R.string.payout_key_missing, (events.single() as PayoutEvent.Message).res)
         job.cancel()
+    }
+
+    @Test fun `본인인증 전이면 저장 꺼짐, 돌아오면 다시 받아 켜진다`() = runTest(dispatcher) {
+        val repo = Repo().apply { account = account.copy(identityVerified = false, verifiedNameMasked = null) }
+        val vm = PayoutAccountViewModel(SavedStateHandle(), repo, tokens, Drafts())
+        advanceUntilIdle()
+        vm.pickBank("004"); vm.onNumber("1234567890"); vm.onHolder("김무용")
+        assertFalse(vm.state.value.identityVerified)
+        assertFalse(vm.canSave)
+        vm.save(); advanceUntilIdle()
+        assertEquals(0, repo.saves.size)
+        repo.account = repo.account.copy(identityVerified = true, verifiedNameMasked = "김*용")
+        vm.onIdentityReturned(); advanceUntilIdle()
+        assertEquals(2, repo.loads)
+        assertTrue(vm.canSave)
+        assertEquals("김*용", vm.state.value.verifiedNameMasked)
+        assertEquals("김무용", vm.state.value.form.holderName)
+    }
+
+    @Test fun `409 는 안내 띠 아래, 422 는 예금주 칸 아래 서버 글 그대로`() = runTest(dispatcher) {
+        val repo = Repo().apply { save = ApiResult.Error(RuntimeException(), "예금주 이름이 본인인증 이름과 달라요.", 422, "HOLDER_NAME_MISMATCH") }
+        val h = SavedStateHandle()
+        val vm = PayoutAccountViewModel(h, repo, tokens, Drafts())
+        advanceUntilIdle()
+        vm.pickBank("004"); vm.onNumber("1234567890"); vm.onHolder("홍길동"); vm.save(); advanceUntilIdle()
+        assertEquals("예금주 이름이 본인인증 이름과 달라요.", vm.state.value.holderError)
+        assertEquals("예금주 이름이 본인인증 이름과 달라요.", PayoutAccountViewModel(h, repo, tokens, Drafts()).state.value.holderError)
+        vm.onHolder("김무용")
+        assertNull(vm.state.value.holderError)
+        repo.save = ApiResult.Error(RuntimeException(), "정산 계좌를 등록하려면 본인인증을 먼저 해 주세요.", 409, "IDENTITY_REQUIRED")
+        vm.save(); advanceUntilIdle()
+        assertEquals("정산 계좌를 등록하려면 본인인증을 먼저 해 주세요.", vm.state.value.identityError)
+        assertFalse(vm.state.value.identityVerified)
+        assertFalse(vm.canSave)
     }
 }

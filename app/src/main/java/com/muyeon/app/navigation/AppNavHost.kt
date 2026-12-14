@@ -324,7 +324,12 @@ fun AppNavHost(
             // ★ 2026-12-08 포인트 화면에서 돌아오면 잔액을 다시 받는다(포인트 화면이 남긴 결과 키).
             val pointsReturned by entry.savedStateHandle.getStateFlow(com.muyeon.app.ui.points.PointsResult.KEY_REFRESH, false).collectAsState()
             com.muyeon.app.ui.account.ProfileEditScreen(
-                onClose = { navController.popBackStack() },
+                onClose = {
+                    // ★ 12-14 정산 계좌 화면에서 왔으면 '돌아옴' 결과 키를 남긴다(계좌 화면이 본인인증 여부를 다시 받는다).
+                    navController.previousBackStackEntry?.takeIf { it.destination.route == Screen.PayoutAccount.route }
+                        ?.savedStateHandle?.set(com.muyeon.app.ui.deposit.payout.PayoutAccountResult.KEY_IDENTITY_RETURN, true)
+                    navController.popBackStack()
+                },
                 onOpenPath = onOpenPath,
                 onMemberType = { mainViewModel.onTypePicked(com.muyeon.app.ui.main.MainViewModel.TYPE_MANAGE) },
                 // 화면이 맨 위(RESUMED)일 때만 — 두 번 눌러 두 번 쌓이지 않게.
@@ -403,7 +408,12 @@ fun AppNavHost(
         }
         // ★ 2026-12-14 정산 계좌(글쓰기 규칙 — 나가기 팝업은 화면 안에서). 저장하면 앞 화면에 결과 키를 남기고 닫는다.
         composable(Screen.PayoutAccount.route) { entry ->
+            val identityReturned by entry.savedStateHandle.getStateFlow(com.muyeon.app.ui.deposit.payout.PayoutAccountResult.KEY_IDENTITY_RETURN, false).collectAsState()
             com.muyeon.app.ui.deposit.payout.PayoutAccountScreen(
+                // ★ 12-14 본인인증 — 앱의 개인정보 수정 화면(본인인증 칸이 있다). 닫히면 결과 키로 다시 받는다.
+                onIdentity = { if (navController.currentBackStackEntry == entry) navController.navigate(Screen.ProfileEdit.route) },
+                identityReturned = identityReturned,
+                onIdentityReturnHandled = { entry.savedStateHandle[com.muyeon.app.ui.deposit.payout.PayoutAccountResult.KEY_IDENTITY_RETURN] = false },
                 onBack = { if (navController.currentBackStackEntry == entry) navController.popBackStack() },
                 onSaved = {
                     if (navController.currentBackStackEntry == entry) {

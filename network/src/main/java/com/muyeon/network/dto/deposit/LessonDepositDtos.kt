@@ -102,8 +102,13 @@ data class PayoutAccountDto(
     val bankName: String? = null,
     val accountNumberMasked: String? = null,
     val holderName: String? = null,
+    val identityVerified: Boolean? = null,
+    val verifiedNameMasked: String? = null,
 ) {
-    fun toDomain() = PayoutAccount(registered == true, bankCode, bankName, accountNumberMasked, holderName)
+    fun toDomain() = PayoutAccount(
+        registered == true, bankCode, bankName, accountNumberMasked, holderName,
+        identityVerified = identityVerified == true, verifiedNameMasked = verifiedNameMasked?.takeIf { it.isNotBlank() },
+    )
 }
 
 @JsonClass(generateAdapter = true)

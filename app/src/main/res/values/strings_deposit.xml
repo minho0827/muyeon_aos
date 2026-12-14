@@ -98,6 +98,10 @@
     <string name="payout_saved">정산 계좌를 저장했어요.</string>
     <string name="payout_key_missing">잠시 후 다시 시도해 주세요.</string>
     <string name="payout_error">정산 계좌를 불러오지 못했어요</string>
+    <string name="payout_identity_line1">· 본인 명의 계좌만 등록 가능</string>
+    <string name="payout_identity_line2">· 먼저 본인인증 필요</string>
+    <string name="payout_identity_go">본인인증 하기</string>
+    <string name="payout_identity_name">본인인증 이름: %1$s</string>
     <string name="payout_note">정산은 한 달에 두 번 이 계좌로 보내 드려요. 예금주는 본인 이름이어야 해요.</string>
     <!-- ★ 2026-12-14 딜 바 버튼 문구(iOS 와 같다, 딜 바 밖 버튼은 예전 문구 그대로) -->
     <string name="dealbar_view_quotes">받은 제안</string>

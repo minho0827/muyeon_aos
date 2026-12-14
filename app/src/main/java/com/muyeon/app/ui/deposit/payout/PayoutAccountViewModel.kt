@@ -35,6 +35,8 @@ class PayoutAccountViewModel(
         PayoutAccountScreenUi(
             form = PayoutForm(saved[K_BANK] ?: "", saved[K_NUMBER] ?: "", saved[K_HOLDER] ?: ""),
             askExit = saved.get<Boolean>(K_EXIT) == true,
+            identityError = saved[K_IDENTITY_ERR],
+            holderError = saved[K_HOLDER_ERR],
         ),
     )
     val state: StateFlow<PayoutAccountScreenUi> = _state.asStateFlow()
@@ -61,7 +63,13 @@ class PayoutAccountViewModel(
                     val form = if (restored) _state.value.form else drafts.read(tokens.myUserId()) ?: base
                     saved[K_INIT] = true
                     setForm(form)
-                    _state.update { it.copy(ui = if (a.registered) PayoutAccountUiState.Content(a) else PayoutAccountUiState.Empty, baseline = base) }
+                    if (a.identityVerified) setErrors(identity = null, holder = _state.value.holderError)
+                    _state.update {
+                        it.copy(
+                            ui = if (a.registered) PayoutAccountUiState.Content(a) else PayoutAccountUiState.Empty, baseline = base,
+                            identityVerified = a.identityVerified, verifiedNameMasked = a.verifiedNameMasked,
+                        )
+                    }
                 }
                 is ApiResult.Error -> _state.update { it.copy(ui = PayoutAccountUiState.Error(r.message)) }
             }
@@ -77,12 +85,21 @@ class PayoutAccountViewModel(
         setForm(_state.value.form.copy(accountNumber = clean))
     }
 
-    fun onHolder(v: String) = setForm(_state.value.form.copy(holderName = v.take(MAX_HOLDER)))
+    fun onHolder(v: String) {
+        if (_state.value.holderError != null) setErrors(_state.value.identityError, null)
+        setForm(_state.value.form.copy(holderName = v.take(MAX_HOLDER)))
+    }
+
+    /** 본인인증 화면에서 돌아옴(명시적 결과) — 계좌 정보를 다시 받는다. 쓰던 칸 값은 그대로. */
+    fun onIdentityReturned() {
+        loaded = false
+        load()
+    }
 
     val canSave: Boolean
         get() {
             val s = _state.value
-            return !s.saving && DepositRules.payoutInputValid(DepositRules.bankOf(s.form.bankCode), s.form.accountNumber, s.form.holderName)
+            return !s.saving && s.identityVerified && DepositRules.payoutInputValid(DepositRules.bankOf(s.form.bankCode), s.form.accountNumber, s.form.holderName)
         }
 
     fun save() {
@@ -98,15 +115,23 @@ class PayoutAccountViewModel(
             when (r) {
                 is ApiResult.Success -> {
                     drafts.write(tokens.myUserId(), null)
+                    setErrors(null, null)
                     val base = PayoutForm(r.data.bankCode.orEmpty(), "", r.data.holderName.orEmpty())
                     setForm(base)
                     _state.update { it.copy(ui = PayoutAccountUiState.Content(r.data), baseline = base) }
                     _events.emit(PayoutEvent.Saved)
                 }
-                is ApiResult.Error -> _events.emit(
-                    if (r.code == DepositRules.ERR_PAYOUT_KEY_MISSING) PayoutEvent.Message(null, R.string.payout_key_missing)
-                    else PayoutEvent.Message(r.message),
-                )
+                is ApiResult.Error -> when (r.code) {
+                    // 409 — 본인인증 기록 없음: 안내 띠를 다시 보이고 그 아래 서버 글.
+                    DepositRules.ERR_IDENTITY_REQUIRED -> {
+                        setErrors(identity = r.message, holder = null)
+                        _state.update { it.copy(identityVerified = false, verifiedNameMasked = null) }
+                    }
+                    // 422 — 예금주가 인증 이름과 다름: 예금주 칸 아래 서버 글.
+                    DepositRules.ERR_HOLDER_NAME_MISMATCH -> setErrors(identity = null, holder = r.message)
+                    DepositRules.ERR_PAYOUT_KEY_MISSING -> _events.emit(PayoutEvent.Message(null, R.string.payout_key_missing))
+                    else -> _events.emit(PayoutEvent.Message(r.message))
+                }
             }
         }
     }
@@ -138,6 +163,12 @@ class PayoutAccountViewModel(
         setForm(_state.value.baseline)
     }
 
+    private fun setErrors(identity: String?, holder: String?) {
+        saved[K_IDENTITY_ERR] = identity
+        saved[K_HOLDER_ERR] = holder
+        _state.update { it.copy(identityError = identity, holderError = holder) }
+    }
+
     private fun setForm(f: PayoutForm) {
         saved[K_BANK] = f.bankCode
         saved[K_NUMBER] = f.accountNumber
@@ -151,6 +182,8 @@ class PayoutAccountViewModel(
         const val K_HOLDER = "payout.holder"
         const val K_EXIT = "payout.exit"
         const val K_INIT = "payout.init"
+        const val K_IDENTITY_ERR = "payout.identityErr"
+        const val K_HOLDER_ERR = "payout.holderErr"
         const val MAX_NUMBER = 24
         const val MAX_HOLDER = 40
     }

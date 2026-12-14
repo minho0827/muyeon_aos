@@ -19,8 +19,10 @@ class FakeLessonDepositRepository(
     private val sheet: String = "content",
 ) : LessonDepositRepository {
     private var account = when (payout) {
-        "registered" -> PayoutAccount(true, "004", "KB국민은행", "******7890", "김무용")
-        else -> PayoutAccount(false, null, null, null, null)
+        "registered" -> PayoutAccount(true, "004", "KB국민은행", "******7890", "김무용", true, "김*용")
+        // 본인인증 전 — 안내 띠 + [본인인증 하기], 저장 꺼짐.
+        "noid" -> PayoutAccount(false, null, null, null, null, false, null)
+        else -> PayoutAccount(false, null, null, null, null, true, "김*용")
     }
 
     private fun err(msg: String = "연결이 원활하지 않아요.", status: Int? = null, code: String? = null) =
@@ -70,7 +72,10 @@ class FakeLessonDepositRepository(
     override suspend fun savePayoutAccount(input: PayoutAccountInput): ApiResult<PayoutAccount> {
         Log.d(TAG, "save ${input.bankCode} ${input.accountNumber.length}자리"); delay(1200)
         if (payout == "keymissing") return err("서버 문구", 503, "PAYOUT_KEY_MISSING")
-        account = PayoutAccount(true, input.bankCode, input.bankName, "******" + input.accountNumber.takeLast(4), input.holderName)
+        if (!account.identityVerified) return err("정산 계좌를 등록하려면 본인인증을 먼저 해 주세요.", 409, "IDENTITY_REQUIRED")
+        // 가짜 인증 이름은 김무용 — 다르면 422(서버 글 그대로 보이는지 보기).
+        if (input.holderName != "김무용") return err("예금주 이름이 본인인증 이름(김*용)과 달라요.", 422, "HOLDER_NAME_MISMATCH")
+        account = PayoutAccount(true, input.bankCode, input.bankName, "******" + input.accountNumber.takeLast(4), input.holderName, true, "김*용")
         return ApiResult.Success(account)
     }
 

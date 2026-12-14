@@ -120,6 +120,10 @@ data class PayoutAccount(
     val bankName: String?,
     val accountNumberMasked: String?,
     val holderName: String?,
+    /** ★ 12-14 본인인증 기록이 있는가 — 없으면 계좌 등록 불가(409 IDENTITY_REQUIRED). */
+    val identityVerified: Boolean = false,
+    /** 인증 이름을 가린 것(예: 김*수). 예금주는 이 이름과 같아야 한다(422 HOLDER_NAME_MISMATCH). */
+    val verifiedNameMasked: String? = null,
 )
 
 /** PUT /me/payout-account 본문. */
@@ -140,6 +144,8 @@ object DepositRules {
 
     /** 서버 오류 코드. */
     const val ERR_CONSENT_REQUIRED = "DEPOSIT_CONSENT_REQUIRED"
+    const val ERR_IDENTITY_REQUIRED = "IDENTITY_REQUIRED"
+    const val ERR_HOLDER_NAME_MISMATCH = "HOLDER_NAME_MISMATCH"
     const val ERR_PAYOUT_KEY_MISSING = "PAYOUT_KEY_MISSING"
 
     /** 강사 정산 약관 문서(서버 DEPOSIT_CONSENT_DOC). */

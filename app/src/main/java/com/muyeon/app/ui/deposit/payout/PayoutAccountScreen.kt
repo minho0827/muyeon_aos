@@ -44,6 +44,10 @@ import org.koin.androidx.compose.koinViewModel
 fun PayoutAccountScreen(
     onBack: () -> Unit,
     onSaved: () -> Unit,
+    /** [본인인증 하기] — 앱의 본인인증 화면(개인정보 수정)으로. 돌아오면 [identityReturned]. */
+    onIdentity: () -> Unit = {},
+    identityReturned: Boolean = false,
+    onIdentityReturnHandled: () -> Unit = {},
     viewModel: PayoutAccountViewModel = koinViewModel(),
 ) {
     val s by viewModel.state.collectAsStateWithLifecycle()
@@ -61,6 +65,10 @@ fun PayoutAccountScreen(
             }
         }
     }
+    // 본인인증 화면에서 돌아옴(명시적 결과 키) → 계좌 정보를 다시 받는다.
+    LaunchedEffect(identityReturned) {
+        if (identityReturned) { viewModel.onIdentityReturned(); onIdentityReturnHandled() }
+    }
     val tryBack = {
         focus.clearFocus()
         if (viewModel.requestExit()) onBack()
@@ -76,8 +84,8 @@ fun PayoutAccountScreen(
             MainTopBar(title = stringResource(R.string.payout_title), primary = false, onBack = tryBack)
             when (val ui = s.ui) {
                 PayoutAccountUiState.Loading -> PayoutAccountLoading()
-                is PayoutAccountUiState.Content -> PayoutAccountContent(s, ui.account, viewModel)
-                PayoutAccountUiState.Empty -> PayoutAccountEmpty(s, viewModel)
+                is PayoutAccountUiState.Content -> PayoutAccountContent(s, ui.account, viewModel) { focus.clearFocus(); onIdentity() }
+                PayoutAccountUiState.Empty -> PayoutAccountEmpty(s, viewModel) { focus.clearFocus(); onIdentity() }
                 is PayoutAccountUiState.Error -> PayoutAccountError(ui.message, viewModel::load)
             }
         }

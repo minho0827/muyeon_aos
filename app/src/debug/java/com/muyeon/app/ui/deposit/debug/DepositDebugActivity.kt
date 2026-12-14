@@ -53,7 +53,7 @@ import androidx.compose.runtime.LaunchedEffect
  *   adb shell am start -S -n com.muyeon.app/.ui.deposit.debug.DepositDebugActivity --es screen bars
  *     screen = bars(딜 바 상태 전부) | cards(카드 상태 전부) | proposal(레슨 약속 카드 — 누르지 말 것, 진짜 서버로 간다) | sheet(설정 시트) | settle(정산 목록) | payout(정산 계좌)
  *     --es role teacher|student (bars, cards)
- *     --es sheet content|empty|error · --es settle content|empty|error|clawback · --es payout empty|registered|error|keymissing
+ *     --es sheet content|empty|error · --es settle content|empty|error|clawback · --es payout empty|registered|noid|error|keymissing
  *
  *   요청 기록: adb logcat -s DepositStub
  */
@@ -80,6 +80,7 @@ class DepositDebugActivity : ResultActivity() {
                     val ctx = LocalContext.current
                     PayoutAccountScreen(
                         onBack = { finish() }, onSaved = { toast("저장됨 — 앞 화면으로"); finish() },
+                        onIdentity = { toast("본인인증 화면으로(실제 앱은 개인정보 수정)") },
                         viewModel = viewModel { PayoutAccountViewModel(createSavedStateHandle(), repo, FakeTokens, PrefsPayoutDraftStore(ctx)) },
                     )
                 }
