@@ -6,4 +6,6 @@
    See https://developer.android.com/about/versions/12/backup-restore
 -->
 <full-backup-content>
+    <!-- ★ 2026-12-14 정산 계좌 쓰던 내용(계좌번호) — 백업하지 않는다. -->
+    <exclude domain="sharedpref" path="payout_draft.xml" />
 </full-backup-content>

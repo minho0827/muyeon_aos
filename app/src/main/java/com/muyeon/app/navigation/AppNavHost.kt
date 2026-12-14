@@ -391,6 +391,28 @@ fun AppNavHost(
                 onReturnHandled = { entry.savedStateHandle[com.muyeon.app.ui.points.PointsResult.KEY_REFRESH] = false },
             )
         }
+        // ★ 2026-12-14 강사 MY › 예약금 정산 — 계좌 화면이 저장하고 닫히면 남긴 결과 키로 계좌 줄만 다시 받는다(스크롤 그대로).
+        composable(Screen.DepositSettlements.route) { entry ->
+            val saved by entry.savedStateHandle.getStateFlow(com.muyeon.app.ui.deposit.settlement.DepositSettlementsResult.KEY_ACCOUNT_SAVED, false).collectAsState()
+            com.muyeon.app.ui.deposit.settlement.DepositSettlementsScreen(
+                onBack = { if (navController.currentBackStackEntry == entry) navController.popBackStack() },
+                onOpenAccount = { if (navController.currentBackStackEntry == entry) navController.navigate(Screen.PayoutAccount.route) },
+                accountSaved = saved,
+                onAccountReturnHandled = { entry.savedStateHandle[com.muyeon.app.ui.deposit.settlement.DepositSettlementsResult.KEY_ACCOUNT_SAVED] = false },
+            )
+        }
+        // ★ 2026-12-14 정산 계좌(글쓰기 규칙 — 나가기 팝업은 화면 안에서). 저장하면 앞 화면에 결과 키를 남기고 닫는다.
+        composable(Screen.PayoutAccount.route) { entry ->
+            com.muyeon.app.ui.deposit.payout.PayoutAccountScreen(
+                onBack = { if (navController.currentBackStackEntry == entry) navController.popBackStack() },
+                onSaved = {
+                    if (navController.currentBackStackEntry == entry) {
+                        navController.previousBackStackEntry?.savedStateHandle?.set(com.muyeon.app.ui.deposit.settlement.DepositSettlementsResult.KEY_ACCOUNT_SAVED, true)
+                        navController.popBackStack()
+                    }
+                },
+            )
+        }
         // ★ 2026-11-08 경력·자격 확인(웹 /my/credentials) — 본인인증 전이면 개인정보 수정(앱 화면)으로.
         composable(Screen.Credentials.route) {
             com.muyeon.app.ui.credential.CredentialsScreen(

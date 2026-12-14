@@ -108,6 +108,12 @@ object MyMenuBuilder {
                 final[gi].addAll(ii + 1, market)
             } else final.add((final.size - 1).coerceAtLeast(0), market.toMutableList())
         }
+        // ★ 2026-12-14 강사(레슨 제공 유형) '예약금 정산' — 레슨 관리 바로 아래(없으면 첫 묶음 끝). 기존 메뉴 줄 그대로.
+        if (isLessonProvider && type != ActiveType.ACADEMY && final.isNotEmpty() && final.none { g -> g.any { it.path == DEPOSIT_SETTLEMENTS_PATH } }) {
+            val row = MyMenuItem(str(R.string.my_menu_deposit_settlements), "filled-note", DEPOSIT_SETTLEMENTS_PATH, desc = str(R.string.my_desc_deposit_settlements))
+            val gi = final.indexOfFirst { g -> g.any { it.bridge == B_LESSON_HUB } }
+            if (gi >= 0) final[gi].add(final[gi].indexOfFirst { it.bridge == B_LESSON_HUB } + 1, row) else final[0].add(row)
+        }
         val pending = info?.pending
         if (isGeneral && pending != null && final.isNotEmpty()) {
             val role = pending.roles.firstOrNull()?.role
@@ -207,6 +213,8 @@ object MyMenuBuilder {
     private fun MyMenuItem.dancerBlocked() = bridge in DANCER_BLOCKED_BRIDGES || DANCER_BLOCKED_PATHS.containsMatchIn(path.orEmpty())
 
     const val B_NOTIFICATIONS = "notifications"
+    /** ★ 2026-12-14 강사 예약금 정산(앱 화면 — NativeRoutes). */
+    const val DEPOSIT_SETTLEMENTS_PATH = "/my/depositSettlements"
     const val B_LESSON_HUB = "lessonQuoteHub"
     const val B_JOB_POSTINGS = "myJobPostings"
     const val B_MY_QUOTES = "myQuotes"

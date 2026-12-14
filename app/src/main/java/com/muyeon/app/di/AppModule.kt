@@ -105,6 +105,11 @@ val viewModelModule = module {
     viewModel { com.muyeon.app.ui.account.ProfileEditViewModel(get(), get()) }
     // ★ 2026-12-08 포인트 화면(고른 탭·칩은 SavedStateHandle)
     viewModel { com.muyeon.app.ui.points.PointsViewModel(get(), get()) }
+    // ★ 2026-12-14 채팅 예약금 — 방마다 하나(koinViewModel(key = "deposit-$roomId") { parametersOf(roomId) }) · 강사 MY 정산 · 정산 계좌.
+    viewModel { p -> com.muyeon.app.ui.chat.deposit.ChatDepositViewModel(p.get(), get(), get()) }
+    viewModel { com.muyeon.app.ui.deposit.settlement.DepositSettlementsViewModel(get()) }
+    single<com.muyeon.app.ui.deposit.payout.PayoutDraftStore> { com.muyeon.app.ui.deposit.payout.PrefsPayoutDraftStore(androidContext()) }
+    viewModel { com.muyeon.app.ui.deposit.payout.PayoutAccountViewModel(get(), get(), get(), get()) }
     // ★ 2026-12-08 포인트 2단계 혜택 — 진입점(MY·스타일 탭·스타일 상세)이 함께 보는 값은 앱에 하나.
     single { com.muyeon.app.ui.benefits.BenefitsAccess(get(), get(), get()) }
     // ★ 2026-12-08 MY '친구 초대' 줄 — 이벤트 켜짐(open)일 때만.

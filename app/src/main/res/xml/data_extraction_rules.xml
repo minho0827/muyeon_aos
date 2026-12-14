@@ -5,15 +5,10 @@
 -->
 <data-extraction-rules>
     <cloud-backup>
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
-        -->
+        <!-- ★ 2026-12-14 정산 계좌 쓰던 내용(계좌번호) — 백업하지 않는다. -->
+        <exclude domain="sharedpref" path="payout_draft.xml" />
     </cloud-backup>
-    <!--
     <device-transfer>
-        <include .../>
-        <exclude .../>
+        <exclude domain="sharedpref" path="payout_draft.xml" />
     </device-transfer>
-    -->
 </data-extraction-rules>

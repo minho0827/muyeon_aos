@@ -25,5 +25,11 @@
             android:name=".ui.postingdetail.debug.PostingDetailDebugActivity"
             android:exported="true"
             android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+        <!-- ★ 2026-12-14 로그인·서버 없이 채팅 예약금(딜 바 · 카드 · 시트 · 정산 · 계좌) -->
+        <activity
+            android:name=".ui.deposit.debug.DepositDebugActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar"
+            android:windowSoftInputMode="adjustResize" />
     </application>
 </manifest>

@@ -131,6 +131,8 @@ fun FormTextField(
     suffix: String? = null,
     /** 마지막 칸이면 true — 키보드 버튼이 [완료]가 되고 누르면 키보드를 내린다. */
     last: Boolean = false,
+    /** ★ 2026-12-14 바깥 상자 크기(예: 크기 규칙 입력 칸 높이 48). 없으면 예전 그대로. */
+    modifier: Modifier = Modifier,
 ) {
     // ★ 12-05 한 줄 칸에서 키보드 [다음]·엔터를 누르면 다음 입력칸으로. 다음 칸이 없으면 키보드를 내린다.
     //   여러 줄 칸(minLines > 1)은 엔터가 줄바꿈이라 그대로 둔다.
@@ -140,7 +142,7 @@ fun FormTextField(
         if (!focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Next)) focusManager.clearFocus()
     }
     androidx.compose.foundation.layout.Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(FormInk100).padding(12.dp),
+        modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(FormInk100).padding(12.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
     ) {
         Box(Modifier.weight(1f)) {
