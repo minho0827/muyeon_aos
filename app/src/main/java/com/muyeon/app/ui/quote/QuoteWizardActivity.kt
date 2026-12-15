@@ -1,5 +1,6 @@
 package com.muyeon.app.ui.quote
 
+import com.muyeon.app.ui.bit.homeEnabledOrFalse
 import com.muyeon.app.ui.common.setEdgeContent
 
 import com.muyeon.app.result.launchScreen
@@ -139,6 +140,52 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
                 QuoteWizardViewModel(category, seedAnswers, isDirect = targetTeacherId.isNotEmpty(), repo = repo, targetTeacherId = targetTeacherId.ifEmpty { null })
             }
             var showExit by remember { mutableStateOf(false) }
+
+            // ★ 2026-12-15 비트 — 추가 작성 칸 힌트 칩(풀은 네트워크 한 번, 새로고침은 기기 안에서) · 비트 다듬기 화면.
+            val bitRepo = org.koin.compose.koinInject<com.muyeon.app.ui.bit.BitRefineRepository>()
+            val hintPicker = remember { com.muyeon.app.ui.bit.BitHintPicker() }
+            var hintPool by remember(category.id) { mutableStateOf(com.muyeon.app.ui.bit.BitHintPool.EMPTY) }
+            var hintDeck by androidx.compose.runtime.saveable.rememberSaveable(category.id, restartKey, stateSaver = com.muyeon.app.ui.bit.BitHintDeck.SAVER) {
+                mutableStateOf(com.muyeon.app.ui.bit.BitHintDeck())
+            }
+            var bitLaunching by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+            LaunchedEffect(category.id) { hintPool = bitRepo.hints(category.id) }
+            LaunchedEffect(vm) { vm.onBitHome(bitRepo.homeEnabledOrFalse()) }
+            val bitLauncher = androidx.activity.compose.rememberLauncherForActivityResult(com.muyeon.app.ui.bit.BitRefineContract()) { outcome ->
+                bitLaunching = false
+                vm.applyBitOutcome(outcome)
+                hintDeck = hintDeck.syncWithText(vm.detailText, hintPool)
+            }
+            val bitBinding = com.muyeon.app.ui.bit.BitWizardBinding(
+                pool = hintPool,
+                deck = hintDeck,
+                loggedIn = !TokenManager.getAccessToken(this@QuoteWizardActivity).isNullOrEmpty(),
+                launching = bitLaunching,
+                onShowChips = { hintDeck = hintDeck.filled(hintPool, hintPicker) },
+                onToggleHint = { h ->
+                    val (deck, text) = hintDeck.toggle(h, vm.detailText)
+                    hintDeck = deck
+                    vm.setDetailText(text)
+                },
+                onRefreshHints = { hintDeck = hintDeck.refreshed(hintPool, hintPicker) },
+                onTextEdited = { t -> hintDeck = hintDeck.syncWithText(t, hintPool) },
+                onOpenBit = {
+                    if (!bitLaunching && vm.detailText.isNotBlank()) {
+                        bitLaunching = true
+                        bitLauncher.launch(
+                            com.muyeon.app.ui.bit.BitRefineArgs(
+                                categoryId = category.id,
+                                questionSetId = vm.questionSetId,
+                                targetTeacherId = targetTeacherId.ifEmpty { null },
+                                requesterType = vm.requesterType ?: REQUESTER_TYPE_GENERAL,
+                                answersJson = QuoteCreateBody.answers(vm.submitAnswers(), excludeQuestionId = com.muyeon.app.ui.bit.BitDetailRules.DETAIL_QID).toString(),
+                                text = vm.detailText,
+                                resumeRefineId = com.muyeon.app.ui.bit.BitDetailRules.resumeId(vm.bitLink),
+                            ),
+                        )
+                    }
+                },
+            )
             // 단계: wizard → loading(매칭 로딩) → done(완료 안내). iOS 흐름 동일.
             var phase by remember { mutableStateOf("wizard") }
             // 제출 결과(null=진행중)와 로딩 애니메이션 종료를 둘 다 기다린 뒤에만 완료/실패를 판정한다.
@@ -189,7 +236,10 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
                 phase = "loading"
                 // 같이 올리기 — 마지막 단계 체크박스에서 체크된 종류만(비회원은 안 보낸다). 세트를 못 받았으면(폴백) 유형·세트 번호를 보내지 않는다.
                 val cross = if (TokenManager.getAccessToken(this@QuoteWizardActivity).isNullOrEmpty()) emptyList() else vm.checkedCrossPostKinds
-                submit(answers, category.id, targetTeacherId, recruitAnswer ?: "ASK", vm.requesterType, vm.questionSetId, cross) { r -> submitResult = r }
+                // ★ 2026-12-15 비트 — 추가 작성 칸 대상(GENERAL)일 때만 refineId·hintIds·shownHintIds.
+                val bitTarget = com.muyeon.app.ui.bit.BitDetailRules.isTarget(com.muyeon.app.ui.bit.BitDetailRules.DETAIL_QID, vm.requesterType)
+                val bitParams = if (bitTarget) BitSubmitParams(vm.bitLink?.refineId, hintDeck.hintIds, hintDeck.shownHintIds) else BitSubmitParams()
+                submit(answers, category.id, targetTeacherId, recruitAnswer ?: "ASK", vm.requesterType, vm.questionSetId, cross, bitParams) { r -> submitResult = r }
             }
 
             LaunchedEffect(resumeAfterLogin) {
@@ -271,6 +321,15 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
                 )
             }
 
+            // ★ 2026-12-15 시스템 뒤로(예측 뒤로 포함) = X 단추와 같게 — 진행 중이면 이탈 시트, 첫 질문이면 닫기. 시트가 떠 있으면 계속 작성.
+            androidx.activity.compose.BackHandler(enabled = phase == "wizard") {
+                when {
+                    showExit -> showExit = false
+                    vm.currentIndex > 0 -> showExit = true
+                    else -> finish()
+                }
+            }
+
             when (phase) {
               "loading" -> {
                 QuoteSubmitLoadingScreen(
@@ -321,6 +380,7 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
                     onComplete = { answers -> startSubmit(answers) },
                     isDirect = targetTeacherId.isNotEmpty(),
                     submitNote = quotaRemaining?.let { androidx.compose.ui.res.stringResource(com.muyeon.app.R.string.lrq_remaining, it) },
+                    bit = bitBinding,
                 )
                 if (showExit) {
                     QuoteExitSheet(
@@ -444,43 +504,37 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
         requesterType: String?,
         questionSetId: Int?,
         crossPost: List<String>,
+        bit: BitSubmitParams,
         onDone: (Result<CreatedQuote>) -> Unit,
     ) {
         val token = TokenManager.getAccessToken(this)
         if (token.isNullOrEmpty()) { onDone(Result.failure(ApiMessageException("로그인이 필요해요."))); return }
 
-        val arr = JSONArray()
-        var region: String? = null
-        var regionCode: String? = null
-        answers.values.forEach { a ->
-            val o = JSONObject().put("questionId", a.questionId)
-            if (a.selectedOptionIds.isNotEmpty()) o.put("optionIds", JSONArray(a.selectedOptionIds))
-            a.text?.takeIf { it.isNotEmpty() }?.let { o.put("text", it) }
-            a.region?.takeIf { it.isNotEmpty() }?.let { o.put("region", it); region = it }
-            a.regionCode?.takeIf { it.isNotEmpty() }?.let { o.put("regionCode", it); regionCode = it }
-            (a.dateValue ?: a.dateText)?.takeIf { it.isNotEmpty() }?.let { o.put("date", it) }
-            arr.put(o)
-        }
-        val body = JSONObject()
-            .put("categoryId", categoryId)
-            .put("answers", arr)
-            .apply {
-                region?.let { put("region", it) }
-                regionCode?.let { put("regionCode", it) }
-                targetTeacherId.toIntOrNull()?.let { put("targetTeacherId", it) }
-                // ★ 2026-11-07 강사 구인 확인 — "ASK" | "NO" | "YES"(서버 risk/recruit-check).
-                put("recruitCheck", recruitCheck)
-                // ★ 2026-11-10 서버 설문 — 세트를 받았을 때만(폴백이면 빼서 서버가 예전 앱으로 보게).
-                requesterType?.let { put("requesterType", it) }
-                questionSetId?.let { put("questionSetId", it) }
-                // 체크된 종류만 [{kind}] — 마감일은 서버가 상시 모집('-')으로 둔다.
-                if (crossPost.isNotEmpty()) put("crossPost", JSONArray(crossPost.map { JSONObject().put("kind", it) }))
-            }
+        // ★ 2026-12-15 본문 만들기는 QuoteCreateBody(단위 시험) — 예전과 같은 키 + 비트 refineId·hintIds·shownHintIds.
+        val body = QuoteCreateBody.build(
+            answers = answers,
+            categoryId = categoryId,
+            targetTeacherId = targetTeacherId,
+            recruitCheck = recruitCheck,
+            requesterType = requesterType,
+            questionSetId = questionSetId,
+            crossPost = crossPost,
+            refineId = bit.refineId,
+            hintIds = bit.hintIds,
+            shownHintIds = bit.shownHintIds,
+        )
 
         // QuoteApi 경유 — X-Active-Type 헤더 부착 + 4xx message(ApiMessageException) 보존.
         lifecycleScope.launch { onDone(QuoteApi(token).createQuote(body)) }
     }
 }
+
+/** ★ 2026-12-15 POST /quotes 에 같이 싣는 비트 값. */
+private data class BitSubmitParams(
+    val refineId: Int? = null,
+    val hintIds: List<String> = emptyList(),
+    val shownHintIds: List<String> = emptyList(),
+)
 
 // ★ 2026-11-07 강사 구인 확인 — 서버 문구가 없을 때 쓰는 기본 문구(웹 QuoteCreate·서버 recruit-check 와 같게).
 private const val RECRUIT_QUESTION = "혹시 학원에서 함께할 강사님을 찾고 계신가요?"

@@ -40,6 +40,11 @@ object MuyeonColors {
     val tileIdle = Color(0xFFF7F7F7)         // colorF7F7F7 (기본 타일)
     val primaryDeep = Color(0xFFF4741A)      // colorF4741A — CTA 그라데이션 끝색
     val hint = Color(0xFFAFAFAF)             // colorAFAFAF — 플레이스홀더/빈 상태 안내/삭제 아이콘
+    /** ★ 2026-12-15 비트(AI 진단 도우미) 보라 — 위저드 [비트의 도움받아 자세한 진단하기] 버튼(계약 #7A3FB0). */
+    /** ★ 2026-12-15 비트 라즈베리(새 캐릭터) — 비트 버튼·힌트 칩·••• 점. */
+    val bitMain = Color(0xFFC8344F)
+    /** 비트 옅은 바탕 — 고르지 않은 힌트 칩. */
+    val bitSoft = Color(0xFFFCEBEE)
 }
 
 object MuyeonLayout {

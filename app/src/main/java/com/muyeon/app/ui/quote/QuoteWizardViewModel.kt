@@ -7,6 +7,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.muyeon.app.ui.bit.BitDetailRules
+import com.muyeon.app.ui.bit.BitOutcomeReducer
+import com.muyeon.app.ui.bit.BitRefineOutcome
 import kotlinx.coroutines.launch
 
 /**
@@ -197,7 +200,50 @@ class QuoteWizardViewModel(
     }
 
     fun setText(text: String) {
-        answers[currentQuestion.id] = answer(currentQuestion).copy(text = text)
+        val q = currentQuestion
+        // ★ 2026-12-15 추가 작성 칸은 500자까지(웹 입력 한도·비트 정리 글 한도와 같게). 고치면 비트 링크 규칙 적용.
+        val v = if (q.id == BitDetailRules.DETAIL_QID) BitDetailRules.clamp(text) else text
+        answers[q.id] = answer(q).copy(text = v)
+        if (q.id == BitDetailRules.DETAIL_QID) bitLink = BitDetailRules.afterEdit(bitLink, v)
+    }
+
+    // MARK: - ★ 2026-12-15 비트(추가 작성 칸 다듬기)
+
+    /** 비트와 이어진 refine(보낼 때 refineId · 다시 누를 때 이어 가기). */
+    var bitLink by mutableStateOf<BitDetailRules.Link?>(null)
+        private set
+
+    /** 서버 home.enabled — 503 CONSULT_DISABLED 를 받으면 이번 위저드 동안 false. */
+    var bitEnabled by mutableStateOf(false)
+        private set
+
+    /** 503 CONSULT_DISABLED 를 한 번이라도 받았나 — 늦게 온 home 응답이 다시 켜지 못하게. */
+    private var bitOffForSession = false
+
+    /** GET /dance-consult/home 결과(실패·시간 초과 = false). */
+    fun onBitHome(enabled: Boolean) {
+        bitEnabled = enabled && !bitOffForSession
+    }
+
+    val detailText: String get() = answer(BitDetailRules.DETAIL_QID).text.orEmpty()
+
+    /** 비트·힌트 칩 대상 질문인가(detail + GENERAL). */
+    fun isBitTarget(q: QuoteQuestion): Boolean = BitDetailRules.isTarget(q.id, requesterType)
+
+    /** 비트 화면 결과 반영 — 채우기면 칸 글을 바꾸고(직접 고칠 수 있음), 링크·버튼 노출을 정한다. */
+    fun applyBitOutcome(outcome: BitRefineOutcome?) {
+        val r = BitOutcomeReducer.apply(outcome, detailText, bitLink, bitEnabled)
+        r.newText?.let { answers[BitDetailRules.DETAIL_QID] = answer(BitDetailRules.DETAIL_QID).copy(text = it) }
+        bitLink = r.link
+        if (outcome is BitRefineOutcome.Disabled) bitOffForSession = true
+        bitEnabled = r.bitEnabled && !bitOffForSession
+    }
+
+    /** 칩 탭 등으로 칸 글을 코드가 바꿀 때(사용자 입력과 같은 규칙). */
+    fun setDetailText(text: String) {
+        val v = BitDetailRules.clamp(text)
+        answers[BitDetailRules.DETAIL_QID] = answer(BitDetailRules.DETAIL_QID).copy(text = v)
+        bitLink = BitDetailRules.afterEdit(bitLink, v)
     }
 
     fun setDateText(dateText: String, dateValue: String? = null) {

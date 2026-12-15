@@ -51,6 +51,8 @@ fun QuoteWizardScreen(
     isDirect: Boolean = false,   // 지정 견적 — '평균 4개 이상' 대신 전달 문구(iOS QuoteWizardView.isDirect)
     /** ★ 2026-11-08 마지막 질문의 [보내기] 위 한 줄(원장·공연팀 '이번 달 레슨 요청 N회 남았어요'). null 이면 없음. */
     submitNote: String? = null,
+    /** ★ 2026-12-15 비트 — 추가 작성 칸(detail) 힌트 칩·비트 버튼. null 이면 없음. */
+    bit: com.muyeon.app.ui.bit.BitWizardBinding? = null,
 ) {
     var showTyping by remember { mutableStateOf(true) }
     var showRegionPicker by remember { mutableStateOf(false) }
@@ -109,6 +111,7 @@ fun QuoteWizardScreen(
                     vm = vm,
                     showTyping = showTyping,
                     onOpenRegionPicker = { showRegionPicker = true },
+                    bit = bit,
                 )
             }
         }
@@ -143,6 +146,8 @@ fun QuoteWizardScreen(
     }
 
     // 지역 선택 풀스크린 — iOS fullScreenCover(QuoteRegionPickerView) 대응.
+    //  ★ 2026-12-15 시스템 뒤로는 피커만 닫는다(위저드 BackHandler 보다 나중에 등록 = 먼저 받는다).
+    androidx.activity.compose.BackHandler(enabled = showRegionPicker) { showRegionPicker = false }
     if (showRegionPicker) {
         Box(Modifier.fillMaxSize().background(QuoteColors.white)) {
             QuoteRegionPicker(
@@ -215,6 +220,7 @@ private fun CurrentQuestion(
     vm: QuoteWizardViewModel,
     showTyping: Boolean,
     onOpenRegionPicker: () -> Unit,
+    bit: com.muyeon.app.ui.bit.BitWizardBinding? = null,
 ) {
     val q = vm.currentQuestion
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -246,7 +252,21 @@ private fun CurrentQuestion(
                         }
                     QuoteAnswerType.REGION -> RegionSelector(vm = vm, q = q, onOpenPicker = onOpenRegionPicker)
                     QuoteAnswerType.DATE -> DateSelector(vm = vm, q = q)
-                    QuoteAnswerType.TEXT -> FreeTextInput(vm = vm, q = q)
+                    QuoteAnswerType.TEXT -> {
+                        val target = bit?.takeIf { vm.isBitTarget(q) }
+                        if (target == null) {
+                            FreeTextInput(vm = vm, q = q)
+                        } else {
+                            // ★ 2026-12-15 추가 작성 칸 + 바로 아래 힌트 칩(비회원 포함) · 비트 버튼(글 있음 + 로그인 + home.enabled).
+                            //  키보드가 뜨면(칸에 포커스) 칸과 칩 줄이 함께 보이게 스크롤한다 — 기본 동작은 커서만 보이게 해 칩이 키보드·하단 바 뒤로 숨었다.
+                            com.muyeon.app.ui.bit.BitDetailBlock(
+                                field = { FreeTextInput(vm = vm, q = q, onEdited = target.onTextEdited) },
+                                binding = target,
+                                text = vm.answer(q).text.orEmpty(),
+                                bitEnabled = vm.bitEnabled,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -258,13 +278,11 @@ private fun CurrentQuestion(
  *  지역/날짜는 전용 피커가 아직 미이식이라 같은 입력칸으로 받는다(값은 서버 스펙대로 저장).
  */
 @Composable
-private fun FreeTextInput(vm: QuoteWizardViewModel, q: QuoteQuestion) {
+private fun FreeTextInput(vm: QuoteWizardViewModel, q: QuoteQuestion, onEdited: ((String) -> Unit)? = null) {
     val current = vm.answer(q)
-    val initial = when (q.type) {
-        QuoteAnswerType.DATE -> current.dateText ?: ""
-        else -> current.text ?: ""
-    }
-    var value by remember(q.id) { mutableStateOf(initial) }
+    // ★ 2026-12-15 글 칸은 답(vm)을 그대로 그린다 — 힌트 칩·비트 [채우기]가 칸 글을 바꿔도 바로 보이게.
+    var dateValue by remember(q.id) { mutableStateOf(current.dateText ?: "") }
+    val value = if (q.type == QuoteAnswerType.DATE) dateValue else current.text ?: ""
     val hint = q.placeholder ?: when (q.type) {
         QuoteAnswerType.DATE -> "예: 2026.08.20"
         else -> "내용을 입력해 주세요."
@@ -288,10 +306,12 @@ private fun FreeTextInput(vm: QuoteWizardViewModel, q: QuoteQuestion) {
         BasicTextField(
             value = value,
             onValueChange = {
-                value = it
                 when (q.type) {
-                    QuoteAnswerType.DATE -> vm.setDateText(it)
-                    else -> vm.setText(it)
+                    QuoteAnswerType.DATE -> { dateValue = it; vm.setDateText(it) }
+                    else -> {
+                        vm.setText(it)
+                        onEdited?.invoke(vm.answer(q).text.orEmpty())
+                    }
                 }
             },
             textStyle = TextStyle(

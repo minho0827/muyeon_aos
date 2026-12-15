@@ -31,5 +31,10 @@
             android:exported="true"
             android:theme="@android:style/Theme.Material.Light.NoActionBar"
             android:windowSoftInputMode="adjustResize" />
+        <!-- ★ 2026-12-15 로그인·서버 없이 비트(추가 작성 칸 힌트 칩 · 다듬기 화면) -->
+        <activity
+            android:name=".ui.bit.debug.BitRefineDebugActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
     </application>
 </manifest>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ★ 2026-12-15 비트 v3 — 레슨 요청 추가 작성 칸 다듬기(muyeon-backend/docs/dance-consult-refine-api.md).
+     화면 문구는 버튼·칩·말풍선만(설명 문장 없음). 나가기 팝업은 공통 WriteExitDialog. -->
+<resources>
+    <string name="bit_name">비트</string>
+    <string name="bit_refine_cta">비트의 도움받아 자세한 진단하기</string>
+    <string name="bit_save_as_is">이대로 저장</string>
+    <string name="bit_fill_with_result">이 글로 채우기</string>
+    <string name="bit_retry">다시 시도</string>
+    <string name="bit_error_title">비트 연결 실패</string>
+    <string name="bit_daily_limit">오늘 비트 사용 끝</string>
+    <string name="bit_other_placeholder">직접 입력</string>
+    <string name="bit_hint_refresh">추천 키워드 새로고침</string>
+    <!-- 접근성 이름(화면에 글자로 나오지 않음) -->
+    <string name="bit_a11y_back">뒤로</string>
+    <string name="bit_a11y_typing">비트 생각 중</string>
+    <string name="bit_a11y_send">보내기</string>
+    <string name="bit_a11y_scroll_bottom">맨 아래로</string>
+    <string name="bit_a11y_selected">선택됨</string>
+    <string name="bit_a11y_loading">불러오는 중</string>
+</resources>
