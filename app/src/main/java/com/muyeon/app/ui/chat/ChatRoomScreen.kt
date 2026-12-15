@@ -139,8 +139,22 @@ fun ChatRoomScreen(
     // 화면 읽기(TalkBack)가 켜져 있으면 예전 아래 시트(동작 목록)를 그대로 쓴다 — 떠오르는 판은 손가락 위치 기준이라 읽기 어렵다.
     val a11y = remember { context.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager }
     val openActions: (ChatMessage) -> Unit = { m ->
-        if (a11y?.isTouchExplorationEnabled == true) reactionTarget = m
-        else if (ChatMessageRules.hasActionSheet(m)) focus.open(m, bubbleBounds[m.id] ?: androidx.compose.ui.geometry.Rect.Zero)
+        // ★ 2026-12-15 안내 줄 · 카드는 [복사]만 — 복사할 글이 없으면(모양이 틀린 카드) 메뉴를 띄우지 않는다.
+        val ok = ChatMessageRules.hasActionSheet(m) &&
+            (!ChatMessageRules.isCopyOnly(m) || ChatCardCopyText.of(m, vm.quoteContext) != null)
+        if (ok) {
+            if (a11y?.isTouchExplorationEnabled == true) reactionTarget = m
+            else focus.open(m, bubbleBounds[m.id] ?: androidx.compose.ui.geometry.Rect.Zero)
+        }
+    }
+    // ★ 2026-12-15 복사 — 글은 본문, 안내 줄 · 카드는 보이는 글(ChatCardCopyText). 안드로이드 버전과 상관없이 "복사했어요"(iOS 와 같다).
+    val copiedText = stringResource(com.muyeon.app.R.string.shopdm_copied)
+    val copyMessage: (ChatMessage) -> Unit = { m ->
+        val text = ChatCardCopyText.of(m, vm.quoteContext) ?: m.content
+        if (text.isNotBlank()) {
+            copyToClipboard(context, text)
+            vm.toast = copiedText
+        }
     }
     // ── 상단 레슨 컨텍스트(iOS lessonContextArea) 시트·확인창 상태 ──
     var showCyclesSheet by remember { mutableStateOf(false) }
@@ -170,6 +184,8 @@ fun ChatRoomScreen(
     val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            // ★ 2026-12-15 다른 창(결제 창 · 다른 화면 · 백그라운드)이 덮으면 길게 누르기 판을 닫는다 — 돌아왔을 때 판이 남아 화면을 막지 않게.
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) focus.clear()
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
                 vm.onResume()
                 // ★ 2026-11-16 대타 방 — 지원서·공고 화면에서 확정·취소하고 돌아오면 카드 상태가 바뀐다.
@@ -177,7 +193,10 @@ fun ChatRoomScreen(
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            focus.clear()
+        }
     }
 
     // 방에서 연 네이티브 화면에서 돌아오면 바뀐 것만 다시 읽는다(결과 키 — 타이머 없음).
@@ -244,7 +263,8 @@ fun ChatRoomScreen(
             "DONE" -> if (isTeacher) teacherReviewInfo = true else startReviewFlow()
             "SCHEDULED" -> prog.lessonId?.let { openLesson(it) }
             // ★ 11-10 학원 채용(HIRE)은 채택 = 채용 확정 — 일정 단계가 없다(서버도 약속 제안을 400 으로 막는다).
-            "ACCEPTED" -> if (vm.acceptIsHire) Unit else if (isTeacher) openProgressSchedule(prog) else showProposal = true
+            // ★ 2026-12-15 약속잡기는 강사만 — 회원은 강사가 보낸 약속을 기다린다(버튼 없음).
+            "ACCEPTED" -> if (!vm.acceptIsHire && isTeacher) openProgressSchedule(prog)
             // 채팅방을 나가지 않고 바로 채택 — 대화 종료·요청 마감이면 서버가 거절하므로 열지 않는다.
             else -> if (!isTeacher && !vm.acceptBlockedFor(vm.acceptTarget)) showAcceptConfirm = true
         }
@@ -407,6 +427,15 @@ fun ChatRoomScreen(
     // ★ 2026-12-14 채팅 예약금 — 설정 시트·확인 창·결제 창(결과를 받은 뒤 방 새로 고침). deposit null 이면 아무것도 안 그린다.
     val deposit = com.muyeon.app.ui.chat.deposit.rememberChatDepositHost(vm)
     val depositBusy by deposit.vm.busy.collectAsState()
+
+    // ★ 2026-12-15 시트 · 확인 창이 뜨면 길게 누르기 판을 닫는다 — 판이 그 위를 덮어 막지 않게.
+    val depositSheet by deposit.vm.sheet.collectAsState()
+    val depositConfirm by deposit.vm.confirm.collectAsState()
+    val modalOpen = showMenu || confirmLeave || showAttach || showProposal || showSurveyPicker || showReport || confirmBlock ||
+        showCyclesSheet || showLegacyTimeline || timelineCycle != null || showQuoteSummary || showAcceptConfirm ||
+        teacherReviewInfo || showLessonComplete || externalLink != null || crossPosts != null || vm.chatLimit != null ||
+        depositSheet != null || depositConfirm != null
+    LaunchedEffect(modalOpen) { if (modalOpen) focus.clear() }
 
     /** ★ 2026-11-14 상단 고정 바 버튼 — 기존 동작(채택 확인·약속 작성·레슨 상세·후기)을 그대로 쓴다. */
     fun onDealAction(a: com.muyeon.app.ui.chat.dealbar.DealAction) {
@@ -748,10 +777,7 @@ fun ChatRoomScreen(
             onMoreReactions = { moreReactionsTarget = m },
             onReply = { vm.startReply(m) },
             onEdit = { vm.startEdit(m) },
-            onCopy = {
-                copyToClipboard(context, m.content)
-                if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) vm.toast = "메시지를 복사했어요."
-            },
+            onCopy = { copyMessage(m) },
             onForward = { forwardTarget = m },
             onHide = { vm.hideMessage(m, hideFail) },
             onUnsend = { deleteTarget = m },
@@ -764,11 +790,11 @@ fun ChatRoomScreen(
     if (showAttach) {
         ChatAttachSheet(
             showSurvey = vm.quoteContext?.isTeacher == true,
-            // 채택된 견적 방은 회원·강사 모두, 그 밖의 방은 레슨 제공 유형만 약속 제안 가능(iOS 와 같은 조건).
-            //  최종 검증은 서버가 한다.
+            // 견적 방은 강사만, 그 밖의 방은 레슨 제공 유형만 약속 제안 가능(iOS 와 같은 조건).
+            //  ★ 2026-12-15 회원은 견적 방에서 약속을 보내지 않는다(강사가 일정에 맞춰 정한다). 최종 검증은 서버가 한다.
             //  ★ 11-10 학원 채용 방(HIRE)은 레슨 약속을 잡지 않는다(서버도 400).
-            showProposal = !vm.isHire && (vm.isQuoteMatched || vm.quoteContext?.isTeacher == true ||
-                com.muyeon.domain.model.member.LessonProviders.canProvide(activeType)),
+            showProposal = !vm.isHire && (vm.quoteContext?.isTeacher == true ||
+                (vm.quoteContext == null && com.muyeon.domain.model.member.LessonProviders.canProvide(activeType))),
             onPickImages = { uris -> vm.sendImages(context, uris) },
             onPickVideo = { uri -> vm.sendVideo(context, uri) },
             onSurvey = { showSurveyPicker = true },
@@ -786,15 +812,12 @@ fun ChatRoomScreen(
             onDismiss = { showSurveyPicker = false },
         )
     }
-    if (showProposal) {
+    // ★ 2026-12-15 견적 방의 회원은 약속을 보내지 않는다(딜 바·첨부 시트·진행 카드도 막았다). 일반 방은 레슨 제공 유형.
+    if (showProposal && vm.quoteContext?.isTeacher != false) {
         LessonProposalComposer(
             api = remember { LessonProposalApi(vm.tokenForCards) },
             calendarApi = remember { com.muyeon.app.ui.lesson.UserCalendarApi(vm.tokenForCards) },
             roomId = vm.roomId,
-            isTeacher = vm.quoteContext?.isTeacher == true,
-            // 금액·예약금은 회원 쪽 견적 맥락에서 가져온다(회원 화면의 예약금 안내에만 쓰인다).
-            totalPrice = vm.memberBookingContext?.priceAmount ?: 0,
-            depositAmount = vm.memberBookingContext?.takeIf { it.paymentMode == "DEPOSIT" }?.depositAmount ?: 0,
             terms = vm.quoteContext?.lessonTerms,
             onSent = { showProposal = false; vm.toast = "약속을 제안했어요."; vm.reloadContext() },
             onDismiss = { showProposal = false; vm.reloadContext() },
@@ -1028,14 +1051,7 @@ fun ChatRoomScreen(
             onDismiss = { reactionTarget = null },
             onReact = { emoji -> vm.toggleReaction(m, emoji); reactionTarget = null },
             onReply = { vm.startReply(m); reactionTarget = null },
-            onCopy = {
-                copyToClipboard(context, m.content)
-                // Android 13 이상은 시스템이 복사 확인을 띄우므로 앱 문구는 생략한다(중복 표시 방지).
-                if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) {
-                    vm.toast = "메시지를 복사했어요."
-                }
-                reactionTarget = null
-            },
+            onCopy = { copyMessage(m); reactionTarget = null },
             onEdit = { vm.startEdit(m); reactionTarget = null },
             onDelete = { deleteTarget = m; reactionTarget = null },
             onReport = { reportMessage = m; reactionTarget = null },
@@ -1418,19 +1434,20 @@ private fun MessageBubble(
     //  ⚠️ 여기서 안 받으면 `else -> Text(content)` 로 떨어져 JSON 원문이 그대로 노출된다.
     if (!message.isDeleted) {
         when (message.type) {
+            // ★ 2026-12-15 안내 줄 · 카드도 길게 누르면 [복사](cardLongPress — 안쪽 버튼 탭은 그대로).
             "SYSTEM", "QUOTE_REQUEST" -> {
-                SystemNoticeBubble(message.type, message.content)
+                SystemNoticeBubble(message.type, message.content, Modifier.cardLongPress(onLongPress))
                 return
             }
             "SURVEY_UPDATE" -> {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    SurveyUpdateBubble(message.content, onSurveyUpdate)
+                    Box(Modifier.cardLongPress(onLongPress)) { SurveyUpdateBubble(message.content, onSurveyUpdate) }
                 }
                 return
             }
             "LESSON_CARD" -> {
                 // 양쪽 공통(가운데) — 누가 등록했는지는 카드 안 문구로 구분한다.
-                LessonCardBubble(message.content, onOpenLesson)
+                Box(Modifier.cardLongPress(onLongPress)) { LessonCardBubble(message.content, onOpenLesson) }
                 return
             }
             "QUOTE_CARD" -> {
@@ -1458,7 +1475,9 @@ private fun MessageBubble(
                             }
                         }
                         // 제공자 본인이 보낸 카드엔 자기 프로필 버튼을 노출하지 않는다.
-                        QuoteCardBubble(message.content, showProviderProfile = !isMine, onOpenProvider = onOpenProvider, fallback = quoteContext)
+                        Box(Modifier.cardLongPress(onLongPress)) {
+                            QuoteCardBubble(message.content, showProviderProfile = !isMine, onOpenProvider = onOpenProvider, fallback = quoteContext)
+                        }
                     }
                 }
                 return
@@ -1468,14 +1487,16 @@ private fun MessageBubble(
                     Modifier.fillMaxWidth().shake(highlighted),
                     horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start,
                 ) {
-                    SurveyCardBubble(
-                        json = message.content,
-                        done = message.surveyDone == true,
-                        seq = message.surveySeq ?: 0,
-                        sentAt = message.surveySentAt,
-                        revision = message.surveyRevision ?: 0,
-                        onOpen = onOpenSurvey,
-                    )
+                    Box(Modifier.cardLongPress(onLongPress)) {
+                        SurveyCardBubble(
+                            json = message.content,
+                            done = message.surveyDone == true,
+                            seq = message.surveySeq ?: 0,
+                            sentAt = message.surveySentAt,
+                            revision = message.surveyRevision ?: 0,
+                            onOpen = onOpenSurvey,
+                        )
+                    }
                 }
                 return
             }
@@ -1487,20 +1508,22 @@ private fun MessageBubble(
                         Modifier.fillMaxWidth().shake(highlighted),
                         horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start,
                     ) {
-                        com.muyeon.app.ui.chat.deposit.DepositRequestCard(
-                            card = card,
-                            viewerIsTeacher = isMine,
-                            studentCanCancel = deposit?.studentCanCancel(card) == true,
-                            busy = depositBusy || deposit == null,
-                            onPay = { deposit?.pay(card) },
-                            onCancelRequest = { deposit?.cancelRequest(card) },
-                            onStudentCancel = { deposit?.studentCancel(card) },
-                        )
+                        Box(Modifier.cardLongPress(onLongPress)) {
+                            com.muyeon.app.ui.chat.deposit.DepositRequestCard(
+                                card = card,
+                                viewerIsTeacher = isMine,
+                                studentCanCancel = deposit?.studentCanCancel(card) == true,
+                                busy = depositBusy || deposit == null,
+                                onPay = { deposit?.pay(card) },
+                                onCancelRequest = { deposit?.cancelRequest(card) },
+                                onStudentCancel = { deposit?.studentCancel(card) },
+                            )
+                        }
                     }
                     return
                 }
                 // 모양이 틀린 카드 — JSON 원문을 보이지 않게 한 줄 안내로.
-                SystemNoticeBubble("SYSTEM", stringResource(com.muyeon.app.R.string.deposit_card_title))
+                SystemNoticeBubble("SYSTEM", stringResource(com.muyeon.app.R.string.deposit_card_title), Modifier.cardLongPress(onLongPress))
                 return
             }
             // 레슨 약속 제안은 전용 카드로 렌더(iOS LessonProposalCardBubble).
@@ -1509,14 +1532,16 @@ private fun MessageBubble(
                     Modifier.fillMaxWidth().shake(highlighted),
                     horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start,
                 ) {
-                    LessonProposalBubble(
-                        contentJson = message.content,
-                        isProposer = isMine,
-                        currentUserId = currentUserId,
-                        token = token,
-                        onChanged = onProposalChanged,
-                        onOpenPayment = onOpenProposalPayment,
-                    )
+                    Box(Modifier.cardLongPress(onLongPress)) {
+                        LessonProposalBubble(
+                            contentJson = message.content,
+                            isProposer = isMine,
+                            currentUserId = currentUserId,
+                            token = token,
+                            onChanged = onProposalChanged,
+                            onOpenPayment = onOpenProposalPayment,
+                        )
+                    }
                 }
                 return
             }
@@ -1782,4 +1807,35 @@ private fun Modifier.shake(active: Boolean): Modifier {
         }
     }
     return this.then(Modifier.graphicsLayer { translationX = offset.value * density })
+}
+
+/**
+ * ★ 2026-12-15 안내 줄 · 카드 길게 누르기 → 메뉴([복사]). 안쪽 버튼(결제 · 수락 · 일정 보기 …) 탭은 그대로 둔다:
+ *  첫 단계(Initial)에서 지켜보기만 하다가, 움직이지 않고 시스템 길게 누르기 시간을 넘겼을 때만 [onLongPress] 를 부르고
+ *  그 뒤 이벤트(손 뗌 포함)를 소비해 안쪽 버튼이 눌리지 않게 한다. 탭 · 스크롤은 안쪽 · 목록이 그대로 처리한다.
+ */
+@Composable
+private fun Modifier.cardLongPress(onLongPress: () -> Unit): Modifier {
+    val current by rememberUpdatedState(onLongPress)
+    return this.pointerInput(Unit) {
+        awaitEachGesture {
+            val pass = PointerEventPass.Initial
+            val down = awaitFirstDown(requireUnconsumed = false, pass = pass)
+            val endedEarly = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                while (true) {
+                    val change = awaitPointerEvent(pass).changes.firstOrNull { it.id == down.id } ?: break
+                    if (!change.pressed || change.isConsumed) break
+                    if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+                }
+                true
+            }
+            if (endedEarly != null) return@awaitEachGesture
+            current()
+            while (true) {
+                val event = awaitPointerEvent(pass)
+                event.changes.forEach { it.consume() }
+                if (event.changes.none { it.pressed }) break
+            }
+        }
+    }
 }

@@ -5,7 +5,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import com.muyeon.app.ui.chat.proposal.MemberProposalForm
 import com.muyeon.app.ui.chat.proposal.ProposalFormState
 import com.muyeon.app.ui.chat.proposal.ProposalSheetScaffold
 import com.muyeon.app.ui.chat.proposal.TeacherProposalForm
@@ -102,9 +101,10 @@ class LessonProposalApi(private val token: String?) {
 }
 
 /**
- * 레슨 약속 제안 작성 — iOS `LessonProposalComposer.swift` 1:1. 채택된 견적의 회원·강사 모두 날짜를 제안할 수 있다.
+ * 레슨 약속 제안 작성 — iOS `LessonProposalComposer.swift` 1:1.
+ *  ★ 2026-12-15 강사만 보낸다 — 날짜는 강사가 자기 일정에 맞춰 정한다. 회원은 받은 약속에 [다른 시간 제안](ProposalCounterSheet)만.
  *  ★ 2026-11-14 한 함수(485줄)에서 강사·회원 칸을 if 로 끼우고 안드로이드 기본 보라 부품을 쓰던 것을
- *   proposal/ 폴더의 부품으로 나눴다: 틀(ProposalSheetScaffold) + 역할별 본문(Teacher/MemberProposalForm)
+ *   proposal/ 폴더의 부품으로 나눴다: 틀(ProposalSheetScaffold) + 본문(TeacherProposalForm)
  *   + 상태·보내기(ProposalFormState). 여기는 조립만 한다. 보내는 내용·호출부는 예전과 같다.
  */
 @Composable
@@ -112,16 +112,13 @@ fun LessonProposalComposer(
     api: LessonProposalApi,
     calendarApi: UserCalendarApi,
     roomId: Int,
-    isTeacher: Boolean,
-    totalPrice: Int,
-    depositAmount: Int,
     /** 캘린더에서 열 때 편집기에 이미 적어둔 값을 그대로 싣는다(iOS 는 편집기가 제안 모드로 바뀐다). */
     initialStartAt: Long? = null,
     initialDurationMin: Int? = null,
     initialPlace: String = "",
     initialMemo: String = "",
     initialCalendarId: Int? = null,
-    /** ★ 2026-11-27 견적에 적힌 수업 조건(quoteContext.lessonTerms) — 강사는 미리 채움, 회원은 있으면 고정. */
+    /** ★ 2026-11-27 견적에 적힌 수업 조건(quoteContext.lessonTerms) — 미리 채우고 강사가 고칠 수 있다. */
     terms: com.muyeon.app.ui.chat.proposal.LessonTerms? = null,
     onSent: () -> Unit,
     onDismiss: () -> Unit,
@@ -129,7 +126,7 @@ fun LessonProposalComposer(
     val scope = rememberCoroutineScope()
     val state = remember {
         ProposalFormState(
-            api, roomId, isTeacher, totalPrice, depositAmount,
+            api, roomId,
             initialStartAt, initialDurationMin, initialPlace, initialMemo, initialCalendarId,
             LessonRefundPolicyRepo.current(), terms,
         )
@@ -142,8 +139,7 @@ fun LessonProposalComposer(
     }
 
     ProposalSheetScaffold(state.sending, state.canSend, onCancel = onDismiss, onSend = { send(force = false) }) {
-        // 역할마다 다른 본문 부품 — 칸을 if 로 섞지 않는다.
-        if (isTeacher) TeacherProposalForm(state) else MemberProposalForm(state)
+        TeacherProposalForm(state)
     }
 
     state.conflictText?.let { msg ->

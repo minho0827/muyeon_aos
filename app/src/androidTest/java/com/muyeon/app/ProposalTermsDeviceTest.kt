@@ -29,7 +29,6 @@ import androidx.test.uiautomator.Until
 import com.muyeon.app.ui.chat.LessonProposalApi
 import com.muyeon.app.ui.chat.LessonProposalBubble
 import com.muyeon.app.ui.chat.proposal.LessonTerms
-import com.muyeon.app.ui.chat.proposal.MemberProposalForm
 import com.muyeon.app.ui.chat.proposal.ProposalCounterSheet
 import com.muyeon.app.ui.chat.proposal.ProposalFormState
 import com.muyeon.app.ui.chat.proposal.TeacherProposalForm
@@ -101,44 +100,6 @@ class ProposalTermsDeviceTest {
     private fun waitText(t: String) = assertNotNull("'$t' 없음", device.wait(Until.findObject(By.text(t)), timeout))
 
     @After fun close() { host?.let { a -> instr.runOnMainSync { a.finish() } } }
-
-    // ── 회원 약속잡기 ──
-
-    @Test
-    fun memberForm_quoteTerms_areFixedRows() {
-        val s = form(isTeacher = false, terms = teacherTerms)
-        show { MemberProposalForm(s) }
-        assertNotNull("길이 고정 줄", device.wait(Until.findObject(By.res("proposal.fixed.duration")), timeout))
-        assertNotNull("장소 고정 줄", device.findObject(By.res("proposal.fixed.place")))
-        waitText("90분"); waitText("강남 스튜디오")
-        assertEquals("출처 표시 두 줄", 2, device.findObjects(By.text("강사님 견적")).size)
-        assertFalse("길이 칩이 보이면 안 됨", device.hasObject(By.text("30분")))
-        assertFalse("장소 입력칸이 보이면 안 됨", device.hasObject(By.res("proposal.place")))
-        assertEquals(90, s.durationMin)
-        assertEquals("강남 스튜디오", s.place)
-        snap("1_member_fixed")
-    }
-
-    @Test
-    fun memberForm_oldQuote_staysEditable() {
-        val s = form(isTeacher = false, terms = null)
-        show { MemberProposalForm(s) }
-        waitText("30분")
-        assertTrue("장소 입력칸", device.hasObject(By.res("proposal.place")))
-        assertFalse(device.hasObject(By.text("강사님 견적")))
-        device.findObject(By.text("120분")).click()
-        assertTrue(device.wait(Until.hasObject(chipOn("120분")), timeout))
-        assertEquals(120, s.durationMin)
-    }
-
-    @Test
-    fun memberForm_memberOwnedPlace_onlyDurationFixed() {
-        val s = form(isTeacher = false, terms = LessonTerms(durationMin = 60, place = null, placeOwner = LessonTerms.MEMBER))
-        show { MemberProposalForm(s) }
-        assertNotNull(device.wait(Until.findObject(By.res("proposal.fixed.duration")), timeout))
-        assertTrue("회원이 장소 입력", device.hasObject(By.res("proposal.place")))
-        assertFalse(device.hasObject(By.res("proposal.fixed.place")))
-    }
 
     // ── 강사 약속잡기 ──
 

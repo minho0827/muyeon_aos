@@ -5,9 +5,10 @@ package com.muyeon.app.ui.chat.dealbar
  *  화면(ChatDealBar)은 이 결과만 그린다. 짝(pair)·내 역할·레슨 단계별 버튼 규칙은 여기 한 곳.
  *
  *  회원↔강사(MEMBER_TEACHER)
- *   - 회원: 제안 도착 [받은 제안 보기][채택하기] → 채택 [약속잡기|약속 확인하기][받은 제안 보기] → 확정 [일정 보기][전화] → 완료 [후기 보내기][일정 보기]
+ *   - 회원: 제안 도착 [받은 제안 보기][채택하기] → 채택 [약속 확인하기(약속이 왔을 때)][받은 제안 보기] → 확정 [일정 보기][전화] → 완료 [후기 보내기][일정 보기]
  *   - 강사: 채택 전 [견적 보기] → 채택 [약속잡기|약속 확인하기] → 확정 [일정 보기][레슨 완료] → 완료 [일정 보기]
  *  학원↔강사(ACADEMY_TEACHER, 채택 = 함께하기): 학원 [받은 제안 보기][함께하기] / 강사 [학원 정보 보기], 함께한 뒤 [전화]
+ *  ★ 2026-12-15 약속잡기(날짜·예약금)는 강사만 — 강사가 자기 일정에 맞춰 정한다. 회원은 받은 약속을 수락하거나 [다른 시간 제안]만.
  *  약속잡기 방(PROPOSAL): 강사 [약속잡기] … 확정 [일정 보기][레슨 완료] / 회원 [약속 확인하기] … 완료 [후기 보내기]
  *  공간·양도·채용·그 밖, 잠긴 방: 바를 숨긴다(첫 안내만).
  */
@@ -182,7 +183,10 @@ object ChatDealBarResolver {
 
     private fun memberActions(i: DealBarInput, step: String): List<DealAction> = when (step) {
         "RESPONDED" -> listOfNotNull(DealAction.VIEW_QUOTES, DealAction.ACCEPT.takeIf { i.canAccept })
-        "ACCEPTED" -> listOfNotNull(scheduleAction(i), DealAction.VIEW_QUOTES, DealAction.CALL.takeIf { i.contactRevealed })
+        "ACCEPTED" -> listOfNotNull(
+            DealAction.CHECK_PROPOSAL.takeIf { i.proposalAwaitingMe || i.proposalWaiting },
+            DealAction.VIEW_QUOTES, DealAction.CALL.takeIf { i.contactRevealed },
+        )
         "SCHEDULED" -> listOfNotNull(DealAction.VIEW_LESSON.takeIf { i.lessonId != null }, DealAction.CALL.takeIf { i.contactRevealed })
         "DONE" -> listOfNotNull(DealAction.REVIEW, DealAction.VIEW_LESSON.takeIf { i.lessonId != null })
         else -> emptyList()

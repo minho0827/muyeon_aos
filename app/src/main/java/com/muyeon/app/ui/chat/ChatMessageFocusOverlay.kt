@@ -189,6 +189,8 @@ fun ChatMessageFocusOverlay(
     var moreOpen by remember { mutableStateOf(false) }
     var origin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
     val isCard = message.type == ChatLinkCardContent_TYPE
+    // ★ 2026-12-15 복사만 되는 카드(견적 · 설문 · 일정 · 약속 · 예약금)도 키가 커서 링크 카드처럼 위쪽에 띄운다(메뉴 줄은 [복사] 하나).
+    val liftAsCard = isCard || ChatCardCopyText.isCopyOnlyCard(message.type)
 
     LaunchedEffect(Unit) {
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -236,7 +238,7 @@ fun ChatMessageFocusOverlay(
             bubble = b, bubbleLeft = bubbleLeft, bubbleRight = bubbleRight, width = w, height = h,
             topLimit = px(24f), bottomLimit = h - px(16f),
             reactionW = reactionW, reactionH = reactionH, menuW = menuW, menuH = menuH,
-            gap = px(8f), margin = px(8f), isMine = isMine, isCard = isCard,
+            gap = px(8f), margin = px(8f), isMine = isMine, isCard = liftAsCard,
         )
 
         // 뒤 — 어둡게(흐림은 화면 루트가 backdrop 으로 건다). 바깥을 누르면 닫힌다.

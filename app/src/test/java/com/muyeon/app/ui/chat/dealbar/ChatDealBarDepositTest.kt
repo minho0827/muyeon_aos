@@ -6,6 +6,7 @@ import com.muyeon.app.ui.chat.dealbar.DealAction.DEPOSIT_ASK
 import com.muyeon.app.ui.chat.dealbar.DealAction.DEPOSIT_CHANGE
 import com.muyeon.app.ui.chat.dealbar.DealAction.DEPOSIT_PAY
 import com.muyeon.app.ui.chat.dealbar.DealAction.DEPOSIT_SET
+import com.muyeon.app.ui.chat.dealbar.DealAction.CHECK_PROPOSAL
 import com.muyeon.app.ui.chat.dealbar.DealAction.SCHEDULE
 import com.muyeon.app.ui.chat.dealbar.DealAction.VIEW_MY_QUOTE
 import com.muyeon.app.ui.chat.dealbar.DealAction.VIEW_QUOTES
@@ -56,14 +57,14 @@ class ChatDealBarDepositTest {
     }
 
     @Test fun `3개를 넘으면 받은 제안 보기를 뺀다`() {
-        val b = bar(input(step = "ACCEPTED", revealed = true, d = dep(canRequest = true)))
-        assertEquals(listOf(SCHEDULE, CALL, DEPOSIT_ASK), b.actions)
+        val b = bar(input(step = "ACCEPTED", revealed = true, d = dep(canRequest = true)).copy(proposalAwaitingMe = true))
+        assertEquals(listOf(CHECK_PROPOSAL, CALL, DEPOSIT_ASK), b.actions)
     }
 
     @Test fun `학생 결제 완료 - 레슨 확정 + 기존 채택 후 버튼`() {
         val b = bar(input(step = "ACCEPTED", revealed = true, d = dep(RoomDepositState.PAID, amount = 20000)))
         assertEquals(DepositStatusLine.Paid, b.depositStatus)
-        assertEquals(listOf(SCHEDULE, VIEW_QUOTES, CALL), b.actions)
+        assertEquals(listOf(VIEW_QUOTES, CALL), b.actions)
     }
 
     @Test fun `강사 예약금 없음 - 예약금 설정이 주색 첫 버튼`() {

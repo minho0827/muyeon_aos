@@ -79,34 +79,6 @@ internal fun LockCountdownLine(days: Int) {
     }
 }
 
-/** 채택 직후 일반회원에게 항상 보이는 일정 진입 버튼 — iOS MemberScheduleCTA. */
-@Composable
-fun MemberScheduleCTA(onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(MuyeonColors.primary)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Icon(Icons.Filled.EventAvailable, null, tint = Color.White, modifier = Modifier.size(18.dp))
-        Text(
-            "레슨 일정 잡기",
-            fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp,
-            lineHeight = 18.sp, color = Color.White,
-        )
-        Spacer(Modifier.weight(1f))
-        Text(
-            "날짜·시간 선택",
-            fontFamily = customFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp,
-            lineHeight = 15.sp, color = Color.White.copy(alpha = 0.9f),
-        )
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Color.White, modifier = Modifier.size(14.dp))
-    }
-}
-
 @Composable
 private fun CapsuleButton(text: String, fontSize: Int, hPad: Int, vPad: Int, onClick: () -> Unit) {
     Text(

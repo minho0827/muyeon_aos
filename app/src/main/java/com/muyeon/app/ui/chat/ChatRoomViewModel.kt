@@ -158,19 +158,6 @@ class ChatRoomViewModel(
      */
     fun acceptBlockedFor(target: ChatLessonCycle?): Boolean = locked || (target == null && (isQuoteExpired || isQuoteCanceled))
 
-    /**
-     * 채택된 견적의 일반회원이며 아직 일정이 확정되지 않은 경우(상단 '레슨 일정 잡기' 고정 버튼).
-     *  단일/양방향/구백엔드 응답 모두 같은 조건으로 흡수한다.
-     */
-    val memberNeedsSchedule: Boolean
-        get() {
-            if (lessonCycles.any { !it.isTeacher && !it.isHire && it.progress.step == "ACCEPTED" }) return true
-            return !isHire && lessonCycles.isEmpty() &&
-                quoteContext?.isTeacher == false &&
-                quoteContext?.matched == true &&
-                progress?.step == "ACCEPTED"
-        }
-
     /** 견적요청이 마감(서버 EXPIRED, 요청 후 30일)됐는지 — 헤더 '견적 마감' 표시. */
     val isQuoteExpired: Boolean get() = quoteContext?.quoteStatus == "EXPIRED"
     /** 대표 견적의 요청이 취소됨 — 다시 요청해 방이 열려도 이 견적은 채택할 수 없다(11-07 실기기). */

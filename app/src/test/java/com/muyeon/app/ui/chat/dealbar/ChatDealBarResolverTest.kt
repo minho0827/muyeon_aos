@@ -37,7 +37,7 @@ class ChatDealBarResolverTest {
     }
 
     @Test fun `회원 - 채택 후 약속잡기, 대기 제안이 있으면 약속 확인하기, 공개면 전화`() {
-        assertEquals(listOf(SCHEDULE, VIEW_QUOTES, CALL), actions(input(step = "ACCEPTED", revealed = true)))
+        assertEquals("회원은 약속잡기 없음(강사만)", listOf(VIEW_QUOTES, CALL), actions(input(step = "ACCEPTED", revealed = true)))
         assertEquals(listOf(CHECK_PROPOSAL, VIEW_QUOTES), actions(input(step = "ACCEPTED", awaitingMe = true)))
     }
 

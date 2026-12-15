@@ -205,7 +205,7 @@ private fun progressStatusLine(progress: ChatLessonProgress, context: ChatQuoteC
     when (progress.step) {
         "DONE" -> "레슨 완료"
         "SCHEDULED" -> lessonProgressDateTime(progress.scheduleStartAt)?.let { "일정 확정 · $it" } ?: "일정 확정"
-        "ACCEPTED" -> if (isTeacher) "채택했어요. 일정을 확정해 주세요" else "채택됐어요. 원하는 일정을 제안해 주세요"
+        "ACCEPTED" -> if (isTeacher) "채택했어요. 일정을 확정해 주세요" else "채택됐어요. 강사님의 일정 제안을 기다려 주세요"
         else -> {
             var line = "견적 ${progress.responseCount ?: 1}건 도착"
             context?.priceText?.let { line += " · $it" }
@@ -217,7 +217,7 @@ private fun progressStatusLine(progress: ChatLessonProgress, context: ChatQuoteC
 private fun primaryCta(step: String, isTeacher: Boolean): String? = when (step) {
     "DONE" -> if (isTeacher) null else "후기 쓰기"   // 후기는 수강생만 — 강사 방향엔 버튼 미노출
     "SCHEDULED" -> "일정 보기"
-    "ACCEPTED" -> if (isTeacher) "일정 확정하기" else "일정 잡기"
+    "ACCEPTED" -> if (isTeacher) "일정 확정하기" else null   // ★ 2026-12-15 일정은 강사가 정한다
     else -> if (isTeacher) null else "채택하기"
 }
 
@@ -623,7 +623,7 @@ private fun ProposalStatusBadge(text: String, colors: Pair<Color, Color>) {
     }
 }
 
-private fun proposalStatusLabel(s: String) = when (s) {
+internal fun proposalStatusLabel(s: String) = when (s) {
     "PROPOSED" -> "대기 중"
     "AWAITING_PAYMENT" -> "결제 대기"
     "ACCEPTED" -> "수락됨"
@@ -641,7 +641,7 @@ private fun proposalStatusColors(s: String): Pair<Color, Color> = when (s) {
 }
 
 /** iOS LessonProposalFormat.dateTime — "8월 12일(화) 오후 3:00". */
-private fun proposalDateTime(iso: String): String {
+internal fun proposalDateTime(iso: String): String {
     val t = QuoteUi.parseDate(iso) ?: return ""
     return SimpleDateFormat("M월 d일(E) a h:mm", Locale.KOREA).format(Date(t))
 }

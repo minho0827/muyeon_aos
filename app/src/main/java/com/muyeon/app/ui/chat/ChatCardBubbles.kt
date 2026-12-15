@@ -241,10 +241,7 @@ fun SurveyCardBubble(
 ) {
     val d = parse(json) ?: return
     val dispatchId = d.optInt("dispatchId").takeIf { it > 0 }
-    val header = buildList {
-        if (seq > 0) add("${seq}차")
-        dateLabel(sentAt)?.let { add("$it 발송") }
-    }.ifEmpty { listOf("레슨 전 설문") }.joinToString(" · ")
+    val header = ChatCardCopyText.surveyHeader(seq, sentAt)
 
     Column(
         Modifier.widthIn(max = 280.dp).clip(RoundedCornerShape(16.dp))
@@ -295,7 +292,7 @@ fun SurveyCardBubble(
         // 응답을 여러 번 고쳤으면 회차를 알려준다(강사가 최신본인지 알 수 있게).
         if (done && revision > 1) {
             Text(
-                "${revision}번째 응답본이에요",
+                ChatCardCopyText.surveyRevisionLine(revision),
                 fontFamily = customFontFamily, fontSize = 12.sp, lineHeight = 15.sp,
                 color = MuyeonColors.textSub,
             )
@@ -309,7 +306,7 @@ fun SurveyCardBubble(
 }
 
 /** "2026-09-06T…" → "9월 6일". 파싱 실패면 null(라벨에서 빠진다). */
-private fun dateLabel(iso: String?): String? {
+internal fun surveySentDateLabel(iso: String?): String? {
     val s = iso?.take(10)?.split("-") ?: return null
     if (s.size != 3) return null
     val m = s[1].toIntOrNull() ?: return null
@@ -325,11 +322,7 @@ fun SurveyUpdateBubble(json: String, onOpen: (Int) -> Unit) {
     val d = parse(json) ?: return
     val dispatchId = d.optInt("dispatchId").takeIf { it > 0 }
     val isEdit = d.optString("action").ifEmpty { "RESPOND" } == "EDIT"
-    val label = if (isEdit) {
-        "회원이 레슨 전 설문을 수정했어요 (${d.optInt("revision").takeIf { it > 0 } ?: 2}번째)"
-    } else {
-        "회원이 레슨 전 설문에 응답했어요"
-    }
+    val label = ChatCardCopyText.surveyUpdateLabel(d)
     val accent = if (isEdit) MuyeonColors.orange else MuyeonColors.green
 
     Row(
@@ -363,8 +356,6 @@ fun SurveyUpdateBubble(json: String, onOpen: (Int) -> Unit) {
 fun LessonCardBubble(json: String, onOpen: (Int) -> Unit) {
     val d = parse(json) ?: return
     val lessonId = d.optInt("lessonId").takeIf { it > 0 }
-    val verb = d.optString("verb").ifEmpty { "등록" }
-    val by = d.optStringOrNull("by")
 
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
@@ -385,7 +376,7 @@ fun LessonCardBubble(json: String, onOpen: (Int) -> Unit) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 // 양방향 방: "jay님이 등록한 레슨 일정" 처럼 이름을 넣어 방향을 분명히 한다.
-                by?.let { "${it}님이 ${verb}한 레슨 일정" } ?: "레슨 일정 $verb",
+                ChatCardCopyText.lessonCardHeader(d),
                 fontFamily = customFontFamily, fontSize = 12.sp, lineHeight = 15.sp,
                 color = MuyeonColors.textSub,
             )
@@ -417,7 +408,7 @@ fun LessonCardBubble(json: String, onOpen: (Int) -> Unit) {
  *  QUOTE_REQUEST 는 JSON content 대신 요약 문구로 바꾼다(iOS quoteRequestText).
  */
 @Composable
-fun SystemNoticeBubble(type: String, content: String) {
+fun SystemNoticeBubble(type: String, content: String, modifier: Modifier = Modifier) {
     val text = if (type == "QUOTE_REQUEST") quoteRequestText(content) else content
     // ★ 2026-11-16 RoundedCornerShape(50)(알약)은 여러 줄이면 반원 모서리 밖으로 글자가 삐져나갔다(레슨 예약 확정 5줄).
     //  한 줄 높이(≈28dp)의 반인 14dp 둥근 상자 — 한 줄은 예전 알약과 같고, 여러 줄은 모서리만 둥글다(iOS 와 같다).
@@ -427,7 +418,7 @@ fun SystemNoticeBubble(type: String, content: String) {
             fontFamily = customFontFamily, fontSize = 12.sp, lineHeight = 16.sp,
             color = MuyeonColors.textSub,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xFFF2F2F7))
+            modifier = modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xFFF2F2F7))
                 .padding(horizontal = 14.dp, vertical = 6.dp),
         )
     }

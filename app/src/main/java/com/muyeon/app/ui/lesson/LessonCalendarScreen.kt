@@ -357,10 +357,6 @@ fun LessonCalendarScreen(
             api = proposalApi,
             calendarApi = state.calendarApi,
             roomId = roomId,
-            // 캘린더발 제안은 언제나 강사·원장이 보낸다(수강생 목록이 곧 내 레슨 이력이다).
-            isTeacher = true,
-            totalPrice = 0,
-            depositAmount = 0,
             initialStartAt = draft.startAtMillis,
             initialDurationMin = draft.durationMin,
             initialPlace = draft.place,

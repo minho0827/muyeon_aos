@@ -17,29 +17,22 @@ import com.muyeon.app.ui.lesson.UserCalendar
 class ProposalFormState(
     private val api: LessonProposalApi,
     private val roomId: Int,
-    val isTeacher: Boolean,
-    val totalPrice: Int,
-    val depositAmount: Int,
     initialStartAt: Long?,
     initialDurationMin: Int?,
     initialPlace: String,
     initialMemo: String,
     initialCalendarId: Int?,
     initialPolicy: LessonRefundPolicy,
-    /** ★ 2026-11-27 견적에 적힌 수업 조건 — 강사는 미리 채움(수정 가능), 회원은 있으면 고정. */
+    /** ★ 2026-11-27 견적에 적힌 수업 조건 — 미리 채우고 강사가 고칠 수 있다. */
     terms: LessonTerms? = null,
 ) {
-    /** 회원 화면에서 바꿀 수 없는 길이·장소(강사님 견적). 강사는 언제나 null(수정 가능). */
-    val fixedDurationMin: Int? = if (isTeacher) null else terms?.memberFixedDuration
-    val fixedPlace: String? = if (isTeacher) null else terms?.memberFixedPlace
 
     var startAt by mutableLongStateOf(initialStartAt ?: ProposalTime.defaultStart())
-    var durationMin by mutableIntStateOf(fixedDurationMin ?: initialDurationMin ?: terms?.durationMin?.takeIf { it > 0 } ?: 60)
-    var place by mutableStateOf(fixedPlace ?: initialPlace.ifBlank { terms?.place.orEmpty() })
+    var durationMin by mutableIntStateOf(initialDurationMin ?: terms?.durationMin?.takeIf { it > 0 } ?: 60)
+    var place by mutableStateOf(initialPlace.ifBlank { terms?.place.orEmpty() })
     var memo by mutableStateOf(initialMemo)
     var calendars by mutableStateOf<List<UserCalendar>>(emptyList())
     var calendarId by mutableStateOf(initialCalendarId)
-    var policyAgreed by mutableStateOf(false)
     var refundPolicy by mutableStateOf(initialPolicy)
     var sending by mutableStateOf(false)
         private set
@@ -49,8 +42,7 @@ class ProposalFormState(
 
     val selectedCalendar: UserCalendar get() = calendars.firstOrNull { it.id == calendarId } ?: UserCalendar.DEFAULT
 
-    /** 회원은 예약금 규정을 확인해야 보낼 수 있다(iOS 와 같다). */
-    val canSend: Boolean get() = !sending && (isTeacher || policyAgreed)
+    val canSend: Boolean get() = !sending
 
     /** 성공이면 true. 겹침이면 [conflictText] 를 채우고 false. */
     suspend fun submit(force: Boolean): Boolean {
@@ -58,9 +50,7 @@ class ProposalFormState(
         sending = true
         errorText = null
         val r = api.create(
-            // 고정값은 서버도 견적 값으로 덮어쓴다 — 같은 값을 보낸다.
-            roomId, startAt, fixedDurationMin ?: durationMin, (fixedPlace ?: place).ifBlank { null }, memo,
-            if (isTeacher) calendarId else null, force,
+            roomId, startAt, durationMin, place.ifBlank { null }, memo, calendarId, force,
         )
         sending = false
         r.exceptionOrNull()?.let { e ->

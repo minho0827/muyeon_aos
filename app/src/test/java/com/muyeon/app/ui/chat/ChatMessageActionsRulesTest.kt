@@ -52,7 +52,8 @@ class ChatMessageActionsRulesTest {
 
     @Test fun `시트·반응·편집·삭제·신고 가능 여부`() {
         assertFalse(ChatMessageRules.hasActionSheet(msg(deleted = true)))
-        assertFalse(ChatMessageRules.hasActionSheet(msg(type = "SYSTEM")))
+        // ★ 2026-12-15 안내 줄도 메뉴를 띄운다 — [복사]만.
+        assertTrue(ChatMessageRules.hasActionSheet(msg(type = "SYSTEM")))
         assertTrue(ChatMessageRules.canReact(msg()))
         assertFalse(ChatMessageRules.canReact(msg(id = -1)))
         assertFalse(ChatMessageRules.canCopy(msg(type = "IMAGE")))
@@ -62,5 +63,22 @@ class ChatMessageActionsRulesTest {
         assertTrue(ChatMessageRules.canDelete(msg(type = "IMAGE"), mine = true))
         val a = ChatMessageRules.actions(msg(), mine = false, canBlock = true)
         assertTrue(a.canReport && a.canBlock && !a.canEdit && !a.canDelete)
+    }
+
+    @Test fun `안내 줄 · 카드는 복사만 - 반응 답장 수정 삭제 신고 차단 없음`() {
+        for (type in listOf("SYSTEM", "QUOTE_REQUEST", "SURVEY_UPDATE", "QUOTE_CARD", "SURVEY_CARD", "LESSON_CARD", "LESSON_PROPOSAL", "DEPOSIT_REQUEST")) {
+            val m = msg(type = type, content = "{}")
+            for (mine in listOf(true, false)) {
+                val a = ChatMessageRules.actions(m, mine = mine, canBlock = true)
+                assertTrue(type, a.canCopy)
+                assertFalse(type, a.canReact || a.canReply || a.canEdit || a.canDelete || a.canReport || a.canBlock || a.canForward || a.canHide)
+                assertEquals(type, listOf(FocusRow.COPY), menuRows(a, isMine = mine, isCard = false))
+            }
+        }
+    }
+
+    @Test fun `지운 카드는 메뉴 없음`() {
+        assertFalse(ChatMessageRules.hasActionSheet(msg(type = "LESSON_PROPOSAL", deleted = true)))
+        assertFalse(ChatMessageRules.canCopy(msg(type = "LESSON_PROPOSAL", deleted = true)))
     }
 }

@@ -98,17 +98,27 @@ object ChatReactionRules {
 }
 
 object ChatMessageRules {
-    /** 시트를 띄울 메시지 — 지운 메시지·시스템 메시지는 없음. */
-    fun hasActionSheet(m: ChatMessage): Boolean = !m.isDeleted && m.type != "SYSTEM"
+    /**
+     * 길게 누르면 메뉴를 띄울 메시지 — 지운 메시지는 없음.
+     *  ★ 2026-12-15 회색 안내 줄 · 카드(견적 · 설문 · 레슨 일정 · 약속 제안 · 예약금)도 띄운다 — 단, [복사]만([isCopyOnly]).
+     */
+    fun hasActionSheet(m: ChatMessage): Boolean = !m.isDeleted
+
+    /** 복사만 되는 메시지 — 회색 안내 줄 · 카드. 답장 · 반응 · 수정 · 삭제 · 신고 · 차단 없음. */
+    fun isCopyOnly(m: ChatMessage): Boolean = ChatCardCopyText.isCopyOnly(m.type)
 
     /** 서버 메시지 id 가 있어야 반응·편집·삭제를 가리킬 수 있다(보내는 중 말풍선은 없음). */
     fun canAddress(m: ChatMessage): Boolean = m.id > 0
 
-    fun canReact(m: ChatMessage): Boolean = canAddress(m) && hasActionSheet(m)
-    fun canReply(m: ChatMessage): Boolean = canAddress(m) && hasActionSheet(m)
-    fun canCopy(m: ChatMessage): Boolean = m.type == "TEXT" && m.content.isNotBlank() && !m.isDeleted
+    /** 반응 · 답장 · 나만 삭제를 걸 수 있는 보통 메시지(글 · 사진 · 동영상 · 링크 카드). */
+    private fun isPlain(m: ChatMessage): Boolean = hasActionSheet(m) && !isCopyOnly(m)
+
+    fun canReact(m: ChatMessage): Boolean = canAddress(m) && isPlain(m)
+    fun canReply(m: ChatMessage): Boolean = canAddress(m) && isPlain(m)
+    fun canCopy(m: ChatMessage): Boolean = !m.isDeleted &&
+        ((m.type == "TEXT" && m.content.isNotBlank()) || isCopyOnly(m))
     fun canEdit(m: ChatMessage, mine: Boolean): Boolean = mine && canAddress(m) && m.type == "TEXT" && !m.isDeleted
-    fun canDelete(m: ChatMessage, mine: Boolean): Boolean = mine && canAddress(m) && !m.isDeleted
+    fun canDelete(m: ChatMessage, mine: Boolean): Boolean = mine && canAddress(m) && isPlain(m)
 
     /**
      * @param locked 대화 종료 방 — 서버가 반응·수정을 ROOM_LOCKED 로 거절하고 입력창도 없으므로 반응·답장·수정을 숨긴다. 내 메시지 삭제는 그대로.
@@ -120,11 +130,11 @@ object ChatMessageRules {
         canCopy = canCopy(m),
         canEdit = !locked && canEdit(m, mine),
         canDelete = canDelete(m, mine),
-        canReport = !mine && canAddress(m),
-        canBlock = !mine && canBlock,
+        canReport = !mine && canAddress(m) && !isCopyOnly(m),
+        canBlock = !mine && canBlock && !isCopyOnly(m),
         // ★ 2026-12-05 전달(링크 카드) · 나만 삭제(내 기기들에서만) — 잠긴 방에서도 된다(보내는 게 아니라서).
         canForward = canForward(m),
-        canHide = canAddress(m) && hasActionSheet(m),
+        canHide = canAddress(m) && isPlain(m),
     )
 
     /** ★ 12-05 전달 — 상품 링크 카드(서버 POST /chat/messages/:id/forward). */
