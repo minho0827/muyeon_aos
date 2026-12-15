@@ -223,7 +223,12 @@ class LessonPaymentActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 // 결제창 안에서 뒤로 갈 곳이 있으면 웹 뒤로, 없으면 닫기(iOS 는 스와이프로 닫히지 않고 '닫기'만 있다).
-                if (webView.canGoBack()) webView.goBack() else finishWithResult()
+                // ★ 12-15 결제사 페이지(폼 전송으로 연 페이지)로 돌아가면 다시 열 수 없어 '웹페이지를 사용할 수 없음'이 떴다
+                //  → 결제사 페이지는 건너뛰고 우리 화면(무용연 주소) 중 가장 가까운 곳으로, 없으면 닫는다.
+                val history = webView.copyBackForwardList()
+                var i = history.currentIndex - 1
+                while (i >= 0 && history.getItemAtIndex(i)?.url?.startsWith(BuildConfig.API_BASE_URL) != true) i--
+                if (i >= 0) webView.goBackOrForward(i - history.currentIndex) else finishWithResult()
             }
         })
 
