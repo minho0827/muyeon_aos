@@ -96,12 +96,11 @@ fun DepositRequestCard(
     }
 }
 
-/** 학생 · 결제 대기 — 안내 두 줄 + [예약금 결제하기]. */
+/** 학생 · 결제 대기 — 안내 한 줄 + [예약금 결제하기]. 12-15 번호는 공개하지 않는다. */
 @Composable
 private fun StudentRequestedPart(busy: Boolean, onPay: () -> Unit) {
     Column(Modifier.padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         NoteLine(stringResource(R.string.deposit_card_student_note1))
-        NoteLine(stringResource(R.string.deposit_card_student_note2))
     }
     SheetButton(stringResource(R.string.deposit_card_pay), enabled = !busy, filled = true, onClick = onPay, tag = "deposit.card.pay", size = DepositButtonSize.CARD, modifier = Modifier.padding(top = 6.dp))
 }
