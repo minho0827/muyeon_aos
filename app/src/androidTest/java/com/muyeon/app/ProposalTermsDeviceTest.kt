@@ -79,8 +79,8 @@ class ProposalTermsDeviceTest {
         instr.waitForIdleSync()
     }
 
-    private fun form(isTeacher: Boolean, terms: LessonTerms?) = ProposalFormState(
-        LessonProposalApi(null), roomId = 1, isTeacher = isTeacher, totalPrice = 60_000, depositAmount = 10_000,
+    private fun form(terms: LessonTerms?) = ProposalFormState(
+        LessonProposalApi(null), roomId = 1,
         initialStartAt = null, initialDurationMin = null, initialPlace = "", initialMemo = "", initialCalendarId = null,
         initialPolicy = LessonRefundPolicyRepo.current(), terms = terms,
     )
@@ -105,7 +105,7 @@ class ProposalTermsDeviceTest {
 
     @Test
     fun teacherForm_prefilled_andEditable() {
-        val s = form(isTeacher = true, terms = teacherTerms)
+        val s = form(terms = teacherTerms)
         show { TeacherProposalForm(s) }
         assertNotNull("90분 칩 선택", device.wait(Until.findObject(chipOn("90분")), timeout))
         assertFalse("강사는 고정 줄 없음", device.hasObject(By.res("proposal.fixed.duration")))
