@@ -41,6 +41,10 @@ import com.muyeon.app.ui.common.MuyeonColors
 import com.muyeon.app.webview.ExternalScheme
 import com.muyeon.app.webview.TokenWebViewInterface
 import org.json.JSONObject
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * 레슨 예약금 결제 창 — iOS `LessonPaymentWebView`(전체화면 커버)와 같은 흐름(2026-10-24).
@@ -145,6 +149,22 @@ class LessonPaymentActivity : ComponentActivity() {
         }
     }
 
+    /** 결제 창에 넣을 앱 로그인 스크립트(로그아웃 상태면 null). 문서 시작 스크립트가 없는 기기는 페이지 시작 때 넣는다. */
+    private var loginJs: String? = null
+
+    /** GET /auth/me 원문 — 실패하면 null(그래도 토큰은 넣는다). */
+    private suspend fun fetchMeJson(): String? = withContext(Dispatchers.IO) {
+        val token = com.muyeon.app.utils.TokenManager.getAccessToken(this@LessonPaymentActivity)?.takeIf { it.isNotBlank() }
+            ?: return@withContext null
+        runCatching {
+            val req = okhttp3.Request.Builder().url(BuildConfig.API_BASE_URL + "/api/auth/me")
+                .addHeader("Authorization", "Bearer $token").build()
+            com.muyeon.app.ui.common.AppHttp.client.newCall(req).execute().use { res ->
+                res.body?.string()?.takeIf { res.isSuccessful && it.trimStart().startsWith("{") }
+            }
+        }.getOrNull()
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -155,6 +175,8 @@ class LessonPaymentActivity : ComponentActivity() {
         val url = if (path != null) "${BuildConfig.API_BASE_URL}$path" else "${BuildConfig.API_BASE_URL}/reservations/$reservationId?pay=1"
 
         webView = WebView(this).apply {
+            // ★ 12-15 높이를 꽉 채움으로 — 기본(내용 높이)이면 웹이 화면 높이(vh·dvh)를 0 으로 알아 결제사 창·시트가 잘렸다.
+            layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.useWideViewPort = true
@@ -181,15 +203,32 @@ class LessonPaymentActivity : ComponentActivity() {
                 override fun onPageStarted(view: WebView?, u: String?, favicon: android.graphics.Bitmap?) {
                     super.onPageStarted(view, u, favicon)
                     if (!docStart) view?.evaluateJavascript(PRELOAD_JS, null)
+                    if (!docStart) loginJs?.let { view?.evaluateJavascript(it, null) }
                 }
             }
-            loadUrl(url)
+        }
+        // ★ 2026-12-14 앱 로그인을 결제 창 웹 저장소에 넣은 뒤 연다 — 안 넣으면 웹이 '로그인' 화면을 띄웠다(학생 실기기).
+        //  user 는 서버 /auth/me 원문(웹 AuthContext 가 쓰는 모양). 받기를 기다린 뒤 문서 시작 스크립트로 걸고 첫 문서를 연다.
+        lifecycleScope.launch {
+            val me = fetchMeJson()
+            if (isFinishing || isDestroyed) return@launch
+            loginJs = com.muyeon.app.webview.WebLogin.currentLoginScript(this@LessonPaymentActivity, me)
+            val js = loginJs
+            if (js != null && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                runCatching { WebViewCompat.addDocumentStartJavaScript(webView, js, setOf(BuildConfig.API_BASE_URL)) }
+            }
+            webView.loadUrl(url)
         }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 // 결제창 안에서 뒤로 갈 곳이 있으면 웹 뒤로, 없으면 닫기(iOS 는 스와이프로 닫히지 않고 '닫기'만 있다).
-                if (webView.canGoBack()) webView.goBack() else finishWithResult()
+                // ★ 12-15 결제사 페이지(폼 전송으로 연 페이지)로 돌아가면 다시 열 수 없어 '웹페이지를 사용할 수 없음'이 떴다
+                //  → 결제사 페이지는 건너뛰고 우리 화면(무용연 주소) 중 가장 가까운 곳으로, 없으면 닫는다.
+                val history = webView.copyBackForwardList()
+                var i = history.currentIndex - 1
+                while (i >= 0 && history.getItemAtIndex(i)?.url?.startsWith(BuildConfig.API_BASE_URL) != true) i--
+                if (i >= 0) webView.goBackOrForward(i - history.currentIndex) else finishWithResult()
             }
         })
 

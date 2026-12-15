@@ -67,5 +67,23 @@ object WebLogin {
             "localStorage.setItem(k,${JSONObject.quote(nonce)});}}catch(e){}})();"
     }
 
+    /**
+     * ★ 2026-12-14 결제 창(LessonPaymentActivity) — 앱이 로그인돼 있으면 웹 저장소에 **지금 앱 로그인**을 넣는다(한 번만이 아니라 늘).
+     *   한 번만 넣는 [install] 은 웹 창에서 로그인한 뒤(WebLogin 이 비어 있음)나 남은 로그아웃 표시가 있으면 결제 창이 비회원으로 떠
+     *   웹 '로그인' 화면이 나왔다. 웹 저장소의 토큰이 앱 토큰과 같으면 건드리지 않는다.
+     *   [userJson] 은 서버 /auth/me 원문(로그인 응답 user 와 같은 모양) — 못 받았으면 남아 있던 user, 그것도 없으면 빈 user.
+     *   남은 로그아웃 표시는 '처리됨'으로 둔다(다음 웹 창이 방금 넣은 로그인을 지우지 않게, [script] 와 같다).
+     */
+    fun currentLoginScript(context: Context, userJson: String?): String? {
+        val token = TokenManager.getAccessToken(context)?.takeIf { it.isNotBlank() } ?: return null
+        val user = userJson?.let { runCatching { JSONObject(it) }.getOrNull() }
+        val logoutNonce = context.applicationContext.getSharedPreferences(LOGOUT_PREFS, Context.MODE_PRIVATE).getString("nonce", null)
+        val logoutLine = logoutNonce?.let { "localStorage.setItem('muyeon.webLogoutNonce',${JSONObject.quote(it)});" }.orEmpty()
+        return "(function(){try{var t=${JSONObject.quote(token)};var u=${user?.toString() ?: "null"};" +
+            "var a=null;try{a=JSON.parse(localStorage.getItem('muyeonAuth')||'null')}catch(e){}" +
+            "if(!a||a.accessToken!==t){localStorage.setItem('muyeonAuth',JSON.stringify({accessToken:t,user:u||(a&&a.user)||{}}));" +
+            "localStorage.removeItem('muyeon.activeType');}" + logoutLine + "}catch(e){}})();"
+    }
+
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 }

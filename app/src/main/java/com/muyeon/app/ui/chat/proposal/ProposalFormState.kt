@@ -25,6 +25,8 @@ class ProposalFormState(
     initialPolicy: LessonRefundPolicy,
     /** ★ 2026-11-27 견적에 적힌 수업 조건 — 미리 채우고 강사가 고칠 수 있다. */
     terms: LessonTerms? = null,
+    /** ★ 2026-12-14 채팅 예약금이 켜진 방 — 예약금은 채팅 카드로 결제(이 제안은 결제 없음 또는 그 예약금과 연결). */
+    val chatDeposit: Boolean = false,
 ) {
 
     var startAt by mutableLongStateOf(initialStartAt ?: ProposalTime.defaultStart())

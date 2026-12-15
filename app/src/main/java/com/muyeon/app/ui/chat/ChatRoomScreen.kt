@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -373,6 +374,9 @@ fun ChatRoomScreen(
     //  답장 배너·칩 정도의 작은 변화는 무시하도록 일정 높이 이상 줄었을 때만 반응한다.
     // ★ 2026-12-04 그보다 작은 변화(위 거래 바·카드가 늦게 붙거나 빠짐, 답장 배너)는 아래 기준을 지킨다 —
     //  목록 칸이 줄거나 는 만큼 스크롤해서 화면 아래쪽 말풍선이 제자리에 있게(위에서 붙은 바가 메시지를 밀어 내리지 않게).
+    // ★ 12-14 입력창 위 판 높이 — 목록 아래 여백으로 쓰고, 맨 아래를 보고 있었으면 높이가 바뀐 뒤 맨 아래로 다시 맞춘다.
+    val overlayInset = rememberChatOverlayInset(listState)
+
     val keyboardThresholdPx = with(androidx.compose.ui.platform.LocalDensity.current) { 120.dp.roundToPx() }
     LaunchedEffect(listState) {
         var prevHeight = 0
@@ -525,7 +529,11 @@ fun ChatRoomScreen(
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+                    // ★ 12-14 아래 여백 = 입력창 위 판(AI 추천 칩 · 빠른 답변 · 설문 안내) 높이만큼 더 — 판이 마지막 말풍선을 가리지 않게.
+                    contentPadding = PaddingValues(
+                        start = 12.dp, end = 12.dp, top = 12.dp,
+                        bottom = 12.dp + with(androidx.compose.ui.platform.LocalDensity.current) { overlayInset.heightPx.toDp() },
+                    ),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     if (vm.isLoadingMore) {
@@ -628,7 +636,10 @@ fun ChatRoomScreen(
 
             // ★ 2026-12-04 입력바 위에 붙는 것(사진 보내는 중 · AI 추천 칩 · 빠른 답변 칩 · 설문 안내)은 목록 위에 뜨는 판 —
             //  서버 응답으로 늦게 붙거나 빠져도 목록 높이·스크롤이 바뀌지 않는다(예전엔 목록과 입력바 사이에 끼어 메시지를 밀었다).
-            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+            Column(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .onSizeChanged { overlayInset.onOverlaySize(it.height) },
+            ) {
                 if (vm.isUploadingMedia) {
                     Text(
                         "사진 보내는 중…",
@@ -819,6 +830,8 @@ fun ChatRoomScreen(
             calendarApi = remember { com.muyeon.app.ui.lesson.UserCalendarApi(vm.tokenForCards) },
             roomId = vm.roomId,
             terms = vm.quoteContext?.lessonTerms,
+            // ★ 12-14 채팅 예약금이 켜진 방 — 예약금은 채팅의 예약금 카드로 결제한다(약속 제안 쪽 금액 안내를 바꾼다).
+            chatDeposit = vm.deposit?.let { it.state != com.muyeon.domain.model.deposit.RoomDepositState.UNAVAILABLE } == true,
             onSent = { showProposal = false; vm.toast = "약속을 제안했어요."; vm.reloadContext() },
             onDismiss = { showProposal = false; vm.reloadContext() },
         )

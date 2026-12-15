@@ -14,7 +14,7 @@ class DepositJsonTest {
         val d = DepositJson.room(JSONObject("""
             {"state":"REQUESTED","depositId":3,"amount":20000,"lessonFee":50000,"remainingAmount":30000,"myRole":"STUDENT",
              "canSet":false,"canPay":true,"canRequest":false,"canCancel":false,"refundPreview":null,"paidAt":null,"scheduleId":null,
-             "highlight":true,"hint":"예약금을 결제하면 레슨이 확정되고 휴대폰 번호가 공개돼요.","choices":[]}
+             "highlight":true,"hint":"예약금을 결제하면 레슨이 확정돼요.","choices":[]}
         """.trimIndent()))!!
         assertEquals(RoomDepositState.REQUESTED, d.state)
         assertEquals(DepositRole.STUDENT, d.myRole)

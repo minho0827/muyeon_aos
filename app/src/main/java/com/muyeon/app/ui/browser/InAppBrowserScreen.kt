@@ -97,6 +97,8 @@ fun InAppBrowserScreen(
 
     val web = remember {
         WebView(context).apply {
+            // ★ 12-15 높이를 꽉 채움으로 — 기본(내용 높이)이면 웹이 화면 높이(vh·dvh)를 0 으로 알아 결제사 창·시트가 잘렸다.
+            layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.loadWithOverviewMode = true
