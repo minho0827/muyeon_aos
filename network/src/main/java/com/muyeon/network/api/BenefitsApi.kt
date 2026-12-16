@@ -22,4 +22,20 @@ interface BenefitsApi {
 
     @POST(ApiEndpoints.Benefits.STYLE_VIEW_CONFIRM)
     suspend fun confirmStyleView(@Path("id") postId: Long): Response<StyleViewConfirmDto>
+
+    // ★ 2026-12-16 포인트 2차
+    @POST(ApiEndpoints.Benefits.ATTENDANCE)
+    suspend fun attendance(): Response<com.muyeon.network.dto.points.AttendanceResultDto>
+
+    @POST(ApiEndpoints.Benefits.DRAW)
+    suspend fun draw(): Response<com.muyeon.network.dto.points.DrawResultDto>
+
+    @POST(ApiEndpoints.Benefits.MISSION_CLAIM)
+    suspend fun claimMission(@Path("code") code: String): Response<com.muyeon.network.dto.points.MissionClaimDto>
+
+    @POST(ApiEndpoints.Benefits.SNS_PROOF)
+    suspend fun snsProof(@Path("code") code: String, @retrofit2.http.Body body: com.muyeon.network.dto.points.SnsProofBody): Response<com.muyeon.network.dto.points.SnsProofDto>
+
+    @GET(ApiEndpoints.Benefits.COSTS)
+    suspend fun costs(): Response<com.muyeon.network.dto.points.PointCostsDto>
 }

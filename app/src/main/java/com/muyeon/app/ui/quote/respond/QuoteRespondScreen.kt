@@ -165,6 +165,8 @@ fun QuoteRespondScreen(state: QuoteRespondState, actions: QuoteRespondActions) {
         }
     }
     val fallback = stringResource(R.string.quote_respond_send_failed)
+    // ★ 2026-12-16 포인트 부족(402) — 시트는 열어 둔 채(쓰던 견적 그대로) "모으기 먼저" → 다 모으면 이 화면으로 돌아온다.
+    val shortage = com.muyeon.app.ui.points.shortage.rememberPointShortage()
     QuoteProfileGateHost(gate) { quote ->
         // 그새 마감·취소됐으면 시트 대신 그 안내 화면.
         if (request != null) QuoteRespondSheet(
@@ -172,12 +174,13 @@ fun QuoteRespondScreen(state: QuoteRespondState, actions: QuoteRespondActions) {
             attachmentRole = QuoteRespondRoles.attachmentRole(com.muyeon.app.webview.ActiveRole.current(context)),
             onDismiss = gate::close,
             onSend = { price, deposit, message, attachmentType, terms ->
-                state.send(price, deposit, message, attachmentType, terms, fallback, gate::blockOnSend) { rid -> actions.onOpenChat(rid, true) }
+                state.send(price, deposit, message, attachmentType, terms, fallback, { shortage.handle(it) || gate.blockOnSend(it) }) { rid -> actions.onOpenChat(rid, true) }
                     .also { sent -> if (sent) gate.close() }
             },
             initialMessage = state.autoMessage,
         )
     }
+    com.muyeon.app.ui.points.shortage.PointShortageHost(shortage, stringResource(R.string.points_feature_quote))
 }
 
 /** 전에 보냈다가 철회한 제안 — 카드 + '다시 보낼 수 있어요'. */

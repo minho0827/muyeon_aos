@@ -682,6 +682,9 @@ private fun BrowseRespondHost(state: QuoteBrowseState, gate: com.muyeon.app.ui.q
         state.toast = declinedToast
         scope.launch { state.load() }
     }
+    // ★ 2026-12-16 포인트 부족(402) — 시트는 그대로 두고 "모으기 먼저".
+    val shortage = com.muyeon.app.ui.points.shortage.rememberPointShortage()
+    com.muyeon.app.ui.points.shortage.PointShortageHost(shortage, stringResource(R.string.points_feature_quote))
     com.muyeon.app.ui.quote.gate.QuoteProfileGateHost(gate, onDeclined) { quote ->
         QuoteRespondSheet(
             quote = quote,
@@ -689,7 +692,7 @@ private fun BrowseRespondHost(state: QuoteBrowseState, gate: com.muyeon.app.ui.q
             onDismiss = gate::close,
             onDeclined = onDeclined,
             onSend = { price, deposit, message, attachmentType, terms ->
-                val sent = state.respond(quote.id, price, deposit, message, attachmentType, terms, gate::blockOnSend)
+                val sent = state.respond(quote.id, price, deposit, message, attachmentType, terms, { shortage.handle(it) || gate.blockOnSend(it) })
                 if (sent) {
                     gate.close()
                     if (state.filtered.isEmpty()) onLastSent()

@@ -1,0 +1,207 @@
+package com.muyeon.app.ui.benefits.debug
+
+import android.util.Log
+import com.muyeon.app.ui.common.AppHttp
+import com.muyeon.app.ui.common.NativeHttp
+import com.muyeon.app.ui.quote.debug.QuoteGateStub
+import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * ★ 2026-12-16 디버그 전용 가짜 서버(포인트 2차) — 앱의 세 OkHttp(Retrofit 공용 · AppHttp · NativeHttp)에 끼워 모든 요청에 직접 답한다.
+ *   운영 서버로 아무것도 나가지 않는다. 앱 프로세스가 끝나면 풀린다.
+ *   혜택(/benefits …) · 기능 쓰기(견적 보내기 402) · 프로필 저장(reward) · 사진 올리기를 여기서, 견적 화면의 나머지는 QuoteGateStub 표로.
+ */
+object PointsStub {
+    data class Config(
+        /** ok | off(enabled=false) | error(500) | network(끊김) */
+        val benefits: String = "ok",
+        /** benefits 실패를 몇 번(그 뒤로는 ok). */
+        val failTimes: Int = 1,
+        val balance: Long = 50,
+        val checkedToday: Boolean = false,
+        val streak: Int = 2,
+        val drawn: Boolean = false,
+        /** 프로필 저장 응답에 reward 를 싣나. */
+        val reward: Boolean = true,
+        /** 무용수 프로필처럼 7일 뒤 적립(reward.waitingUntil). */
+        val rewardWaiting: Boolean = false,
+        /** 미션 줄 수(스크롤 시험용으로 늘린다). */
+        val many: Boolean = true,
+        val slowMs: Long = 0,
+    )
+
+    @Volatile var config = Config()
+    val calls: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
+    const val TAG = "PointsStub"
+    private var installed = false
+
+    private var balance = 50L
+    private var checked = false
+    private var streak = 2
+    private var drawn = false
+    private var drawAmount: Long? = null
+    private var benefitsFails = 0
+    /** 미션 코드 → 상태(go|claim|waiting|done). */
+    private val states = linkedMapOf<String, String>()
+
+    @Synchronized fun install() {
+        if (installed) return
+        val stub = Interceptor(::answer)
+        val koinClient = runCatching { org.koin.core.context.GlobalContext.get().get<OkHttpClient>() }.getOrNull()
+        for (c in listOfNotNull(AppHttp.client, NativeHttp.sharedClient, koinClient)) {
+            OkHttpClient::class.java.getDeclaredField("interceptors").apply { isAccessible = true }.set(c, listOf(stub))
+        }
+        installed = true
+    }
+
+    @Synchronized fun reset(c: Config) {
+        config = c
+        calls.clear()
+        balance = c.balance; checked = c.checkedToday; streak = c.streak; drawn = c.drawn; drawAmount = if (c.drawn) 110 else null
+        benefitsFails = 0
+        states.clear()
+        MISSIONS.forEach { states[it.code] = it.state }
+        QuoteGateStub.config = QuoteGateStub.Config(gate = "pass", send = "ok")
+    }
+
+    fun count(prefix: String) = calls.count { it.startsWith(prefix) }
+
+    private fun answer(chain: Interceptor.Chain): Response {
+        val req = chain.request()
+        val path = req.url.encodedPath.removePrefix("/api")
+        val sent = req.body?.let { b -> Buffer().also(b::writeTo).readUtf8() }.orEmpty()
+        calls += "${req.method} $path $sent".trim()
+        Log.i(TAG, "${req.method} $path ${sent.take(200)}")
+        if (config.slowMs > 0 && path == "/benefits") Thread.sleep(config.slowMs)
+        val (code, text) = synchronized(this) { route(req.method, path, sent) }
+        if (code == -1) throw java.io.IOException("stub offline")
+        return Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(code).message("stub")
+            .body(text.toResponseBody("application/json".toMediaType())).build()
+    }
+
+    private fun route(method: String, path: String, sent: String): Pair<Int, String> = when {
+        method == "GET" && path == "/benefits" -> benefits()
+        method == "POST" && path == "/benefits/attendance" -> {
+            if (checked) 200 to """{"amount":0,"streak":$streak,"balance":$balance,"already":true}"""
+            else {
+                checked = true; streak += 1
+                val amt = if (streak % 3 == 0) 20L else 10L
+                balance += amt
+                200 to """{"amount":$amt,"streak":$streak,"balance":$balance}"""
+            }
+        }
+        method == "POST" && path == "/benefits/draw" -> {
+            drawn = true; drawAmount = 110; balance += 110
+            200 to """{"amount":110,"balance":$balance,"multiplier":3}"""
+        }
+        method == "POST" && path.startsWith("/benefits/missions/") && path.endsWith("/claim") -> {
+            val code = path.removePrefix("/benefits/missions/").removeSuffix("/claim")
+            val m = MISSIONS.firstOrNull { it.code == code }
+            if (m == null || states[code] != "claim") 400 to """{"statusCode":400,"message":"받을 포인트 없음"}"""
+            else { states[code] = "done"; balance += m.amount; 200 to """{"claimed":${m.amount},"balance":$balance}""" }
+        }
+        method == "POST" && path.startsWith("/benefits/sns/") && path.endsWith("/proof") -> {
+            val code = path.removePrefix("/benefits/sns/").removeSuffix("/proof")
+            states[code] = "waiting"
+            200 to """{"state":"waiting","waitingUntil":"2026-12-17T06:00:00.000Z"}"""
+        }
+        method == "POST" && path == "/benefits/share-visit" -> 200 to """{"status":"recorded"}"""
+        method == "GET" && path == "/points/costs" -> 200 to """{"enabled":true,"items":[{"feature":"QUOTE_SEND","label":"견적 보내기","cost":200}]}"""
+        method == "GET" && path == "/points/me" -> 200 to """{"enabled":true,"earn":true,"spend":true,"balance":$balance,"totalEarned":$balance,"totalSpent":0,"totalExpired":0,"debt":0,"expiringSoon":null}"""
+        method == "GET" && path == "/points/history" -> 200 to history()
+        method == "GET" && path == "/points/rules" -> 200 to """{"enabled":true,"earn":true,"spend":true,"expiryYears":1,"minBalance":1000,"unit":100,"maxRate":0.5}"""
+        path == "/uploads/image" || path.startsWith("/uploads") -> 200 to """{"url":"https://stub.muyeon/proof.jpg","imageUrl":"https://stub.muyeon/proof.jpg"}"""
+        // 견적 보내기 200P — 모자라면 402(서버 point-features insufficientBody 모양 그대로).
+        method == "POST" && path.endsWith("/responses") -> {
+            if (balance < 200) 402 to JSONObject().put("statusCode", 402).put("code", "POINT_INSUFFICIENT").put("feature", "QUOTE_SEND")
+                .put("required", 200).put("balance", balance).put("shortfall", 200 - balance).put("label", "견적 보내기")
+                .put("message", "포인트 부족 · 견적 보내기 200P · ${200 - balance}P 더 필요")
+                .put("quick", JSONArray().put(q("comment", "스타일 댓글 쓰기", 100)).put(q("attendance", "출석 체크", 10)).put(q("draw", "오늘의 포인트 뽑기", 50))).toString()
+            else { balance -= 200; 200 to "{}" }
+        }
+        // 프로필 저장 — 첫 저장에 +500P.
+        (path == "/resumes" || Regex("/resumes/\\d+").matches(path)) && method != "GET" -> {
+            val first = config.reward && states["profile_teacher"] != "done"
+            if (first) { states["profile_teacher"] = "done"; balance += 500 }
+            val reward = if (config.rewardWaiting) """{"points":500,"code":"profile_dancer","waitingUntil":"2026-12-23T03:00:00.000Z"}"""
+            else """{"points":500,"code":"profile_teacher"}"""
+            if (first && config.rewardWaiting) balance -= 500 // 예정 — 아직 안 들어옴
+            200 to (if (first) """{"id":7,"reward":$reward}""" else """{"id":7,"reward":null}""")
+        }
+        else -> QuoteGateStub.route(method, path, sent)
+    }
+
+    private fun q(code: String, title: String, amount: Int) = JSONObject().put("code", code).put("title", title).put("amount", amount)
+
+    private fun benefits(): Pair<Int, String> {
+        val c = config
+        if (c.benefits == "off") return 200 to """{"enabled":false}"""
+        if ((c.benefits == "error" || c.benefits == "network") && benefitsFails < c.failTimes) {
+            benefitsFails++
+            return if (c.benefits == "network") -1 to "" else 500 to """{"message":"서버 점검 중"}"""
+        }
+        val list = JSONArray()
+        MISSIONS.filter { config.many || it.core }.forEach { m ->
+            val st = states[m.code] ?: m.state
+            list.put(
+                JSONObject().put("code", m.code).put("group", m.group).put("title", m.title).put("subtitle", m.subtitle ?: JSONObject.NULL)
+                    .put("amount", m.amount).put("amountText", m.amountText ?: JSONObject.NULL).put("state", st)
+                    .put("progress", m.max?.let { JSONObject().put("cur", 1).put("max", it) } ?: JSONObject.NULL)
+                    .put("claimable", if (st == "claim") m.amount else 0)
+                    .put("waitingUntil", if (st == "waiting") "2026-12-17T06:00:00.000Z" else JSONObject.NULL)
+                    .put("go", if (st == "go") JSONObject().put("native", m.native).put("params", JSONObject(m.params)).put("webPath", m.webPath) else JSONObject.NULL)
+                    .put("note", JSONObject.NULL),
+            )
+        }
+        val o = JSONObject().put("enabled", true).put("earn", true).put("spend", true).put("balance", balance).put("events", JSONArray())
+            .put("missions", list)
+            .put("attendance", JSONObject().put("checkedToday", checked).put("streak", streak).put("todayAmount", if (checked) 10 else if ((streak + 1) % 3 == 0) 20 else 10))
+            .put("draw", JSONObject().put("drawnToday", drawn).put("amount", drawAmount ?: JSONObject.NULL).put("multiplier", 3))
+        return 200 to o.toString()
+    }
+
+    private fun history(): String {
+        val items = JSONArray()
+        listOf("mission_attendance" to 10, "mission_draw" to 110, "mission_comment" to 100, "mission_profile_teacher" to 500, "spend_feature" to -200, "refund_feature" to 200, "mission_sns_instagram" to 300, "mission_revoke" to -100)
+            .forEachIndexed { i, (r, a) ->
+                items.put(JSONObject().put("id", 100 - i).put("amount", a).put("reason", r).put("balanceAfter", 1000).put("expiresAt", JSONObject.NULL).put("createdAt", "2026-12-16T0${i}:00:00.000Z"))
+            }
+        return JSONObject().put("enabled", true).put("items", items).put("nextCursor", JSONObject.NULL).toString()
+    }
+
+    private data class M(
+        val code: String, val group: String, val title: String, val subtitle: String?, val amount: Int, val state: String,
+        val native: String = "StyleFeed", val webPath: String = "/style", val params: Map<String, String> = emptyMap(),
+        val amountText: String? = null, val max: Int? = null, val core: Boolean = false,
+    )
+
+    private val MISSIONS = listOf(
+        M("attendance", "daily", "출석 체크", "3일 연속 2배", 10, "go", core = true),
+        M("draw", "daily", "오늘의 포인트 뽑기", "미션 할수록 최대 5배", 50, "go", amountText = "최대 200P", core = true),
+        M("comment", "activity", "스타일 댓글 쓰기", "남의 글 · 10자 이상", 100, "claim", max = 5, core = true),
+        M("style_post", "activity", "스타일 글 올리기", "사진 1장 + 20자 이상", 200, "go", "StyleCompose", "/style/write", core = true),
+        M("lesson_create", "lesson", "AI로 레슨 만들기", "첫 3개", 300, "go", "LessonTemplates", "/lessons/new", max = 3),
+        M("scrap_received", "lesson", "내 레슨 찜 받기", null, 20, "go", "MyLessons", "/myLessons", max = 10),
+        M("request_received", "lesson", "레슨 요청 받기", "24시간 뒤 적립", 100, "waiting", "MyLessons", "/myLessons", max = 5),
+        M("review_received", "lesson", "리뷰 받기", null, 100, "done"),
+        M("review_write", "review", "리뷰 쓰기", "레슨 뒤 30일 안 · 20자 이상", 100, "go", "MyLessonsDone", "/myQuotes"),
+        M("review_photo_write", "review", "사진 리뷰 쓰기", "사진 1장 이상", 200, "go", "MyLessonsDone", "/myQuotes"),
+        M("review_helpful", "review", "리뷰 도움돼요 받기", null, 10, "unavailable"),
+        M("profile_teacher", "profile", "강사 프로필 등록", "사진 · 소개 30자 · 경력 1줄", 500, "go", "ProfileEdit", "/myProfile", mapOf("role" to "TEACHER"), core = true),
+        M("profile_dancer", "profile", "무용수 프로필 등록", "공개 7일 유지 뒤", 500, "go", "ProfileEdit", "/myProfile", mapOf("role" to "DANCER")),
+        M("academy_verified", "profile", "학원 인증", "사업자 확인", 500, "go", "AcademyVerify", "/verify/academy"),
+        M("sns_instagram", "sns", "인스타그램 팔로우", "@muyeon.official", 300, "go", "External", "https://www.instagram.com/muyeon.official", mapOf("url" to "https://www.instagram.com/muyeon.official"), core = true),
+        M("sns_youtube", "sns", "유튜브 구독", null, 300, "go", "External", "https://www.youtube.com/@muyeon.official", mapOf("url" to "https://www.youtube.com/@muyeon.official")),
+        M("sns_kakao", "sns", "카카오 채널 추가", null, 300, "go", "External", "https://pf.kakao.com/_muyeon", mapOf("url" to "https://pf.kakao.com/_muyeon")),
+        M("share_visit", "invite", "링크 공유", "링크로 1명 들어오면", 50, "go", "ShareSheet", "/benefits", max = 2),
+        M("invite", "invite", "친구 초대", "친구 가입 · 본인 인증 · 프로필 공개", 500, "go", "InviteFriends", "/invite"),
+    )
+}

@@ -318,6 +318,12 @@ object ApiEndpoints {
         const val CONSENT = "$API/benefits/{code}/consent"                // POST → { agreed } · 400 { code: POINT_EVENT_INELIGIBLE, reason } · 404 종료
         const val CLAIM = "$API/benefits/{code}/claim"                    // POST → { claimed, count, budgetOut, balance }
         const val STYLE_VIEW_CONFIRM = "$API/style/posts/{id}/view-confirm" // POST → { status, amount? }
+        // ★ 2026-12-16 포인트 2차(points-phase2-plan.md 2절)
+        const val ATTENDANCE = "$API/benefits/attendance"                 // POST → { amount, streak, balance }
+        const val DRAW = "$API/benefits/draw"                             // POST → { amount, balance }
+        const val MISSION_CLAIM = "$API/benefits/missions/{code}/claim"   // POST → { claimed, balance }
+        const val SNS_PROOF = "$API/benefits/sns/{code}/proof"            // POST { imageUrl } → { state:'waiting', waitingUntil }
+        const val COSTS = "$API/points/costs"                             // GET → { enabled, costs:{ FEATURE: points } }
     }
 
     /** ★ 2026-12-08 스타일탭 오픈 이벤트(좋아요 10개 → 기프티콘) — muyeon-backend gift-events 모듈. */

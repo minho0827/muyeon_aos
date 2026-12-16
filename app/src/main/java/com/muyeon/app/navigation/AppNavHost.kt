@@ -368,6 +368,7 @@ fun AppNavHost(
         composable(Screen.Benefits.route) { entry ->
             val pointsReturned by entry.savedStateHandle.getStateFlow(com.muyeon.app.ui.points.PointsResult.KEY_REFRESH, false).collectAsState()
             val lessonTitle = androidx.compose.ui.res.stringResource(com.muyeon.app.R.string.lesson_list_title)
+            val context = androidx.compose.ui.platform.LocalContext.current
             val top = { navController.currentBackStackEntry == entry }
             com.muyeon.app.ui.benefits.BenefitsScreen(
                 onBack = {
@@ -392,6 +393,9 @@ fun AppNavHost(
                     }
                 },
                 onLessons = { if (top()) navController.navigate(Screen.LessonList.build(lessonTitle, null)) },
+                // ★ 2026-12-16 미션 [참여] — 앱 경로 규칙(앱 화면은 이 화면 위에 쌓여 뒤로 오면 보던 자리 그대로).
+                onOpenPath = { p -> if (top()) onOpenPath(p) },
+                onOpenExternal = { url -> if (top()) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) } },
                 returned = pointsReturned,
                 onReturnHandled = { entry.savedStateHandle[com.muyeon.app.ui.points.PointsResult.KEY_REFRESH] = false },
             )

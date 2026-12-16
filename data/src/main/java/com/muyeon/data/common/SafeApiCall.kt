@@ -32,6 +32,7 @@ suspend fun <T : Any> safeApiCall(moshi: Moshi, call: suspend () -> Response<T>)
             statusCode = response.code(),
             code = err.code,
             kind = kind,
+            shortage = err.shortage,
         )
     }
 } catch (e: CancellationException) {
@@ -52,7 +53,7 @@ suspend fun safeUnitCall(moshi: Moshi, call: suspend () -> Response<*>): ApiResu
         ApiResult.Error(
             HttpException(response),
             if (kind == ErrorKind.REJECTED) serverMessage!! else UserFacingError.server,
-            response.code(), err.code, kind,
+            response.code(), err.code, kind, err.shortage,
         )
     }
 } catch (e: CancellationException) {
@@ -61,7 +62,12 @@ suspend fun safeUnitCall(moshi: Moshi, call: suspend () -> Response<*>): ApiResu
     e.toApiError()
 }
 
-internal data class ErrorBody(val message: String?, val code: String?)
+internal data class ErrorBody(
+    val message: String?,
+    val code: String?,
+    /** ★ 2026-12-16 402 POINT_INSUFFICIENT 이면 본문 값. */
+    val shortage: com.muyeon.domain.model.points.PointShortage? = null,
+)
 
 internal fun parseErrorBody(moshi: Moshi, raw: String?): ErrorBody {
     if (raw.isNullOrBlank()) return ErrorBody(null, null)
@@ -74,7 +80,7 @@ internal fun parseErrorBody(moshi: Moshi, raw: String?): ErrorBody {
             is List<*> -> m.filterIsInstance<String>().firstOrNull()
             else -> null
         }
-        ErrorBody(msg, (map?.get("code") as? String)?.takeIf { it.isNotBlank() })
+        ErrorBody(msg, (map?.get("code") as? String)?.takeIf { it.isNotBlank() }, com.muyeon.network.dto.points.PointShortageParser.from(map))
     } catch (_: Exception) {
         ErrorBody(null, null)
     }

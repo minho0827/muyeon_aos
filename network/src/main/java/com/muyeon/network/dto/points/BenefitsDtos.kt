@@ -17,6 +17,10 @@ data class BenefitsDto(
     val spend: Boolean? = null,
     val balance: Long? = null,
     val events: List<BenefitEventDto>? = null,
+    // ★ 2026-12-16 포인트 2차
+    val missions: List<BenefitMissionDto>? = null,
+    val attendance: BenefitAttendanceDto? = null,
+    val draw: BenefitDrawDto? = null,
 ) {
     fun toDomain(): BenefitsInfo = BenefitsInfo(
         enabled = enabled == true,
@@ -24,6 +28,9 @@ data class BenefitsDto(
         spend = spend == true,
         balance = balance ?: 0,
         events = events.orEmpty().mapNotNull { it.toDomain() },
+        missions = missions.orEmpty().mapNotNull { it.toDomain() },
+        attendance = attendance?.toDomain(),
+        draw = draw?.toDomain(),
     )
 }
 

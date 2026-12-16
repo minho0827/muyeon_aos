@@ -1,0 +1,35 @@
+package com.muyeon.app.ui.benefits
+
+import com.muyeon.domain.model.points.MissionGo
+
+/**
+ * ★ 2026-12-16 미션 [참여] → 열 앱 경로. 서버 go.native(point-missions.rules MISSIONS) 를 앱 경로로 바꾸고, 모르는 이름이면 webPath.
+ *   경로는 앱 공용 규칙(NativeRoutes · MainActivity.openPath)으로 연다 — 앱 화면이 있으면 앱 화면, 없으면 웹 창.
+ *   External(인스타·유튜브·카카오 채널)은 params.url(없으면 webPath)을 바깥 앱으로.
+ */
+object MissionTargets {
+    private val NATIVE = mapOf(
+        "StyleFeed" to "/style",
+        "StyleCompose" to "/style/write?sheet=1",
+        "LessonTemplates" to "/lessons/create",
+        "MyLessons" to "/myLessons",
+        "MyLessonsDone" to "/myQuotes",
+        "InviteFriends" to "/events/friend-invite",
+        "AcademyVerify" to "/verify/academy",
+    )
+
+    fun pathOf(go: MissionGo?): String? {
+        if (go == null) return null
+        when (go.native) {
+            "External" -> return go.params["url"] ?: go.webPath
+            // 프로필 등록 — 강사·무용수 이력서(앱 화면). 역할 없으면 강사.
+            "ProfileEdit" -> return if (go.params["role"] == "DANCER") "/profileResume?as=dancer" else "/profileResume?as=teacher"
+            // 링크 공유 — 친구 초대 화면이 공유 시트를 연다.
+            "ShareSheet" -> return "/events/friend-invite"
+        }
+        return NATIVE[go.native] ?: go.webPath
+    }
+
+    /** 바깥 앱으로 여는 주소(인스타·유튜브·카카오 채널). */
+    fun isExternal(path: String): Boolean = path.startsWith("http://") || path.startsWith("https://")
+}

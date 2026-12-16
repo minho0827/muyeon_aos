@@ -10,6 +10,10 @@ data class BenefitsInfo(
     val spend: Boolean = false,
     val balance: Long = 0,
     val events: List<BenefitEvent> = emptyList(),
+    /** ★ 2026-12-16 2차 — 미션 목록(서버가 안 주면 빈 목록 = 1차 화면 그대로). */
+    val missions: List<BenefitMission> = emptyList(),
+    val attendance: BenefitAttendance? = null,
+    val draw: BenefitDraw? = null,
 )
 
 /** 이벤트 한 줄. 시각은 서버 ISO(UTC) 문자열 그대로. */

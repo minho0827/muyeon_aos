@@ -47,5 +47,11 @@
             android:exported="true"
             android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize" />
+        <!-- ★ 2026-12-16 로그인·서버 없이 포인트 2차(혜택 미션 · 포인트 부족 → 모으기 · 프로필 +500P) -->
+        <activity
+            android:name=".ui.benefits.debug.PointsDebugActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
     </application>
 </manifest>

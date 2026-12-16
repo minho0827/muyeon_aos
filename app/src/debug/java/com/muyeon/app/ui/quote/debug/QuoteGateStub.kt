@@ -56,7 +56,7 @@ object QuoteGateStub {
             .body(text.toResponseBody("application/json".toMediaType())).build()
     }
 
-    private fun route(method: String, path: String, sent: String): Pair<Int, String> {
+    internal fun route(method: String, path: String, sent: String): Pair<Int, String> {
         val c = config
         return when {
             path == "/quotes/respond-gate" -> gate(c)

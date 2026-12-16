@@ -42,6 +42,13 @@ object AppLinkManager {
         // ★ 2026-12-08 친구 초대 링크 /i/<코드> — 코드 모양이 맞으면 기기에 보관(가입 때 서버로). 화면은 아래 일반 링크처럼 웹 창(/i/<코드>).
         //  이미 로그인한 회원이어도 웹 창은 연다(웹이 '이미 가입한 회원' 안내).
         saveInviteCode(path)
+        // ★ 2026-12-16 이미 로그인한 회원이 공유 링크로 들어옴 → 공유한 사람 링크 공유 미션(서버가 판정).
+        com.muyeon.domain.model.invite.InviteCodeRules.codeFromPath(path)?.let { code ->
+            runCatching {
+                val ctx = org.koin.java.KoinJavaComponent.get<android.content.Context>(android.content.Context::class.java)
+                com.muyeon.app.ui.benefits.ShareVisitReporter.report(ctx, code, path)
+            }
+        }
         // ★ 12-05 커뮤니티 방(/chat/community/:id)은 1:1 방 규칙에 걸리지 않게 먼저 거른다 — 일반 링크로 넘겨 NativeRoutes 가 연다.
         val community = Regex("^/chat/community/\\d+/?$").matches(path)
         val roomId = if (community) null else Regex("^/chat/(\\d+)$").find(path)?.groupValues?.get(1)

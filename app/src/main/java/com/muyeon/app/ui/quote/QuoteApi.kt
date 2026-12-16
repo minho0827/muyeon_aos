@@ -35,6 +35,8 @@ class ApiMessageException(
     val paths: Map<String, String>? = null,
     // ★ 2026-11-08 거절 본문의 data 전체 — QUOTE_CHAT_EXISTS 의 roomId, LESSON_REQUEST_LIMIT 의 limit·used·tier.
     val data: JSONObject? = null,
+    /** ★ 2026-12-16 402 POINT_INSUFFICIENT 본문(모자란 포인트 · 빠른 미션). */
+    val shortage: com.muyeon.domain.model.points.PointShortage? = null,
 ) : Exception(message) {
     /** ★ 2026-11-27 403 LESSON_REQUEST_LIMIT 가 일반 회원 한도(월 2회)로 막힌 것 — 공고 버튼을 띄우지 않는다. */
     val generalLessonLimit: Boolean get() = data?.optString("audience") == "GENERAL"
@@ -325,7 +327,7 @@ class QuoteApi(private val token: String?) {
                     .build()
                 client.newCall(req).execute().use { res ->
                     val text = res.body?.string().orEmpty()
-                    if (!res.isSuccessful) throw ApiMessageException(serverMessage(text) ?: "요청에 실패했어요.", serverCode(text), serverPaths(text), serverData(text))
+                    if (!res.isSuccessful) throw ApiMessageException(serverMessage(text) ?: "요청에 실패했어요.", serverCode(text), serverPaths(text), serverData(text), com.muyeon.app.ui.common.NativeHttp.shortageOf(text))
                     Body(text)
                 }
             }

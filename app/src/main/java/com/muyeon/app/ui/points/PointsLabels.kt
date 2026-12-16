@@ -18,7 +18,35 @@ object PointsLabels {
         "signup_bonus" -> R.string.points_reason_signup_bonus
         "lesson_template_create" -> R.string.points_reason_lesson_template_create
         "lesson_template_revoke" -> R.string.points_reason_lesson_template_revoke
-        else -> R.string.points_reason_unknown
+        // ★ 2026-12-16 포인트 2차 — 미션 적립(mission_<미션 코드>) · 회수 · 기능 쓰기(point-missions.rules · point-features.rules)
+        "mission_attendance" -> R.string.points_reason_attendance
+        "mission_draw" -> R.string.points_reason_draw
+        "mission_draw_bonus" -> R.string.points_reason_draw_bonus
+        "mission_signup" -> R.string.points_reason_signup_bonus
+        "mission_comment" -> R.string.points_reason_style_comment
+        "mission_style_post" -> R.string.points_reason_style_post
+        "mission_share_visit" -> R.string.points_reason_share_visit
+        "mission_invite" -> R.string.points_reason_invite
+        "mission_lesson_create" -> R.string.points_reason_lesson_template_create
+        "mission_scrap_received" -> R.string.points_reason_lesson_like
+        "mission_request_received" -> R.string.points_reason_lesson_request
+        "mission_lesson_confirmed" -> R.string.points_reason_lesson_confirmed
+        "mission_review_received" -> R.string.points_reason_review_received
+        "mission_review_photo_received" -> R.string.points_reason_photo_review_received
+        "mission_review_write" -> R.string.points_reason_review_write
+        "mission_review_photo_write" -> R.string.points_reason_photo_review_write
+        "mission_review_helpful" -> R.string.points_reason_review_helpful
+        "mission_profile_teacher" -> R.string.points_reason_profile_teacher
+        "mission_profile_dancer" -> R.string.points_reason_profile_dancer
+        "mission_profile_complete" -> R.string.points_reason_profile_complete
+        "mission_academy_verified" -> R.string.points_reason_academy_verify
+        "mission_sns_instagram" -> R.string.points_reason_sns_instagram
+        "mission_sns_youtube" -> R.string.points_reason_sns_youtube
+        "mission_sns_kakao" -> R.string.points_reason_sns_kakao
+        "mission_revoke" -> R.string.points_reason_mission_revoke
+        "spend_feature" -> R.string.points_reason_spend_feature
+        "refund_feature" -> R.string.points_reason_refund_feature
+        else -> if (reason.startsWith("mission_sns_")) R.string.points_reason_sns else R.string.points_reason_unknown
     }
 
     @StringRes

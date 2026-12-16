@@ -17,7 +17,11 @@ import org.json.JSONObject
 /** 서버가 돌려준 오류 문구(`message`) 그대로 — 화면은 이 문구를 그대로 보여 준다. */
 /** code = 서버 오류 코드(예: HOST_CONSENT_REQUIRED) — 코드로 분기하는 화면이 쓴다. */
 /** data = 오류 본문의 data 객체(예: PROFILE_REQUIRED 의 남은 항목). */
-class ApiMessageError(message: String, val status: Int, val code: String? = null, val data: JSONObject? = null) : Exception(message)
+class ApiMessageError(
+    message: String, val status: Int, val code: String? = null, val data: JSONObject? = null,
+    /** ★ 2026-12-16 402 POINT_INSUFFICIENT 본문(모자란 포인트 · 빠른 미션) — 그 밖 오류는 null. */
+    val shortage: com.muyeon.domain.model.points.PointShortage? = null,
+) : Exception(message)
 
 /**
  * 네이티브 화면 공용 REST 호출(2026-11-03 양도양수·공간 대관부터).
@@ -61,7 +65,7 @@ class NativeHttp(context: Context) {
                     if (!res.isSuccessful) {
                         // ★ 2026-11-04 다른 기기 로그인·정지 — 네이티브 화면에서도 바로 강제 로그아웃.
                         com.muyeon.app.chat.socket.ForceLogout.checkResponse(app, res.code, text)
-                        throw ApiMessageError(messageOf(text, res.code), res.code, codeOf(text), dataOf(text))
+                        throw ApiMessageError(messageOf(text, res.code), res.code, codeOf(text), dataOf(text), shortageOf(text))
                     }
                     text
                 }
@@ -84,6 +88,10 @@ class NativeHttp(context: Context) {
         fun codeOf(text: String): String? =
             runCatching { JSONObject(text).optString("code") }.getOrNull()?.takeIf { it.isNotBlank() }
 
+        /** ★ 2026-12-16 402 POINT_INSUFFICIENT 본문 → [com.muyeon.domain.model.points.PointShortage]. */
+        fun shortageOf(text: String): com.muyeon.domain.model.points.PointShortage? =
+            runCatching { com.muyeon.network.dto.points.PointShortageParser.from(JSONObject(text).toPlainMap()) }.getOrNull()
+
         private fun dataOf(text: String): JSONObject? = runCatching { JSONObject(text).optJSONObject("data") }.getOrNull()
 
         fun messageOf(text: String, code: Int): String {
@@ -102,6 +110,16 @@ class NativeHttp(context: Context) {
             }
         }
     }
+}
+
+/** JSONObject → Map(중첩 객체·배열 포함) — 공용 파서(Moshi Map 과 같은 모양)에 넘길 때. */
+fun JSONObject.toPlainMap(): Map<String, Any?> = keys().asSequence().associateWith { k -> plain(opt(k)) }
+
+private fun plain(v: Any?): Any? = when (v) {
+    JSONObject.NULL, null -> null
+    is JSONObject -> v.toPlainMap()
+    is JSONArray -> (0 until v.length()).map { plain(v.opt(it)) }
+    else -> v
 }
 
 // JSON 읽기 도우미 — 서버가 null 을 자주 보내 optInt 의 0 과 구분해야 한다.

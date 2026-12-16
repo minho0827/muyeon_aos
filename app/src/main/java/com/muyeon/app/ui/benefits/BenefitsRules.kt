@@ -21,6 +21,38 @@ object BenefitsRules {
     }
 
     /** 오늘 진행 막대 0~1 — 하루 한도가 없으면 0. */
+    /** ★ 12-16 출석 도장 7칸. */
+    const val STAMP_DAYS = 7
+
+    /** 찍힌 도장 수 — 연속 일수를 7일 단위로(7일 다음 날은 1칸부터). */
+    fun stampsFilled(a: com.muyeon.domain.model.points.BenefitAttendance): Int =
+        if (a.streak <= 0) 0 else ((a.streak - 1) % STAMP_DAYS) + 1
+
+    /** 3일 연속마다 2배(3·6일째). */
+    fun isDoubleDay(day: Int): Boolean = day > 0 && day % 3 == 0
+
+    /** 미션 묶음 화면 순서대로 — 비어 있는 묶음은 뺀다. */
+    fun groups(info: BenefitsInfo): List<Pair<com.muyeon.domain.model.points.MissionGroup, List<com.muyeon.domain.model.points.BenefitMission>>> {
+        // 출석·뽑기는 위 카드로 따로 그린다(카드가 있을 때 목록에서 뺀다).
+        val hidden = buildSet {
+            if (info.attendance != null) add(CODE_ATTENDANCE)
+            if (info.draw != null) add(CODE_DRAW)
+        }
+        val list = info.missions.filter { it.code !in hidden }
+        return com.muyeon.domain.model.points.MissionGroup.entries.mapNotNull { g -> list.filter { it.group == g }.takeIf { it.isNotEmpty() }?.let { g to it } }
+    }
+
+    const val CODE_ATTENDANCE = "attendance"
+    const val CODE_DRAW = "draw"
+
+    /** 한국어 조사 '로/으로' — 받침이 없거나 ㄹ 받침이면 '로'. */
+    fun withRo(word: String): String {
+        val last = word.trim().lastOrNull() ?: return word
+        if (last !in '가'..'힣') return word + "로"
+        val jong = (last - '가') % 28
+        return word.trim() + if (jong == 0 || jong == 8) "로" else "으로"
+    }
+
     fun todayRatio(e: BenefitEvent): Float =
         if (e.dailyCap <= 0) 0f else (e.todayTotal.toFloat() / e.dailyCap.toFloat()).coerceIn(0f, 1f)
 }

@@ -1,0 +1,166 @@
+package com.muyeon.app.ui.benefits.debug
+
+import android.content.Intent
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.unit.dp
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import com.muyeon.app.result.ResultActivity
+import com.muyeon.app.ui.benefits.BenefitsResult
+import com.muyeon.app.ui.benefits.BenefitsScreen
+import com.muyeon.app.ui.common.setEdgeContent
+import com.muyeon.app.ui.components.MainTopBar
+import com.muyeon.app.ui.points.PointsResult
+import com.muyeon.app.ui.points.PointsScreen
+import com.muyeon.app.ui.quote.respond.QuoteRespondActions
+import com.muyeon.app.ui.quote.respond.QuoteRespondApi
+import com.muyeon.app.ui.quote.respond.QuoteRespondScreen
+import com.muyeon.app.ui.quote.respond.QuoteRespondState
+import com.muyeon.app.ui.resume.ResumeApi
+import com.muyeon.app.ui.resume.ResumeEditScreen
+import com.muyeon.app.ui.resume.ResumeMode
+
+/**
+ * ★ 2026-12-16 디버그 빌드 전용 — 운영 서버 없이(PointsStub) 포인트 2차 화면을 진짜 화면 그대로 연다.
+ *
+ *   adb shell am start -S -n com.muyeon.app/.ui.benefits.debug.PointsDebugActivity
+ *     --es screen benefits     benefits(혜택 — 미션 [참여]는 시험용 빈 화면으로) | quote(견적 보내기 — 402 → 모으기) | resume(강사 프로필 저장 +500P)
+ *     --es benefits ok         ok | off | error | network
+ *     --ei failTimes 1
+ *     --el balance 50
+ *     --ez checked false       오늘 출석함
+ *     --ez drawn false         오늘 뽑기함
+ *     --ez many true           미션 19줄(스크롤 시험)
+ *     --ez reward true         프로필 저장 응답 reward
+ *     --ez rewardWaiting false 무용수 프로필처럼 7일 뒤 적립(waitingUntil — 동전 없이 '적립 예정')
+ *     --el slow 0              GET /benefits 늦게(ms)
+ *     --ez keep false          가짜 서버 값을 처음으로 돌리지 않음(같은 프로세스에서 이어서)
+ *
+ *   요청 기록: adb logcat -s PointsStub
+ */
+class PointsDebugActivity : ResultActivity() {
+    @OptIn(ExperimentalComposeUiApi::class)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        PointsStub.install()
+        if (savedInstanceState == null && !intent.getBooleanExtra("keep", false)) PointsStub.reset(configOf(intent))
+        val screen = intent.getStringExtra("screen") ?: "benefits"
+        setEdgeContent {
+            Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
+                when (screen) {
+                    "quote" -> Quote()
+                    "resume" -> Resume()
+                    else -> Benefits()
+                }
+            }
+        }
+    }
+
+    /** 혜택 — 앱 셸(AppNavHost)과 같은 쌓기: 미션 [참여] = 위에 화면 한 장, 뒤로 = 혜택(보던 자리). */
+    @Composable
+    private fun Benefits() {
+        val nav = rememberNavController()
+        NavHost(nav, startDestination = "benefits") {
+            composable("benefits") { entry ->
+                val pointsReturned by entry.savedStateHandle.getStateFlow(PointsResult.KEY_REFRESH, false).collectAsState()
+                val top = { nav.currentBackStackEntry == entry }
+                BenefitsScreen(
+                    onBack = { if (top()) finish() },
+                    onMyPoints = { if (top()) nav.navigate("points") },
+                    onStyle = { if (top()) nav.navigate("target?path=/style") },
+                    onLessons = { if (top()) nav.navigate("target?path=/lessons") },
+                    returned = pointsReturned,
+                    onReturnHandled = { entry.savedStateHandle[PointsResult.KEY_REFRESH] = false },
+                    onOpenPath = { p -> if (top()) nav.navigate("target?path=" + android.net.Uri.encode(p)) },
+                    onOpenExternal = { url -> if (top()) nav.navigate("target?path=" + android.net.Uri.encode(url)) },
+                )
+            }
+            composable("target?path={path}") { entry ->
+                val path = entry.arguments?.getString("path").orEmpty()
+                val back = { if (nav.currentBackStackEntry == entry) nav.popBackStack() }
+                BackHandler { back() }
+                Column(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.White).testTag("debug.target")) {
+                    MainTopBar(title = "이동한 화면", primary = false, onBack = { back() })
+                    Text(path, Modifier.padding(20.dp).testTag("debug.target.path"))
+                }
+            }
+            composable("points") { entry ->
+                val benefitsReturned by entry.savedStateHandle.getStateFlow(BenefitsResult.KEY_REFRESH, false).collectAsState()
+                PointsScreen(
+                    onBack = {
+                        if (nav.currentBackStackEntry == entry) {
+                            nav.previousBackStackEntry?.savedStateHandle?.set(PointsResult.KEY_REFRESH, true)
+                            nav.popBackStack()
+                        }
+                    },
+                    onBenefits = {
+                        if (nav.currentBackStackEntry == entry) {
+                            nav.previousBackStackEntry?.savedStateHandle?.set(PointsResult.KEY_REFRESH, true)
+                            nav.popBackStack()
+                        }
+                    },
+                    returned = benefitsReturned,
+                    onReturnHandled = { entry.savedStateHandle[BenefitsResult.KEY_REFRESH] = false },
+                )
+            }
+        }
+    }
+
+    /** 견적 요청 하나 → 작성 시트 — QuoteGateDebugActivity 의 respond 와 같은 진짜 화면. */
+    @Composable
+    private fun Quote() {
+        var compose by rememberSaveable { mutableStateOf(true) }
+        val state = remember { QuoteRespondState(QuoteRespondApi(this), 101, { true }, compose, { compose = false }) }
+        LaunchedEffect(Unit) { state.load() }
+        QuoteRespondScreen(
+            state,
+            QuoteRespondActions({ finish() }, { id, _ -> Toast.makeText(this, "채팅방 $id", Toast.LENGTH_SHORT).show() }, { finish() }, { finish() }, {}, {}, {}, { _, _ -> }),
+        )
+    }
+
+    /** 강사 이력서 새로 쓰기 → [저장] → +500P 팝업. */
+    @Composable
+    private fun Resume() {
+        val api = remember { ResumeApi(null) }
+        var saved by rememberSaveable { mutableStateOf(false) }
+        if (saved) {
+            Box(Modifier.fillMaxSize().testTag("debug.resume.saved")) { Text("저장 완료", Modifier.padding(20.dp)) }
+            return
+        }
+        ResumeEditScreen(api = api, resumeId = null, mode = ResumeMode.TEACHER, onClose = { finish() }, onSaved = { saved = true })
+    }
+
+    private fun configOf(i: Intent) = PointsStub.Config(
+        benefits = i.getStringExtra("benefits") ?: "ok",
+        failTimes = i.getIntExtra("failTimes", 1),
+        balance = i.getLongExtra("balance", 50),
+        checkedToday = i.getBooleanExtra("checked", false),
+        drawn = i.getBooleanExtra("drawn", false),
+        many = i.getBooleanExtra("many", true),
+        reward = i.getBooleanExtra("reward", true),
+        rewardWaiting = i.getBooleanExtra("rewardWaiting", false),
+        slowMs = i.getLongExtra("slow", 0),
+    )
+}

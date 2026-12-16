@@ -123,7 +123,9 @@ val viewModelModule = module {
     single { com.muyeon.app.ui.benefits.BenefitsAccess(get(), get(), get()) }
     // ★ 2026-12-08 MY '친구 초대' 줄 — 이벤트 켜짐(open)일 때만.
     single { com.muyeon.app.ui.invite.FriendInviteAccess(get()) }
-    viewModel { com.muyeon.app.ui.benefits.BenefitsViewModel(get(), get()) }
+    // ★ 2026-12-16 2차 — SavedStateHandle(모으기 목표 인자) + SNS 인증 사진 올리기.
+    single<com.muyeon.app.ui.benefits.ProofImageUploader> { com.muyeon.app.ui.benefits.ProofImageUploaderImpl(androidContext()) }
+    viewModel { com.muyeon.app.ui.benefits.BenefitsViewModel(get(), get(), get(), get()) }
     // ★ 2026-11-08 경력·자격 확인
     viewModel { com.muyeon.app.ui.credential.CredentialsViewModel(get()) }
     // ★ 2026-11-08 비밀번호 변경 · 대타 신뢰도

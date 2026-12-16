@@ -1,13 +1,16 @@
 package com.muyeon.app.ui.benefits
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.muyeon.app.ui.points.PointsUiState
 import com.muyeon.domain.common.ApiResult
 import com.muyeon.domain.model.points.BenefitConsentResult
 import com.muyeon.domain.model.points.BenefitEvent
+import com.muyeon.domain.model.points.BenefitMission
 import com.muyeon.domain.model.points.BenefitState
 import com.muyeon.domain.model.points.BenefitsInfo
+import com.muyeon.domain.model.points.MissionState
 import com.muyeon.domain.repository.BenefitsRepository
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,18 +26,28 @@ import kotlinx.coroutines.launch
  *   받기: 누르는 동안 막고 → 알림('{n}P 받기 완료' · '이벤트 예산 소진') → 다시 받기(잔액은 응답 값으로 바로 맞춘다).
  *   참여 동의: 시트 → 보내는 동안 막고 → 동의되면 시트 닫고 스타일 탭으로 · 대상 아님이면 까닭 알림.
  *   받은 값은 [BenefitsAccess] 에도 넣는다(스타일 탭 칩·MY 가 같은 값을 본다).
+ *
+ * ★ 2026-12-16 2차 — 출석 · 뽑기 · 미션 받기 · SNS 인증 사진 · 동전 움직임.
+ *   잔액은 응답 값으로 바로 맞추되, 화면 숫자([BenefitsScreenUi.shownBalance])는 동전이 도착한 뒤 오른다.
+ *   [goal] (포인트 부족에서 온 모으기) — 잔액이 목표 이상이 되는 순간 한 번 "진행 중이던 ○○로 이동할까요?".
+ *   팝업을 이미 띄웠는지는 SavedStateHandle 에 둔다(화면 회전·프로세스 종료 뒤 다시 뜨지 않게).
  */
 class BenefitsViewModel(
+    private val saved: SavedStateHandle,
     private val repo: BenefitsRepository,
     private val access: BenefitsAccess,
+    private val uploader: ProofImageUploader,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(BenefitsScreenUi())
+    private val _state = MutableStateFlow(BenefitsScreenUi(goal = goalOf(saved)))
     val state: StateFlow<BenefitsScreenUi> = _state.asStateFlow()
 
     private val _events = MutableSharedFlow<BenefitsEvent>(extraBufferCapacity = 4)
     val events: SharedFlow<BenefitsEvent> = _events.asSharedFlow()
 
     private var gen = 0
+    private var rewardSeq = 0L
+    /** 미션 [참여]로 다른 화면에 갔다 — 돌아오면(다시 보이면) 조용히 다시 받는다. */
+    private var wentOut = false
 
     init { load() }
 
@@ -60,6 +73,15 @@ class BenefitsViewModel(
         viewModelScope.launch { fetch(pull = true) }
     }
 
+    /** 화면이 다시 보였다(ON_RESUME) — 미션 하러 나갔다 온 경우만 다시 받는다. */
+    fun onResumed() {
+        if (!wentOut) return
+        wentOut = false
+        reloadQuietly()
+    }
+
+    // ── 1차 이벤트 ──
+
     fun claim(event: BenefitEvent) {
         val s = _state.value
         if (s.claiming != null || event.state != BenefitState.CLAIM) return
@@ -68,14 +90,8 @@ class BenefitsViewModel(
             when (val r = repo.claim(event.code)) {
                 is ApiResult.Success -> {
                     val c = r.data
-                    when {
-                        c.claimed > 0 -> toast(BenefitsToast.Claimed(c.claimed))
-                        c.budgetOut -> toast(BenefitsToast.BudgetOut)
-                    }
-                    c.balance?.let { b ->
-                        access.putBalance(b)
-                        _state.update { st -> st.copy(content = st.content.mapContent { it.copy(balance = b) }) }
-                    }
+                    if (c.claimed <= 0 && c.budgetOut) toast(BenefitsToast.BudgetOut)
+                    if (c.claimed > 0) earned(c.claimed, c.balance, RewardAnchor.event(event.code)) else c.balance?.let(::putBalance)
                     fetch(pull = true)
                 }
                 is ApiResult.Error -> toast(BenefitsToast.Failed(r.message))
@@ -119,6 +135,181 @@ class BenefitsViewModel(
         }
     }
 
+    // ── 2차: 출석 · 뽑기 · 미션 ──
+
+    /** 출석 — 오늘 이미 했거나 보내는 중이면 무시(연타). */
+    fun attend() {
+        val s = _state.value
+        val a = s.content.dataOrNullInfo()?.attendance ?: return
+        if (s.attending || a.checkedToday) return
+        _state.update { it.copy(attending = true) }
+        viewModelScope.launch {
+            when (val r = repo.attendance()) {
+                is ApiResult.Success -> {
+                    val d = r.data
+                    _state.update { st ->
+                        st.copy(stampPop = true, content = st.content.mapContent { info ->
+                            info.copy(attendance = info.attendance?.let { a -> a.copy(checkedToday = true, streak = d.streak.coerceAtLeast(a.streak)) })
+                        })
+                    }
+                    earned(d.amount, d.balance, RewardAnchor.ATTENDANCE)
+                    fetch(pull = true)
+                }
+                is ApiResult.Error -> toast(BenefitsToast.Failed(r.message))
+            }
+            _state.update { it.copy(attending = false) }
+        }
+    }
+
+    fun stampShown() { _state.update { it.copy(stampPop = false) } }
+
+    /** 오늘의 포인트 뽑기 — 결과 시트를 연다(숫자 굴림). 동전은 [확인]에서. */
+    fun draw() {
+        val s = _state.value
+        val d = s.content.dataOrNullInfo()?.draw ?: return
+        if (s.drawing || d.drawnToday || s.drawSheet != null) return
+        _state.update { it.copy(drawing = true) }
+        viewModelScope.launch {
+            when (val r = repo.draw()) {
+                is ApiResult.Success -> _state.update { st ->
+                    st.copy(
+                        drawSheet = DrawSheetUi(r.data.amount, d.multiplier, r.data.balance),
+                        content = st.content.mapContent { info -> info.copy(draw = info.draw?.copy(drawnToday = true, amount = r.data.amount)) },
+                    )
+                }
+                is ApiResult.Error -> toast(BenefitsToast.Failed(r.message))
+            }
+            _state.update { it.copy(drawing = false) }
+        }
+    }
+
+    /** 뽑기 시트 [확인] · 닫기 — 동전이 날아간다. */
+    fun closeDraw() {
+        val sheet = _state.value.drawSheet ?: return
+        _state.update { it.copy(drawSheet = null) }
+        earned(sheet.amount, sheet.balance, RewardAnchor.DRAW)
+        viewModelScope.launch { fetch(pull = true) }
+    }
+
+    /** 미션 [받기]. */
+    fun claimMission(m: BenefitMission) {
+        val s = _state.value
+        if (s.missionBusy != null || m.state != MissionState.CLAIM) return
+        _state.update { it.copy(missionBusy = m.code) }
+        viewModelScope.launch {
+            when (val r = repo.claimMission(m.code)) {
+                is ApiResult.Success -> {
+                    val c = r.data
+                    if (c.claimed > 0) {
+                        // 받은 줄은 바로 '완료'로(다시 받기 전에 두 번 누르지 않게).
+                        _state.update { st -> st.copy(content = st.content.mapContent { info -> info.copy(missions = info.missions.map { if (it.code == m.code) it.copy(state = MissionState.DONE, claimable = 0) else it }) }) }
+                        earned(c.claimed, c.balance, RewardAnchor.mission(m.code))
+                    } else c.balance?.let(::putBalance)
+                    fetch(pull = true)
+                }
+                is ApiResult.Error -> toast(BenefitsToast.Failed(r.message))
+            }
+            _state.update { it.copy(missionBusy = null) }
+        }
+    }
+
+    /** 미션 [참여] → 화면이 이동한다. 돌아오면 [onResumed] 가 다시 받는다. SNS 미션은 인증 시트. */
+    fun go(m: BenefitMission): Boolean {
+        if (m.state != MissionState.GO) return false
+        if (m.isSns) {
+            if (_state.value.sns == null) _state.update { it.copy(sns = m) }
+            return false
+        }
+        if (MissionTargets.pathOf(m.go) == null) return false
+        // 연타 — 이미 나가는 중이면(다시 보이기 전) 한 번 더 열지 않는다.
+        if (wentOut) return false
+        wentOut = true
+        return true
+    }
+
+    /** SNS 시트의 [팔로우하러 가기] 등 바깥으로 나감. */
+    fun leftForSns() { wentOut = true }
+
+    fun dismissSns() {
+        if (_state.value.snsUploading) return
+        _state.update { it.copy(sns = null) }
+    }
+
+    /** 고른 스크린샷 올리기 → 인증 보내기 → 확인 중. */
+    fun sendProof(imageUri: String) {
+        val m = _state.value.sns ?: return
+        if (_state.value.snsUploading) return
+        _state.update { it.copy(snsUploading = true) }
+        viewModelScope.launch {
+            val url = uploader.upload(imageUri)
+            val r = when (url) {
+                is ApiResult.Success -> repo.snsProof(m.code, url.data)
+                is ApiResult.Error -> url
+            }
+            when (r) {
+                is ApiResult.Success -> {
+                    _state.update { st ->
+                        st.copy(sns = null, snsUploading = false, content = st.content.mapContent { info ->
+                            info.copy(missions = info.missions.map { if (it.code == m.code) it.copy(state = MissionState.WAITING, waitingUntilIso = r.data.waitingUntilIso) else it })
+                        })
+                    }
+                    toast(BenefitsToast.ProofSent)
+                    fetch(pull = true)
+                }
+                is ApiResult.Error -> {
+                    _state.update { it.copy(snsUploading = false) }
+                    toast(BenefitsToast.Failed(r.message))
+                }
+            }
+        }
+    }
+
+    /** 동전이 다 도착했다 — 화면 숫자를 새 잔액으로. 목표를 채웠으면 이어 가기 팝업. */
+    fun rewardShown(id: Long) {
+        val fly = _state.value.reward ?: return
+        if (fly.id != id) return
+        _state.update { it.copy(reward = null, shownBalance = fly.target) }
+        checkGoal()
+    }
+
+    /** 이어 가기 팝업 [나중에] — 다시 띄우지 않는다(혜택 화면에 머문다). */
+    fun dismissContinue() { _state.update { it.copy(continuePrompt = false) } }
+
+    private fun earned(amount: Long, balance: Long?, from: String) {
+        val now = currentBalance()
+        val target = balance ?: (now + amount)
+        balance?.let { access.putBalance(it) }
+        _state.update { st ->
+            st.copy(
+                content = st.content.mapContent { it.copy(balance = target) },
+                reward = RewardFly(++rewardSeq, amount, from, target),
+                shownBalance = st.shownBalance ?: now,
+            )
+        }
+        toast(BenefitsToast.Claimed(amount))
+    }
+
+    private fun putBalance(b: Long) {
+        access.putBalance(b)
+        _state.update { st -> st.copy(content = st.content.mapContent { it.copy(balance = b) }) }
+        if (_state.value.reward == null) _state.update { it.copy(shownBalance = b) }
+        checkGoal()
+    }
+
+    private fun currentBalance(): Long = _state.value.shownBalance ?: _state.value.content.dataOrNullInfo()?.balance ?: 0
+
+    /** 목표 잔액에 닿았나 — 동전 움직임이 끝난 뒤에만 묻는다(숫자가 오르는 걸 본 뒤). */
+    private fun checkGoal() {
+        val s = _state.value
+        val g = s.goal ?: return
+        if (s.reward != null || s.continuePrompt || saved.get<Boolean>(KEY_PROMPTED) == true) return
+        val b = s.content.dataOrNullInfo()?.balance ?: return
+        if (b >= g.required) {
+            saved[KEY_PROMPTED] = true
+            _state.update { it.copy(continuePrompt = true) }
+        }
+    }
+
     private suspend fun fetch(pull: Boolean) {
         val g = ++gen
         if (!pull) _state.update { it.copy(content = PointsUiState.Loading) }
@@ -127,7 +318,14 @@ class BenefitsViewModel(
         when (r) {
             is ApiResult.Success -> {
                 access.put(r.data)
-                _state.update { it.copy(content = if (r.data.enabled) PointsUiState.Content(r.data) else PointsUiState.Empty) }
+                _state.update {
+                    it.copy(
+                        content = if (r.data.enabled) PointsUiState.Content(r.data) else PointsUiState.Empty,
+                        // 동전이 날아가는 중이 아니면 화면 숫자도 서버 값으로.
+                        shownBalance = if (it.reward == null) r.data.balance else it.shownBalance,
+                    )
+                }
+                checkGoal()
             }
             is ApiResult.Error -> _state.update {
                 // 당겨서·돌아와서 실패면 보던 내용을 그대로 둔다.
@@ -138,6 +336,26 @@ class BenefitsViewModel(
 
     private fun toast(t: BenefitsToast) { _events.tryEmit(BenefitsEvent.Toast(t)) }
 
+    private fun PointsUiState<BenefitsInfo>.dataOrNullInfo(): BenefitsInfo? = (this as? PointsUiState.Content)?.data
+
     private inline fun PointsUiState<BenefitsInfo>.mapContent(f: (BenefitsInfo) -> BenefitsInfo): PointsUiState<BenefitsInfo> =
         if (this is PointsUiState.Content) PointsUiState.Content(f(data)) else this
+
+    companion object {
+        /** 모으기 목표(포인트 부족 시트 → 혜택) — 화면 인자. */
+        const val ARG_REQUIRED = "required"
+        const val ARG_LABEL = "label"
+        private const val KEY_PROMPTED = "benefits.goalPrompted"
+
+        fun goalOf(saved: SavedStateHandle): CollectGoal? {
+            val req = saved.get<Any>(ARG_REQUIRED)?.toString()?.toLongOrNull() ?: return null
+            if (req <= 0) return null
+            return CollectGoal(req, saved.get<String>(ARG_LABEL).orEmpty())
+        }
+    }
+}
+
+/** ★ 2026-12-16 SNS 인증 스크린샷 올리기 — 사진 줄이기 + /uploads/image(앱 공용). VM 이 안드로이드를 모르게. */
+fun interface ProofImageUploader {
+    suspend fun upload(uri: String): ApiResult<String>
 }

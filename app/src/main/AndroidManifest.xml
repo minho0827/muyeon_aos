@@ -252,6 +252,11 @@
             android:exported="false"
             android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize" />
+        <!-- ★ 2026-12-16 포인트 부족 → 모으기(혜택 화면 · 목표 채우면 하던 화면으로) -->
+        <activity
+            android:name=".ui.benefits.collect.PointsCollectActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
         <activity
             android:name=".ui.quote.QuoteHubActivity"
             android:exported="false"

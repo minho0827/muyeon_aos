@@ -32,8 +32,95 @@ class BenefitsViewModelTest {
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
     @After fun tearDown() = Dispatchers.resetMain()
 
-    private fun vm(repo: FakeBenefitsRepo, access: BenefitsAccess = BenefitsAccess(FakePointsRepo(), repo, FakeTokens())) =
-        BenefitsViewModel(repo, access)
+    private fun vm(
+        repo: FakeBenefitsRepo,
+        access: BenefitsAccess = BenefitsAccess(FakePointsRepo(), repo, FakeTokens()),
+        saved: androidx.lifecycle.SavedStateHandle = androidx.lifecycle.SavedStateHandle(),
+        uploader: ProofImageUploader = ProofImageUploader { ApiResult.Success("https://img/x.jpg") },
+    ) = BenefitsViewModel(saved, repo, access, uploader)
+
+    private fun phase2(balance: Long = 1240, missions: List<com.muyeon.domain.model.points.BenefitMission> = listOf(mission())) = BenefitsInfo(
+        true, earn = true, balance = balance, missions = missions,
+        attendance = com.muyeon.domain.model.points.BenefitAttendance(false, 2, 20),
+        draw = com.muyeon.domain.model.points.BenefitDraw(false, null, 3),
+    )
+
+    // ★ 2026-12-16 2차 — 출석 · 뽑기 · 미션 받기 · 연타 · 동전 뒤 숫자 · 모으기 목표 팝업
+    @Test fun attend_once_flies_coins_then_shows_new_balance() = runTest(dispatcher) {
+        val repo = FakeBenefitsRepo().apply { info = ApiResult.Success(phase2()) }
+        val v = vm(repo)
+        advanceUntilIdle()
+        v.attend(); v.attend()
+        advanceUntilIdle()
+        assertEquals(1, repo.attendanceCalls)
+        val fly = v.state.value.reward!!
+        assertEquals(1240L, v.state.value.shownBalance)
+        v.rewardShown(fly.id)
+        assertEquals(1250L, v.state.value.shownBalance)
+        assertNull(v.state.value.reward)
+    }
+
+    @Test fun draw_opens_sheet_and_ok_flies() = runTest(dispatcher) {
+        val repo = FakeBenefitsRepo().apply { info = ApiResult.Success(phase2()) }
+        val v = vm(repo)
+        advanceUntilIdle()
+        v.draw(); v.draw()
+        advanceUntilIdle()
+        assertEquals(1, repo.drawCalls)
+        assertEquals(110L, v.state.value.drawSheet?.amount)
+        v.closeDraw()
+        assertNull(v.state.value.drawSheet)
+        assertEquals(RewardAnchor.DRAW, v.state.value.reward?.from)
+    }
+
+    @Test fun mission_claim_marks_done_and_blocks_double_tap() = runTest(dispatcher) {
+        val repo = FakeBenefitsRepo().apply { info = ApiResult.Success(phase2()) }
+        val v = vm(repo)
+        advanceUntilIdle()
+        repo.info = ApiResult.Success(phase2(1340, listOf(mission(state = com.muyeon.domain.model.points.MissionState.DONE))))
+        val m = mission()
+        v.claimMission(m); v.claimMission(m)
+        advanceUntilIdle()
+        assertEquals(1, repo.missionCalls)
+        val info = (v.state.value.content as PointsUiState.Content).data
+        assertEquals(com.muyeon.domain.model.points.MissionState.DONE, info.missions.first().state)
+    }
+
+    @Test fun goal_prompt_after_coins_once() = runTest(dispatcher) {
+        val repo = FakeBenefitsRepo().apply { info = ApiResult.Success(phase2(balance = 1240)) }
+        val saved = androidx.lifecycle.SavedStateHandle(mapOf(BenefitsViewModel.ARG_REQUIRED to 1300L, BenefitsViewModel.ARG_LABEL to "견적 보내기"))
+        val v = vm(repo, saved = saved)
+        advanceUntilIdle()
+        assertEquals(false, v.state.value.continuePrompt)
+        repo.info = ApiResult.Success(phase2(balance = 1340))
+        v.claimMission(mission())
+        advanceUntilIdle()
+        // 동전이 도착하기 전에는 묻지 않는다.
+        assertEquals(false, v.state.value.continuePrompt)
+        v.rewardShown(v.state.value.reward!!.id)
+        assertEquals(true, v.state.value.continuePrompt)
+        v.dismissContinue()
+        v.refresh(); advanceUntilIdle()
+        assertEquals(false, v.state.value.continuePrompt)
+    }
+
+    @Test fun go_blocks_double_until_resume_and_sns_opens_sheet() = runTest(dispatcher) {
+        val repo = FakeBenefitsRepo().apply { info = ApiResult.Success(phase2()) }
+        val v = vm(repo)
+        advanceUntilIdle()
+        val go = mission(state = com.muyeon.domain.model.points.MissionState.GO)
+        assertTrue(v.go(go))
+        assertEquals(false, v.go(go))
+        v.onResumed()
+        assertTrue(v.go(go))
+        val sns = mission("sns_instagram", com.muyeon.domain.model.points.MissionState.GO, com.muyeon.domain.model.points.MissionGroup.SNS)
+        assertEquals(false, v.go(sns))
+        assertEquals("sns_instagram", v.state.value.sns?.code)
+        v.sendProof("content://x")
+        advanceUntilIdle()
+        assertEquals(1, repo.proofCalls)
+        assertNull(v.state.value.sns)
+    }
 
     private fun TestScope.collect(vm: BenefitsViewModel): MutableList<BenefitsEvent> {
         val out = mutableListOf<BenefitsEvent>()

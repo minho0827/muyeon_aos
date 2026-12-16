@@ -208,6 +208,9 @@ fun StudentConsultScreen(
         toast = declinedToast
         scope.launch { load() }
     }
+    // ★ 2026-12-16 포인트 부족(402) — 시트는 그대로 두고 "모으기 먼저".
+    val shortage = com.muyeon.app.ui.points.shortage.rememberPointShortage()
+    com.muyeon.app.ui.points.shortage.PointShortageHost(shortage, androidx.compose.ui.res.stringResource(com.muyeon.app.R.string.points_feature_quote))
     com.muyeon.app.ui.quote.gate.QuoteProfileGateHost(gate, onDeclined) { quote ->
         QuoteRespondSheet(
             quote = quote,
@@ -215,7 +218,7 @@ fun StudentConsultScreen(
             onDismiss = gate::close,
             onDeclined = onDeclined,
         ) { price, deposit, message, attachmentType, terms ->
-            val ok = api.sendQuoteResponse(quote.id, price, deposit, message, attachmentType, terms).onFailure { gate.blockOnSend(it) }.isSuccess
+            val ok = api.sendQuoteResponse(quote.id, price, deposit, message, attachmentType, terms).onFailure { if (!shortage.handle(it)) gate.blockOnSend(it) }.isSuccess
             if (ok) {
                 gate.close()
                 toast = if (quote.guestRequest) GUEST_QUOTE_SENT_TOAST else "제안을 보냈어요. 수강생이 확인하면 알림으로 알려드릴게요."

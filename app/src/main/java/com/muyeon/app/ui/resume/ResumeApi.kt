@@ -71,6 +71,19 @@ class ResumeApi(internal val token: String?) {
         mode: ResumeMode = ResumeMode.TEACHER,
         publishSeek: Boolean = true,
     ): Result<Int> {
+        return saveWithReward(id, title, data, mode, publishSeek).map { it.id }
+    }
+
+    /**
+     * ★ 2026-12-16 저장 + 포인트 적립 — 서버가 강사·무용수 프로필 첫 저장 때 reward:{ points, code } 를 함께 준다(없으면 null).
+     */
+    suspend fun saveWithReward(
+        id: Int?,
+        title: String,
+        data: ResumeData,
+        mode: ResumeMode = ResumeMode.TEACHER,
+        publishSeek: Boolean = true,
+    ): Result<ResumeSaved> {
         val path = if (id != null) "/resumes/$id" else "/resumes"
         val method = if (id != null) "PATCH" else "POST"
         val tagged = data.copy(roleIntent = mode.roleIntent)
@@ -79,7 +92,10 @@ class ResumeApi(internal val token: String?) {
             .put("data", tagged.toJson())
             .put("publishSeek", publishSeek)
             .put("roleIntent", mode.roleIntent)
-        return call(path, method, body).map { JSONObject(it.ifBlank { "{}" }).optInt("id", id ?: 0) }
+        return call(path, method, body).map { text ->
+            val o = JSONObject(text.ifBlank { "{}" })
+            ResumeSaved(o.optInt("id", id ?: 0), com.muyeon.app.ui.points.reward.PointReward.from(o.optJSONObject("reward")))
+        }
     }
 
     suspend fun setDefault(id: Int): Result<Unit> = call("/resumes/$id/default", "PATCH").map { }
@@ -278,3 +294,6 @@ class ResumeApi(internal val token: String?) {
 
     private companion object { val JSON = "application/json".toMediaType() }
 }
+
+/** ★ 2026-12-16 저장 결과 — 새 id + 포인트 적립(없으면 null). */
+data class ResumeSaved(val id: Int, val reward: com.muyeon.app.ui.points.reward.PointReward?)

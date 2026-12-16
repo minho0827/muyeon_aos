@@ -35,7 +35,29 @@ internal class FakeBenefitsRepo : BenefitsRepository {
     override suspend fun consent(code: String): ApiResult<BenefitConsentResult> { consentCalls++; return consentResult }
     override suspend fun claim(code: String): ApiResult<BenefitClaim> { claimCalls++; return claimResult }
     override suspend fun confirmStyleView(postId: Long): ApiResult<StyleViewConfirm> { confirmCalls++; return confirm }
+
+    // ★ 2026-12-16 2차
+    var attendanceResult: ApiResult<com.muyeon.domain.model.points.AttendanceResult> = ApiResult.Success(com.muyeon.domain.model.points.AttendanceResult(10, 1, 1250))
+    var drawResult: ApiResult<com.muyeon.domain.model.points.DrawResult> = ApiResult.Success(com.muyeon.domain.model.points.DrawResult(110, 1350))
+    var missionResult: ApiResult<com.muyeon.domain.model.points.MissionClaim> = ApiResult.Success(com.muyeon.domain.model.points.MissionClaim(100, 1340))
+    var proofResult: ApiResult<com.muyeon.domain.model.points.SnsProofResult> = ApiResult.Success(com.muyeon.domain.model.points.SnsProofResult("2026-12-17T03:00:00.000Z"))
+    var attendanceCalls = 0
+    var drawCalls = 0
+    var missionCalls = 0
+    var proofCalls = 0
+    override suspend fun attendance() = attendanceResult.also { attendanceCalls++ }
+    override suspend fun draw() = drawResult.also { drawCalls++ }
+    override suspend fun claimMission(code: String) = missionResult.also { missionCalls++ }
+    override suspend fun snsProof(code: String, imageUrl: String) = proofResult.also { proofCalls++ }
+    override suspend fun costs(): ApiResult<com.muyeon.domain.model.points.PointCosts> = ApiResult.Success(com.muyeon.domain.model.points.PointCosts(false, emptyMap()))
 }
+
+internal fun mission(code: String = "comment", state: com.muyeon.domain.model.points.MissionState = com.muyeon.domain.model.points.MissionState.CLAIM, group: com.muyeon.domain.model.points.MissionGroup = com.muyeon.domain.model.points.MissionGroup.ACTIVITY) =
+    com.muyeon.domain.model.points.BenefitMission(
+        code = code, group = group, title = "스타일 댓글 쓰기", subtitle = null, amount = 100, amountText = null, state = state,
+        progress = null, claimable = if (state == com.muyeon.domain.model.points.MissionState.CLAIM) 100 else 0, waitingUntilIso = null,
+        go = com.muyeon.domain.model.points.MissionGo("StyleFeed", emptyMap(), "/style"), note = null,
+    )
 
 internal class FakePointsRepo(var summary: ApiResult<PointsSummary> = ApiResult.Success(PointsSummary(true, earn = true, balance = 1240))) : PointsRepository {
     var meCalls = 0

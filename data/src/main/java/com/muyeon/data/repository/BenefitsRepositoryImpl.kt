@@ -51,6 +51,22 @@ class BenefitsRepositoryImpl(
     override suspend fun confirmStyleView(postId: Long): ApiResult<StyleViewConfirm> =
         safeApiCall(moshi) { api.confirmStyleView(postId) }.map { it.toDomain() }
 
+    // ★ 2026-12-16 포인트 2차
+    override suspend fun attendance(): ApiResult<com.muyeon.domain.model.points.AttendanceResult> =
+        safeApiCall(moshi) { api.attendance() }.map { it.toDomain() }
+
+    override suspend fun draw(): ApiResult<com.muyeon.domain.model.points.DrawResult> =
+        safeApiCall(moshi) { api.draw() }.map { it.toDomain() }
+
+    override suspend fun claimMission(code: String): ApiResult<com.muyeon.domain.model.points.MissionClaim> =
+        safeApiCall(moshi) { api.claimMission(code) }.map { it.toDomain() }
+
+    override suspend fun snsProof(code: String, imageUrl: String): ApiResult<com.muyeon.domain.model.points.SnsProofResult> =
+        safeApiCall(moshi) { api.snsProof(code, com.muyeon.network.dto.points.SnsProofBody(imageUrl)) }.map { it.toDomain() }
+
+    override suspend fun costs(): ApiResult<com.muyeon.domain.model.points.PointCosts> =
+        safeApiCall(moshi) { api.costs() }.map { it.toDomain() }
+
     private fun parseReason(raw: String): String? =
         if (raw.isBlank()) null else runCatching { moshi.adapter(BenefitIneligibleErrorDto::class.java).fromJson(raw)?.reason }.getOrNull()
 

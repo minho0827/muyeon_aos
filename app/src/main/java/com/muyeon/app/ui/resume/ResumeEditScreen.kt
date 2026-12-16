@@ -187,6 +187,10 @@ fun ResumeEditScreen(
     var uploadingPortfolio by remember { mutableStateOf(false) }
     var previewOpen by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    /** ★ 2026-12-16 저장하며 받은 포인트 — 팝업을 보여 주고 [확인]에서 onSaved. 회전해도 남게 saveable(포인트·코드). */
+    var reward by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = com.muyeon.app.ui.points.reward.PointRewardSaver) {
+        mutableStateOf<com.muyeon.app.ui.points.reward.PointReward?>(null)
+    }
     var awaitingNotificationSettings by remember { mutableStateOf(false) }
     // 설정 앱에서 알림을 허용하고 돌아왔을 때 켜 줄 토글(true = 긴급 대타).
     //  ★ 2026-11-25 '내 프로필을 열람하면 알림 받기' 스위치 제거 — 서버가 11-10 부터 프로필 열람 알림을 보내지 않아
@@ -370,8 +374,9 @@ fun ResumeEditScreen(
                 desiredRegion = desired.region ?: "",
                 desiredRegionCode = desiredRegionCode ?: "",
             )
-            api.save(resumeId, title, d, mode)
-                .onSuccess { newId ->
+            api.saveWithReward(resumeId, title, d, mode)
+                .onSuccess { saved ->
+                    val newId = saved.id
                     if (isSeekProfile) {
                         // 구직 프로필은 기본 이력서가 원본이다(iOS ResumeEditVM.save).
                         if (resumeId == null) api.setDefault(newId)
@@ -383,7 +388,8 @@ fun ResumeEditScreen(
                         if (resumeId == null) api.setDefault(newId)
                     }
                     com.muyeon.app.ui.assistant.AssistantDraft.saved(context, aiDraftId, "RESUME", newId, intro) // AI 초안 채택 기록
-                    onSaved()
+                    // ★ 2026-12-16 프로필 첫 저장 적립(+500P) — 팝업 [확인] 뒤에 닫는다.
+                    if (saved.reward != null) reward = saved.reward else onSaved()
                 }
                 .onFailure { errorMessage = it.message }
             saving = false
@@ -898,6 +904,22 @@ fun ResumeEditScreen(
 
     errorMessage?.let { msg ->
         QuoteDialog("오류", msg, "확인", onConfirm = { errorMessage = null }, onDismiss = { errorMessage = null })
+    }
+    reward?.let { r ->
+        val label = androidx.compose.ui.res.stringResource(
+            when {
+                r.code == "profile_complete" -> com.muyeon.app.R.string.points_reward_complete
+                r.code?.contains("dancer") == true || (r.code == null && mode.isDancer) -> com.muyeon.app.R.string.points_reward_dancer
+                r.code?.contains("teacher") == true || r.code == null -> com.muyeon.app.R.string.points_reward_teacher
+                else -> com.muyeon.app.R.string.points_reward_default
+            },
+        )
+        com.muyeon.app.ui.points.reward.PointRewardDialog(r, label) {
+            if (reward != null) {
+                reward = null
+                onSaved()
+            }
+        }
     }
 }
 

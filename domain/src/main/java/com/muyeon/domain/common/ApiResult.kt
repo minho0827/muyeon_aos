@@ -16,6 +16,8 @@ sealed class ApiResult<out T> {
         val statusCode: Int? = null,
         val code: String? = null,
         val kind: ErrorKind = UserFacingError.kindOf(exception, statusCode),
+        /** ★ 2026-12-16 402 POINT_INSUFFICIENT 본문(모자란 포인트 · 빠른 미션). 그 밖 오류는 null. */
+        val shortage: com.muyeon.domain.model.points.PointShortage? = null,
     ) : ApiResult<Nothing>()
 
     inline fun <R> map(transform: (T) -> R): ApiResult<R> = when (this) {
