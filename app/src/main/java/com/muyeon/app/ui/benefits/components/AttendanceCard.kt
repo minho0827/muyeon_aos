@@ -33,6 +33,7 @@ import com.muyeon.app.ui.benefits.motion.RewardAnchors
 import com.muyeon.app.ui.benefits.motion.rewardAnchor
 import com.muyeon.app.ui.components.MdButton
 import com.muyeon.app.ui.points.PointsFormat
+import com.muyeon.app.ui.common.MuyeonTone
 import com.muyeon.app.ui.theme.AppColors
 import com.muyeon.app.ui.theme.AppTypography
 import com.muyeon.app.ui.theme.Dimensions
@@ -53,6 +54,7 @@ fun AttendanceCard(
     modifier: Modifier = Modifier,
 ) {
     val filled = BenefitsRules.stampsFilled(attendance)
+    val base = BenefitsRules.attendBase(attendance)
     Column(
         modifier.fillMaxWidth().padding(horizontal = Dimensions.gutter).background(AppColors.Surface, RoundedCornerShape(Dimensions.cardRadius))
             .border(1.dp, AppColors.Divider, RoundedCornerShape(Dimensions.cardRadius))
@@ -62,7 +64,7 @@ fun AttendanceCard(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimensions.spacingXXS)) {
                 Text(stringResource(R.string.benefits_attend_title), style = AppTypography.Section16, color = AppColors.TextHead)
-                Text(stringResource(R.string.benefits_attend_sub), style = AppTypography.Sub13, color = AppColors.TextSub)
+                Text(stringResource(R.string.benefits_attend_sub, PointsFormat.number(base * 2)), style = AppTypography.Sub13, color = AppColors.TextSub)
             }
             if (attendance.streak > 0) {
                 Text(
@@ -74,11 +76,11 @@ fun AttendanceCard(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             (1..BenefitsRules.STAMP_DAYS).forEach { day ->
                 val today = attendance.checkedToday && day == filled
-                Stamp(day, checked = day <= filled, pop = today && stampPop, onPopShown = onStampShown)
+                Stamp(day, checked = day <= filled, pop = today && stampPop, doubleAmount = base * 2, onPopShown = onStampShown)
             }
         }
         Box(Modifier.fillMaxWidth().rewardAnchor(anchors, RewardAnchor.ATTENDANCE)) {
-            if (attendance.checkedToday) AttendDone() else AttendButton(attendance.todayAmount, busy, onAttend)
+            if (attendance.checkedToday) AttendDone(attendance.todayAmount) else AttendButton(attendance.todayAmount, busy, onAttend)
         }
     }
 }
@@ -92,13 +94,14 @@ private fun AttendButton(amount: Long, busy: Boolean, onAttend: () -> Unit) {
 }
 
 @Composable
-private fun AttendDone() {
-    MdButton(stringResource(R.string.benefits_attend_done), {}, enabled = false, tag = "benefits.attendDone")
+private fun AttendDone(amount: Long) {
+    // ★ 12-17 A안(C15) — "10P 적립".
+    MdButton(stringResource(R.string.benefits_attend_done, PointsFormat.number(amount)), {}, enabled = false, tag = "benefits.attendDone")
 }
 
-/** 도장 한 칸 — 찍은 날은 P 동전, 아니면 날짜 숫자. 3·6일째는 '2배'. */
+/** 도장 한 칸 — 찍은 날은 P 동전, 아니면 날짜 숫자. 3·6일째는 받는 포인트(★ 12-17 A안 "20P"). */
 @Composable
-private fun Stamp(day: Int, checked: Boolean, pop: Boolean, onPopShown: () -> Unit) {
+private fun Stamp(day: Int, checked: Boolean, pop: Boolean, doubleAmount: Long, onPopShown: () -> Unit) {
     val scale = remember { Animatable(1f) }
     LaunchedEffect(pop) {
         if (!pop) return@LaunchedEffect
@@ -106,7 +109,7 @@ private fun Stamp(day: Int, checked: Boolean, pop: Boolean, onPopShown: () -> Un
         scale.animateTo(1f, keyframes { durationMillis = POP_MS; 1.3f at (POP_MS * 0.6f).toInt() })
         onPopShown()
     }
-    val double = BenefitsRules.isDoubleDay(day)
+    val isDouble = BenefitsRules.isDoubleDay(day)
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Dimensions.spacingXS)) {
         Box(
             Modifier.size(STAMP).scale(scale.value)
@@ -116,8 +119,8 @@ private fun Stamp(day: Int, checked: Boolean, pop: Boolean, onPopShown: () -> Un
         ) {
             if (checked) Image(painterResource(R.drawable.ic_point_coin), contentDescription = null, modifier = Modifier.size(Dimensions.iconL))
             else Text(
-                if (double) stringResource(R.string.benefits_attend_double) else day.toString(),
-                style = AppTypography.Caption12, color = if (double) AppColors.Primary else AppColors.TextHint, textAlign = TextAlign.Center,
+                if (isDouble) stringResource(R.string.benefits_attend_double, PointsFormat.number(doubleAmount)) else day.toString(),
+                style = AppTypography.Caption12, color = if (isDouble) MuyeonTone.OR700 else AppColors.TextHint, textAlign = TextAlign.Center,
             )
         }
         Text(stringResource(R.string.benefits_attend_day, day), style = AppTypography.Tiny10, color = AppColors.TextHint)

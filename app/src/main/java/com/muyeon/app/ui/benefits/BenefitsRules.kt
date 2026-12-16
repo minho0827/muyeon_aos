@@ -45,6 +45,27 @@ object BenefitsRules {
     const val CODE_ATTENDANCE = "attendance"
     const val CODE_DRAW = "draw"
 
+    /**
+     * ★ 12-17 이동 팝업 제목용 — 하던 일 이름(기능 이름) → 쓰던 것 이름. "견적 보내기" → "견적서".
+     *   모르는 이름은 그대로.
+     */
+    fun docNoun(label: String): String = when (label.trim()) {
+        "견적 보내기" -> "견적서"
+        "공고 올리기", "공고 끌어올리기" -> "공고"
+        "레슨 요청", "구인 알림", "재알림" -> "레슨 요청"
+        "이력서 열람" -> "이력서"
+        "대타 긴급 발송" -> "대타 공고"
+        "AI 글 만들기" -> "AI 글"
+        "AI 이미지 만들기" -> "AI 이미지"
+        else -> label.trim()
+    }
+
+    /** ★ 12-17 출석 기본 포인트(3일 연속 날은 2배라 반으로) — "3일 연속 20P" 표시용. */
+    fun attendBase(a: com.muyeon.domain.model.points.BenefitAttendance): Long {
+        val day = if (a.checkedToday) stampsFilled(a) else (stampsFilled(a) % STAMP_DAYS) + 1
+        return if (isDoubleDay(day)) a.todayAmount / 2 else a.todayAmount
+    }
+
     /** 한국어 조사 '로/으로' — 받침이 없거나 ㄹ 받침이면 '로'. */
     fun withRo(word: String): String {
         val last = word.trim().lastOrNull() ?: return word

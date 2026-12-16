@@ -74,14 +74,14 @@ private fun HighlightNote(leftMs: Long, tagKey: String) {
     )
 }
 
-/** 카드 안 작은 버튼 — 높이 36 · 너비 124 고정(글자가 길면 말줄임, 글자 크기는 그대로). */
+/** 카드 안 작은 버튼 — 높이 36 · 너비 140 고정(★ 12-17 "300P로 끌어올리기")(글자가 길면 말줄임, 글자 크기는 그대로). */
 @Composable
 private fun BumpButton(text: String, enabled: Boolean, tag: String, onClick: () -> Unit) {
     val shape = RoundedCornerShape(8.dp)
     Text(
         text, style = AppTypography.Sub13SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
         color = if (enabled) MuyeonTone.OR800 else AppColors.TextDisabled,
-        modifier = Modifier.testTag(tag).width(124.dp).height(36.dp).clip(shape)
+        modifier = Modifier.testTag(tag).width(140.dp).height(36.dp).clip(shape)
             .background(if (enabled) MuyeonTone.OR50 else AppColors.SurfaceMuted)
             .border(1.dp, if (enabled) MuyeonTone.OR200 else AppColors.Divider, shape)
             .semantics { role = Role.Button }

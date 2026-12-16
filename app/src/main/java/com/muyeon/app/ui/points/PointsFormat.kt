@@ -75,6 +75,18 @@ object PointsFormat {
 
     private fun pad(v: Int) = if (v < 10) "0$v" else v.toString()
 
+    /** ★ 12-17 A안(S9) 소멸일 "27.06.16"(KST). 못 읽으면 null. */
+    fun shortDate(iso: String?): String? {
+        val t = kst(iso) ?: return null
+        return "${pad(t.year % 100)}.${pad(t.month)}.${pad(t.day)}"
+    }
+
+    /** ★ 12-17 A안(C32) — 소멸 예정일이 지금부터 7일 안이면 그 포인트, 아니면 0. */
+    fun expiringWithinWeek(soon: com.muyeon.domain.model.points.PointsExpiring?, nowMs: Long = System.currentTimeMillis()): Long {
+        val ms = parseIsoMillis(soon?.dateIso) ?: return 0
+        return if (ms - nowMs <= 7L * 24 * 3600 * 1000) soon!!.amount else 0
+    }
+
     /**
      * 달별 묶음(KST) — 서버 순서(최신 먼저)를 지키고, 같은 달이 떨어져 와도 한 묶음으로 모은다(목록 key 중복 막기).
      */

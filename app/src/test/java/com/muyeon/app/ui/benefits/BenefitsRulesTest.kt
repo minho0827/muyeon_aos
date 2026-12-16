@@ -67,3 +67,27 @@ class BenefitsRulesTest {
         assertEquals(0, points.meCalls)
     }
 }
+
+/** ★ 12-17 A안 — 이동 팝업 이름 · 출석 기본 포인트 · 7일 안 소멸. */
+class BenefitsRulesATest {
+    @org.junit.Test fun docNoun_기능이름을_쓰던것이름으로() {
+        org.junit.Assert.assertEquals("견적서", com.muyeon.app.ui.benefits.BenefitsRules.docNoun("견적 보내기"))
+        org.junit.Assert.assertEquals("공고", com.muyeon.app.ui.benefits.BenefitsRules.docNoun("공고 끌어올리기"))
+        org.junit.Assert.assertEquals("모르는 일", com.muyeon.app.ui.benefits.BenefitsRules.docNoun("모르는 일"))
+    }
+
+    @org.junit.Test fun attendBase_2배날은_반() {
+        val r = com.muyeon.app.ui.benefits.BenefitsRules
+        org.junit.Assert.assertEquals(10L, r.attendBase(com.muyeon.domain.model.points.BenefitAttendance(false, 2, 20)))
+        org.junit.Assert.assertEquals(10L, r.attendBase(com.muyeon.domain.model.points.BenefitAttendance(false, 0, 10)))
+        org.junit.Assert.assertEquals(10L, r.attendBase(com.muyeon.domain.model.points.BenefitAttendance(true, 3, 20)))
+    }
+
+    @org.junit.Test fun expiringWithinWeek() {
+        val now = java.time.Instant.parse("2026-12-17T00:00:00Z").toEpochMilli()
+        val f = com.muyeon.app.ui.points.PointsFormat
+        org.junit.Assert.assertEquals(300L, f.expiringWithinWeek(com.muyeon.domain.model.points.PointsExpiring(300, "2026-12-20T00:00:00Z"), now))
+        org.junit.Assert.assertEquals(0L, f.expiringWithinWeek(com.muyeon.domain.model.points.PointsExpiring(300, "2027-01-20T00:00:00Z"), now))
+        org.junit.Assert.assertEquals(0L, f.expiringWithinWeek(null, now))
+    }
+}

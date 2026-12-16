@@ -45,30 +45,48 @@ fun PointsGuideTab(
     }
 }
 
-/** 내용 — 개조식 줄 6개. */
+/**
+ * 내용 — 개조식 줄.
+ *   ★ 12-17 A안(S15): 묶음 제목(포인트 적립 · 유효기간 · 사용 · 회수) 아래 개조식. 적립 · 회수 묶음은 적립이 켜져 있을 때만.
+ */
 @Composable
 fun PointsGuideContent(rules: PointsRules, modifier: Modifier = Modifier) {
-    val lines = listOf(
-        stringResource(R.string.points_guide_expiry, rules.expiryYears),
-        stringResource(R.string.points_guide_min_balance, PointsFormat.number(rules.minBalance)),
-        stringResource(R.string.points_guide_unit, PointsFormat.number(rules.unit)),
-        stringResource(R.string.points_guide_max_rate, PointsFormat.percent(rules.maxRate)),
-        stringResource(R.string.points_guide_lesson),
-        stringResource(R.string.points_guide_withdraw),
-    )
+    val sections = buildList {
+        if (rules.earn) add(R.string.points_guide_h_earn to listOf(stringResource(R.string.points_guide_earn_member), stringResource(R.string.points_guide_earn_cap)))
+        add(R.string.points_guide_h_expiry to listOf(stringResource(R.string.points_guide_expiry, rules.expiryYears)))
+        add(
+            R.string.points_guide_h_use to listOf(
+                stringResource(R.string.points_guide_min_balance, PointsFormat.number(rules.minBalance)),
+                stringResource(R.string.points_guide_unit, PointsFormat.number(rules.unit)),
+                stringResource(R.string.points_guide_max_rate, PointsFormat.percent(rules.maxRate)),
+                stringResource(R.string.points_guide_lesson),
+            ),
+        )
+        add(
+            R.string.points_guide_h_revoke to buildList {
+                if (rules.earn) add(stringResource(R.string.points_guide_revoke))
+                add(stringResource(R.string.points_guide_withdraw))
+            },
+        )
+    }
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = Dimensions.gutter, vertical = Dimensions.spacingXL).testTag("points.guide"),
-        verticalArrangement = Arrangement.spacedBy(Dimensions.spacingM),
+        verticalArrangement = Arrangement.spacedBy(Dimensions.spacingXL),
     ) {
-        lines.forEach { GuideLine(it) }
+        sections.forEach { (title, lines) ->
+            Column(verticalArrangement = Arrangement.spacedBy(Dimensions.spacingS)) {
+                Text(stringResource(title), style = AppTypography.Body15Medium, color = AppColors.TextHead)
+                lines.forEach { GuideLine(it) }
+            }
+        }
     }
 }
 
 @Composable
 private fun GuideLine(text: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingS)) {
-        Text(stringResource(R.string.points_guide_bullet), style = AppTypography.Body15, color = AppColors.TextSub)
-        Text(text, style = AppTypography.Body15, color = AppColors.TextBody, modifier = Modifier.weight(1f))
+        Text(stringResource(R.string.points_guide_bullet), style = AppTypography.Sub13, color = AppColors.TextSub)
+        Text(text, style = AppTypography.Sub13, color = AppColors.TextSub, modifier = Modifier.weight(1f))
     }
 }

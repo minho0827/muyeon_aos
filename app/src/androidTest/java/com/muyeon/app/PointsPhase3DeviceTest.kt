@@ -115,16 +115,16 @@ class PointsPhase3DeviceTest {
     @Test fun 끌어올리기_연타해도_시트하나_요청한번_강조중_내일다시() {
         open("screen" to "postings", "balance" to 1_000L)
         find(res("bump.go.JOB-11"))
-        assertEquals("끌어올리기 300P", textOf("bump.go.JOB-11"))
+        assertEquals("300P로 끌어올리기", textOf("bump.go.JOB-11"))
         // 이미 오늘 끌어올린 대타 — 강조 중 + 회색 '내일 다시'.
         waitText("bump.highlight.SUB-12", "24시간 강조 중")
         assertEquals("내일 다시", textOf("bump.wait.SUB-12"))
         shot("01_postings")
         doubleTap(res("bump.go.JOB-11"))
         find(res("bump.sheet"))
-        find(By.text("공고 끌어올리기"))
+        find(By.text("300P 사용"))
         find(By.text("목록 맨 위 · 24시간 강조"))
-        waitText("bump.cost", "300P · 보유 1,000P")
+        waitText("bump.cost", "1,000P → 700P")
         assertEquals(1, device.findObjects(res("bump.sheet")).size)
         shot("02_bump_sheet")
         doubleTap(res("bump.confirm"))
@@ -159,7 +159,7 @@ class PointsPhase3DeviceTest {
     @Test fun 포인트부족_모으기_목표채움_이어가기_같은공고시트() {
         open("screen" to "postings", "balance" to 100L)
         tap(res("bump.go.JOB-11"))
-        waitText("bump.cost", "보유 100P")
+        waitText("bump.cost", "100P → 0P")
         tap(res("bump.confirm"))
         // 402 → 모으기 먼저 시트.
         find(res("points.shortSheet"))
@@ -183,12 +183,12 @@ class PointsPhase3DeviceTest {
         tap(res("benefits.drawGo"))
         find(By.text("110P 당첨"), 4_000)
         tap(res("benefits.drawOk"))
-        find(By.text("진행 중이던 공고 끌어올리기로 이동할까요?"), 6_000)
-        find(By.text("보유 310P · 필요 300P")); shot("07_continue_popup")
+        find(By.text("진행 중이던 공고로 이동할까요?"), 6_000)
+        find(By.text("공고 끌어올리기 300P · 보유 310P")); shot("07_continue_popup")
         tap(By.text("이동"))
         // 같은 공고 시트가 다시 열린다(쓰던 화면 그대로).
         find(res("bump.sheet"))
-        waitText("bump.cost", "300P · 보유 310P")
+        waitText("bump.cost", "310P → 10P")
         shot("08_bump_sheet_again")
         assertNull(maybe(res("benefits.goal"), 800))
         tap(res("bump.confirm"))
@@ -266,7 +266,7 @@ class PointsPhase3DeviceTest {
     @Test fun 요청상세_위칸숫자_재알림_연타한번() {
         open("screen" to "quoteDetail", "balance" to 1_000L)
         waitText("boost.stats", "알림 받은 강사님 34명 · 본 강사님 12명 · 견적 0개")
-        assertEquals("재알림 100P", textOf("boost.remind"))
+        assertEquals("100P로 재알림", textOf("boost.remind"))
         assertEquals("조건 넓혀 다시 보내기", textOf("boost.resend"))
         // 같은 줄 버튼 같은 크기.
         val a = find(res("boost.remind")).visibleBounds; val b = find(res("boost.resend")).visibleBounds

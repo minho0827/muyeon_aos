@@ -229,7 +229,7 @@ class PointsPhase2DeviceTest {
         val picked = pickFirstPhoto()
         if (picked) {
             find(res("benefits.waiting.sns_instagram"), 15_000)
-            find(has("까지 확인"))
+            find(has("적립 예정"))
             shot("15_sns_waiting")
             assertEquals(1, PointsStub.count("POST /benefits/sns/sns_instagram/proof"))
         } else {
@@ -262,7 +262,7 @@ class PointsPhase2DeviceTest {
         find(res("points.shortSheet"))
         find(By.text("150P 부족"))
         find(has("견적 보내기 200P · 보유 50P"))
-        find(By.text("합계 +160P"))
+        assertNull(maybe(By.text("빠른 미션"), 500)) // ★ 12-17 A안 S1 — 미션 목록은 혜택 화면에만
         shot("17_short_sheet")
         // 시트 시스템 뒤로 → 닫힘 · 쓰던 견적 그대로.
         back()
@@ -288,8 +288,9 @@ class PointsPhase2DeviceTest {
         tap(res("benefits.drawGo"))
         find(By.text("110P 당첨"), 4_000)
         tap(res("benefits.drawOk"))
-        find(By.text("진행 중이던 견적 보내기로 이동할까요?"), 6_000)
-        find(By.text("보유 260P · 필요 200P")); shot("19_continue_popup")
+        find(By.text("진행 중이던 견적서로 이동할까요?"), 6_000)
+        find(By.text("작성 중인 견적서"))
+        find(By.text("견적 보내기 200P · 보유 260P")); shot("19_continue_popup")
         tap(By.text("이동"))
         // 원래 견적 시트(보던 자리 그대로) — 쓰던 메시지 그대로, 모으기 화면은 남지 않는다.
         find(By.text("제안 보내기"))

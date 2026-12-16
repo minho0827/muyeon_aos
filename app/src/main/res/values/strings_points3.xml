@@ -2,14 +2,14 @@
 <!-- ★ 2026-12-17 포인트 3차 — 공고 끌어올리기 · 구인 알림 다시 보내기 · 공고 반려 환불(명사형 · 개조식). -->
 <resources>
     <!-- 공고 끌어올리기 -->
-    <string name="bump_button">끌어올리기 %1$sP</string>
+    <string name="bump_button">%1$sP로 끌어올리기</string>
     <string name="bump_tomorrow">내일 다시</string>
     <string name="bump_after">%1$s부터</string>
     <string name="bump_highlight_left">24시간 강조 중 · %1$s 남음</string>
     <string name="bump_left_hours">%1$d시간</string>
     <string name="bump_left_minutes">%1$d분</string>
     <string name="bump_chip">끌어올림</string>
-    <string name="bump_sheet_title">공고 끌어올리기</string>
+    <string name="bump_sheet_title">%1$sP 사용</string>
     <string name="bump_sheet_effect">목록 맨 위 · 24시간 강조</string>
     <string name="bump_sheet_cost">%1$sP · 보유 %2$sP</string>
     <string name="bump_sheet_cost_only">%1$sP</string>
@@ -17,7 +17,9 @@
     <string name="bump_sheet_balance_error">보유 포인트 확인 실패</string>
     <string name="bump_sheet_rule">같은 공고 하루 1번 · 올린 지 1시간 뒤부터</string>
     <string name="bump_sheet_cancel">취소</string>
-    <string name="bump_sheet_confirm">끌어올리기</string>
+    <string name="bump_sheet_confirm">%1$sP로 끌어올리기</string>
+    <string name="bump_sheet_balance_label">보유 포인트</string>
+    <string name="bump_sheet_balance_change">%1$sP → %2$sP</string>
     <string name="bump_done">끌어올리기 완료</string>
     <string name="bump_today_used">오늘 끌어올리기 완료 · 내일 다시</string>
     <string name="bump_failed">끌어올리기 실패 · 잠시 후 다시 시도</string>
@@ -30,7 +32,7 @@
     <!-- 구인 알림 다시 보내기 -->
     <string name="boost_stats">알림 받은 강사님 %1$s명 · 본 강사님 %2$s명 · 견적 %3$s개</string>
     <string name="boost_stats_no_seen">알림 받은 강사님 %1$s명 · 견적 %2$s개</string>
-    <string name="boost_remind">재알림 %1$sP</string>
+    <string name="boost_remind">%1$sP로 재알림</string>
     <string name="boost_remind_done">오늘 재알림 완료</string>
     <string name="boost_remind_sent">%1$s명에게 다시 알림</string>
     <string name="boost_remind_none">아직 안 본 강사님 없음</string>

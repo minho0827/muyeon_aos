@@ -3,10 +3,12 @@
 <resources>
     <string name="points_title">포인트</string>
     <string name="points_amount">%1$sP</string>
-    <string name="points_balance_label">보유 포인트</string>
+    <string name="points_balance_label">현재 포인트</string>
     <string name="points_totals">받은 %1$sP · 쓴 %2$sP · 소멸 %3$sP</string>
     <string name="points_debt">갚을 포인트 %1$sP</string>
     <string name="points_expiring">%1$d월 %2$d일 %3$sP 소멸 예정</string>
+    <string name="points_expiring_week">7일 이내 소멸 예정</string>
+    <string name="points_expire_on">%1$s 소멸</string>
     <string name="points_balance_after">잔액 %1$sP</string>
     <string name="points_tab_history">내역</string>
     <string name="points_tab_guide">이용 안내</string>
@@ -27,6 +29,14 @@
     <string name="points_guide_max_rate">결제 금액의 %1$s%%까지</string>
     <string name="points_guide_lesson">레슨 예약금에 사용</string>
     <string name="points_guide_withdraw">탈퇴 시 소멸</string>
+    <!-- ★ 12-17 유의사항 A안(S15) — 묶음 제목 · 개조식 -->
+    <string name="points_guide_h_earn">포인트 적립</string>
+    <string name="points_guide_h_expiry">유효기간</string>
+    <string name="points_guide_h_use">사용</string>
+    <string name="points_guide_h_revoke">회수</string>
+    <string name="points_guide_earn_member">본인 인증 회원</string>
+    <string name="points_guide_earn_cap">활동별 하루 상한</string>
+    <string name="points_guide_revoke">삭제 · 신고 숨김 · 좋아요 취소</string>
     <!-- 내역 사유(서버 reason 값) -->
     <string name="points_reason_style_view">스타일 글 보기</string>
     <string name="points_reason_admin_grant">포인트 지급</string>
@@ -103,19 +113,19 @@
     <string name="points_spend_unavailable">포인트를 쓸 수 없음</string>
     <!-- ★ 2026-12-16 포인트 2차(혜택 미션 · 출석 · 뽑기 · SNS 인증 · 포인트 부족 · 프로필 적립). iOS Shell.strings 도 이 파일에서 만든다. -->
     <string name="benefits_attend_title">출석 체크</string>
-    <string name="benefits_attend_sub">3일 연속 출석 시 2배</string>
+    <string name="benefits_attend_sub">3일 연속 %1$sP</string>
     <string name="benefits_attend_streak">%1$d일 연속 출석</string>
     <string name="benefits_attend_day">%1$d일</string>
-    <string name="benefits_attend_double">2배</string>
+    <string name="benefits_attend_double">%1$sP</string>
     <string name="benefits_attend_button">%1$sP 받기</string>
-    <string name="benefits_attend_done">오늘 출석 완료</string>
+    <string name="benefits_attend_done">%1$sP 적립</string>
     <string name="benefits_draw_title">오늘의 포인트 뽑기</string>
     <string name="benefits_draw_sub">50P부터 200P까지 · 하루 1번</string>
     <string name="benefits_draw_button">포인트 뽑기</string>
     <string name="benefits_draw_done">오늘 %1$sP 당첨</string>
     <string name="benefits_draw_done_plain">오늘 뽑기 완료</string>
     <string name="benefits_draw_result">%1$sP 당첨</string>
-    <string name="benefits_draw_multiplier">미션 참여 시 최대 %1$d배</string>
+    <string name="benefits_draw_multiplier">미션 1개당 1배 · 최대 %1$d배</string>
     <string name="benefits_draw_ok">확인</string>
     <string name="benefits_group_daily">매일 미션</string>
     <string name="benefits_group_activity">활동 미션</string>
@@ -130,6 +140,8 @@
     <string name="benefits_mission_claim">%1$sP 받기</string>
     <string name="benefits_mission_waiting">확인 중</string>
     <string name="benefits_mission_waiting_until">%1$d월 %2$d일 %3$d시까지 확인</string>
+    <string name="benefits_mission_waiting_date">%1$d.%2$d 적립 예정</string>
+    <string name="benefits_mission_amount_plain">%1$sP</string>
     <string name="benefits_mission_done">완료</string>
     <string name="benefits_mission_unavailable">참여 불가</string>
     <string name="benefits_sns_title">%1$s</string>
@@ -144,8 +156,9 @@
     <string name="benefits_sns_upload_failed">사진 올리기 실패</string>
     <string name="benefits_history">포인트 내역</string>
     <string name="benefits_goal_bar">%1$sP 모으면 이어서 진행 · 지금 %2$sP</string>
-    <string name="benefits_continue_title">진행 중이던 %1$s 이동할까요?</string>
-    <string name="benefits_continue_body">보유 %1$sP · 필요 %2$sP</string>
+    <string name="benefits_continue_title">작성 중인 %1$s</string>
+    <string name="benefits_continue_body">진행 중이던 %1$s 이동할까요?</string>
+    <string name="benefits_continue_card">%1$s %2$sP · 보유 %3$sP</string>
     <string name="benefits_continue_go">이동</string>
     <string name="benefits_continue_later">나중에</string>
     <string name="points_short_title">%1$sP 부족</string>
