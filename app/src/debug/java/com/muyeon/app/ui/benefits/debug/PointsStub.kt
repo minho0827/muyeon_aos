@@ -47,11 +47,43 @@ object PointsStub {
         val boostFail: Int = 0,
         /** ★ 12-17 관리자가 바꾼 금액 흉내 — "POSTING_BUMP=400,REMIND=150,drawMin=30,streakDays=4" (빈 값 = 지금 값). */
         val costs: String = "",
+        /** ★ 12-17 포인트 구매 — false 면 구매 스위치 꺼짐. */
+        val purchase: Boolean = true,
+        /** POST /points/purchase/google 실패(500) 횟수 — 결제됐는데 확인 실패 시험. */
+        val purchaseFail: Int = 0,
     )
 
     /** 관리자 금액(가짜) — 없으면 [def]. */
     fun costOf(key: String, def: Long): Long =
         config.costs.split(",").mapNotNull { it.split("=").takeIf { p -> p.size == 2 } }.firstOrNull { it[0].trim() == key }?.get(1)?.trim()?.toLongOrNull() ?: def
+
+    @Volatile private var purchaseFailLeft = 0
+    private val purchased = mutableMapOf<String, Long>()
+
+    /** 가격 → 받는 포인트(관리자 값 흉내 — "P3000=3500" 처럼 costs 로 바꿀 수 있음). */
+    private fun purchaseProducts(): String {
+        if (!config.purchase) return """{"enabled":false,"products":[]}"""
+        val a = org.json.JSONArray()
+        listOf(1000L to 1000L, 3000L to 3300L, 10000L to 11500L, 30000L to 36000L).forEach { (price, pts) ->
+            val p = costOf("P$price", pts)
+            a.put(JSONObject().put("code", "P$price").put("productId", "kr.co.muyeon.app.points.$price").put("price", price).put("points", p).put("bonus", p - price))
+        }
+        return JSONObject().put("enabled", true).put("products", a)
+            .put("notice", org.json.JSONArray(listOf("구매 포인트는 앱 기능에만 사용", "현금 · 상품 교환 불가", "유효기간 5년", "사용하지 않은 포인트는 구매 7일 안 환불 요청 가능(스토어 정책 따름)"))).toString()
+    }
+
+    /** 같은 토큰 = 같은 결과(한 번만 적립). */
+    @Synchronized private fun purchaseGoogle(sent: String): Pair<Int, String> {
+        if (purchaseFailLeft > 0) { purchaseFailLeft -= 1; return 500 to """{"statusCode":500,"message":"stub"}""" }
+        val o = JSONObject(sent.ifBlank { "{}" })
+        val token = o.optString("purchaseToken"); val pid = o.optString("productId")
+        val price = pid.substringAfterLast('.').toLongOrNull() ?: return 400 to """{"statusCode":400,"message":"bad product"}"""
+        val pts = purchased.getOrPut(token) {
+            val p = costOf("P$price", mapOf(1000L to 1000L, 3000L to 3300L, 10000L to 11500L, 30000L to 36000L)[price] ?: price)
+            balance += p; p
+        }
+        return 200 to JSONObject().put("purchaseId", purchased.keys.indexOf(token) + 1).put("points", pts).put("balance", balance).toString()
+    }
 
     private fun costsBody(): String {
         val d = com.muyeon.app.ui.points.PointCostTable.DEFAULT
@@ -94,6 +126,8 @@ object PointsStub {
     }
 
     @Synchronized fun reset(c: Config) {
+        purchaseFailLeft = c.purchaseFail
+        purchased.clear()
         config = c
         calls.clear()
         balance = c.balance; checked = c.checkedToday; streak = c.streak; drawn = c.drawn; drawAmount = if (c.drawn) 110 else null
@@ -155,6 +189,8 @@ object PointsStub {
         }
         method == "POST" && path == "/benefits/share-visit" -> 200 to """{"status":"recorded"}"""
         method == "GET" && path == "/points/costs" -> 200 to costsBody()
+        method == "GET" && path == "/points/purchase/products" -> 200 to purchaseProducts()
+        method == "POST" && path == "/points/purchase/google" -> purchaseGoogle(sent)
         method == "GET" && path == "/points/me" -> 200 to """{"enabled":true,"earn":true,"spend":true,"balance":$balance,"totalEarned":$balance,"totalSpent":0,"totalExpired":0,"debt":0,"expiringSoon":null}"""
         method == "GET" && path == "/points/history" -> 200 to history()
         method == "GET" && path == "/points/rules" -> 200 to """{"enabled":true,"earn":true,"spend":true,"expiryYears":1,"minBalance":1000,"unit":100,"maxRate":0.5}"""

@@ -133,7 +133,12 @@ val viewModelModule = module {
     viewModel { p -> com.muyeon.app.ui.quote.boost.QuoteBoostViewModel(p.get(), get(), get()) }
     // ★ 2026-12-17 대표 사진 기본 이미지(비트) — 쓰기 화면마다 koinViewModel(key = "cover.<화면>").
     single<com.muyeon.app.ui.cover.DefaultCoverRepository> { com.muyeon.app.ui.cover.DefaultCoverApi(com.muyeon.app.ui.common.NativeHttp(androidContext())) }
+    // ★ 2026-12-17 포인트 구매(인앱 결제) — 서버 · 스토어 창구 · 미완료 마무리.
+    single<com.muyeon.app.ui.points.purchase.PointPurchaseRepository> { com.muyeon.app.ui.points.purchase.PointPurchaseApi(com.muyeon.app.ui.common.NativeHttp(androidContext())) }
+    single<com.muyeon.app.ui.points.purchase.PointBilling> { com.muyeon.app.ui.points.purchase.GooglePointBilling(androidContext() as android.app.Application) }
+    single { com.muyeon.app.ui.points.purchase.PointPurchaseSync(get(), get()) }
     viewModel { com.muyeon.app.ui.cover.DefaultCoverViewModel(get(), get()) }
+    viewModel { com.muyeon.app.ui.points.purchase.PointPurchaseViewModel(get(), get(), get(), get()) }
     // ★ 2026-11-08 경력·자격 확인
     viewModel { com.muyeon.app.ui.credential.CredentialsViewModel(get()) }
     // ★ 2026-11-08 비밀번호 변경 · 대타 신뢰도

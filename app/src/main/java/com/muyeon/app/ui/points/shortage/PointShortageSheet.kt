@@ -3,6 +3,7 @@ package com.muyeon.app.ui.points.shortage
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -36,12 +37,13 @@ fun PointShortageHost(state: PointShortageState, fallbackLabel: String) {
     val s = state.shortage ?: return
     val label = PointShortageState.featureLabel(s.feature)?.let { stringResource(it) }
         ?: s.label ?: fallbackLabel.ifBlank { stringResource(R.string.points_feature_default) }
-    PointShortageSheet(s, label, onCollect = { state.collect(label) }, onDismiss = state::dismiss)
+    val canBuy = com.muyeon.app.ui.points.purchase.rememberPurchaseVisible()
+    PointShortageSheet(s, label, onCollect = { state.collect(label) }, onDismiss = state::dismiss, onBuy = if (canBuy) ({ state.buy(label) }) else null)
 }
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-fun PointShortageSheet(shortage: PointShortage, label: String, onCollect: () -> Unit, onDismiss: () -> Unit) {
+fun PointShortageSheet(shortage: PointShortage, label: String, onCollect: () -> Unit, onDismiss: () -> Unit, onBuy: (() -> Unit)? = null) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberMuyeonSheetState(skipPartiallyExpanded = true),
@@ -59,8 +61,16 @@ fun PointShortageSheet(shortage: PointShortage, label: String, onCollect: () -> 
                     style = AppTypography.Sub13, color = AppColors.TextSub,
                 )
             }
-            // ★ 12-17 A안(S1) — 미션 목록은 혜택 화면에만. 모자란 금액 + [포인트 모으기] 한 개(구매 화면은 앱에 없어 글자 버튼 없음).
+            // ★ 12-17 A안(S1) — 미션 목록은 혜택 화면에만. 모자란 금액 + [포인트 모으기] + (구매 스위치 켜짐이면) 글자 버튼 [포인트 구매].
             SheetButton(SheetAction(stringResource(R.string.points_short_collect), primary = true, onClick = onCollect), Modifier.fillMaxWidth().testTag("points.shortCollect"))
+            // ★ 12-17 A안(S1) 글자 버튼 [포인트 구매] — 구매 스위치가 켜져 있을 때만.
+            onBuy?.let { buy ->
+                Text(
+                    stringResource(R.string.purchase_entry), style = AppTypography.Body14SemiBold, color = com.muyeon.app.ui.common.MuyeonTone.OR800,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().clickable(onClick = buy).padding(vertical = Dimensions.spacingS).testTag("points.shortBuy"),
+                )
+            }
         }
     }
 }

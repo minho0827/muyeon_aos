@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ★ 2026-12-17 포인트 구매(인앱 결제) — 명사형 짧은 문구. 받는 포인트 · 가격 · 보너스는 서버 값. iOS Shell.strings 와 같은 키. -->
+<resources>
+    <string name="purchase_title">포인트 구매</string>
+    <string name="purchase_entry">포인트 구매</string>
+    <string name="purchase_balance">보유 포인트</string>
+    <string name="purchase_points">%1$sP</string>
+    <string name="purchase_bonus">+%1$sP</string>
+    <string name="purchase_price">%1$s원</string>
+    <string name="purchase_pay">%1$s원 결제</string>
+    <string name="purchase_pick">상품 선택</string>
+    <string name="purchase_verifying">결제 확인 중</string>
+    <string name="purchase_charged">+%1$sP 충전</string>
+    <string name="purchase_pending">결제 대기 · 완료되면 자동 충전</string>
+    <string name="purchase_fail_unavailable">Google Play 결제 사용 불가</string>
+    <string name="purchase_fail_item">지금 구매할 수 없는 상품</string>
+    <string name="purchase_fail_other">결제 실패</string>
+    <string name="purchase_verify_failed">결제 완료 · 충전 확인 실패</string>
+    <string name="purchase_retry">다시 시도</string>
+    <string name="purchase_error">상품 목록 불러오기 실패</string>
+    <string name="purchase_off">포인트 구매 준비 중</string>
+    <string name="purchase_notice_title">유의사항</string>
+    <string name="purchase_notice_1">구매 포인트는 앱 기능에만 사용</string>
+    <string name="purchase_notice_2">현금 · 상품 교환 불가</string>
+    <string name="purchase_notice_3">유효기간 5년</string>
+    <string name="purchase_notice_4">사용하지 않은 포인트는 구매 7일 안 환불 요청 가능(스토어 정책 따름)</string>
+</resources>

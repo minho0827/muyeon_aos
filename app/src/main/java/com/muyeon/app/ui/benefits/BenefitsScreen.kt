@@ -109,7 +109,12 @@ fun BenefitsScreen(
         uri?.let { viewModel.sendProof(it.toString()) }
     }
     val cb by rememberUpdatedState(BenefitsCallbacks(onMyPoints, onLessons, onOpenPath, onOpenExternal))
-    val actions = remember(viewModel) {
+    // ★ 2026-12-17 [포인트 구매] — 충전하고 돌아오면 조용히 다시 받는다.
+    val buy = rememberLauncherForActivityResult(com.muyeon.app.ui.points.purchase.OpenPurchaseContract()) { charged ->
+        if (charged) viewModel.reloadQuietly()
+    }
+    val canBuy = com.muyeon.app.ui.points.purchase.rememberPurchaseVisible()
+    val actions = remember(viewModel, canBuy) {
         BenefitsContentActions(
             onMyPoints = { cb.onMyPoints() },
             onConsent = viewModel::openConsent,
@@ -121,6 +126,7 @@ fun BenefitsScreen(
             onDraw = viewModel::draw,
             onMissionGo = { m -> if (viewModel.go(m)) MissionTargets.pathOf(m.go)?.let { p -> if (MissionTargets.isExternal(p)) cb.onOpenExternal(p) else cb.onOpenPath(p) } },
             onMissionClaim = viewModel::claimMission,
+            onBuy = if (canBuy) ({ buy.launch(Unit) }) else null,
         )
     }
 

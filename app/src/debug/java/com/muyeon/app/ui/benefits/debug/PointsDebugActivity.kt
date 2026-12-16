@@ -75,6 +75,13 @@ import com.muyeon.app.ui.resume.ResumeMode
  *
  *   ★ 12-17 관리자 금액 바꿈 흉내: --es costs "POSTING_BUMP=400,REMIND=150,LESSON_REQUEST_BROADCAST=700,drawMin=30,drawMax=300,streakDays=4,streakBonus=3"
  *
+ *   ★ 12-17 포인트 구매(가짜 스토어 FakePointBilling):
+ *     --es screen purchase|points|quote   구매 화면 · 포인트 화면 [포인트 구매] · 견적 402 → 부족 시트 [포인트 구매]
+ *     --es purchaseMode ok      ok | cancel | fail | unavailable | pending
+ *     --ez purchase true        false = 구매 스위치 꺼짐(버튼 없음)
+ *     --ei purchaseFail 0       서버 확인 실패(500) 횟수
+ *     --es purchaseOwned P3000  결제됐는데 서버 확인 못 한 구매 하나(앱 시작 재전송) · --ez resend true 로 바로 재전송
+ *
  *   요청 기록: adb logcat -s PointsStub
  */
 class PointsDebugActivity : ResultActivity() {
@@ -89,6 +96,18 @@ class PointsDebugActivity : ResultActivity() {
             // ★ 12-17 금액은 가짜 서버 값으로 다시 받는다(저장 값 비움 → 지금 값 → 가짜 서버 값).
             com.muyeon.app.ui.points.PointCosts.resetForTest(this)
             com.muyeon.app.ui.points.PointCosts.refresh(force = true)
+            // ★ 12-17 포인트 구매 — 가짜 스토어로 바꿔 끼운다(구독 창구 · 운영 스토어는 건드리지 않음).
+            val owned = intent.getStringExtra("purchaseOwned")?.takeIf { it.isNotBlank() }?.let {
+                listOf(com.muyeon.app.ui.points.purchase.StorePurchase("kr.co.muyeon.app.points.${it.removePrefix("P")}", "tok-owned-$it", "GPA.OWNED"))
+            }.orEmpty()
+            com.muyeon.app.ui.points.purchase.debug.FakePointBilling.reset(intent.getStringExtra("purchaseMode") ?: "ok", owned)
+            org.koin.core.context.loadKoinModules(
+                org.koin.dsl.module {
+                    single<com.muyeon.app.ui.points.purchase.PointBilling> { com.muyeon.app.ui.points.purchase.debug.FakePointBilling }
+                    single { com.muyeon.app.ui.points.purchase.PointPurchaseSync(get(), get()) }
+                },
+            )
+            if (intent.getBooleanExtra("resend", false)) org.koin.core.context.GlobalContext.get().get<com.muyeon.app.ui.points.purchase.PointPurchaseSync>().flushUnfinished()
         }
         val screen = intent.getStringExtra("screen") ?: "benefits"
         setEdgeContent {
@@ -96,6 +115,8 @@ class PointsDebugActivity : ResultActivity() {
                 when (screen) {
                     "quote" -> Quote()
                     "coverJob", "coverSub", "coverCasting", "coverLesson" -> CoverWrite(screen)
+                    "purchase" -> com.muyeon.app.ui.points.purchase.PointPurchaseScreen(onBack = { finish() })
+                    "points" -> com.muyeon.app.ui.points.PointsScreen(onBack = { finish() })
                     "resume" -> Resume()
                     "postings" -> Postings()
                     "quoteDetail" -> QuoteDetail()
@@ -261,5 +282,7 @@ class PointsDebugActivity : ResultActivity() {
         resendLeft = i.getIntExtra("resendLeft", 3),
         boostFail = i.getIntExtra("boostFail", 0),
         costs = i.getStringExtra("costs").orEmpty(),
+        purchase = i.getBooleanExtra("purchase", true),
+        purchaseFail = i.getIntExtra("purchaseFail", 0),
     )
 }

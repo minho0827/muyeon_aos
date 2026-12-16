@@ -54,6 +54,11 @@ fun PointsScreen(
 ) {
     val s by viewModel.state.collectAsStateWithLifecycle()
     BackHandler(onBack = onBack)
+    // ★ 2026-12-17 [포인트 구매] — 충전하고 돌아오면 다시 받는다.
+    val buy = androidx.activity.compose.rememberLauncherForActivityResult(com.muyeon.app.ui.points.purchase.OpenPurchaseContract()) { charged ->
+        if (charged) viewModel.refresh()
+    }
+    val canBuy = com.muyeon.app.ui.points.purchase.rememberPurchaseVisible()
     LaunchedEffect(returned) {
         if (returned) {
             viewModel.refresh()
@@ -64,7 +69,7 @@ fun PointsScreen(
         MainTopBar(title = stringResource(R.string.points_title), primary = false, onBack = onBack)
         when (val summary = s.summary) {
             PointsUiState.Loading -> PointsLoading()
-            is PointsUiState.Content -> PointsContent(s, summary.data, viewModel, onBenefits)
+            is PointsUiState.Content -> PointsContent(s, summary.data, viewModel, onBenefits, onBuy = if (canBuy) ({ buy.launch(Unit) }) else null)
             PointsUiState.Empty -> PointsDisabled(s.refreshing, viewModel::refresh)
             is PointsUiState.Error -> PointsError(stringResource(R.string.points_error), summary.message, viewModel::loadAll)
         }
@@ -82,7 +87,7 @@ private fun PointsDisabled(refreshing: Boolean, onRefresh: () -> Unit) {
 
 /** 내용 — 머리는 화면 높이의 40% 안(가로 화면·큰 글자에서 넘치면 머리 안에서 스크롤), 아래는 탭 + 페이지. */
 @Composable
-private fun PointsContent(s: PointsScreenUi, summary: PointsSummary, vm: PointsViewModel, onBenefits: () -> Unit) {
+private fun PointsContent(s: PointsScreenUi, summary: PointsSummary, vm: PointsViewModel, onBenefits: () -> Unit, onBuy: (() -> Unit)? = null) {
     val tabs = PointsTab.entries
     val pager = rememberPagerState(initialPage = s.tab.ordinal) { tabs.size }
     val onTab by rememberUpdatedState(vm::selectTab)
@@ -97,6 +102,7 @@ private fun PointsContent(s: PointsScreenUi, summary: PointsSummary, vm: PointsV
                 PointsBalanceHeader(summary)
                 // ★ 2026-12-08 적립이 켜져 있을 때만 '포인트 더 모으기 >' → 혜택.
                 if (summary.earn) PointsEarnMoreRow(onBenefits)
+                onBuy?.let { com.muyeon.app.ui.points.purchase.PurchaseEntryRow(it) }
             }
             UnderlineTabs(
                 options = tabs.map { ChipOption(it.name, stringResource(PointsLabels.tab(it))) },

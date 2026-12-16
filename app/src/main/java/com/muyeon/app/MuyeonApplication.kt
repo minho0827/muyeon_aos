@@ -44,6 +44,8 @@ class MuyeonApplication : Application() {
         com.muyeon.app.auth.DeviceSyncLifecycleObserver.install(org.koin.java.KoinJavaComponent.get(com.muyeon.app.auth.DeviceSync::class.java))
         // ★ 2026-12-17 기능별 사용 포인트 — 관리자가 바꾼 값을 받아 둔다(마지막 받은 값 → 지금 값 차례).
         com.muyeon.app.ui.points.PointCosts.start(this)
+        // ★ 2026-12-17 포인트 구매 — 결제됐는데 서버 확인을 못 한 구매를 시작 · 복귀 때 다시 보낸다(성공 뒤 consume).
+        org.koin.java.KoinJavaComponent.get<com.muyeon.app.ui.points.purchase.PointPurchaseSync>(com.muyeon.app.ui.points.purchase.PointPurchaseSync::class.java).install()
         MembershipBilling.start(this)
         Analytics.start(this)
         // AI 도우미 플로팅 — 모든 화면 위에 버튼을 붙인다(ui/assistant/AssistantOverlay).

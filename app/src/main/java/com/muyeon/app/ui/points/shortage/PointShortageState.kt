@@ -35,6 +35,7 @@ class PointShortageState internal constructor(shortage: PointShortage?, collecti
         internal set
 
     internal var launch: (CollectRequest) -> Unit = {}
+    internal var launchBuy: (CollectRequest) -> Unit = {}
 
     /** 실패가 포인트 부족이면 시트를 띄우고 true. */
     fun handle(e: Throwable): Boolean = show(shortageOf(e))
@@ -56,6 +57,15 @@ class PointShortageState internal constructor(shortage: PointShortage?, collecti
         collecting = true
         shortage = null
         launch(CollectRequest(s.required, label))
+    }
+
+    /** ★ 12-17 [포인트 구매] — 시트를 닫고 구매 화면(목표를 채우고 [이동]이면 하던 화면이 이어 함). */
+    fun buy(label: String) {
+        val s = shortage ?: return
+        if (collecting) return
+        collecting = true
+        shortage = null
+        launchBuy(CollectRequest(s.required, label))
     }
 
     companion object {
@@ -117,5 +127,10 @@ fun rememberPointShortage(onEnough: () -> Unit = {}): PointShortageState {
         if (ok) enough()
     }
     state.launch = { launcher.launch(it) }
+    val buyLauncher = rememberLauncherForActivityResult(com.muyeon.app.ui.points.purchase.PurchasePointsContract()) { ok ->
+        state.collecting = false
+        if (ok) enough()
+    }
+    state.launchBuy = { buyLauncher.launch(it) }
     return state
 }

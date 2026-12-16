@@ -217,7 +217,8 @@ class PointsPhase2DeviceTest {
         tap(res("benefits.myPoints"))
         find(By.text("출석 체크"))
         find(By.text("강사 프로필 등록"))
-        find(By.text("기능 사용"))
+        // ★ 12-17 [포인트 구매] 줄이 생겨 아래 줄은 밀어서 본다.
+        scrollTo(By.text("기능 사용"))
         shot("13_history_labels")
         back()
         find(res("benefits.content"))

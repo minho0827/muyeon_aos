@@ -257,6 +257,11 @@
             android:name=".ui.benefits.collect.PointsCollectActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
+        <!-- ★ 2026-12-17 포인트 구매(인앱 결제) -->
+        <activity
+            android:name=".ui.points.purchase.PointPurchaseActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
         <activity
             android:name=".ui.quote.QuoteHubActivity"
             android:exported="false"

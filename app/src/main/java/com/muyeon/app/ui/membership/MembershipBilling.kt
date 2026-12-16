@@ -286,6 +286,8 @@ object MembershipBilling : PurchasesUpdatedListener {
             BillingResponseCode.OK -> scope.launch {
                 var outcome: Outcome? = null
                 for (p in purchases.orEmpty()) {
+                    // ★ 12-17 포인트 구매(일회성)는 PointBilling 이 맡는다 — 멤버십 서버로 보내지 않는다.
+                    if (membershipProductOf(p) == null) continue
                     val o = when (p.purchaseState) {
                         Purchase.PurchaseState.PURCHASED -> submit(p, quiet = waiter == null)
                         Purchase.PurchaseState.PENDING -> Outcome.Pending

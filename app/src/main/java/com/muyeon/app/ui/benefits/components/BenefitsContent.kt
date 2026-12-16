@@ -34,6 +34,8 @@ class BenefitsContentActions(
     val onDraw: () -> Unit = {},
     val onMissionGo: (BenefitMission) -> Unit = {},
     val onMissionClaim: (BenefitMission) -> Unit = {},
+    /** ★ 12-17 [포인트 구매] — null 이면 줄 없음(구매 스위치 꺼짐). */
+    val onBuy: (() -> Unit)? = null,
 )
 
 /**
@@ -56,6 +58,7 @@ fun BenefitsContent(
     LazyColumn(modifier.fillMaxSize().testTag("benefits.content"), state = listState) {
         ui.goal?.let { g -> item(key = "goal") { CollectGoalBar(g, shown) } }
         item(key = "me") { BenefitsMyPointsRow(shown, actions.onMyPoints, anchors) }
+        actions.onBuy?.let { buy -> item(key = "buy") { com.muyeon.app.ui.points.purchase.PurchaseEntryRow(buy) } }
         item(key = "gap.top") { SectionGap() }
         if (info.attendance != null || info.draw != null) item(key = "cards.top") { Spacer(Modifier.height(Dimensions.spacingL)) }
         info.attendance?.let { a ->
