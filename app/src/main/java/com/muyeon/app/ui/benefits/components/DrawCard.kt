@@ -44,7 +44,8 @@ fun DrawCard(draw: BenefitDraw, busy: Boolean, anchors: RewardAnchors, onDraw: (
             PointCoin(size = 40.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimensions.spacingXXS)) {
                 Text(stringResource(R.string.benefits_draw_title), style = AppTypography.Section16, color = AppColors.TextHead)
-                Text(stringResource(R.string.benefits_draw_sub), style = AppTypography.Sub13, color = AppColors.TextSub)
+                val costs = com.muyeon.app.ui.points.rememberPointCosts()
+                Text(stringResource(R.string.benefits_draw_sub, PointsFormat.number(costs.drawMin), PointsFormat.number(costs.drawMax)), style = AppTypography.Sub13, color = AppColors.TextSub)
             }
         }
         Box(Modifier.fillMaxWidth().rewardAnchor(anchors, RewardAnchor.DRAW)) {

@@ -142,6 +142,25 @@ class PointsPhase3DeviceTest {
         shot("04_bump_row_after")
     }
 
+    /** ★ 12-17 금액은 관리자 값 — 가짜 서버가 바꾼 값(GET /points/costs · 줄 bumpCost · 미리 세기 cost)이 버튼 · 시트 · 잔액 줄에 그대로. */
+    @Test fun 관리자금액_바꾸면_끌어올리기_재알림_다시보내기_그값() {
+        val costs = "POSTING_BUMP=400,REMIND=150,LESSON_REQUEST_BROADCAST=700"
+        open("screen" to "postings", "balance" to 1_000L, "costs" to costs)
+        waitText("bump.go.JOB-11", "400P로 끌어올리기")
+        tap(res("bump.go.JOB-11"))
+        find(By.text("400P 사용"))
+        waitText("bump.cost", "1,000P → 600P")
+        shot("26_cost_bump_400")
+        back()
+        open("screen" to "quoteDetail", "balance" to 1_000L, "costs" to costs)
+        waitText("boost.remind", "150P로 재알림")
+        tap(res("boost.resend"))
+        find(res("resend.sheet"))
+        tap(res("resend.region.경기"))
+        waitText("resend.send", "700P로 보내기")
+        shot("27_cost_resend_700")
+    }
+
     @Test fun 끌어올리기시트_시스템뒤로_취소_요청없음() {
         open("screen" to "postings", "balance" to 1_000L)
         tap(res("bump.go.JOB-11"))

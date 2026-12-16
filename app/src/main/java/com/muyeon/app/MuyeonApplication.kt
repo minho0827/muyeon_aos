@@ -42,6 +42,8 @@ class MuyeonApplication : Application() {
         // ★ 2026-12-08 스타일탭 오픈 이벤트 — 앱이 앞 · 로그인 · 진행 중이면 소켓으로 좋아요 10개 달성을 듣고 바로 팝업.
         org.koin.java.KoinJavaComponent.get<com.muyeon.app.ui.gift.GiftGoalObserver>(com.muyeon.app.ui.gift.GiftGoalObserver::class.java).install()
         com.muyeon.app.auth.DeviceSyncLifecycleObserver.install(org.koin.java.KoinJavaComponent.get(com.muyeon.app.auth.DeviceSync::class.java))
+        // ★ 2026-12-17 기능별 사용 포인트 — 관리자가 바꾼 값을 받아 둔다(마지막 받은 값 → 지금 값 차례).
+        com.muyeon.app.ui.points.PointCosts.start(this)
         MembershipBilling.start(this)
         Analytics.start(this)
         // AI 도우미 플로팅 — 모든 화면 위에 버튼을 붙인다(ui/assistant/AssistantOverlay).

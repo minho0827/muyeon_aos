@@ -19,7 +19,7 @@ class QuoteBoostApi(private val http: NativeHttp) : QuoteBoostRepository {
         val q = options.query().let { if (it.isEmpty()) "" else "?$it" }
         return http.get("/quotes/$quoteId/resend/preview$q").mapCatching { text ->
             val o = JSONObject(text.ifBlank { "{}" })
-            ResendPreview(o.optInt("newRecipients", 0), o.optLong("cost", 500), o.optInt("left", 0), instant(o, "nextAt"), QuoteStats.from(o.optJSONObject("stats")))
+            ResendPreview(o.optInt("newRecipients", 0), o.optLong("cost", com.muyeon.app.ui.points.PointCosts.cost(com.muyeon.app.ui.points.PointCostTable.LESSON_REQUEST_BROADCAST)), o.optInt("left", 0), instant(o, "nextAt"), QuoteStats.from(o.optJSONObject("stats")))
         }
     }
 

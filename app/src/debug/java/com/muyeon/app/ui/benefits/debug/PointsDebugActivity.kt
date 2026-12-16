@@ -73,6 +73,8 @@ import com.muyeon.app.ui.resume.ResumeMode
  *     --ez cover true          false = 스위치 꺼짐(예전 사진 칸 그대로)
  *     --ei coverFail 0         GET /default-covers 실패 횟수(오류 = 예전 칸)
  *
+ *   ★ 12-17 관리자 금액 바꿈 흉내: --es costs "POSTING_BUMP=400,REMIND=150,LESSON_REQUEST_BROADCAST=700,drawMin=30,drawMax=300,streakDays=4,streakBonus=3"
+ *
  *   요청 기록: adb logcat -s PointsStub
  */
 class PointsDebugActivity : ResultActivity() {
@@ -84,6 +86,9 @@ class PointsDebugActivity : ResultActivity() {
             PointsStub.reset(configOf(intent))
             com.muyeon.app.ui.cover.debug.CoverStub.reset(intent.getBooleanExtra("cover", true), intent.getIntExtra("coverFail", 0))
             runCatching { org.koin.core.context.GlobalContext.get().get<com.muyeon.app.ui.cover.DefaultCoverRepository>().clearCache() }
+            // ★ 12-17 금액은 가짜 서버 값으로 다시 받는다(저장 값 비움 → 지금 값 → 가짜 서버 값).
+            com.muyeon.app.ui.points.PointCosts.resetForTest(this)
+            com.muyeon.app.ui.points.PointCosts.refresh(force = true)
         }
         val screen = intent.getStringExtra("screen") ?: "benefits"
         setEdgeContent {
@@ -255,5 +260,6 @@ class PointsDebugActivity : ResultActivity() {
         resendZero = i.getBooleanExtra("resendZero", false),
         resendLeft = i.getIntExtra("resendLeft", 3),
         boostFail = i.getIntExtra("boostFail", 0),
+        costs = i.getStringExtra("costs").orEmpty(),
     )
 }

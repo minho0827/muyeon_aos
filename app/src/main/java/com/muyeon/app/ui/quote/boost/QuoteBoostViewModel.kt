@@ -259,7 +259,8 @@ class QuoteBoostViewModel(
         QuoteBoostApi.instant(e?.data, "nextAt") ?: QuoteBoostInfo.nextSeoulMidnight()
 
     private companion object {
-        const val COST = 500L
+        /** 다시 보내기 금액 — 관리자 값(GET /points/costs LESSON_REQUEST_BROADCAST). 서버가 cost 를 주면 그 값. */
+        val COST: Long get() = com.muyeon.app.ui.points.PointCosts.cost(com.muyeon.app.ui.points.PointCostTable.LESSON_REQUEST_BROADCAST)
         const val KEY_SHEET = "boost.sheet"
         const val KEY_DRAFT = "boost.draft"
         const val KEY_PENDING = "boost.pending"

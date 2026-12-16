@@ -113,14 +113,14 @@
     <string name="points_spend_unavailable">포인트를 쓸 수 없음</string>
     <!-- ★ 2026-12-16 포인트 2차(혜택 미션 · 출석 · 뽑기 · SNS 인증 · 포인트 부족 · 프로필 적립). iOS Shell.strings 도 이 파일에서 만든다. -->
     <string name="benefits_attend_title">출석 체크</string>
-    <string name="benefits_attend_sub">3일 연속 %1$sP</string>
+    <string name="benefits_attend_sub">%1$d일 연속 %2$sP</string>
     <string name="benefits_attend_streak">%1$d일 연속 출석</string>
     <string name="benefits_attend_day">%1$d일</string>
     <string name="benefits_attend_double">%1$sP</string>
     <string name="benefits_attend_button">%1$sP 받기</string>
     <string name="benefits_attend_done">%1$sP 적립</string>
     <string name="benefits_draw_title">오늘의 포인트 뽑기</string>
-    <string name="benefits_draw_sub">50P부터 200P까지 · 하루 1번</string>
+    <string name="benefits_draw_sub">%1$sP부터 %2$sP까지 · 하루 1번</string>
     <string name="benefits_draw_button">포인트 뽑기</string>
     <string name="benefits_draw_done">오늘 %1$sP 당첨</string>
     <string name="benefits_draw_done_plain">오늘 뽑기 완료</string>

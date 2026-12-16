@@ -149,6 +149,17 @@ class PointsPhase2DeviceTest {
         find(has("20P 받기 완료"))
     }
 
+    /** ★ 12-17 숫자 규칙은 관리자 값 — 뽑기 범위 · 출석 연속 주기가 가짜 서버 값 그대로. 기본은 지금 값. */
+    @Test fun 관리자숫자_바꾸면_뽑기범위_출석주기_그값() {
+        open()
+        find(has("50P부터 200P까지 · 하루 1번"))
+        find(has("3일 연속"))
+        open("costs" to "drawMin=30,drawMax=300,streakDays=4,streakBonus=3")
+        find(has("30P부터 300P까지 · 하루 1번"))
+        find(has("4일 연속"))
+        shot("23_cost_settings")
+    }
+
     @Test fun 뽑기_시트숫자_확인_동전() {
         open()
         waitBalance("50P")

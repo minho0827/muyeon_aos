@@ -68,5 +68,5 @@ private const val ROLL_MS = 300
 
 @Composable
 private fun DrawMultiplier(multiplier: Int) {
-    Text(stringResource(R.string.benefits_draw_multiplier, multiplier), style = AppTypography.Sub13, color = AppColors.TextSub)
+    Text(stringResource(R.string.benefits_draw_multiplier, com.muyeon.app.ui.points.rememberPointCosts().drawMaxMultiplier.coerceAtLeast(multiplier)), style = AppTypography.Sub13, color = AppColors.TextSub)
 }

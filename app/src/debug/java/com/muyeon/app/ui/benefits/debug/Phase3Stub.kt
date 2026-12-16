@@ -58,7 +58,7 @@ internal object Phase3Stub {
             if (on) {
                 val uid = "${p.kind}-${p.id}"
                 val done = p.bumpedToday || uid in PointsStub.stubBumped
-                o.put("bumpCost", 300).put("canBump", !done && p.status == "OPEN")
+                o.put("bumpCost", PointsStub.costOf("POSTING_BUMP", 300)).put("canBump", !done && p.status == "OPEN")
                     .put("bumpedAt", if (done) ago(1) else JSONObject.NULL)
                     .put("highlightUntil", if (done) now().plus(23, ChronoUnit.HOURS).toString() else JSONObject.NULL)
                     .put("nextBumpAt", if (done) midnight().toString() else JSONObject.NULL)
@@ -81,11 +81,12 @@ internal object Phase3Stub {
             return 409 to JSONObject().put("statusCode", 409).put("code", "BUMP_TODAY").put("message", "오늘 끌어올리기 완료 · 내일 다시")
                 .put("nextBumpAt", midnight().toString()).toString()
         val bal = PointsStub.stubBalance
-        if (bal < 300) return short("POSTING_BUMP", "공고 끌어올리기", 300, bal)
-        PointsStub.stubBalance = bal - 300
+        val cost = PointsStub.costOf("POSTING_BUMP", 300)
+        if (bal < cost) return short("POSTING_BUMP", "공고 끌어올리기", cost, bal)
+        PointsStub.stubBalance = bal - cost
         PointsStub.stubBumped += uid
         return 201 to JSONObject().put("bumpedAt", now().toString()).put("highlightUntil", now().plus(24, ChronoUnit.HOURS).toString())
-            .put("nextBumpAt", midnight().toString()).put("charged", 300).put("balance", bal - 300).toString()
+            .put("nextBumpAt", midnight().toString()).put("charged", cost).put("balance", bal - cost).toString()
     }
 
     private fun short(feature: String, label: String, need: Long, bal: Long): Pair<Int, String> =
@@ -154,7 +155,7 @@ internal object Phase3Stub {
         if (bal < 100) return short("REMIND", "재알림", 100, bal)
         PointsStub.stubBalance = bal - 100
         PointsStub.stubRemindDone = true
-        return 200 to """{"sent":5,"charged":100}"""
+        return 200 to JSONObject().put("sent", 5).put("charged", PointsStub.costOf("REMIND", 100)).toString()
     }
 
     private fun countOf(regions: List<String>, nationwide: Boolean, gender: Boolean, similar: Boolean): Int {
@@ -170,7 +171,7 @@ internal object Phase3Stub {
         val m = query.split("&").filter { it.contains("=") }.associate { it.substringBefore("=") to java.net.URLDecoder.decode(it.substringAfter("="), "UTF-8") }
         val regions = m["regions"]?.split(",")?.filter { it.isNotBlank() }.orEmpty()
         val n = countOf(regions, m["nationwide"] == "true", m["genderAny"] == "true", m["similarGenres"] == "true")
-        return 200 to JSONObject().put("newRecipients", n).put("cost", 500).put("left", PointsStub.stubResendLeft)
+        return 200 to JSONObject().put("newRecipients", n).put("cost", PointsStub.costOf("LESSON_REQUEST_BROADCAST", 500)).put("left", PointsStub.stubResendLeft)
             .put("nextAt", if (PointsStub.stubResendToday) midnight().toString() else JSONObject.NULL)
             .put("stats", JSONObject().put("notifiedCount", 34).put("seenCount", 12).put("quoteCount", 0)).toString()
     }
@@ -183,10 +184,11 @@ internal object Phase3Stub {
         val n = countOf(regions, b.optBoolean("nationwide"), b.optBoolean("genderAny"), b.optBoolean("similarGenres"))
         val bal = PointsStub.stubBalance
         if (n <= 0) return 201 to JSONObject().put("sent", 0).put("charged", 0).put("message", "조건에 맞는 새 강사님 없음").toString()
-        if (bal < 500) return short("LESSON_REQUEST_BROADCAST", "구인 알림", 500, bal)
-        PointsStub.stubBalance = bal - 500
+        val cost = PointsStub.costOf("LESSON_REQUEST_BROADCAST", 500)
+        if (bal < cost) return short("LESSON_REQUEST_BROADCAST", "구인 알림", cost, bal)
+        PointsStub.stubBalance = bal - cost
         PointsStub.stubResendLeft -= 1
         PointsStub.stubResendToday = true
-        return 200 to JSONObject().put("sent", n).put("charged", 500).put("balance", bal - 500).put("left", PointsStub.stubResendLeft).toString()
+        return 200 to JSONObject().put("sent", n).put("charged", cost).put("balance", bal - cost).put("left", PointsStub.stubResendLeft).toString()
     }
 }

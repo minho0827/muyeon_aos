@@ -54,7 +54,9 @@ fun AttendanceCard(
     modifier: Modifier = Modifier,
 ) {
     val filled = BenefitsRules.stampsFilled(attendance)
+    val costs = com.muyeon.app.ui.points.rememberPointCosts()
     val base = BenefitsRules.attendBase(attendance)
+    val bonus = base * costs.streakBonus
     Column(
         modifier.fillMaxWidth().padding(horizontal = Dimensions.gutter).background(AppColors.Surface, RoundedCornerShape(Dimensions.cardRadius))
             .border(1.dp, AppColors.Divider, RoundedCornerShape(Dimensions.cardRadius))
@@ -64,7 +66,7 @@ fun AttendanceCard(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimensions.spacingXXS)) {
                 Text(stringResource(R.string.benefits_attend_title), style = AppTypography.Section16, color = AppColors.TextHead)
-                Text(stringResource(R.string.benefits_attend_sub, PointsFormat.number(base * 2)), style = AppTypography.Sub13, color = AppColors.TextSub)
+                Text(stringResource(R.string.benefits_attend_sub, costs.streakDays, PointsFormat.number(bonus)), style = AppTypography.Sub13, color = AppColors.TextSub)
             }
             if (attendance.streak > 0) {
                 Text(
@@ -76,7 +78,7 @@ fun AttendanceCard(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             (1..BenefitsRules.STAMP_DAYS).forEach { day ->
                 val today = attendance.checkedToday && day == filled
-                Stamp(day, checked = day <= filled, pop = today && stampPop, doubleAmount = base * 2, onPopShown = onStampShown)
+                Stamp(day, checked = day <= filled, pop = today && stampPop, doubleAmount = bonus, every = costs.streakDays, onPopShown = onStampShown)
             }
         }
         Box(Modifier.fillMaxWidth().rewardAnchor(anchors, RewardAnchor.ATTENDANCE)) {
@@ -101,7 +103,7 @@ private fun AttendDone(amount: Long) {
 
 /** 도장 한 칸 — 찍은 날은 P 동전, 아니면 날짜 숫자. 3·6일째는 받는 포인트(★ 12-17 A안 "20P"). */
 @Composable
-private fun Stamp(day: Int, checked: Boolean, pop: Boolean, doubleAmount: Long, onPopShown: () -> Unit) {
+private fun Stamp(day: Int, checked: Boolean, pop: Boolean, doubleAmount: Long, every: Int, onPopShown: () -> Unit) {
     val scale = remember { Animatable(1f) }
     LaunchedEffect(pop) {
         if (!pop) return@LaunchedEffect
@@ -109,7 +111,7 @@ private fun Stamp(day: Int, checked: Boolean, pop: Boolean, doubleAmount: Long, 
         scale.animateTo(1f, keyframes { durationMillis = POP_MS; 1.3f at (POP_MS * 0.6f).toInt() })
         onPopShown()
     }
-    val isDouble = BenefitsRules.isDoubleDay(day)
+    val isDouble = BenefitsRules.isDoubleDay(day, every)
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Dimensions.spacingXS)) {
         Box(
             Modifier.size(STAMP).scale(scale.value)

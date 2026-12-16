@@ -60,7 +60,7 @@ private fun BoostButtons(info: QuoteBoostInfo, remind: RemindState, onRemind: ()
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (remind != RemindState.HIDDEN) {
                 val label = if (remind == RemindState.DONE_TODAY) stringResource(R.string.boost_remind_done)
-                else stringResource(R.string.boost_remind, PointsFormat.number(QuoteBoostInfo.REMIND_COST))
+                else stringResource(R.string.boost_remind, PointsFormat.number(com.muyeon.app.ui.points.rememberPointCosts().cost(com.muyeon.app.ui.points.PointCostTable.REMIND)))
                 BoostButton(label, primary = false, enabled = remind == RemindState.READY, tag = "boost.remind", modifier = Modifier.weight(1f), onClick = onRemind)
             }
             val resendLabel = when {

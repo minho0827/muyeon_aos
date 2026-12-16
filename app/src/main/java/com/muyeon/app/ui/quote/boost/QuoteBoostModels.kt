@@ -64,8 +64,6 @@ data class QuoteBoostInfo(val left: Int, val nextAt: Instant?, val cost: Long, v
     val usedUp: Boolean get() = left <= 0
 
     companion object {
-        /** 2차 금액표(point-features.rules REMIND) — 서버가 금액을 따로 주지 않아 같은 값. */
-        const val REMIND_COST = 100L
         val SEOUL: ZoneId = ZoneId.of("Asia/Seoul")
 
         /** 오늘(서울) 다 쓰면 다음 날 0시. */

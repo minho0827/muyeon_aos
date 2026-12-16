@@ -28,8 +28,8 @@ object BenefitsRules {
     fun stampsFilled(a: com.muyeon.domain.model.points.BenefitAttendance): Int =
         if (a.streak <= 0) 0 else ((a.streak - 1) % STAMP_DAYS) + 1
 
-    /** 3일 연속마다 2배(3·6일째). */
-    fun isDoubleDay(day: Int): Boolean = day > 0 && day % 3 == 0
+    /** 연속 주기마다 배수(지금 3일마다 2배 — 3·6일째). 주기 · 배수는 관리자 값(GET /points/costs settings). */
+    fun isDoubleDay(day: Int, every: Int = com.muyeon.app.ui.points.PointCosts.now.streakDays): Boolean = every > 0 && day > 0 && day % every == 0
 
     /** 미션 묶음 화면 순서대로 — 비어 있는 묶음은 뺀다. */
     fun groups(info: BenefitsInfo): List<Pair<com.muyeon.domain.model.points.MissionGroup, List<com.muyeon.domain.model.points.BenefitMission>>> {
@@ -63,7 +63,8 @@ object BenefitsRules {
     /** ★ 12-17 출석 기본 포인트(3일 연속 날은 2배라 반으로) — "3일 연속 20P" 표시용. */
     fun attendBase(a: com.muyeon.domain.model.points.BenefitAttendance): Long {
         val day = if (a.checkedToday) stampsFilled(a) else (stampsFilled(a) % STAMP_DAYS) + 1
-        return if (isDoubleDay(day)) a.todayAmount / 2 else a.todayAmount
+        val t = com.muyeon.app.ui.points.PointCosts.now
+        return if (isDoubleDay(day, t.streakDays) && t.streakBonus > 1) a.todayAmount / t.streakBonus else a.todayAmount
     }
 
     /** 한국어 조사 '로/으로' — 받침이 없거나 ㄹ 받침이면 '로'. */

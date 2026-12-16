@@ -45,7 +45,23 @@ object PointsStub {
         val resendLeft: Int = 3,
         /** 다시 보내기 미리 세기 실패(500) 횟수 — 섹션 오류 시험. */
         val boostFail: Int = 0,
+        /** ★ 12-17 관리자가 바꾼 금액 흉내 — "POSTING_BUMP=400,REMIND=150,drawMin=30,streakDays=4" (빈 값 = 지금 값). */
+        val costs: String = "",
     )
+
+    /** 관리자 금액(가짜) — 없으면 [def]. */
+    fun costOf(key: String, def: Long): Long =
+        config.costs.split(",").mapNotNull { it.split("=").takeIf { p -> p.size == 2 } }.firstOrNull { it[0].trim() == key }?.get(1)?.trim()?.toLongOrNull() ?: def
+
+    private fun costsBody(): String {
+        val d = com.muyeon.app.ui.points.PointCostTable.DEFAULT
+        val costs = JSONObject(); val items = org.json.JSONArray()
+        d.costs.forEach { (f, v) -> val c = costOf(f, v); costs.put(f, c); items.put(JSONObject().put("feature", f).put("label", f).put("cost", c)) }
+        val s = JSONObject().put("attendance", costOf("attendance", d.attendance)).put("attendanceStreakDays", costOf("streakDays", d.streakDays.toLong()))
+            .put("streakBonus", costOf("streakBonus", d.streakBonus.toLong())).put("drawMin", costOf("drawMin", d.drawMin)).put("drawMax", costOf("drawMax", d.drawMax))
+            .put("drawMaxMultiplier", costOf("drawMaxMultiplier", d.drawMaxMultiplier.toLong()))
+        return JSONObject().put("enabled", true).put("version", if (config.costs.isBlank()) 1 else 2).put("costs", costs).put("items", items).put("settings", s).toString()
+    }
 
     @Volatile var config = Config()
     val calls: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
@@ -138,7 +154,7 @@ object PointsStub {
             200 to """{"state":"waiting","waitingUntil":"2026-12-17T06:00:00.000Z"}"""
         }
         method == "POST" && path == "/benefits/share-visit" -> 200 to """{"status":"recorded"}"""
-        method == "GET" && path == "/points/costs" -> 200 to """{"enabled":true,"items":[{"feature":"QUOTE_SEND","label":"견적 보내기","cost":200}]}"""
+        method == "GET" && path == "/points/costs" -> 200 to costsBody()
         method == "GET" && path == "/points/me" -> 200 to """{"enabled":true,"earn":true,"spend":true,"balance":$balance,"totalEarned":$balance,"totalSpent":0,"totalExpired":0,"debt":0,"expiringSoon":null}"""
         method == "GET" && path == "/points/history" -> 200 to history()
         method == "GET" && path == "/points/rules" -> 200 to """{"enabled":true,"earn":true,"spend":true,"expiryYears":1,"minBalance":1000,"unit":100,"maxRate":0.5}"""

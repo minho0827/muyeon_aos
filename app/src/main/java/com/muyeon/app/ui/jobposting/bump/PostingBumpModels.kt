@@ -33,7 +33,7 @@ data class PostingBump(
             if (!o.has("canBump") && !o.has("bumpCost")) return null
             return PostingBump(
                 instant(o, "bumpedAt"), instant(o, "highlightUntil"), o.optBoolean("canBump", false),
-                instant(o, "nextBumpAt"), o.optLong("bumpCost", 300),
+                instant(o, "nextBumpAt"), o.optLong("bumpCost", com.muyeon.app.ui.points.PointCosts.cost(com.muyeon.app.ui.points.PointCostTable.POSTING_BUMP)),
             )
         }
 

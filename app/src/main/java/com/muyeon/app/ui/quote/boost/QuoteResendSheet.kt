@@ -123,7 +123,7 @@ fun QuoteResendSheet(
                 // 0명이면 위 칸에 "조건에 맞는 새 강사님 없음" · 버튼은 회색(반 칸 버튼에 긴 글이 잘리지 않게 문구는 위 칸으로).
                 val label = when {
                     p != null && p.cost <= 0 -> stringResource(R.string.resend_send_free)
-                    else -> stringResource(R.string.resend_send, PointsFormat.number(p?.cost ?: 500))
+                    else -> stringResource(R.string.resend_send, PointsFormat.number(p?.cost ?: com.muyeon.app.ui.points.rememberPointCosts().cost(com.muyeon.app.ui.points.PointCostTable.LESSON_REQUEST_BROADCAST)))
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingS)) {
                     BoostButton(stringResource(R.string.resend_cancel), false, !ui.sending, "resend.cancel", Modifier.weight(1f), height = 52.dp, onClick = onRequestClose)
