@@ -246,6 +246,12 @@
             android:exported="false"
             android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize" />
+        <!-- ★ 2026-12-16 AI 레슨 만들기 — 내 레슨이 결과 계약(AiLessonContract)으로 띄운다. -->
+        <activity
+            android:name=".ui.ailesson.AiLessonActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".ui.quote.QuoteHubActivity"
             android:exported="false"

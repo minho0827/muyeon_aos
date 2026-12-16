@@ -52,6 +52,9 @@ import java.util.Locale
 import androidx.compose.ui.res.stringResource
 import com.muyeon.app.R
 import com.muyeon.app.ui.components.EmptyView
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 
 /**
  * 내 레슨 관리 — iOS `LessonManageView.swift` 1:1.
@@ -142,7 +145,7 @@ class LessonProductApi(private val token: String?) {
     private companion object { val JSON = "application/json".toMediaType() }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun LessonManageScreen(
     api: LessonProductApi,
@@ -176,6 +179,21 @@ fun LessonManageScreen(
     // 최초 + 부모 신호(reloadSignal)마다. 개설·수정 화면에서 돌아오면 부모가 신호를 올린다.
     LaunchedEffect(reloadSignal) { load() }
 
+    // ★ 2026-12-16 AI 레슨 만들기 — 서버 스위치(GET /lesson-templates enabled)가 켜졌을 때만 버튼을 보인다.
+    val aiRepo = org.koin.compose.koinInject<com.muyeon.app.ui.ailesson.AiLessonRepository>()
+    var aiEnabled by remember { mutableStateOf(false) }
+    var aiSheet by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var rewardToast by remember { mutableStateOf<com.muyeon.app.ui.components.MuyeonToastData?>(null) }
+    val rewardText = stringResource(R.string.ai_lesson_reward_toast)
+    LaunchedEffect(reloadSignal) { aiEnabled = aiRepo.templates().getOrNull()?.enabled == true }
+    val aiLauncher = androidx.activity.compose.rememberLauncherForActivityResult(com.muyeon.app.ui.ailesson.AiLessonContract()) { r ->
+        if (r == null) return@rememberLauncherForActivityResult
+        onChanged()
+        scope.launch { load() }
+        r.rewardPoints?.let { p -> rewardToast = com.muyeon.app.ui.components.MuyeonToastData(System.nanoTime(), String.format(rewardText, p)) }
+    }
+
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(com.muyeon.app.ui.common.MuyeonList.pageBg)) {
         if (!embedded) QuoteNavBar(title = "내 레슨 관리", onBack = onClose)
 
@@ -220,14 +238,46 @@ fun LessonManageScreen(
             }
         }
 
-        Text(
-            com.muyeon.domain.model.member.LessonProviderCopy.of(ownerMode).createButton,
-            fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 16.sp,
-            lineHeight = 19.sp, color = Color.White, textAlign = TextAlign.Center,
-            modifier = Modifier
-                .padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 12.dp)
-                .fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                .background(MuyeonColors.primary).clickable(onClick = onCreate).padding(vertical = 16.dp),
+        // 같은 줄 버튼은 같은 너비·높이 — AI 버튼이 있으면 둘로 나눈다.
+        Row(
+            Modifier.padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 12.dp).fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (aiEnabled) {
+                Box(
+                    Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFFFFF6EF)).border(1.dp, Color(0xFFF1A56B), RoundedCornerShape(12.dp))
+                        .clickable { aiSheet = true }
+                        .semantics { testTagsAsResourceId = true }.testTag("lesson.ai.entry"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        stringResource(R.string.ai_lesson_entry), fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 16.sp,
+                        lineHeight = 19.sp, color = Color(0xFFC2540F), maxLines = 1,
+                    )
+                }
+            }
+            Box(
+                Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(12.dp))
+                    .background(MuyeonColors.primary).clickable(onClick = onCreate),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    com.muyeon.domain.model.member.LessonProviderCopy.of(ownerMode).createButton,
+                    fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 16.sp,
+                    lineHeight = 19.sp, color = Color.White, textAlign = TextAlign.Center, maxLines = 1,
+                )
+            }
+        }
+    }
+    com.muyeon.app.ui.components.MuyeonToastHost(rewardToast, Modifier.align(Alignment.BottomCenter), bottomPadding = 84.dp)
+    }
+
+    if (aiSheet) {
+        com.muyeon.app.ui.ailesson.AiLessonEntrySheet(
+            onDismiss = { aiSheet = false },
+            onAi = { aiSheet = false; aiLauncher.launch(Unit) },
+            onDirect = { aiSheet = false; onCreate() },
         )
     }
 

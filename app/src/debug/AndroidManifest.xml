@@ -41,5 +41,11 @@
             android:exported="true"
             android:theme="@android:style/Theme.Material.Light.NoActionBar"
             android:windowSoftInputMode="adjustResize" />
+        <!-- ★ 2026-12-16 로그인·서버 없이 내 레슨 → AI 레슨 만들기 전체 -->
+        <activity
+            android:name=".ui.ailesson.debug.AiLessonDebugActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
     </application>
 </manifest>

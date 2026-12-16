@@ -57,6 +57,8 @@ data class MuyeonToastData(
     /** 왼쪽 작은 사진(28dp) — 없으면 글자만. [imageRound] 면 동그랗게(브랜드 로고), 아니면 둥근 네모(상품). */
     val imageUrl: String? = null,
     val imageRound: Boolean = false,
+    /** 머무는 시간 — 되돌리기 알림은 4초(AI 레슨 만들기). 기본은 [MuyeonToastTimings.STAY_MS]. */
+    val stayMs: Int = MuyeonToastTimings.STAY_MS,
 )
 
 object MuyeonToastTimings {
@@ -81,7 +83,7 @@ fun MuyeonToastHost(
         visible = true
         // 머무는 시간 — 진행 값 애니메이션으로 센다(새 알림이 오면 이 효과가 취소되고 처음부터).
         timer.snapTo(0f)
-        timer.animateTo(1f, tween(MuyeonToastTimings.IN_MS + MuyeonToastTimings.STAY_MS, easing = LinearEasing))
+        timer.animateTo(1f, tween(MuyeonToastTimings.IN_MS + toast.stayMs, easing = LinearEasing))
         visible = false
     }
     Box(modifier.fillMaxWidth().padding(start = Dimensions.gutter, end = Dimensions.gutter, bottom = bottomPadding), contentAlignment = Alignment.BottomCenter) {

@@ -15,6 +15,9 @@ object PointsLabels {
         "refund_lesson_deposit" -> R.string.points_reason_refund_lesson_deposit
         "expire" -> R.string.points_reason_expire
         "withdraw_forfeit" -> R.string.points_reason_withdraw_forfeit
+        "signup_bonus" -> R.string.points_reason_signup_bonus
+        "lesson_template_create" -> R.string.points_reason_lesson_template_create
+        "lesson_template_revoke" -> R.string.points_reason_lesson_template_revoke
         else -> R.string.points_reason_unknown
     }
 

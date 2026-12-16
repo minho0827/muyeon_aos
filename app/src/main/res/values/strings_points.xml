@@ -35,6 +35,9 @@
     <string name="points_reason_refund_lesson_deposit">레슨 예약 취소 환원</string>
     <string name="points_reason_expire">유효기간 소멸</string>
     <string name="points_reason_withdraw_forfeit">탈퇴 소멸</string>
+    <string name="points_reason_signup_bonus">가입 축하</string>
+    <string name="points_reason_lesson_template_create">레슨 등록</string>
+    <string name="points_reason_lesson_template_revoke">레슨 등록 회수</string>
     <string name="points_reason_unknown">포인트</string>
     <!-- iOS 전용 키(scripts/sync-shell-strings.py 가 이 파일로 iOS Shell.strings 를 다시 만든다 — 빠지면 iOS 문구가 사라진다) -->
     <string name="points_amount_plus">+%sP</string>
