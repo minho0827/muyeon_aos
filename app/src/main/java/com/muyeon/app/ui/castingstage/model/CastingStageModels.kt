@@ -51,6 +51,8 @@ class StageMessageException(override val message: String) : Exception(message)
 
 data class StageCasting(
     val id: Int, val title: String, val team: String?, val genre: String?, val imageUrl: String?, val deadline: String?,
+    /** ★ 2026-12-17 포인트 3차 — 끌어올린 뒤 24시간 강조. */
+    val highlighted: Boolean = false,
 )
 
 /**

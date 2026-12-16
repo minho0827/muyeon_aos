@@ -25,6 +25,8 @@ import com.muyeon.app.ui.theme.AppColors
 import com.muyeon.app.ui.theme.AppTypography
 import com.muyeon.app.ui.theme.Dimensions
 import com.muyeon.domain.model.recruit.JobCard
+import com.muyeon.app.ui.jobposting.bump.BumpedChip
+import com.muyeon.app.ui.jobposting.bump.bumpedBorder
 
 /** 목록 모양에 맞는 카드 — 모양마다 다른 컴포넌트. */
 @Composable
@@ -39,7 +41,7 @@ fun JobCell(layout: JobListLayout, card: JobCard, status: String?, liked: Boolea
 private fun JobRowCard(card: JobCard, status: String?, liked: Boolean, onClick: () -> Unit, onLike: () -> Unit) {
     val shape = RoundedCornerShape(Dimensions.cardRadius)
     Row(
-        Modifier.fillMaxWidth().clip(shape).border(1.dp, AppColors.Divider, shape).clickable(onClick = onClick).padding(Dimensions.spacingS),
+        Modifier.fillMaxWidth().clip(shape).bumpedBorder(card.highlighted, shape) { border(1.dp, AppColors.Divider, shape) }.clickable(onClick = onClick).padding(Dimensions.spacingS),
         horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingM),
     ) {
         RemoteImage(
@@ -47,6 +49,7 @@ private fun JobRowCard(card: JobCard, status: String?, liked: Boolean, onClick: 
             fallbackRes = RecruitLabels.jobThumb(card.genre), thumbnail = true,
         )
         Column(Modifier.weight(1f).align(Alignment.CenterVertically), verticalArrangement = Arrangement.spacedBy(Dimensions.spacingXXS)) {
+            if (card.highlighted) BumpedChip()
             RowBadges(card, status)
             Text(card.title, style = AppTypography.Body14SemiBold, color = AppColors.TextHead, maxLines = 2, overflow = TextOverflow.Ellipsis)
             card.region?.let { Text(it, style = AppTypography.Sub13, color = AppColors.TextSub, maxLines = 1, overflow = TextOverflow.Ellipsis) }

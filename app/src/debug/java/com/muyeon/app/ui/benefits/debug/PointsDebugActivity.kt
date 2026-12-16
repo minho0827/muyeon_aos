@@ -58,6 +58,15 @@ import com.muyeon.app.ui.resume.ResumeMode
  *     --el slow 0              GET /benefits 늦게(ms)
  *     --ez keep false          가짜 서버 값을 처음으로 돌리지 않음(같은 프로세스에서 이어서)
  *
+ *   ★ 2026-12-17 3차 화면:
+ *     --es screen postings      내 공고(끌어올리기 · 내일 다시 · 강조 중 · 반려됨) — 카드 [공고 보기]는 시험용 빈 화면으로
+ *     --es screen quoteDetail   내 레슨 요청 201(알림 받은/본 강사님 · 재알림 · 조건 넓혀 다시 보내기)
+ *     --es screen subs|casting|hire  공개 목록(끌어올림 칩 + 주황 테두리)
+ *     --ez phase3 true         false = 스위치 꺼짐(새 칸 없음 · 새 길 404)
+ *     --ez resendZero false    다시 보내기 미리 세기 늘 0명
+ *     --ei resendLeft 3
+ *     --ei boostFail 0         다시 보내기 정보 실패 횟수(오류 → 다시 시도)
+ *
  *   요청 기록: adb logcat -s PointsStub
  */
 class PointsDebugActivity : ResultActivity() {
@@ -72,6 +81,13 @@ class PointsDebugActivity : ResultActivity() {
                 when (screen) {
                     "quote" -> Quote()
                     "resume" -> Resume()
+                    "postings" -> Postings()
+                    "quoteDetail" -> QuoteDetail()
+                    "subs" -> com.muyeon.app.ui.recruit.SubsScreen(recruitActions())
+                    "hire" -> com.muyeon.app.ui.recruit.HireScreen(recruitActions())
+                    "casting" -> com.muyeon.app.ui.castingstage.screens.StageCastingListScreen(
+                        remember { com.muyeon.app.ui.castingstage.data.CastingStageApi(null) }, onBack = { finish() }, onOpen = { },
+                    )
                     else -> Benefits()
                 }
             }
@@ -152,6 +168,46 @@ class PointsDebugActivity : ResultActivity() {
         ResumeEditScreen(api = api, resumeId = null, mode = ResumeMode.TEACHER, onClose = { finish() }, onSaved = { saved = true })
     }
 
+    /** ★ 3차 내 공고 — 앱 셸과 같은 쌓기: 카드 = 위에 화면 한 장, 뒤로 = 내 공고(보던 자리). */
+    @Composable
+    private fun Postings() {
+        val nav = rememberNavController()
+        val api = remember { com.muyeon.app.ui.jobposting.JobPostingApi(null) }
+        NavHost(nav, startDestination = "postings") {
+            composable("postings") { entry ->
+                val top = { nav.currentBackStackEntry == entry }
+                com.muyeon.app.ui.jobposting.MyPostingsScreen(
+                    api = api,
+                    onClose = { if (top()) finish() },
+                    onEdit = { k, id -> if (top()) nav.navigate("target?path=" + android.net.Uri.encode("edit/$k/$id")) },
+                    onCreate = { if (top()) nav.navigate("target?path=create") },
+                    onApplicants = { k, id -> if (top()) nav.navigate("target?path=" + android.net.Uri.encode("applicants/$k/$id")) },
+                    onView = { p -> if (top()) nav.navigate("target?path=" + android.net.Uri.encode("view/${p.kind}/${p.id}")) },
+                )
+            }
+            composable("target?path={path}") { entry ->
+                val path = entry.arguments?.getString("path").orEmpty()
+                val back = { if (nav.currentBackStackEntry == entry) nav.popBackStack() }
+                BackHandler { back() }
+                Column(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.White).testTag("debug.target")) {
+                    MainTopBar(title = "이동한 화면", primary = false, onBack = { back() })
+                    Text(path, Modifier.padding(20.dp).testTag("debug.target.path"))
+                }
+            }
+        }
+    }
+
+    /** ★ 3차 내 레슨 요청 201 — QuoteHubActivity 의 받은 제안 상세와 같은 진짜 화면. */
+    @Composable
+    private fun QuoteDetail() {
+        val api = remember { com.muyeon.app.ui.quote.QuoteApi(null) }
+        com.muyeon.app.ui.quote.ReceivedQuoteDetailScreen(api = api, quoteId = 201, onBack = { finish() }, onOpenProfile = { }, onOpenChat = { })
+    }
+
+    private fun recruitActions() = com.muyeon.app.ui.recruit.RecruitActions(
+        openPath = { p -> Toast.makeText(this, p, Toast.LENGTH_SHORT).show() }, native = { _, _ -> }, login = { },
+    )
+
     private fun configOf(i: Intent) = PointsStub.Config(
         benefits = i.getStringExtra("benefits") ?: "ok",
         failTimes = i.getIntExtra("failTimes", 1),
@@ -162,5 +218,9 @@ class PointsDebugActivity : ResultActivity() {
         reward = i.getBooleanExtra("reward", true),
         rewardWaiting = i.getBooleanExtra("rewardWaiting", false),
         slowMs = i.getLongExtra("slow", 0),
+        phase3 = i.getBooleanExtra("phase3", true),
+        resendZero = i.getBooleanExtra("resendZero", false),
+        resendLeft = i.getIntExtra("resendLeft", 3),
+        boostFail = i.getIntExtra("boostFail", 0),
     )
 }

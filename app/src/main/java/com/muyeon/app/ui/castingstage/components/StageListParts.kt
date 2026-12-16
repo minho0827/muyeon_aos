@@ -38,6 +38,8 @@ import com.muyeon.app.ui.common.MuyeonColors
 import com.muyeon.app.ui.castingstage.model.*
 import com.muyeon.app.ui.castingstage.data.*
 import com.muyeon.app.ui.castingstage.screens.*
+import com.muyeon.app.ui.jobposting.bump.BumpedChip
+import com.muyeon.app.ui.jobposting.bump.bumpedBorder
 
 /** 목록 부품 — 상단바·한 줄(iOS StageListBar·StageListRow). */
 
@@ -51,8 +53,11 @@ internal fun StageListBar(title: String, onBack: () -> Unit, onCreate: (() -> Un
 }
 
 @Composable
-internal fun StageListRow(image: String?, icon: ImageVector, tint: Color, bg: Color, kicker: String?, title: String, sub: String?, placeholder: Int? = null, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+internal fun StageListRow(image: String?, icon: ImageVector, tint: Color, bg: Color, kicker: String?, title: String, sub: String?, placeholder: Int? = null, highlighted: Boolean = false, onClick: () -> Unit) {
+    // ★ 2026-12-17 끌어올린 캐스팅 공고(24시간) — 줄 둘레 주황 테두리 + 제목 위 '끌어올림' 칩.
+    val box = RoundedCornerShape(12.dp)
+    val outer = if (highlighted) Modifier.padding(horizontal = 8.dp, vertical = 4.dp).clip(box).bumpedBorder(true, box) else Modifier
+    Row(outer.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = if (highlighted) 8.dp else 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Box(Modifier.width(104.dp).height(136.dp).clip(RoundedCornerShape(12.dp)).background(bg), Alignment.Center) {
             if (placeholder != null && stageImageUrl(image) == null)
                 androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(placeholder), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -60,6 +65,7 @@ internal fun StageListRow(image: String?, icon: ImageVector, tint: Color, bg: Co
             stageImageUrl(image)?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, placeholder = com.muyeon.app.ui.components.imageLoadingPainter()) }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (highlighted) BumpedChip()
             kicker?.let { Text(it, style = Bold, fontSize = 14.sp, color = Blue) }
             Text(title, style = Semi, fontSize = 17.sp, color = MuyeonColors.textHead, maxLines = 2, overflow = TextOverflow.Ellipsis)
             sub?.takeIf { it.isNotBlank() }?.let { Text(it, style = Regular, fontSize = 14.sp, color = MuyeonColors.textSub, maxLines = 2) }
@@ -71,5 +77,5 @@ internal fun StageListRow(image: String?, icon: ImageVector, tint: Color, bg: Co
 @Composable
 internal fun StageCastingRow(c: StageCasting, onClick: () -> Unit) {
     StageListRow(c.imageUrl, Icons.Filled.Star, Color(0xFFFFA262), Color(0xFFFFF3EA), StageDate.deadline(c.deadline), c.title,
-        listOfNotNull(c.team, c.genre).joinToString(" · "), placeholder = com.muyeon.app.R.drawable.stage_noimage_casting, onClick = onClick)
+        listOfNotNull(c.team, c.genre).joinToString(" · "), placeholder = com.muyeon.app.R.drawable.stage_noimage_casting, highlighted = c.highlighted, onClick = onClick)
 }

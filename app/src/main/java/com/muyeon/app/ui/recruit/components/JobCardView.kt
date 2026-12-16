@@ -35,6 +35,8 @@ import com.muyeon.app.ui.recruit.RecruitLabels
 import com.muyeon.app.ui.theme.AppColors
 import com.muyeon.app.ui.theme.AppTypography
 import com.muyeon.domain.model.recruit.JobCard
+import com.muyeon.app.ui.jobposting.bump.BumpedChip
+import com.muyeon.app.ui.jobposting.bump.bumpedBorder
 
 /**
  * 구인 카드 — 웹 JobBoard hire 카드: 사진(그리드 79:64 · 목록 2:1) · 왼쪽 위 '신규'(3일) · 왼쪽 아래 마감(D-n · 3일 이하 빨강) ·
@@ -43,7 +45,8 @@ import com.muyeon.domain.model.recruit.JobCard
 @Composable
 fun JobCardView(card: JobCard, grid: Boolean, status: String?, liked: Boolean, onClick: () -> Unit, onLike: () -> Unit, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(16.dp)
-    Column(modifier.fillMaxWidth().clip(shape).border(1.dp, AppColors.Divider, shape).clickable(onClick = onClick)) {
+    // ★ 2026-12-17 끌어올린 공고(24시간) — 주황 테두리 + '끌어올림' 칩.
+    Column(modifier.fillMaxWidth().clip(shape).bumpedBorder(card.highlighted, shape) { border(1.dp, AppColors.Divider, shape) }.clickable(onClick = onClick)) {
         Box {
             val frame = Modifier.fillMaxWidth().aspectRatio(if (grid) 79f / 64f else 2f)
             // ★ 2026-11-14 사진 없는 공고 — 장르별 '○○ 강사 구해요!' 그림. 사진을 못 불러와도 같은 그림(깨진 칸을 보이지 않는다).
@@ -62,6 +65,7 @@ fun JobCardView(card: JobCard, grid: Boolean, status: String?, liked: Boolean, o
                 modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).shadow(4.dp, CircleShape).background(AppColors.OverlayWhite, CircleShape))
         }
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            if (card.highlighted) BumpedChip(Modifier.padding(bottom = 3.dp))
             // 제목 2줄 · 지역 · 요일/시간 · 급여 — 값이 없어도 자리를 남긴다(카드 높이 맞춤).
             SlotText(card.title, AppTypography.CardTitle16, AppColors.TextHead, lines = 2)
             Line(card.region?.let { "📍 $it" })

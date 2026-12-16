@@ -20,6 +20,7 @@ import org.json.JSONObject
  *   혜택(/benefits …) · 기능 쓰기(견적 보내기 402) · 프로필 저장(reward) · 사진 올리기를 여기서, 견적 화면의 나머지는 QuoteGateStub 표로.
  */
 object PointsStub {
+    internal val phase3 get() = config.phase3
     data class Config(
         /** ok | off(enabled=false) | error(500) | network(끊김) */
         val benefits: String = "ok",
@@ -36,6 +37,14 @@ object PointsStub {
         /** 미션 줄 수(스크롤 시험용으로 늘린다). */
         val many: Boolean = true,
         val slowMs: Long = 0,
+        /** ★ 3차 — false 면 스위치 꺼짐(새 칸 없음 · 새 길 404). */
+        val phase3: Boolean = true,
+        /** 다시 보내기 미리 세기를 늘 0명으로. */
+        val resendZero: Boolean = false,
+        /** 다시 보내기 남은 횟수. */
+        val resendLeft: Int = 3,
+        /** 다시 보내기 미리 세기 실패(500) 횟수 — 섹션 오류 시험. */
+        val boostFail: Int = 0,
     )
 
     @Volatile var config = Config()
@@ -51,6 +60,12 @@ object PointsStub {
     private var benefitsFails = 0
     /** 미션 코드 → 상태(go|claim|waiting|done). */
     private val states = linkedMapOf<String, String>()
+    // ★ 3차 상태 — 끌어올린 공고("JOB-11") · 재알림 · 다시 보내기.
+    private val bumped = mutableSetOf<String>()
+    private var remindDone = false
+    private var resendLeft = 3
+    private var resendToday = false
+    private var boostFails = 0
 
     @Synchronized fun install() {
         if (installed) return
@@ -69,10 +84,19 @@ object PointsStub {
         benefitsFails = 0
         states.clear()
         MISSIONS.forEach { states[it.code] = it.state }
+        bumped.clear(); remindDone = false; resendLeft = c.resendLeft; resendToday = false; boostFails = 0
         QuoteGateStub.config = QuoteGateStub.Config(gate = "pass", send = "ok")
     }
 
     fun count(prefix: String) = calls.count { it.startsWith(prefix) }
+
+    // ★ 3차 가짜 서버(Phase3Stub)가 같은 잔액 · 상태를 쓴다.
+    internal var stubBalance: Long get() = balance; set(v) { balance = v }
+    internal val stubBumped get() = bumped
+    internal var stubRemindDone: Boolean get() = remindDone; set(v) { remindDone = v }
+    internal var stubResendLeft: Int get() = resendLeft; set(v) { resendLeft = v }
+    internal var stubResendToday: Boolean get() = resendToday; set(v) { resendToday = v }
+    internal var stubBoostFails: Int get() = boostFails; set(v) { boostFails = v }
 
     private fun answer(chain: Interceptor.Chain): Response {
         val req = chain.request()
@@ -81,7 +105,7 @@ object PointsStub {
         calls += "${req.method} $path $sent".trim()
         Log.i(TAG, "${req.method} $path ${sent.take(200)}")
         if (config.slowMs > 0 && path == "/benefits") Thread.sleep(config.slowMs)
-        val (code, text) = synchronized(this) { route(req.method, path, sent) }
+        val (code, text) = synchronized(this) { Phase3Stub.route(req.method, path, req.url.query.orEmpty(), sent) ?: route(req.method, path, sent) }
         if (code == -1) throw java.io.IOException("stub offline")
         return Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(code).message("stub")
             .body(text.toResponseBody("application/json".toMediaType())).build()

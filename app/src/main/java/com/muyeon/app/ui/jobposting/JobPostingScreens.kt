@@ -61,6 +61,12 @@ import kotlinx.coroutines.ensureActive
 import androidx.compose.ui.res.stringResource
 import com.muyeon.app.R
 import com.muyeon.app.ui.components.EmptyView
+import com.muyeon.app.ui.jobposting.bump.PostingBumpLine
+import com.muyeon.app.ui.jobposting.bump.PostingRejectLine
+import com.muyeon.app.ui.jobposting.bump.bumpedBorder
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 
 /**
  * 내 공고 관리 + 공고 등록 — iOS `JobPosting/MyJobPostingsView` · `JobPostingWizardView` 이식.
@@ -94,6 +100,42 @@ private class PostingCursorState {
             if (current == generation) error = e.message ?: "공고를 불러오지 못했어요."
         } finally { if (current == generation) busy = false }
     }
+
+    /** 보던 개수만큼 처음부터 다시 받아 한 번에 바꾼다(비우지 않음 — 스크롤 그대로). 실패하면 그대로 둔다. */
+    suspend fun refreshQuietly(fetch: suspend (String?) -> Result<JobPostingApi.PostingPage>) {
+        if (busy) return
+        val want = items.size
+        val current = ++generation
+        try {
+            val fresh = ArrayList<MyPosting>()
+            var next: String? = null
+            var more: Boolean
+            var last: JobPostingApi.PostingPage
+            var guard = 0
+            do {
+                last = fetch(next).getOrThrow()
+                fresh += last.items.filter { n -> fresh.none { it.uid == n.uid } }
+                next = last.nextCursor; more = last.hasMore && !next.isNullOrBlank()
+            } while (more && fresh.size < want && ++guard < 10)
+            currentCoroutineContext().ensureActive()
+            if (current != generation) return
+            items = fresh; cursor = next; hasMore = more; error = null
+            counts = last.counts; archivedCount = last.archivedCount
+            visited.clear(); next?.let { visited.add(it) }
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+        }
+    }
+}
+
+/** ★ 2026-12-17 내 공고 화면 값 — 다른 화면에 다녀와도 그대로(목록 · 탭 · 필터 · 스크롤). */
+private class MyPostingsKeep {
+    val pages = PostingCursorState()
+    val archivePages = PostingCursorState()
+    var tab by mutableStateOf("ALL")
+    var listFilter by mutableStateOf(com.muyeon.app.ui.common.ListFilter())
+    val listState = androidx.compose.foundation.lazy.LazyListState()
+    var loadedFor: Any? = null
 }
 
 @Composable
@@ -107,7 +149,7 @@ private fun PostingCursorFooter(state: PostingCursorState, retry: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun MyPostingsScreen(
     api: JobPostingApi,
@@ -118,12 +160,14 @@ fun MyPostingsScreen(
     onView: (MyPosting) -> Unit,
     onChanged: () -> Unit = {},
 ) {
-    val pages = remember { PostingCursorState() }
-    val archivePages = remember { PostingCursorState() }
+    // ★ 2026-12-17 목록 · 탭 · 스크롤은 화면 밖(이 화면 자리의 ViewModel)에 둔다 — 공고 보기에서 돌아와도 보던 자리 그대로.
+    val keep = com.muyeon.app.ui.common.rememberRetained("myPostings") { MyPostingsKeep() }
+    val pages = keep.pages
+    val archivePages = keep.archivePages
     val postings = pages.items
-    var tab by remember { mutableStateOf("ALL") }
+    var tab by keep::tab
     // ★ 2026-11-06 목록 필터 — 기간만(탭이 상태). 화면을 떠나면 버린다.
-    var listFilter by remember { mutableStateOf(com.muyeon.app.ui.common.ListFilter()) }
+    var listFilter by keep::listFilter
     var filterSheet by remember { mutableStateOf(false) }
     val loading = pages.busy && pages.items.isEmpty()
     var toast by remember { mutableStateOf<String?>(null) }
@@ -143,14 +187,55 @@ fun MyPostingsScreen(
     }
 
     // 탭·필터가 바뀌면 커서를 버리고 처음부터.
-    LaunchedEffect(tab, listFilter) { load() }
+    // 돌아옴(같은 탭 · 필터로 이미 받음) — 비우지 않고 보던 만큼 조용히 다시 받아 자리를 지킨다.
+    LaunchedEffect(tab, listFilter) {
+        val key = tab to listFilter
+        if (keep.loadedFor == key && pages.items.isNotEmpty()) {
+            val selectedTab = tab
+            val selectedFilter = listFilter
+            pages.refreshQuietly { cursor -> api.postingsPage(tab = selectedTab, cursor = cursor, filter = selectedFilter) }
+            return@LaunchedEffect
+        }
+        keep.loadedFor = key
+        keep.listState.scrollToItem(0)
+        load()
+    }
 
     // 상태 변경·마감·복사·삭제 — 상세와 같은 PostingActions(2026-10-04).
     val actions = rememberPostingActions(api) { _, _ -> onChanged(); scope.launch { load() } }
 
+    // ★ 2026-12-17 포인트 3차 끌어올리기 300P — 시트 · 포인트 부족(모으기 먼저 → 이어 가기 = 같은 공고 시트 다시).
+    val bumpVm: com.muyeon.app.ui.jobposting.bump.PostingBumpViewModel = org.koin.androidx.compose.koinViewModel()
+    val bumpUi by bumpVm.state.collectAsState()
+    val shortage = com.muyeon.app.ui.points.shortage.rememberPointShortage(onEnough = bumpVm::continueAfterCollect)
+    var bumpToast by remember { mutableStateOf<com.muyeon.app.ui.components.MuyeonToastData?>(null) }
+    val bumpDoneText = stringResource(R.string.bump_done)
+    val bumpUsedText = stringResource(R.string.bump_today_used)
+    val bumpFailText = stringResource(R.string.bump_failed)
+    fun bumpToastOf(text: String) { bumpToast = com.muyeon.app.ui.components.MuyeonToastData(System.nanoTime(), text) }
+    // 그 줄만 바꾼다 — 목록을 다시 받지 않아 보던 자리 그대로.
+    fun updateBump(t: com.muyeon.app.ui.jobposting.bump.BumpTarget, change: (com.muyeon.app.ui.jobposting.bump.PostingBump) -> com.muyeon.app.ui.jobposting.bump.PostingBump) {
+        pages.items = pages.items.map { p -> if (p.kind == t.kind && p.id == t.id && p.bump != null) p.copy(bump = change(p.bump)) else p }
+    }
+    LaunchedEffect(bumpVm) {
+        bumpVm.events.collect { e ->
+            when (e) {
+                is com.muyeon.app.ui.jobposting.bump.BumpEvent.Done -> {
+                    updateBump(e.target) { it.copy(bumpedAt = e.result.bumpedAt, highlightUntil = e.result.highlightUntil, canBump = false, nextBumpAt = e.result.nextBumpAt) }
+                    bumpToastOf(bumpDoneText)
+                }
+                is com.muyeon.app.ui.jobposting.bump.BumpEvent.Used -> { updateBump(e.target) { it.copy(canBump = false, nextBumpAt = null) }; bumpToastOf(bumpUsedText) }
+                is com.muyeon.app.ui.jobposting.bump.BumpEvent.Shortage -> shortage.show(e.shortage)
+                is com.muyeon.app.ui.jobposting.bump.BumpEvent.Refused -> bumpToastOf(e.message.ifBlank { bumpFailText })
+                com.muyeon.app.ui.jobposting.bump.BumpEvent.Failed -> bumpToastOf(bumpFailText)
+            }
+        }
+    }
+
     val filtered = postings
 
     // 10-27 목록 화면 틀(ui/common/MuyeonListKit) — ‹ + 왼쪽 굵은 제목 + 캡슐 탭(개수), 회색 바탕 위 흰 카드(iOS 와 같다).
+    Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
     Column(Modifier.fillMaxSize().background(com.muyeon.app.ui.common.MuyeonList.pageBg)) {
         com.muyeon.app.ui.common.MuyeonListHeader("내 공고 관리", onBack = onClose) {
             com.muyeon.app.ui.common.MuyeonHeaderIcon(Icons.Filled.Add, "공고 등록", onClick = onCreate)
@@ -174,6 +259,7 @@ fun MyPostingsScreen(
             ) {
                 LazyColumn(
                     Modifier.fillMaxSize(),
+                    state = keep.listState,
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -198,6 +284,9 @@ fun MyPostingsScreen(
                             onDelete = { actions.requestDelete(p.ref) },
                             onStatus = { s ->
                                 if (s == "CLOSED") actions.requestClose(p.ref) else actions.setStatus(p.ref, s)
+                            },
+                            onBump = {
+                                p.bump?.let { b -> bumpVm.open(com.muyeon.app.ui.jobposting.bump.BumpTarget(p.kind, p.id, p.title ?: "", b.cost)) }
                             },
                         )
                     }
@@ -249,6 +338,13 @@ fun MyPostingsScreen(
                 .clickable(onClick = onCreate).padding(vertical = 16.dp),
         )
     }
+        com.muyeon.app.ui.components.MuyeonToastHost(bumpToast, Modifier.align(Alignment.BottomCenter), bottomPadding = 88.dp)
+    }
+
+    bumpUi.sheet?.let { sheet ->
+        com.muyeon.app.ui.jobposting.bump.PostingBumpSheet(sheet, onConfirm = bumpVm::confirm, onDismiss = bumpVm::dismiss, onRetryBalance = bumpVm::retryBalance)
+    }
+    com.muyeon.app.ui.points.shortage.PointShortageHost(shortage, stringResource(R.string.points_feature_bump))
 
     if (filterSheet) {
         com.muyeon.app.ui.common.ListFilterSheet(
@@ -340,11 +436,15 @@ private fun PostingCard(
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
     onStatus: (String) -> Unit,
+    onBump: () -> Unit = {},
 ) {
     var menuOpen by remember { mutableStateOf(false) }
+    // ★ 2026-12-17 끌어올린 공고(24시간) — 카드 테두리도 공개 목록과 같은 주황(OR300).
+    val highlighted = p.reject == null && p.bump?.highlightLeftMs() != null
     Column(
         // 10-27 테두리 카드 → 회색 바탕 위 흰 카드.
-        Modifier.fillMaxWidth().clip(com.muyeon.app.ui.common.MuyeonList.cardShape).muyeonCardBorder()
+        Modifier.fillMaxWidth().testTag("posting.${p.uid}").clip(com.muyeon.app.ui.common.MuyeonList.cardShape)
+            .bumpedBorder(highlighted, com.muyeon.app.ui.common.MuyeonList.cardShape) { muyeonCardBorder() }
             .background(MuyeonColors.surface)
             .clickable(onClick = onClick).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -426,6 +526,11 @@ private fun PostingCard(
                 fontFamily = customFontFamily, fontSize = 12.sp, lineHeight = 15.sp, color = MuyeonColors.secondary,
             )
         }
+        // ★ 2026-12-17 반려됨(검수) 또는 끌어올리기 줄 — 스위치 꺼짐이면 둘 다 없다.
+        val reject = p.reject
+        val bump = p.bump
+        if (reject != null) PostingRejectLine(reject, p.uid)
+        else if (bump != null && p.status == "OPEN" && !p.pendingVerification) PostingBumpLine(bump, p.uid, onBump)
     }
 }
 

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ★ 2026-12-17 포인트 3차 — 공고 끌어올리기 · 구인 알림 다시 보내기 · 공고 반려 환불(명사형 · 개조식). -->
+<resources>
+    <!-- 공고 끌어올리기 -->
+    <string name="bump_button">끌어올리기 %1$sP</string>
+    <string name="bump_tomorrow">내일 다시</string>
+    <string name="bump_after">%1$s부터</string>
+    <string name="bump_highlight_left">24시간 강조 중 · %1$s 남음</string>
+    <string name="bump_left_hours">%1$d시간</string>
+    <string name="bump_left_minutes">%1$d분</string>
+    <string name="bump_chip">끌어올림</string>
+    <string name="bump_sheet_title">공고 끌어올리기</string>
+    <string name="bump_sheet_effect">목록 맨 위 · 24시간 강조</string>
+    <string name="bump_sheet_cost">%1$sP · 보유 %2$sP</string>
+    <string name="bump_sheet_cost_only">%1$sP</string>
+    <string name="bump_sheet_balance_loading">보유 포인트 확인 중</string>
+    <string name="bump_sheet_balance_error">보유 포인트 확인 실패</string>
+    <string name="bump_sheet_rule">같은 공고 하루 1번 · 올린 지 1시간 뒤부터</string>
+    <string name="bump_sheet_cancel">취소</string>
+    <string name="bump_sheet_confirm">끌어올리기</string>
+    <string name="bump_done">끌어올리기 완료</string>
+    <string name="bump_today_used">오늘 끌어올리기 완료 · 내일 다시</string>
+    <string name="bump_failed">끌어올리기 실패 · 잠시 후 다시 시도</string>
+
+    <!-- 공고 반려 -->
+    <string name="reject_chip">반려됨</string>
+    <string name="reject_reason">사유 · %1$s</string>
+    <string name="reject_refunded">%1$sP 돌려줌</string>
+
+    <!-- 구인 알림 다시 보내기 -->
+    <string name="boost_stats">알림 받은 강사님 %1$s명 · 본 강사님 %2$s명 · 견적 %3$s개</string>
+    <string name="boost_stats_no_seen">알림 받은 강사님 %1$s명 · 견적 %2$s개</string>
+    <string name="boost_remind">재알림 %1$sP</string>
+    <string name="boost_remind_done">오늘 재알림 완료</string>
+    <string name="boost_remind_sent">%1$s명에게 다시 알림</string>
+    <string name="boost_remind_none">아직 안 본 강사님 없음</string>
+    <string name="boost_resend">조건 넓혀 다시 보내기</string>
+    <string name="boost_resend_tomorrow">다시 보내기 · 내일 다시</string>
+    <string name="boost_resend_used">다시 보내기 3번 모두 사용</string>
+    <string name="boost_resend_left">다시 보내기 %1$d번 남음 · 하루 1번</string>
+    <string name="boost_load_error">다시 보내기 정보 불러오기 실패</string>
+    <string name="boost_retry">다시 시도</string>
+    <string name="boost_failed">보내기 실패 · 잠시 후 다시 시도</string>
+
+    <string name="resend_title">조건 넓혀 다시 보내기</string>
+    <string name="resend_sub">아직 못 받은 강사님께만 · 이미 받은 강사님 제외</string>
+    <string name="resend_current_region">지금 지역 · %1$s</string>
+    <string name="resend_region_title">지역 추가</string>
+    <string name="resend_nationwide">전국</string>
+    <string name="resend_gender_any">강사 성별 무관</string>
+    <string name="resend_similar_genres">비슷한 장르 포함</string>
+    <string name="resend_preview">새로 받을 강사님 %1$s명</string>
+    <string name="resend_preview_loading">새로 받을 강사님 세는 중</string>
+    <string name="resend_preview_error">강사님 수 확인 실패</string>
+    <string name="resend_pick_hint">넓힐 조건 고르기</string>
+    <string name="resend_send">%1$sP로 보내기</string>
+    <string name="resend_send_free">무료로 보내기</string>
+    <string name="resend_none">조건에 맞는 새 강사님 없음</string>
+    <string name="resend_cancel">취소</string>
+    <string name="resend_sent">%1$s명에게 보냄</string>
+    <string name="resend_sent_left">%1$s명에게 보냄 · %2$d번 남음</string>
+</resources>

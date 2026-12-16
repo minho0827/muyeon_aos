@@ -30,6 +30,7 @@ import com.muyeon.app.ui.common.MuyeonColors
 import com.muyeon.app.ui.castingstage.model.*
 import com.muyeon.app.ui.castingstage.data.*
 import com.muyeon.app.ui.castingstage.screens.*
+import com.muyeon.app.ui.jobposting.bump.bumpedBorder
 
 /** 가로 카드 — 캐스팅 공고·무대 소식(iOS StageCastingCard·StageNewsCard). */
 
@@ -38,7 +39,7 @@ internal fun StageCastingCard(c: StageCasting, onClick: () -> Unit) {
     Column(Modifier.width(150.dp).clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(
             Modifier.width(150.dp).height(200.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFFFF3EA))
-                .border(0.5.dp, MuyeonColors.border, RoundedCornerShape(14.dp)),
+                .bumpedBorder(c.highlighted, RoundedCornerShape(14.dp)) { border(0.5.dp, MuyeonColors.border, RoundedCornerShape(14.dp)) },
             Alignment.Center,
         ) {
             val url = stageImageUrl(c.imageUrl)
@@ -47,6 +48,7 @@ internal fun StageCastingCard(c: StageCasting, onClick: () -> Unit) {
             else androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.muyeon.app.R.drawable.stage_noimage_casting), null,
                 Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
+        if (c.highlighted) com.muyeon.app.ui.jobposting.bump.BumpedChip(Modifier.padding(top = 4.dp))
         StageDate.deadline(c.deadline)?.let { Text(it, style = Bold, fontSize = 15.sp, color = Blue, modifier = Modifier.padding(top = 4.dp)) }
         Text(c.title, style = Semi, fontSize = 15.sp, color = MuyeonColors.textHead, maxLines = 2, overflow = TextOverflow.Ellipsis)
         c.team?.let { Text(it, style = Regular, fontSize = 12.sp, color = MuyeonColors.textSub, maxLines = 1, overflow = TextOverflow.Ellipsis) }

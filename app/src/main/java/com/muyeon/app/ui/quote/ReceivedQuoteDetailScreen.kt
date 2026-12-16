@@ -73,6 +73,7 @@ internal fun normalizedPrice(r: QuoteResponseItem): Int? {
     }
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun ReceivedQuoteDetailScreen(
     api: QuoteApi,
@@ -103,6 +104,13 @@ fun ReceivedQuoteDetailScreen(
     // ★ 11-10 채택 뒤 '채용 공고도 마감할까요?' — 다 물어본 뒤 채팅방(roomId)을 연다.
     var crossPosts by remember { mutableStateOf<Pair<List<QuoteCrossPost>, Int>?>(null) }
     val scope = rememberCoroutineScope()
+    // ★ 2026-12-17 포인트 3차 — 알림 받은/본 강사님 수 · [재알림 100P] · [조건 넓혀 다시 보내기 500P].
+    var stats by remember { mutableStateOf<com.muyeon.app.ui.quote.boost.QuoteStats?>(null) }
+    var refreshing by remember { mutableStateOf(false) }
+    val boostVm: com.muyeon.app.ui.quote.boost.QuoteBoostViewModel =
+        org.koin.androidx.compose.koinViewModel(key = "quote-boost-$quoteId") { org.koin.core.parameter.parametersOf(quoteId) }
+    val boostUi by boostVm.state.collectAsState()
+    val boostShortage = com.muyeon.app.ui.points.shortage.rememberPointShortage(onEnough = boostVm::continueAfterCollect)
     // ★ 11-10 학원 등 일반이 아닌 신청자의 요청 — 채택 = 채용 확정(일정·예약금·후기 없음), '견적' 대신 '제안'.
     val isAcademyReq = quote?.isAcademyRequest == true
 
@@ -140,6 +148,7 @@ fun ReceivedQuoteDetailScreen(
             .onSuccess { res ->
                 quote = res.quote
                 responses = res.responses
+                stats = res.stats
                 notFound = false
                 // 응답 0건일 때만 추천 조회 — 응답이 생기면 섹션 숨김(iOS loadRecommendations).
                 recommendations = if (res.responses.isEmpty()) {
@@ -150,6 +159,27 @@ fun ReceivedQuoteDetailScreen(
     }
 
     LaunchedEffect(quoteId, reloadSignal) { isLoading = quote == null; load(); isLoading = false }
+
+    // 여러 강사님께 보낸 · 모집 중 · 채택 전 요청만 다시 알리기 칸(1:1 요청은 서버도 부르지 않는다).
+    val boostable = quote?.let { it.status == "OPEN" && !it.isDirect && !hasAccepted } == true
+    LaunchedEffect(boostable) { if (boostable) boostVm.start() }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(boostVm) {
+        boostVm.events.collect { e ->
+            when (e) {
+                is com.muyeon.app.ui.quote.boost.BoostEvent.RemindSent -> toast = ctx.getString(R.string.boost_remind_sent, e.sent.toString())
+                com.muyeon.app.ui.quote.boost.BoostEvent.RemindNone -> toast = ctx.getString(R.string.boost_remind_none)
+                is com.muyeon.app.ui.quote.boost.BoostEvent.Sent -> {
+                    toast = if (e.left > 0) ctx.getString(R.string.resend_sent_left, e.sent.toString(), e.left) else ctx.getString(R.string.resend_sent, e.sent.toString())
+                    load()
+                }
+                is com.muyeon.app.ui.quote.boost.BoostEvent.NoneSent -> toast = e.message ?: ctx.getString(R.string.resend_none)
+                is com.muyeon.app.ui.quote.boost.BoostEvent.Shortage -> boostShortage.show(e.shortage)
+                is com.muyeon.app.ui.quote.boost.BoostEvent.Message -> toast = e.text.ifBlank { ctx.getString(R.string.boost_failed) }
+                com.muyeon.app.ui.quote.boost.BoostEvent.Failed -> toast = ctx.getString(R.string.boost_failed)
+            }
+        }
+    }
 
     // 토스트 2초 후 자동 소멸(iOS onAppear asyncAfter 2)
     LaunchedEffect(toast) { if (toast != null) { delay(2000); toast = null } }
@@ -163,12 +193,27 @@ fun ReceivedQuoteDetailScreen(
                 return@Column
             }
 
+            // ★ 2026-12-17 당겨서 새로 고침 — 요청 · 받은 제안 · 다시 알리기 칸.
+            androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+                isRefreshing = refreshing,
+                onRefresh = { scope.launch { refreshing = true; load(); if (boostable) boostVm.load(); refreshing = false } },
+                modifier = Modifier.weight(1f),
+            ) {
             LazyColumn(
-                Modifier.weight(1f),
+                Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 item { RequestHeaderCard(quote, isAcademyReq) }
+
+                if (boostable) {
+                    item(key = "boost") {
+                        com.muyeon.app.ui.quote.boost.QuoteBoostSection(
+                            stats, responses.size, boostUi,
+                            onRemind = boostVm::remind, onResend = { boostVm.openSheet() }, onRetry = boostVm::load,
+                        )
+                    }
+                }
 
                 // 지정(1:1) 요청 — 누구에게 요청했는지 + 진행상황(응답 유무와 무관하게 표시).
                 val q = quote
@@ -262,6 +307,8 @@ fun ReceivedQuoteDetailScreen(
                 }
             }
 
+            }
+
             // 진행중(OPEN·미채택) 요청만 하단에 '견적 철회하기'
             if (quote?.status == "OPEN" && !hasAccepted) {
                 WithdrawButton { showWithdrawConfirm = true }
@@ -272,6 +319,13 @@ fun ReceivedQuoteDetailScreen(
     }
 
     // MARK: - 다이얼로그
+
+    boostUi.sheet?.let { sheet ->
+        com.muyeon.app.ui.quote.boost.QuoteResendSheet(
+            sheet, quote?.region, onChange = boostVm::change, onSend = boostVm::send, onRetry = boostVm::retryPreview, onDismiss = boostVm::dismissSheet,
+        )
+    }
+    com.muyeon.app.ui.points.shortage.PointShortageHost(boostShortage, stringResource(R.string.points_feature_job_alert))
 
     confirmTarget?.let { target ->
         QuoteDialog(

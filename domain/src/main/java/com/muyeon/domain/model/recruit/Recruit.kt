@@ -20,6 +20,8 @@ data class JobCard(
     /** 마감일 'YYYY-MM-DD' 또는 '-'(상시). */
     val deadline: String?,
     val createdAt: String?,
+    /** ★ 2026-12-17 포인트 3차 — 끌어올린 뒤 24시간 강조('끌어올림' 칩 + 주황 테두리). 스위치 꺼짐이면 서버가 칸을 안 줘 false. */
+    val highlighted: Boolean = false,
 )
 
 /** 대타공고 줄(웹 SubList 행 — 사진 없음). */
@@ -38,6 +40,8 @@ data class SubRow(
     val pay: String?,
     /** 최근 24시간 금액 변경: 1 올림 · -1 내림 · 0 없음(웹 payChangeOf). */
     val payChange: Int,
+    /** ★ 2026-12-17 포인트 3차 — 끌어올린 뒤 24시간 강조. */
+    val highlighted: Boolean = false,
 )
 
 /** 구인 필터(여러 개 고름 — 비면 전체). */

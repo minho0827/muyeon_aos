@@ -99,6 +99,7 @@ class CastingStageApi(internal val token: String?) {
             StageCasting(
                 id = c.optInt("id"), title = c.optString("title"), team = c.str("team"), genre = c.str("genre"),
                 imageUrl = c.str("imageUrl") ?: c.str("image"), deadline = c.optJSONObject("details")?.str("deadline"),
+                highlighted = c.optBoolean("highlighted", false),
             )
         }
     }

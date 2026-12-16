@@ -45,6 +45,10 @@ data class MyPosting(
     //  '채용중'으로 보이면 오해하므로 '인증 대기'로 표시하고 보류·마감 동작을 숨긴다(iOS 와 동일).
     val pendingVerification: Boolean = false,
     val hiddenByRole: String? = null,
+    /** ★ 2026-12-17 포인트 3차 끌어올리기 — 스위치 꺼짐(칸 없음)이면 null. */
+    val bump: com.muyeon.app.ui.jobposting.bump.PostingBump? = null,
+    /** ★ 2026-12-17 공고 반려(운영 검수) — 반려가 아니면 null. */
+    val reject: com.muyeon.app.ui.jobposting.bump.PostingReject? = null,
 ) {
     /** kind 가 달라도 id 가 겹칠 수 있어 목록 key 는 조합. */
     val uid: String get() = "$kind-$id"
@@ -91,6 +95,8 @@ data class MyPosting(
             o.optJSONObject("preview"),
             pendingVerification = o.optBoolean("pendingVerification", false),
             hiddenByRole = o.stringOrNull("hiddenByRole"),
+            bump = com.muyeon.app.ui.jobposting.bump.PostingBump.from(o),
+            reject = com.muyeon.app.ui.jobposting.bump.PostingReject.from(o),
         )
     }
 }

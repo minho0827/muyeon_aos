@@ -250,11 +250,17 @@ data class QuoteResponseItem(
 }
 
 /** GET /quotes/:id — 요청 상세 + 받은 견적. */
-data class QuoteDetailResponse(val quote: QuoteFull, val responses: List<QuoteResponseItem>) {
+data class QuoteDetailResponse(
+    val quote: QuoteFull,
+    val responses: List<QuoteResponseItem>,
+    /** ★ 2026-12-17 포인트 3차 — 알림 받은 · 본 강사님 수(요청자 본인). 서버가 안 주면 null → 줄 숨김. */
+    val stats: com.muyeon.app.ui.quote.boost.QuoteStats? = null,
+) {
     companion object {
         fun from(o: JSONObject) = QuoteDetailResponse(
             quote = QuoteFull.from(o.optJSONObject("quote") ?: JSONObject()),
             responses = o.optJSONArray("responses")?.map { QuoteResponseItem.from(it) } ?: emptyList(),
+            stats = com.muyeon.app.ui.quote.boost.QuoteStats.from(o.optJSONObject("stats") ?: o.optJSONObject("quote")?.optJSONObject("stats") ?: o),
         )
     }
 }
