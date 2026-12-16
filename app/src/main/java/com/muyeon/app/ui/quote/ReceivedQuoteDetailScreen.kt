@@ -322,7 +322,8 @@ fun ReceivedQuoteDetailScreen(
 
     boostUi.sheet?.let { sheet ->
         com.muyeon.app.ui.quote.boost.QuoteResendSheet(
-            sheet, quote?.region, onChange = boostVm::change, onSend = boostVm::send, onRetry = boostVm::retryPreview, onDismiss = boostVm::dismissSheet,
+            sheet, quote?.region, onChange = boostVm::change, onSend = boostVm::send, onRetry = boostVm::retryPreview,
+            onRequestClose = boostVm::requestClose, onKeepAndClose = boostVm::keepAndClose, onDiscardAndClose = boostVm::discardAndClose, onCancelExit = boostVm::cancelExit,
         )
     }
     com.muyeon.app.ui.points.shortage.PointShortageHost(boostShortage, stringResource(R.string.points_feature_job_alert))

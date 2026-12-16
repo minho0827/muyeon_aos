@@ -25,6 +25,8 @@ data class ResendSheetUi(
     val options: ResendOptions = ResendOptions(),
     val preview: PointsUiState<ResendPreview> = PointsUiState.Empty,
     val sending: Boolean = false,
+    /** ★ 12-17 조건을 고른 채 닫으려 함 — 나가기 팝업 3버튼(나가기 = 조건 남김 · 삭제하고 나가기 · 취소). */
+    val confirmExit: Boolean = false,
 )
 
 /**
@@ -129,12 +131,39 @@ class QuoteBoostViewModel(
 
     // ───────────── 조건 넓혀 다시 보내기 500P ─────────────
 
-    fun openSheet(options: ResendOptions = ResendOptions()) {
+    /** [options] 가 없으면 나가기로 남겨 둔 조건(없으면 빈 조건). */
+    fun openSheet(options: ResendOptions? = null) {
         if (_state.value.sheet != null) return
+        @Suppress("NAME_SHADOWING") val options = options ?: saved.get<ResendOptions>(KEY_DRAFT) ?: ResendOptions()
         saved[KEY_SHEET] = options
         _state.update { it.copy(sheet = ResendSheetUi(options)) }
         if (options.widened) count(options, wait = false)
     }
+
+    /** 닫기 요청(뒤로 · 바깥 · 내려 밀기 · [취소]) — 고른 조건이 있으면 나가기 팝업, 없으면 바로 닫음. */
+    fun requestClose() {
+        val sheet = _state.value.sheet ?: return
+        if (sheet.sending) return
+        if (sheet.options.widened) _state.update { it.copy(sheet = sheet.copy(confirmExit = true)) } else {
+            saved.remove<ResendOptions>(KEY_DRAFT)
+            dismissSheet()
+        }
+    }
+
+    /** 팝업 [나가기] — 고른 조건을 남기고 닫음(다시 열면 그대로). */
+    fun keepAndClose() {
+        _state.value.sheet?.let { saved[KEY_DRAFT] = it.options }
+        dismissSheet()
+    }
+
+    /** 팝업 [삭제하고 나가기] — 조건을 버리고 닫음. */
+    fun discardAndClose() {
+        saved.remove<ResendOptions>(KEY_DRAFT)
+        dismissSheet()
+    }
+
+    /** 팝업 [취소] — 시트에 머무름. */
+    fun cancelExit() { _state.update { s -> s.copy(sheet = s.sheet?.copy(confirmExit = false)) } }
 
     fun dismissSheet() {
         if (_state.value.sheet?.sending == true) return
@@ -178,6 +207,7 @@ class QuoteBoostViewModel(
         viewModelScope.launch {
             repo.resend(quoteId, sheet.options).onSuccess { r ->
                 saved.remove<ResendOptions>(KEY_SHEET)
+                saved.remove<ResendOptions>(KEY_DRAFT)
                 if (r.sent <= 0) {
                     // 0명 — 포인트 · 횟수 그대로. 시트만 닫는다.
                     _state.update { it.copy(sheet = null) }
@@ -231,6 +261,7 @@ class QuoteBoostViewModel(
     private companion object {
         const val COST = 500L
         const val KEY_SHEET = "boost.sheet"
+        const val KEY_DRAFT = "boost.draft"
         const val KEY_PENDING = "boost.pending"
         const val KEY_PENDING_OPTIONS = "boost.pendingOptions"
         const val PENDING_REMIND = "remind"

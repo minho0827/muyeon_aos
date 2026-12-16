@@ -218,8 +218,9 @@ internal fun DetailHeader(kind: String, d: JSONObject, summary: MyPosting?, stat
             Chip(JobPostingOptions.kindLabel[kind] ?: kind, MuyeonColors.primary, MuyeonColors.primary.copy(alpha = 0.12f))
             Chip(
                 if (pending) JobPostingOptions.PENDING_LABEL else JobPostingOptions.statusLabel(status),
-                if (status == "OPEN" && !pending) MuyeonColors.green else MuyeonColors.secondary,
-                Color(0xFFF2F2F7),
+                // ★ 12-17 채용중 = 주황 톤온톤 — 초록 금지.
+                if (status == "OPEN" && !pending) com.muyeon.app.ui.common.MuyeonTone.OR800 else MuyeonColors.secondary,
+                if (status == "OPEN" && !pending) com.muyeon.app.ui.common.MuyeonTone.OR100 else Color(0xFFF2F2F7),
             )
             // ★ 2026-10-11 '긴급 여부' 폐지 — '긴급' 칩을 더 보여 주지 않는다.
             summary?.dday?.let { dd ->

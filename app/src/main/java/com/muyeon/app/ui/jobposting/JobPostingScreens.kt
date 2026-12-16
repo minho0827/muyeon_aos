@@ -460,8 +460,10 @@ private fun PostingCard(
             Text(
                 if (p.pendingVerification) JobPostingOptions.PENDING_LABEL else JobPostingOptions.statusLabel(p.status),
                 fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 10.sp, lineHeight = 12.sp,
-                color = if (p.status == "OPEN" && !p.pendingVerification) MuyeonColors.green else MuyeonColors.secondary,
-                modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0xFFF2F2F7))
+                // ★ 12-17 채용중 = 주황 톤온톤(OR100 바탕 · OR800 글자) — 초록 금지.
+                color = if (p.status == "OPEN" && !p.pendingVerification) com.muyeon.app.ui.common.MuyeonTone.OR800 else MuyeonColors.secondary,
+                modifier = Modifier.testTag("posting.status.${p.kind}-${p.id}").clip(RoundedCornerShape(50))
+                    .background(if (p.status == "OPEN" && !p.pendingVerification) com.muyeon.app.ui.common.MuyeonTone.OR100 else Color(0xFFF2F2F7))
                     .padding(horizontal = 6.dp, vertical = 2.dp),
             )
             p.dday?.let { d ->

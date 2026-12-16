@@ -116,6 +116,8 @@ class PointsPhase3DeviceTest {
         open("screen" to "postings", "balance" to 1_000L)
         find(res("bump.go.JOB-11"))
         assertEquals("300P로 끌어올리기", textOf("bump.go.JOB-11"))
+        // ★ 12-17 채용중 칩 = 주황 톤온톤(색은 캡처로 확인).
+        assertEquals("채용중", textOf("posting.status.JOB-11"))
         // 이미 오늘 끌어올린 대타 — 강조 중 + 회색 '내일 다시'.
         waitText("bump.highlight.SUB-12", "24시간 강조 중")
         assertEquals("내일 다시", textOf("bump.wait.SUB-12"))
@@ -292,9 +294,52 @@ class PointsPhase3DeviceTest {
         shot("18_resend_zero")
         tap(res("resend.send"))
         assertEquals(0, PointsStub.count("POST /quotes/201/resend"))
+        // ★ 12-17 조건을 고른 채 뒤로 = 나가기 팝업 → [삭제하고 나가기].
         back()
+        find(By.text("이 화면을 나가시겠습니까?"))
+        tap(By.text("삭제하고 나가기"))
         gone(res("resend.sheet"))
         find(res("boost.resend"))
+    }
+
+    @Test fun 다시보내기_조건고른채_닫으면_나가기팝업3버튼_나가기는조건유지() {
+        open("screen" to "quoteDetail", "balance" to 1_000L)
+        tap(res("boost.resend"))
+        find(res("resend.sheet"))
+        tap(res("resend.region.경기"))
+        waitText("resend.preview", "새로 받을 강사님 6명")
+        // 시스템 뒤로 → 팝업 3버튼.
+        back()
+        find(By.text("이 화면을 나가시겠습니까?"))
+        find(By.text("나가기")); find(By.text("삭제하고 나가기")); find(By.text("취소"))
+        shot("24_resend_exit_popup")
+        // [취소] = 시트에 머무름 · 조건 그대로.
+        tap(By.text("취소"))
+        gone(By.text("이 화면을 나가시겠습니까?"))
+        find(res("resend.sheet"))
+        assertTrue(find(res("resend.region.경기")).isChecked)
+        // 시트 [취소] 도 같은 팝업 → [나가기] = 조건 남기고 닫힘.
+        tap(res("resend.cancel"))
+        find(By.text("이 화면을 나가시겠습니까?"))
+        tap(By.text("나가기"))
+        gone(res("resend.sheet"))
+        tap(res("boost.resend"))
+        find(res("resend.sheet"))
+        waitText("resend.preview", "새로 받을 강사님 6명")
+        assertTrue(find(res("resend.region.경기")).isChecked)
+        shot("25_resend_kept")
+        // [삭제하고 나가기] = 조건 버림.
+        back()
+        tap(By.text("삭제하고 나가기"))
+        gone(res("resend.sheet"))
+        tap(res("boost.resend"))
+        waitText("resend.preview", "넓힐 조건 고르기")
+        assertTrue(!find(res("resend.region.경기")).isChecked)
+        // 조건이 없으면 팝업 없이 바로 닫힘.
+        back()
+        gone(res("resend.sheet"))
+        assertNull(maybe(By.text("이 화면을 나가시겠습니까?"), 500))
+        assertEquals(0, PointsStub.count("POST /quotes/201/resend"))
     }
 
     @Test fun 다시보내기_조건넓히면_바로셈_연타한번_n명에게보냄_내일다시() {

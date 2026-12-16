@@ -19,8 +19,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
+import com.muyeon.app.ui.common.WriteExitDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -48,6 +55,7 @@ import com.muyeon.app.ui.theme.Dimensions
 /**
  * ★ 2026-12-17 조건 넓혀 다시 보내기 시트 — 지역 칩(시·도 추가 · 전국) · 성별 무관 · 비슷한 장르 → "새로 받을 강사님 n명" 바로 셈 →
  *   [취소] [500P로 보내기](같은 크기). 0명이면 위 칸 "조건에 맞는 새 강사님 없음" + 보내기 버튼 회색. 시스템 뒤로 = 닫기(보내는 중엔 안 닫힘).
+ *   ★ 12-17 조건을 고른 채 닫으면(뒤로 · 바깥 · 내려 밀기 · [취소]) 나가기 팝업 3버튼 — 나가기(조건 남김) · 삭제하고 나가기 · 취소.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -57,13 +65,32 @@ fun QuoteResendSheet(
     onChange: (ResendOptions) -> Unit,
     onSend: () -> Unit,
     onRetry: () -> Unit,
-    onDismiss: () -> Unit,
+    /** 닫기 요청(뒤로 · 바깥 · 내려 밀기 · [취소]) — 고른 조건이 있으면 VM 이 나가기 팝업을 띄운다. */
+    onRequestClose: () -> Unit,
+    onKeepAndClose: () -> Unit = {},
+    onDiscardAndClose: () -> Unit = {},
+    onCancelExit: () -> Unit = {},
 ) {
     val o = ui.options
     val base = ResendOptions.sidoOf(region)
+    // 내려 밀기도 닫기 요청 — 조건을 골랐으면 시트는 그대로 두고 나가기 팝업.
+    val sheetState = rememberMuyeonSheetState(skipPartiallyExpanded = true, confirmValueChange = { v ->
+        when {
+            v != SheetValue.Hidden -> true
+            ui.sending -> false
+            ui.options.widened -> { onRequestClose(); false }
+            else -> true
+        }
+    })
+    // 시스템 뒤로 · 바깥 누름은 시트를 먼저 내린 뒤 닫기 요청이 온다 — 팝업 [취소]면 시트를 다시 올린다.
+    var wasAsking by remember { mutableStateOf(false) }
+    LaunchedEffect(ui.confirmExit) {
+        if (ui.confirmExit) wasAsking = true
+        else if (wasAsking) { wasAsking = false; if (sheetState.targetValue == SheetValue.Hidden) sheetState.show() }
+    }
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberMuyeonSheetState(skipPartiallyExpanded = true, confirmValueChange = { !ui.sending }),
+        onDismissRequest = onRequestClose,
+        sheetState = sheetState,
         containerColor = AppColors.Surface,
         dragHandle = null,
     ) {
@@ -99,11 +126,13 @@ fun QuoteResendSheet(
                     else -> stringResource(R.string.resend_send, PointsFormat.number(p?.cost ?: 500))
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingS)) {
-                    BoostButton(stringResource(R.string.resend_cancel), false, !ui.sending, "resend.cancel", Modifier.weight(1f), height = 52.dp, onClick = onDismiss)
+                    BoostButton(stringResource(R.string.resend_cancel), false, !ui.sending, "resend.cancel", Modifier.weight(1f), height = 52.dp, onClick = onRequestClose)
                     BoostButton(label, true, p != null && !none && !ui.sending, "resend.send", Modifier.weight(1f), height = 52.dp, onClick = onSend)
                 }
             }
         }
+        // ★ 12-17 나가기 팝업 3버튼(공통 WriteExitDialog) — 시트 위에 뜨게 시트 안에서 그린다.
+        if (ui.confirmExit) WriteExitDialog(onKeepAndLeave = onKeepAndClose, onDeleteAndLeave = onDiscardAndClose, onDismiss = onCancelExit)
     }
 }
 
