@@ -94,7 +94,7 @@ data class LessonProduct(
         fun from(o: JSONObject) = LessonProduct(
             o.optInt("id"), o.stringOrNull("title"), o.stringOrNull("genre"),
             o.optBoolean("isExperience", false), o.stringOrNull("promotedUntil"),
-            o.stringList("images"), o.stringOrNull("scheduleText"),
+            (o.stringList("images")?.takeIf { it.isNotEmpty() } ?: com.muyeon.app.ui.cover.DefaultCovers.url(o)?.let { listOf(it) }), o.stringOrNull("scheduleText"),
             o.intOrNull("price"), o.stringOrNull("region"), o.stringOrNull("status"),
             ownerAcademyId = o.intOrNull("ownerAcademyId"),
             creatorName = o.optJSONObject("creator")?.stringOrNull("name"),

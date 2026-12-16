@@ -117,6 +117,8 @@ internal object Phase3Stub {
             val o = JSONObject().put("id", 700 + i).put("title", if (i == 1) "겨울 정기공연 무용수 모집" else "창작 공연 캐스팅 $i").put("team", "무용연 컴퍼니")
                 .put("genre", "현대무용").put("details", JSONObject().put("deadline", "2026-12-28"))
             if (on) o.put("highlighted", i == 1)
+            com.muyeon.app.ui.cover.debug.CoverStub.decorate(o, "현대무용")
+            com.muyeon.app.ui.cover.debug.CoverStub.decorate(o, "발레")
             a.put(o)
         }
         return JSONObject().put("items", a).put("hasMore", false).put("nextCursor", JSONObject.NULL).toString()
@@ -129,6 +131,7 @@ internal object Phase3Stub {
                 .put("genre", "발레").put("region", "서울 강남구").put("days", "월 · 수").put("time", "19:00~21:00").put("salary", "W4_5")
                 .put("fields", JSONArray()).put("details", JSONObject().put("deadline", "2026-12-30")).put("createdAt", ago(24 * 10))
             if (on) o.put("highlighted", i == 1)
+            com.muyeon.app.ui.cover.debug.CoverStub.decorate(o, "발레")
             a.put(o)
         }
         return JSONObject().put("items", a).put("hasMore", false).put("nextCursor", JSONObject.NULL).toString()

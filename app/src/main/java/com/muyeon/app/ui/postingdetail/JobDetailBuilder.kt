@@ -23,7 +23,8 @@ internal object JobDetailBuilder {
         val detailImages = d.jStrings("detailImages")
         return JobDetailModel(
             title = d.jStr("title").orEmpty(),
-            images = (listOfNotNull(d.jStr("imageUrl")) + d.jStrings("images") + listOfNotNull(d.jStr("image"))).distinct(),
+            images = (listOfNotNull(d.jStr("imageUrl")) + d.jStrings("images") + listOfNotNull(d.jStr("image"))).distinct()
+                .ifEmpty { listOfNotNull(com.muyeon.app.ui.cover.DefaultCovers.url(d)) },
             chips = buildList {
                 deadlineChip(dl, closed)?.let(::add)
                 if (dl == null && statusClosed) add(closedChip())

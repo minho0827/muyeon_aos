@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ★ 2026-12-17 대표 사진 기본 이미지(비트) — 쓰기 화면 대표 사진 칸 · 사진 시트(명사형). -->
+<resources>
+    <string name="cover_title">대표 사진</string>
+    <string name="cover_notice">운영정책에 어긋나는 이미지 등록 시 이용이 제한될 수 있음</string>
+    <string name="cover_album">앨범에서 선택</string>
+    <string name="cover_camera">사진 촬영</string>
+    <string name="cover_next">다른 비트 이미지</string>
+    <string name="cover_delete">삭제</string>
+    <string name="cover_cancel">취소</string>
+    <string name="cover_camera_denied">카메라 권한 필요</string>
+    <string name="cover_upload_failed">사진 올리기 실패</string>
+</resources>

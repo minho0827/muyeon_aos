@@ -104,6 +104,7 @@ class SubWizardViewModel(
         put(SubWizardQuestions.SALARY, d.salary); put(SubWizardQuestions.CAREER, d.career)
         d.description?.let { answers[SubWizardQuestions.DESC] = SubAnswer(text = it) }
         d.image?.let { answers[SubWizardQuestions.IMAGE] = SubAnswer(text = it) }
+        editCoverId = d.coverDefaultId
         title = d.title; titleEdited = true
         if (academy.isBlank()) d.academy?.let { academy = it }
         dispatchLocked = d.dispatchEnabled
@@ -137,6 +138,11 @@ class SubWizardViewModel(
 
     fun answer(id: String) = answers[id] ?: SubAnswer()
     private fun one(id: String) = answer(id).values.firstOrNull()
+    /** ★ 12-17 고른 장르(대표 사진 기본 이미지 분야용). */
+    val genre: String? get() = one(SubWizardQuestions.GENRE)
+    /** ★ 12-17 수정 — 불러온 공고의 coverDefault.id. */
+    var editCoverId: Int? = null
+        private set
 
     /** 칩 고르기 — MULTI 는 켜고 끄기, 그 밖은 하나만(다시 누르면 비움 — 선택 항목만). */
     fun toggle(field: SubField, value: String) {
@@ -197,10 +203,11 @@ class SubWizardViewModel(
         return String.format(titleTemplate, head, if (whenText.isNotEmpty()) " · $whenText" else "")
     }
 
-    fun submit() {
+    /** @param cover ★ 12-17 대표 사진 기본 이미지 값(null = 안 보냄). */
+    fun submit(cover: com.muyeon.app.ui.cover.CoverSave? = null) {
         if (!canSubmit) return
         submitting = true
-        if (editId != null && editSub != null) { submitEdit(editId, editSub); return }
+        if (editId != null && editSub != null) { submitEdit(editId, editSub, cover); return }
         val draft = SubDraft(
             title = title.trim(),
             academy = academy.trim().ifBlank { null },
@@ -218,6 +225,7 @@ class SubWizardViewModel(
             description = answer(SubWizardQuestions.DESC).text?.trim()?.ifBlank { null },
             career = one(SubWizardQuestions.CAREER),
             image = answer(SubWizardQuestions.IMAGE).text?.ifBlank { null },
+            coverDefaultId = cover?.id,
         )
         viewModelScope.launch {
             when (val r = createSub(draft)) {
@@ -228,7 +236,7 @@ class SubWizardViewModel(
     }
 
     /** ★ 2026-11-08 묶음 3 — 수정 저장(웹 buildPayload isEdit — 빈 칸은 보내지 않고, 급여만 비우면 null 로 지운다. 긴급 공고는 급여를 보내지 않는다). */
-    private fun submitEdit(id: Long, edit: EditSubUseCase) {
+    private fun submitEdit(id: Long, edit: EditSubUseCase, cover: com.muyeon.app.ui.cover.CoverSave?) {
         val u = SubUpdate(
             title = title.trim(),
             academy = academy.trim().ifBlank { null },
@@ -247,6 +255,8 @@ class SubWizardViewModel(
             career = one(SubWizardQuestions.CAREER),
             description = answer(SubWizardQuestions.DESC).text?.ifBlank { null },
             image = answer(SubWizardQuestions.IMAGE).text?.ifBlank { null },
+            sendCover = cover != null,
+            coverDefaultId = cover?.id,
         )
         viewModelScope.launch {
             when (val r = edit.save(id, u)) {

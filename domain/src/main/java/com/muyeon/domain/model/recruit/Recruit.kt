@@ -82,6 +82,8 @@ data class SubDraft(
     val description: String?,
     val career: String? = null,
     val image: String? = null,
+    /** ★ 12-17 대표 사진 기본 이미지(비트) 번호 — 사진이 없고 스위치 켜짐일 때만. */
+    val coverDefaultId: Int? = null,
 )
 
 /** 레슨 요청 [네, 강사 구해요] → 대타 설문 미리 채움(GET /quotes/recruit-prefill/:id 의 sub 몫). 빈 값은 null. */

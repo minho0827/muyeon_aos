@@ -90,6 +90,7 @@ object CastingEditRules {
             region = c.s("region"),
             regionCode = c.s("regionCode").ifEmpty { null },
             imageUrl = c.s("imageUrl").ifEmpty { null },
+            coverDefaultId = com.muyeon.app.ui.cover.DefaultCovers.id(c),
             schedule = date(c.s("schedule")),
             rehearsalStart = rehearsal.getOrNull(0)?.let(::date),
             rehearsalEnd = rehearsal.getOrNull(1)?.let(::date),

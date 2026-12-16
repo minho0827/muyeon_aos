@@ -288,6 +288,8 @@ data class LessonProductDetail(
     val purposes: List<String>?,
     val ageGroups: List<String>?,
     val formats: List<String>?,
+    /** ★ 12-17 서버가 붙인 coverDefault.id(사진 없고 스위치 켜짐일 때만). */
+    val coverDefaultId: Int? = null,
 ) {
     /** 프리필 draft 로 변환. */
     fun toDraft() = LessonWizardDraft(
@@ -322,6 +324,7 @@ data class LessonProductDetail(
             isExperience = o.boolOrNull("isExperience"), lessonKind = o.stringOrNull("lessonKind"),
             description = o.stringOrNull("description"),
             images = o.stringList("images"),
+            coverDefaultId = com.muyeon.app.ui.cover.DefaultCovers.id(o),
             place = o.stringOrNull("place"), address = o.stringOrNull("address"),
             region = o.stringOrNull("region"), regionCode = o.stringOrNull("regionCode"),
             lat = o.doubleOrNull("lat"), lng = o.doubleOrNull("lng"),

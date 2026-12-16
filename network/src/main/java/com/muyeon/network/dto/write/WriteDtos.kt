@@ -31,6 +31,7 @@ data class SubEditDto(
     val image: String? = null,
     val dispatchEnabled: Boolean? = null,
     val confirmedApplicationId: Long? = null,
+    val coverDefault: CoverDefaultDto? = null,
 ) {
     fun toDomain(): SubEditForm {
         fun String?.v() = this?.takeIf { it.isNotBlank() }
@@ -40,9 +41,14 @@ data class SubEditDto(
             scheduleType = scheduleType.v(), classDate = classDate.v(), classTime = classTime.v(),
             classCount = classCount?.takeIf { it > 0 }, salary = salary.v(), career = career.v(), description = description.v(),
             image = (imageUrl ?: image).v(), dispatchEnabled = dispatchEnabled == true, payLocked = confirmedApplicationId != null,
+            coverDefaultId = coverDefault?.id,
         )
     }
 }
+
+/** ★ 12-17 응답 coverDefault { id, url } — 사진 없고 스위치 켜짐일 때만. */
+@JsonClass(generateAdapter = true)
+data class CoverDefaultDto(val id: Int? = null, val url: String? = null)
 
 /** 커뮤니티 글 본문 — images 가 null 이면 보내지 않는다(새 글에 사진이 없을 때 · 웹과 같다). */
 @JsonClass(generateAdapter = true)
@@ -65,6 +71,7 @@ object SubUpdateBody {
         put("classDate", u.classDate); put("classTime", u.classTime); put("scheduleType", u.scheduleType); put("classCount", u.classCount)
         if (u.sendSalary) m["salary"] = u.salary
         put("career", u.career); put("description", u.description)
+        if (u.sendCover) m["coverDefaultId"] = u.coverDefaultId
         val type = Types.newParameterizedType(Map::class.java, String::class.java, Any::class.java)
         val json = moshi.adapter<Map<String, Any?>>(type).serializeNulls().toJson(m)
         return json.toRequestBody("application/json; charset=utf-8".toMediaType())

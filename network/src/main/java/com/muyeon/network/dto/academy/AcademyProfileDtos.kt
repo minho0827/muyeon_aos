@@ -51,6 +51,7 @@ data class AcademyOwnerDto(val id: Long? = null, val name: String? = null) {
 @JsonClass(generateAdapter = true)
 data class AcademyLessonDto(
     val id: Long? = null, val title: String? = null, val images: List<String>? = null,
+    val coverDefault: com.muyeon.network.dto.write.CoverDefaultDto? = null,
     val genre: String? = null, val scheduleText: String? = null,
 )
 
@@ -58,6 +59,6 @@ data class AcademyLessonDto(
 @JsonClass(generateAdapter = true)
 data class AcademyPublicDto(val lessons: List<AcademyLessonDto>? = null) {
     fun toLessons(): List<AcademyLinkedLesson> = lessons.orEmpty().mapNotNull { l ->
-        l.id?.let { AcademyLinkedLesson(it, l.title, l.images?.firstOrNull(), l.genre, l.scheduleText) }
+        l.id?.let { AcademyLinkedLesson(it, l.title, l.images?.firstOrNull() ?: l.coverDefault?.url, l.genre, l.scheduleText) }
     }
 }

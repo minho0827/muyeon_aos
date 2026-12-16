@@ -105,7 +105,7 @@ object PointsStub {
         calls += "${req.method} $path $sent".trim()
         Log.i(TAG, "${req.method} $path ${sent.take(200)}")
         if (config.slowMs > 0 && path == "/benefits") Thread.sleep(config.slowMs)
-        val (code, text) = synchronized(this) { Phase3Stub.route(req.method, path, req.url.query.orEmpty(), sent) ?: route(req.method, path, sent) }
+        val (code, text) = synchronized(this) { com.muyeon.app.ui.cover.debug.CoverStub.route(req.method, path, sent) ?: Phase3Stub.route(req.method, path, req.url.query.orEmpty(), sent) ?: route(req.method, path, sent) }
         if (code == -1) throw java.io.IOException("stub offline")
         return Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(code).message("stub")
             .body(text.toResponseBody("application/json".toMediaType())).build()

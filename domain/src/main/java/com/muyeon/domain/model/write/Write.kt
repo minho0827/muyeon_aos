@@ -26,6 +26,8 @@ data class SubEditForm(
     val dispatchEnabled: Boolean,
     /** 확정된 공고 — 급여를 바꿀 수 없다(서버 SUB_PAY_LOCKED). */
     val payLocked: Boolean,
+    /** ★ 12-17 서버가 붙인 coverDefault.id(사진 없고 스위치 켜짐일 때만). */
+    val coverDefaultId: Int? = null,
 )
 
 /**
@@ -50,6 +52,9 @@ data class SubUpdate(
     val career: String?,
     val description: String?,
     val image: String?,
+    /** ★ 12-17 true 면 coverDefaultId 를 보낸다(null = 고른 것 지우기). */
+    val sendCover: Boolean = false,
+    val coverDefaultId: Int? = null,
 )
 
 /** 커뮤니티 글(POST·PATCH /community/posts) — 웹 CommunityWrite payload. 사진은 올린 주소(최대 10장). */

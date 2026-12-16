@@ -84,7 +84,7 @@ data class BrowseFeedItem(
             region = o.optStringOrNull("region"),
             images = o.optJSONArray("images")?.let { a ->
                 (0 until a.length()).map { a.optString(it) }.filter { it.isNotEmpty() }
-            },
+            }?.takeIf { it.isNotEmpty() } ?: com.muyeon.app.ui.cover.DefaultCovers.url(o)?.let { listOf(it) },
             viewCount = if (o.has("viewCount") && !o.isNull("viewCount")) o.optInt("viewCount") else null,
             creatorName = o.optJSONObject("creator")?.optString("name")?.ifEmpty { null },
             content = o.optStringOrNull("content"),
@@ -140,7 +140,7 @@ data class LessonContentDetail(
                 genre = o.optStringOrNull("genre"),
                 region = o.optStringOrNull("region"),
                 price = if (o.has("price") && !o.isNull("price")) o.optInt("price") else null,
-                images = strings("images"),
+                images = strings("images")?.takeIf { it.isNotEmpty() } ?: com.muyeon.app.ui.cover.DefaultCovers.url(o)?.let { listOf(it) },
                 detailImages = strings("detailImages"),
                 viewCount = if (o.has("viewCount") && !o.isNull("viewCount")) o.optInt("viewCount") else null,
                 creatorId = c?.optInt("id"),

@@ -15,11 +15,13 @@ data class JobCardDto(
     val fields: List<String>? = null, val details: JobDetailsDto? = null, val createdAt: String? = null,
     /** ★ 2026-12-17 포인트 3차 끌어올림 강조(꺼짐이면 없음). */
     val highlighted: Boolean? = null,
+    /** ★ 12-17 대표 사진 기본 이미지(사진 없고 스위치 켜짐일 때만). */
+    val coverDefault: com.muyeon.network.dto.write.CoverDefaultDto? = null,
 ) {
     fun toDomain() = id?.let {
         JobCard(
             it, title?.takeIf { t -> t.isNotBlank() }.orEmpty(), academy?.takeIf { a -> a.isNotBlank() },
-            (image ?: imageUrl)?.takeIf { s -> s.isNotBlank() }, genre?.takeIf { s -> s.isNotBlank() }, job?.takeIf { s -> s.isNotBlank() },
+            (image?.takeIf { s -> s.isNotBlank() } ?: imageUrl?.takeIf { s -> s.isNotBlank() } ?: coverDefault?.url)?.takeIf { s -> s.isNotBlank() }, genre?.takeIf { s -> s.isNotBlank() }, job?.takeIf { s -> s.isNotBlank() },
             region?.takeIf { s -> s.isNotBlank() }, days?.takeIf { s -> s.isNotBlank() }, time?.takeIf { s -> s.isNotBlank() },
             pay?.takeIf { s -> s.isNotBlank() }, salary, fields.orEmpty(), details?.deadline, createdAt, highlighted == true,
         )
@@ -63,6 +65,8 @@ data class SubCreateBody(
     val scheduleType: String, val classDate: String, val classTime: String, val classCount: Int,
     val region: String?, val regionCode: String?, val salary: String?, val pay: String?, val description: String?,
     val career: String? = null, val image: String? = null,
+    /** ★ 12-17 대표 사진 기본 이미지(비트) 번호 — null 이면 안 보냄. */
+    val coverDefaultId: Int? = null,
 )
 
 @JsonClass(generateAdapter = true)

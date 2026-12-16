@@ -1,5 +1,6 @@
 package com.muyeon.app.ui.castingstage.create
 
+import com.muyeon.app.ui.cover.putCover
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -43,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -147,6 +149,14 @@ fun CastingCreateScreen(
     val scroll = rememberScrollState()
 
     LaunchedEffect(Unit) { activityName = api.activityName() }
+    // ★ 12-17 대표 사진 기본 이미지(비트) — 꺼짐 · 오류면 예전 포스터 칸 그대로.
+    val coverVm: com.muyeon.app.ui.cover.DefaultCoverViewModel = org.koin.compose.viewmodel.koinViewModel(key = "cover.casting.${edit?.id ?: "new"}")
+    val coverUi by coverVm.state.collectAsState()
+    LaunchedEffect(Unit) {
+        coverVm.start(editing = edit != null)
+        if (edit != null) coverVm.setExisting(edit.original.coverDefaultId, edit.original.imageUrl != null)
+    }
+    LaunchedEffect(form.genre) { coverVm.setGenre(form.genre, form.imageUrl != null) }
     LaunchedEffect(step) { scroll.scrollTo(0) }
 
     fun requestBack() {
@@ -155,29 +165,38 @@ fun CastingCreateScreen(
     }
     BackHandler { requestBack() }
 
-    val poster = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
+    fun uploadPoster(uri: android.net.Uri) {
         uploading = true
         scope.launch {
             val bytes = com.muyeon.app.ui.common.UploadImagePreparer.prepare(ctx, uri)
             val url = bytes?.let { api.uploadPoster(it).getOrNull() }
-            if (url != null) form = form.copy(imageUrl = url) else errorMessage = "이미지 업로드에 실패했어요."
+            if (url != null) { form = form.copy(imageUrl = url); coverVm.onUserPhoto() } else errorMessage = "이미지 업로드에 실패했어요."
             uploading = false
         }
+    }
+    val poster = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        uploadPoster(uri)
+    }
+    val posterCamera = com.muyeon.app.ui.cover.rememberCoverCamera(onShot = ::uploadPoster, onDenied = { errorMessage = ctx.getString(com.muyeon.app.R.string.cover_camera_denied) })
+    /** 저장 본문에 넣을 기본 이미지 값 — 수정은 바뀐 때만. */
+    fun coverValue(): com.muyeon.app.ui.cover.CoverSave? {
+        val v = coverVm.saveValue(form.imageUrl != null, edit != null) ?: return null
+        return if (edit != null && v.id == edit.original.coverDefaultId) null else v
     }
 
     fun submit() {
         if (saving || !form.basicValid || !form.recruitValid) return
         if (edit != null) {
             CastingEditRules.validate(form)?.let { errorMessage = it; return }
-            val body = CastingEditRules.patchBody(edit.original, form)
+            val body = CastingEditRules.patchBody(edit.original, form).putCover(coverValue())
             if (body.length() == 0) { onCreated(edit.id); return }
         }
         saving = true
         scope.launch {
             runCatching {
-                if (edit != null) { api.updateCasting(edit.id, CastingEditRules.patchBody(edit.original, form)); edit.id }
-                else api.createCasting(form.toJson(activityName))
+                if (edit != null) { api.updateCasting(edit.id, CastingEditRules.patchBody(edit.original, form).putCover(coverValue())); edit.id }
+                else api.createCasting(form.toJson(activityName).putCover(coverValue()))
             }
                 .onSuccess { created = it; createdDone = true }
                 .onFailure { e ->
@@ -220,7 +239,8 @@ fun CastingCreateScreen(
                 0 -> {
                     BasicCard(form, activityName, api.token) { form = it }
                     ScheduleCard(form, onPick = { dateField = it }) { form = it }
-                    PosterCard(form.imageUrl, uploading,
+                    if (coverUi.ready != null) com.muyeon.app.ui.cover.CoverSlotCard(form.imageUrl, coverUi, uploading, onTap = coverVm::openSheet)
+                    else PosterCard(form.imageUrl, uploading,
                         onPick = { poster.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                         onRemove = { form = form.copy(imageUrl = null) })
                 }
@@ -280,6 +300,15 @@ fun CastingCreateScreen(
         ) { DatePicker(state, title = { Text(f.title, Modifier.padding(start = 24.dp, top = 16.dp), fontFamily = customFontFamily) }) }
     }
 
+    if (coverUi.sheet) com.muyeon.app.ui.cover.CoverPhotoSheet(
+        canNext = coverUi.canNext,
+        canDelete = form.imageUrl != null || coverUi.picked != null,
+        onAlbum = { poster.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+        onCamera = posterCamera,
+        onNext = { form = form.copy(imageUrl = null); coverVm.next() },
+        onDelete = { form = form.copy(imageUrl = null); coverVm.remove() },
+        onDismiss = coverVm::closeSheet,
+    )
     if (showExit) {
         MuyeonDialog(
             title = if (editing) "고친 내용이 저장되지 않아요." else "작성 중인 내용이 사라져요.",

@@ -1,5 +1,6 @@
 package com.muyeon.app.ui.lesson
 
+import com.muyeon.app.ui.cover.putCover
 import com.muyeon.app.ui.common.requiredField
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -93,6 +94,11 @@ fun LessonWizardScreen(
     val ownerMode = com.muyeon.domain.model.member.LessonOwnerMode.of(com.muyeon.app.ui.common.rememberActiveType())
     val copy = com.muyeon.domain.model.member.LessonProviderCopy.of(ownerMode)
 
+    // ★ 12-17 대표 사진 기본 이미지(비트) — 사진이 없을 때만 3:4 칸. 꺼짐 · 오류면 예전 사진 줄 그대로.
+    val coverVm: com.muyeon.app.ui.cover.DefaultCoverViewModel = org.koin.compose.viewmodel.koinViewModel(key = "cover.lesson.${lessonId ?: "new"}")
+    val coverUi by coverVm.state.collectAsState()
+    LaunchedEffect(Unit) { coverVm.start(editing = lessonId != null) }
+    LaunchedEffect(draft.genre) { coverVm.setGenre(draft.genre, draft.images.isNotEmpty()) }
     var recentPlaces by remember { mutableStateOf<List<LessonWizardDraft>>(emptyList()) }
     LaunchedEffect(lessonId) {
         if (lessonId == null) recentPlaces = api.recentPlaces()
@@ -101,6 +107,7 @@ fun LessonWizardScreen(
         if (lessonId != null) {
             api.getProduct(lessonId).onSuccess { d ->
                 draft = d.toDraft() // 온라인 판정은 LessonFormat.isOnline(formats·장소명)
+                coverVm.setExisting(d.coverDefaultId, !d.images.isNullOrEmpty())
             }
         }
         // AI 초안: 제목·소개·공지·취소 규정(AI 가 쓴 칸은 덮어쓴다), 장르는 비어 있을 때만 — iOS applyAiDraft 와 같다.
@@ -130,9 +137,20 @@ fun LessonWizardScreen(
         uploading = true
         scope.launch {
             uris.forEach { u -> upload(u)?.let { draft = draft.copy(images = draft.images + it) } }
+            if (draft.images.isNotEmpty()) coverVm.onUserPhoto()
             uploading = false
         }
     }
+    val coverCamera = com.muyeon.app.ui.cover.rememberCoverCamera(
+        onShot = { u ->
+            uploading = true
+            scope.launch {
+                upload(u)?.let { draft = draft.copy(images = draft.images + it); coverVm.onUserPhoto() }
+                uploading = false
+            }
+        },
+        onDenied = { errorMessage = context.getString(com.muyeon.app.R.string.cover_camera_denied) },
+    )
     val detailPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(maxItems = 10),
     ) { uris ->
@@ -193,6 +211,7 @@ fun LessonWizardScreen(
             when (step) {
                 0 -> StepBasic(draft, bylines, ownerMode, lessonId != null) { draft = it }
                 1 -> StepIntro(draft, hasDetailImageEnt, uploading, { draft = it },
+                    cover = coverUi.takeIf { it.ready != null && draft.images.isEmpty() }, onCoverTap = coverVm::openSheet,
                     onPickPhotos = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     onPickDetail = { detailPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) })
                 2 -> StepLocation(draft, api.token, if (lessonId == null) recentPlaces else emptyList()) { draft = it }
@@ -233,8 +252,9 @@ fun LessonWizardScreen(
                     // 체험을 고를 수 없는 경우(강사 개인 레슨)엔 체험으로 보내지 않는다 — 명의를 바꾸기 전 값이 남아 있을 수 있다.
                     val sendDraft = if (draft.lessonKind != "EXPERIENCE" || draft.experienceVisible(ownerMode, lessonId != null)) draft
                     else draft.copy(lessonKind = "REGULAR")
-                    val result = if (lessonId != null) api.updateProduct(lessonId, sendDraft.toPayload())
-                    else api.createProduct(sendDraft.toCreatePayload(ownerMode))
+                    val cover = coverVm.saveValue(sendDraft.images.isNotEmpty(), lessonId != null)
+                    val result = if (lessonId != null) api.updateProduct(lessonId, sendDraft.toPayload().putCover(cover))
+                    else api.createProduct(sendDraft.toCreatePayload(ownerMode).putCover(cover))
                     result.onSuccess { id ->
                         if (lessonId == null) com.muyeon.app.ui.assistant.AssistantDraft.saved(context, aiDraftId, "LESSON", id, draft.intro) // AI 초안 채택 기록
                         onCreated(if (id > 0) id else (lessonId ?: 0))
@@ -247,6 +267,15 @@ fun LessonWizardScreen(
     }
     }
 
+    if (coverUi.sheet) com.muyeon.app.ui.cover.CoverPhotoSheet(
+        canNext = coverUi.canNext,
+        canDelete = coverUi.picked != null,
+        onAlbum = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+        onCamera = coverCamera,
+        onNext = coverVm::next,
+        onDelete = coverVm::remove,
+        onDismiss = coverVm::closeSheet,
+    )
     if (showExit) {
         QuoteDialog(
             title = "작성을 그만둘까요?",
@@ -356,12 +385,16 @@ private fun StepIntro(
     onChange: (LessonWizardDraft) -> Unit,
     onPickPhotos: () -> Unit,
     onPickDetail: () -> Unit,
+    /** ★ 12-17 사진이 없고 기본 이미지가 켜져 있으면 3:4 칸(누르면 사진 시트). null 이면 예전 사진 줄. */
+    cover: com.muyeon.app.ui.cover.CoverSlotUi? = null,
+    onCoverTap: () -> Unit = {},
 ) {
     WizardField("레슨 소개") {
         WizardMultiline(d.intro, "어떤 레슨인지, 누구에게 맞는지 알려주세요.") { onChange(d.copy(intro = it)) }
     }
     WizardField("대표 사진") {
-        PhotoStrip(d.images, uploading, onPickPhotos) { url -> onChange(d.copy(images = d.images - url)) }
+        if (cover != null) com.muyeon.app.ui.cover.CoverSlotCard(null, cover, uploading, onTap = onCoverTap)
+        else PhotoStrip(d.images, uploading, onPickPhotos) { url -> onChange(d.copy(images = d.images - url)) }
     }
     // 상세페이지 — 이미지형은 멤버십 features 에 DETAIL_IMAGE 가 있는 회원만(서버·웹과 같은 판정).
     WizardField("상세 페이지") {

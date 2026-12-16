@@ -40,6 +40,8 @@ data class CastingCreateForm(
     val region: String = "",
     val regionCode: String? = null,
     val imageUrl: String? = null,
+    /** ★ 12-17 불러온 공고의 coverDefault.id(수정 비교용 — 본문은 DefaultCoverViewModel 값). */
+    val coverDefaultId: Int? = null,
     val schedule: LocalDate? = null,
     val rehearsalStart: LocalDate? = null,
     val rehearsalEnd: LocalDate? = null,

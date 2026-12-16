@@ -43,7 +43,7 @@ class RecruitRepositoryImpl(private val api: RecruitApi, private val moshi: Mosh
     override suspend fun createSub(draft: com.muyeon.domain.model.recruit.SubDraft): ApiResult<Long> = with(draft) {
         safeApiCall(moshi) {
             api.createSub(com.muyeon.network.dto.recruit.SubCreateBody(title, academy, genre, target, fields, scheduleType, classDate, classTime, classCount,
-                region, regionCode, salary, pay, description, career, image))
+                region, regionCode, salary, pay, description, career, image, coverDefaultId))
         }.map { it.id ?: 0L }
     }
 

@@ -1,5 +1,6 @@
 package com.muyeon.app.ui.jobposting
 
+import com.muyeon.app.ui.cover.putCover
 import com.muyeon.app.BuildConfig
 import com.muyeon.app.ui.quote.boolOrNull
 import com.muyeon.app.ui.quote.intOrNull
@@ -191,6 +192,8 @@ data class JobForm(
     // 원하는 강사 조건 — 웹 JobCreate·iOS JobPreferences 와 **키 이름까지 동일**해야 한다.
     //  한쪽만 바꾸면 저장은 되는데 다른 화면에서 안 보이는 형태로 조용히 어긋난다.
     var pref: JobPref = JobPref(),
+    /** ★ 12-17 불러온 공고의 coverDefault.id(사진 없고 스위치 켜짐일 때만) — 본문에는 안 넣는다(저장은 DefaultCoverViewModel 값). */
+    var coverDefaultId: Int? = null,
 ) {
     fun toJson(isEdit: Boolean = false): JSONObject = JSONObject().apply {
         put("title", title)
@@ -238,6 +241,7 @@ data class JobForm(
                 region = o.stringOrNull("region"), regionCode = o.stringOrNull("regionCode"),
                 fields = o.stringList("fields"),
                 imageUrl = o.stringOrNull("imageUrl"), images = o.stringList("images"),
+                coverDefaultId = com.muyeon.app.ui.cover.DefaultCovers.id(o),
                 days = o.stringOrNull("days"), time = o.stringOrNull("time"),
                 salary = o.stringOrNull("salary"), pay = o.stringOrNull("pay"),
                 careerLevels = o.stringList("careerLevels"), careerText = o.stringOrNull("careerText"),
@@ -482,10 +486,10 @@ class JobPostingApi(internal val token: String?) {
         }
     }
 
-    suspend fun saveJob(id: Int?, form: JobForm): Result<Int> {
+    suspend fun saveJob(id: Int?, form: JobForm, cover: com.muyeon.app.ui.cover.CoverSave? = null): Result<Int> {
         val path = if (id != null) "/jobs/$id" else "/jobs"
         val method = if (id != null) "PATCH" else "POST"
-        return call(path, method, form.toJson(isEdit = id != null)).map {
+        return call(path, method, form.toJson(isEdit = id != null).putCover(cover)).map {
             JSONObject(it.ifBlank { "{}" }).optInt("id", id ?: 0)
         }
     }

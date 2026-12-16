@@ -67,6 +67,12 @@ import com.muyeon.app.ui.resume.ResumeMode
  *     --ei resendLeft 3
  *     --ei boostFail 0         다시 보내기 정보 실패 횟수(오류 → 다시 시도)
  *
+ *   ★ 2026-12-17 대표 사진 기본 이미지(비트) — CoverStub:
+ *     --es screen coverJob|coverSub|coverCasting|coverLesson   쓰기 화면(저장하면 '저장 완료' 화면)
+ *     --es screen hire|casting  목록 카드(사진 없는 줄 = 비트 이미지)
+ *     --ez cover true          false = 스위치 꺼짐(예전 사진 칸 그대로)
+ *     --ei coverFail 0         GET /default-covers 실패 횟수(오류 = 예전 칸)
+ *
  *   요청 기록: adb logcat -s PointsStub
  */
 class PointsDebugActivity : ResultActivity() {
@@ -74,12 +80,17 @@ class PointsDebugActivity : ResultActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         PointsStub.install()
-        if (savedInstanceState == null && !intent.getBooleanExtra("keep", false)) PointsStub.reset(configOf(intent))
+        if (savedInstanceState == null && !intent.getBooleanExtra("keep", false)) {
+            PointsStub.reset(configOf(intent))
+            com.muyeon.app.ui.cover.debug.CoverStub.reset(intent.getBooleanExtra("cover", true), intent.getIntExtra("coverFail", 0))
+            runCatching { org.koin.core.context.GlobalContext.get().get<com.muyeon.app.ui.cover.DefaultCoverRepository>().clearCache() }
+        }
         val screen = intent.getStringExtra("screen") ?: "benefits"
         setEdgeContent {
             Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
                 when (screen) {
                     "quote" -> Quote()
+                    "coverJob", "coverSub", "coverCasting", "coverLesson" -> CoverWrite(screen)
                     "resume" -> Resume()
                     "postings" -> Postings()
                     "quoteDetail" -> QuoteDetail()
@@ -141,6 +152,28 @@ class PointsDebugActivity : ResultActivity() {
                     onReturnHandled = { entry.savedStateHandle[BenefitsResult.KEY_REFRESH] = false },
                 )
             }
+        }
+    }
+
+    /** ★ 12-17 쓰기 화면 — 저장하면 '저장 완료'(본문은 CoverStub.saved). */
+    @Composable
+    private fun CoverWrite(screen: String) {
+        var saved by rememberSaveable { mutableStateOf(false) }
+        if (saved) {
+            Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.White).testTag("debug.cover.saved")) { Text("저장 완료", Modifier.padding(20.dp)) }
+            return
+        }
+        when (screen) {
+            "coverJob" -> com.muyeon.app.ui.jobposting.JobPostingWizardScreen(
+                api = remember { com.muyeon.app.ui.jobposting.JobPostingApi(null) }, jobId = null, onClose = { finish() }, onSaved = { saved = true },
+            )
+            "coverSub" -> com.muyeon.app.ui.subwizard.SubWizardScreen(onClose = { finish() }, onCreated = { saved = true })
+            "coverCasting" -> com.muyeon.app.ui.castingstage.create.CastingCreateScreen(
+                api = remember { com.muyeon.app.ui.castingstage.data.CastingStageApi(null) }, onClose = { finish() }, onCreated = { saved = true }, onOpenMembership = {},
+            )
+            else -> com.muyeon.app.ui.lesson.LessonWizardScreen(
+                api = remember { com.muyeon.app.ui.lesson.LessonWizardApi(null) }, lessonId = null, onClose = { finish() }, onCreated = { saved = true },
+            )
         }
     }
 

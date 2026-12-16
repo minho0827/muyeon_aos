@@ -92,11 +92,7 @@ data class StageCategory(val code: String, val label: String, val kind: String) 
 }
 
 /** 이미지 주소 — http 로 시작하면 그대로, 아니면 서버 주소를 붙인다(CLAUDE.md 절대 규칙). */
-fun stageImageUrl(raw: String?): String? = when {
-    raw.isNullOrBlank() -> null
-    raw.startsWith("http") -> raw
-    else -> BuildConfig.API_BASE_URL + (if (raw.startsWith("/")) raw else "/$raw")
-}
+fun stageImageUrl(raw: String?): String? = com.muyeon.app.ui.format.ImageUrls.resolve(raw)
 
 /** 날짜 표시 — iOS StageDate 와 같은 규칙(한국 날짜). */
 object StageDate {
