@@ -37,6 +37,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -281,17 +282,25 @@ private fun PhotoCell(src: String, number: Int, modifier: Modifier, onClick: () 
     }
 }
 
-/** 사진 — 불러오는 중 자리 · 실패 대체 그림(Coil 캐시). */
+/** 사진 — 불러오는 중 · 실패 모두 주황 톤 자리(OR50 바탕 + 사진 아이콘 OR300). Coil 캐시. */
 @Composable
 fun AiImage(src: String, modifier: Modifier) {
-    AsyncImage(
-        model = if (src.startsWith("content:") || src.startsWith("file:")) Uri.parse(src) else com.muyeon.app.ui.quote.QuoteUi.imageUrl(src),
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        placeholder = com.muyeon.app.ui.components.imageLoadingPainter(),
-        error = painterResource(R.drawable.img_noimage),
-        modifier = modifier,
-    )
+    var failed by remember(src) { mutableStateOf(false) }
+    Box(modifier.background(AiInk.or50), contentAlignment = Alignment.Center) {
+        AsyncImage(
+            model = if (src.startsWith("content:") || src.startsWith("file:")) Uri.parse(src) else com.muyeon.app.ui.quote.QuoteUi.imageUrl(src),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            onState = { failed = it is coil3.compose.AsyncImagePainter.State.Error },
+            modifier = Modifier.fillMaxSize(),
+        )
+        if (failed) {
+            androidx.compose.material3.Icon(
+                painterResource(R.drawable.ic_chat_photos), null, tint = AiInk.or300,
+                modifier = Modifier.fillMaxSize(0.28f).testTag("ai.image.fallback"),
+            )
+        }
+    }
 }
 
 @Composable

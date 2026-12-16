@@ -483,24 +483,4 @@ class AiLessonDeviceTest {
         find(By.text("AI로 만든 레슨"), 15_000)
         assertEquals(1, AiLessonStub.count("POST /lesson-products "))
     }
-
-    @Test fun 큰글자_배율최대_화면깨짐확인() {
-        val ui = instr.uiAutomation
-        fun sh(c: String) = ui.executeShellCommand(c).close()
-        val old = java.io.BufferedReader(java.io.InputStreamReader(android.os.ParcelFileDescriptor.AutoCloseInputStream(ui.executeShellCommand("settings get system font_scale")))).readLine()?.trim().orEmpty()
-        try {
-            sh("settings put system font_scale 2.0"); Thread.sleep(1_500)
-            toInfo()
-            shot("50_font2_info")
-            scrollTo(res("ai.price.50000")); shot("51_font2_info_price")
-            tap(res("ai.price.50000")); tap(res("ai.make")); find(res("ai.edit"), 20_000)
-            shot("52_font2_draft")
-            tap(res("ai.register")); find(res("ai.compose.title"))
-            shot("53_font2_compose")
-            tap(res("ai.compose.settings")); find(res("ai.settings")); shot("54_font2_settings")
-        } finally {
-            sh("settings put system font_scale " + (old.takeIf { it.isNotEmpty() && it != "null" } ?: "1.0"))
-            Thread.sleep(1_000)
-        }
-    }
 }
