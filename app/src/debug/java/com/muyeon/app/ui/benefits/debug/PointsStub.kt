@@ -115,9 +115,11 @@ object PointsStub {
     private var resendToday = false
     private var boostFails = 0
 
+    private val stub = Interceptor(::answer)
+
     @Synchronized fun install() {
-        if (installed) return
-        val stub = Interceptor(::answer)
+        // ★ 12-17 다른 가짜 서버(PostingDetailStub 등)가 같은 프로세스에서 갈아 끼웠으면 다시 끼운다.
+        if (installed && AppHttp.client.interceptors.contains(stub)) return
         val koinClient = runCatching { org.koin.core.context.GlobalContext.get().get<OkHttpClient>() }.getOrNull()
         for (c in listOfNotNull(AppHttp.client, NativeHttp.sharedClient, koinClient)) {
             OkHttpClient::class.java.getDeclaredField("interceptors").apply { isAccessible = true }.set(c, listOf(stub))

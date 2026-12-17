@@ -115,9 +115,28 @@ class AiLessonDeviceTest {
 
     private fun toCompose(vararg extras: Pair<String, Any>) {
         toDraft(*extras)
-        tap(res("ai.register"))
+        register()
         find(res("ai.compose.title"))
     }
+
+    /** ★ 12-17 [레슨으로 등록] → 글쓰기 화면에 AI 초안을 붙여 넣는 동안(잠금 칩) 기다린다. */
+    private fun register() { tap(res("ai.register")); pasted() }
+    private fun pasted() {
+        if (maybe(res("ai.pasting"), 1_200) == null) return
+        val end = System.currentTimeMillis() + 30_000
+        while (System.currentTimeMillis() < end) { fresh(); if (device.findObject(res("ai.pasting")) == null) { settle(); composeTop(); return }; Thread.sleep(300) }
+        shot("paste_stuck"); error("붙여넣기 안 끝남")
+    }
+    /** 붙여 넣는 동안 맨 아래로 따라 내려가 있다 — 제목이 보이게 맨 위로. */
+    private fun composeTop() {
+        repeat(8) {
+            fresh(); if (device.findObject(res("ai.compose.title")) != null) return
+            device.swipe(device.displayWidth / 2, (device.displayHeight * 0.3).toInt(), device.displayWidth / 2, (device.displayHeight * 0.7).toInt(), 20)
+            Thread.sleep(300)
+        }
+    }
+    /** 사진 탭에서 예시 사진 2장(3번 · 1번) 고르기. */
+    private fun pickTwo() { tap(res("ai.tab.1")); tap(res("ai.photo.2")); tap(res("ai.photo.0")) }
 
     private fun rowCount(): Int { fresh(); return (0..12).count { device.findObject(res("ai.row.$it")) != null } }
 
@@ -198,7 +217,7 @@ class AiLessonDeviceTest {
         tap(res("ai.tab.2")); find(res("ai.promo.text")); shot("12_promo")
 
         // 레슨으로 등록 → 새 레슨.
-        tap(res("ai.register"))
+        register()
         assertEquals("고친 레슨 제목", find(res("ai.compose.title")).text)
         assertEquals("2/10", find(res("ai.compose.count")).text)
         assertTrue(find(res("ai.compose.body")).text.contains("다시 쓴 description"))
@@ -292,7 +311,7 @@ class AiLessonDeviceTest {
         back(); find(res("ai.make")); assertNotNull(maybe(By.text("내 정보 확인")))
         // 새 레슨(고친 것 없음) → 초안, 팝업 없음
         tap(res("ai.make")); find(res("ai.edit"), 20_000)
-        tap(res("ai.register")); find(res("ai.compose.title"))
+        register(); find(res("ai.compose.title"))
         back()
         assertNull(maybe(exitTitle, 1_000))
         find(res("ai.edit"))
@@ -308,12 +327,12 @@ class AiLessonDeviceTest {
         // 나가기 = 초안으로, 다시 열면 이어서
         tap(res("ai.top.back")); find(exitTitle); tap(By.text("나가기"))
         find(res("ai.edit"))
-        tap(res("ai.register"))
+        register()
         assertEquals("임시 제목", find(res("ai.compose.title")).text)
         // 삭제하고 나가기 = 버림
         back(); find(exitTitle); tap(By.text("삭제하고 나가기"))
         find(res("ai.edit"))
-        tap(res("ai.register"))
+        register()
         assertEquals("성인 취미 발레 입문", find(res("ai.compose.title")).text)
     }
 
@@ -361,7 +380,7 @@ class AiLessonDeviceTest {
     @Test fun 가격없이_올리기_설정시트열림_포인트꺼짐이면_토스트없음() {
         toInfo("reward" to false)
         price("ai.price.skip"); tap(res("ai.make")); find(res("ai.edit"), 20_000)
-        tap(res("ai.register")); find(res("ai.compose.title"))
+        register(); find(res("ai.compose.title"))
         tap(res("ai.submit"))
         // 토스트는 시트 아래에 깔리므로, 시트 안 '입력 필요' 표시로 확인.
         find(res("ai.settings")); find(By.text("입력 필요")); shot("31_need_price")
@@ -437,7 +456,7 @@ class AiLessonDeviceTest {
         tap(res("ai.edit")); find(res("ai.field.title")).text = "뒤로 확인 제목"; settle(); tap(res("ai.edit"))
         tap(res("ai.tab.1")); tap(res("ai.photo.1"))
         // 초안 → 새 레슨(고친 것 없음) → 뒤로: 초안 수정 · 사진 선택 그대로
-        tap(res("ai.register")); find(res("ai.compose.title"))
+        register(); find(res("ai.compose.title"))
         tap(res("ai.top.back"))
         assertNull(maybe(exitTitle, 1_000))
         find(By.desc("사진 1"))
@@ -465,7 +484,7 @@ class AiLessonDeviceTest {
         doubleTap(res("ai.make"))
         find(res("ai.edit"), 20_000)
         assertEquals(1, AiLessonStub.count("POST /lesson-templates/101/draft"))
-        doubleTap(res("ai.register"))
+        doubleTap(res("ai.register")); pasted()
         find(res("ai.compose.title"))
         // 새 레슨 → 뒤로 한 번 = 초안(새 레슨이 두 번 쌓이지 않음)
         back(); find(res("ai.edit"))
@@ -478,9 +497,69 @@ class AiLessonDeviceTest {
         back(); find(res("ai.template.101"))
         // 올리기 연타 = 등록 한 번
         tap(res("ai.templates.use")); price("ai.price.50000"); tap(res("ai.make")); find(res("ai.edit"), 20_000)
-        tap(res("ai.register"))
+        register()
         doubleTap(res("ai.submit"))
         find(By.text("AI로 만든 레슨"), 15_000)
         assertEquals(1, AiLessonStub.count("POST /lesson-products "))
+    }
+
+    // ───────────────────────── ★ 12-17 AI 초안 붙여넣기 · 글 · 사진 블록 ─────────────────────────
+
+    @Test fun 레슨으로등록_AI초안_붙여넣기_순서_잠금() {
+        toDraft()
+        pickTwo()
+        tap(res("ai.register"))
+        // 붙여 넣는 동안 칩 + 잠금(사진 버튼 · 올리기 눌러도 그대로)
+        assertEquals("AI 초안 붙여넣는 중", find(res("ai.pasting.chip"), 3_000).text)
+        shot("30_pasting")
+        pasted()
+        find(has("AI 초안 붙여넣기 완료"), 4_000)
+        // 순서: 제목 → 소개 → 사진1 → 이런 분께 → 사진2 → 커리큘럼 · 준비물 (사진 2장)
+        assertEquals("성인 취미 발레 입문", find(res("ai.compose.title")).text)
+        assertTrue(find(res("ai.compose.body")).text.isNotBlank())
+        scrollTo(res("ai.compose.image.0"))
+        assertTrue(scrollTo(res("ai.compose.text.2")).text.contains("처음 배우는 성인"))
+        scrollTo(res("ai.compose.image.1"))
+        val cur = scrollTo(res("ai.compose.text.4")).text
+        assertTrue(cur.contains("바 기초")); assertTrue(cur.contains("레오타드"))
+        shot("31_pasted")
+        // 고친 것 없음 → 뒤로 = 팝업 없이 초안, 다시 열면 다시 붙여넣지 않는다
+        back(); assertNull(maybe(exitTitle, 800)); find(res("ai.register")) // 사진 탭에 머문 초안 화면
+        tap(res("ai.register"))
+        assertNull(maybe(res("ai.pasting"), 1_200))
+        assertEquals("성인 취미 발레 입문", find(res("ai.compose.title")).text)
+    }
+
+    @Test fun 붙여넣는중_뒤로_바로완성() {
+        toDraft("long" to true)
+        tap(res("ai.register"))
+        find(res("ai.pasting"), 3_000)
+        back()
+        gone(res("ai.pasting"))
+        assertEquals("성인 취미 발레 입문", find(res("ai.compose.title")).text)
+        assertTrue(find(res("ai.compose.body")).text.lines().size >= 12)
+    }
+
+    @Test fun 글쓰기_사진넣기_가운데_커서뒤_길게누르기_삭제되돌리기() {
+        toDraft("picks" to 1)
+        pickTwo()
+        register()
+        // 첫 글 칸에 커서 → 사진 1장 = 첫 글 바로 뒤
+        find(res("ai.compose.body")).click(); settle()
+        tap(res("ai.compose.photo"))
+        assertEquals("3/10", find(res("ai.compose.count")).text)
+        Thread.sleep(1_200); fresh()
+        // 0 글 · 1 새 사진 · 2 빈 글(커서) · 3 사진 ...
+        assertTrue(find(res("ai.compose.text.2")).isFocused)
+        shot("32_insert_middle")
+        // 길게 누르기 → 시트 · 테두리
+        val c = scrollTo(res("ai.compose.image.0")).visibleCenter
+        device.swipe(c.x, c.y, c.x + 1, c.y + 1, 200); settle() // 길게 누르기(약 1초)
+        find(res("blocks.menu")) // 선택 테두리는 시트 창 아래 — 캡처로 확인
+        shot("33_long_press_sheet")
+        tap(res("blocks.menu.delete"))
+        assertEquals("2/10", find(res("ai.compose.count")).text)
+        tap(By.text("되돌리기"))
+        assertEquals("3/10", find(res("ai.compose.count")).text)
     }
 }

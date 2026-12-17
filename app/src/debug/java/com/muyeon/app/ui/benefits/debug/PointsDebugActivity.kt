@@ -93,6 +93,7 @@ class PointsDebugActivity : ResultActivity() {
             PointsStub.reset(configOf(intent))
             com.muyeon.app.ui.cover.debug.CoverStub.reset(intent.getBooleanExtra("cover", true), intent.getIntExtra("coverFail", 0))
             com.muyeon.app.ui.blocks.debug.BlocksStub.reset(intent.getBooleanExtra("legacy", false))
+            if (!intent.getBooleanExtra("keepDraft", false)) com.muyeon.app.ui.lesson.LessonWizardDraftStore(this).run { clear(null); clear(501) }
             runCatching { org.koin.core.context.GlobalContext.get().get<com.muyeon.app.ui.cover.DefaultCoverRepository>().clearCache() }
             // ★ 12-17 금액은 가짜 서버 값으로 다시 받는다(저장 값 비움 → 지금 값 → 가짜 서버 값).
             com.muyeon.app.ui.points.PointCosts.resetForTest(this)
