@@ -139,7 +139,8 @@ class CoverPhotoSheetDeviceTest {
         checkPlainSheet("04_casting_sheet")
     }
 
-    @Test fun 레슨_사진단계_예전사진줄() {
+    /** ★ 12-17 레슨 소개·사진 — 대표 사진 칸 없음(비트 칸도 없음), 글 사이 첫 사진 = 대표. */
+    @Test fun 레슨_사진단계_대표사진칸없음() {
         open("coverLesson")
         val title = find(By.clazz("android.widget.EditText"))
         title.text = "성인 취미 발레"
@@ -149,7 +150,9 @@ class CoverPhotoSheetDeviceTest {
         tap(By.text("다음"))
         find(By.text("소개·사진"))
         assertNull(maybe(res("cover.slot"), 1_000))
-        find(By.desc("사진 추가"))
+        find(By.text("첫 사진 = 대표 사진"))
+        assertNull(maybe(By.text("대표 사진"), 500))
+        assertNull(maybe(By.desc("사진 추가"), 300))
         shot("05_lesson_original")
     }
 

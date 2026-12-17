@@ -110,4 +110,14 @@ class ContentBlocksTest {
         val back = ContentBlocks.decodeString(ContentBlocks.encodeString(b))
         assertEquals(b, back)
     }
+
+    @Test fun 대표사진은_블록_맨앞_사진으로_빠짐없이() {
+        val legacy = ContentBlocks.withCovers(null, "소개", listOf("https://x/c.jpg", "https://x/d1.jpg"), listOf("https://x/d1.jpg", "https://x/d2.jpg"))
+        assertEquals(listOf("text", "image", "image", "image", "text"), legacy.map { if (it is ContentBlock.Text) "text" else "image" })
+        assertEquals(listOf("https://x/c.jpg", "https://x/d1.jpg", "https://x/d2.jpg"), ContentBlocks.imageUrls(legacy))
+        val server = listOf(ContentBlock.Text("a1", "a"), ContentBlock.Image("i1", "https://x/1.jpg", null), ContentBlock.Text("b1", "b"))
+        val with = ContentBlocks.withCovers(server, null, listOf("https://x/c.jpg", "https://x/1.jpg"), null)
+        assertEquals(listOf("https://x/c.jpg", "https://x/1.jpg"), ContentBlocks.imageUrls(with))
+        assertEquals(server.map { it.id }, ContentBlocks.withCovers(server, null, listOf("https://x/1.jpg"), null).map { it.id })
+    }
 }

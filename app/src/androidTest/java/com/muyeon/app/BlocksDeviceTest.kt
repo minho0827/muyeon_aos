@@ -63,13 +63,16 @@ class BlocksDeviceTest {
     private fun settle() { device.waitForIdle(); Thread.sleep(700); fresh() }
     private fun back() { device.pressBack(); settle() }
     // 키보드가 떠 있어도 글 목록 위에서만 민다(아래 줄 위 ~ 화면 위 300).
+    /** 미는 아래 끝 — 아래 줄이 없으면(상세) 화면 75%(아래 예약 줄을 피한다). */
+    private fun swipeBottomBar(): Int? = device.findObject(By.res(Pattern.compile(".*blocks\\.photo|ai\\.compose\\.photo")))?.visibleBounds?.top
+    private fun swipeBottom(): Int = swipeBottomBar()?.minus(60) ?: (device.displayHeight * 0.75).toInt()
     private fun swipeUp() {
-        val bottom = toolbarTop() - 60; val top = 560
+        val bottom = swipeBottom(); val top = 560
         device.swipe(device.displayWidth / 2, bottom, device.displayWidth / 2, maxOf(top, bottom - 700), 90) // 천천히(튕김 없이)
         Thread.sleep(500)
     }
     private fun swipeDown() {
-        val bottom = toolbarTop() - 60; val top = 560
+        val bottom = swipeBottom(); val top = 560
         device.swipe(device.displayWidth / 2, maxOf(top, bottom - 700), device.displayWidth / 2, bottom, 90)
         Thread.sleep(500)
     }
@@ -78,7 +81,8 @@ class BlocksDeviceTest {
         fun ok(): UiObject2? {
             fresh()
             val o = device.findObject(s) ?: return null
-            val v = o.visibleBounds; val bar = toolbarTop()
+            // 아래 줄(사진 · n/10)이 없는 상세 화면은 화면 안이면 된다(끝까지 밀어도 마지막 글이 화면 90% 아래에 걸린다).
+            val v = o.visibleBounds; val bar = if (swipeBottomBar() == null) device.displayHeight else toolbarTop()
             return o.takeIf { v.height() > 8 && (v.bottom < bar || (v.height() > 240 && v.top < bar - 240)) }
         }
         repeat(14) { ok()?.let { return it }; swipeUp() }
@@ -91,7 +95,8 @@ class BlocksDeviceTest {
             fresh()
             val o = device.findObject(s)
             if (o != null) {
-                val v = o.visibleBounds; val bar = toolbarTop()
+                // 아래 줄(사진 · n/10)이 없는 상세 화면은 화면 안이면 된다(끝까지 밀어도 마지막 글이 화면 90% 아래에 걸린다).
+            val v = o.visibleBounds; val bar = if (swipeBottomBar() == null) device.displayHeight else toolbarTop()
                 if (v.height() > 8 && (v.bottom < bar || (v.height() > 240 && v.top < bar - 240))) return o
             }
             if (up) swipeUp() else swipeDown()
@@ -120,6 +125,14 @@ class BlocksDeviceTest {
         find(By.text("레슨 수정")); find(By.text("블록 시험 레슨"))
         tap(By.text("다음"))
         find(res("lesson.blocks.photo"))
+        assertNoCoverPicker()
+    }
+
+    /** ★ 12-17 대표 사진 칸 없음(첫 사진 = 대표) — 안내 한 줄만. */
+    private fun assertNoCoverPicker() {
+        assertEquals("첫 사진 = 대표 사진", find(res("lesson.cover.hint")).text)
+        assertNull(maybe(By.text("대표 사진"), 500))
+        assertNull(maybe(By.desc("사진 추가"), 300))
     }
 
     /** 새 레슨 → 1단계 채우고 → 2단계. */
@@ -130,6 +143,7 @@ class BlocksDeviceTest {
         tap(By.text("장르를 선택하세요")); tap(By.text("발레"))
         tap(By.text("다음"))
         find(res("lesson.blocks.photo"))
+        assertNoCoverPicker()
     }
 
     /** 길게 누르기(약 1초) — 사진 칸 가운데. */
@@ -286,15 +300,28 @@ class BlocksDeviceTest {
 
     @Test fun 레슨_예전글_소개다음_상세이미지_열줄이상() {
         lessonStep("legacy" to true)
+        // 예전 글 = 소개 · 대표 사진(맨 앞 사진) · 상세 이미지 2장 · 빈 칸 — 사진이 빠지지 않는다
         assertEquals("예전 소개 글", find(res("lesson.blocks.body")).text)
-        assertEquals("2/10", find(res("lesson.blocks.count")).text)
-        reveal(res("lesson.blocks.image.1"))
-        reveal(res("lesson.blocks.text.3")) // 끝 빈 칸
+        assertEquals("3/10", find(res("lesson.blocks.count")).text)
+        reveal(res("lesson.blocks.image.2"))
+        reveal(res("lesson.blocks.text.4")) // 끝 빈 칸
         // 열 줄 이상
         open("blocksLessonEdit"); find(By.text("블록 시험 레슨")); tap(By.text("다음"))
         val t = find(res("lesson.blocks.body")).text
         assertTrue(t.lines().size >= 12)
         shot("08_lesson_long_text")
+    }
+
+    @Test fun 레슨_예전글_저장_대표사진_먼저() {
+        lessonStep("legacy" to true)
+        for (i in 0 until 6) { if (maybe(By.text("수정 완료"), 500) != null) break; tap(By.text("다음")) }
+        tap(By.text("수정 완료"))
+        find(res("debug.cover.saved"), 15_000)
+        val body = JSONObject(CoverStub.saved.last { it.startsWith("PUT /lesson-products/501") }.substringAfter("/lesson-products/501 "))
+        val images = body.getJSONArray("images").let { a -> (0 until a.length()).map { a.getString(it) } }
+        val a = com.muyeon.app.ui.blocks.debug.BlocksStub
+        assertEquals(listOf(a.asset(0), a.asset(4), a.asset(5)), images)
+        assertEquals("예전 소개 글", body.getJSONArray("contentBlocks").getJSONObject(0).getString("text"))
     }
 
     @Test fun 레슨_저장_contentBlocks_순서() {
@@ -313,6 +340,11 @@ class BlocksDeviceTest {
         assertEquals("image", arr.getJSONObject(1).getString("type")) // 새 사진은 첫 글 바로 뒤
         assertTrue(arr.getJSONObject(1).getString("url").startsWith("https://"))
         assertEquals(3, body.getJSONArray("detailImages").length())
+        // 보내는 images = 블록 사진 순서 그대로(1번 = 대표)
+        val blockUrls = (0 until arr.length()).map { arr.getJSONObject(it) }.filter { it.getString("type") == "image" }.map { it.getString("url") }
+        val images = body.getJSONArray("images").let { a -> (0 until a.length()).map { a.getString(it) } }
+        assertEquals(blockUrls, images)
+        assertTrue(images.first().startsWith("https://")) // 새로 넣은 사진(첫 글 바로 뒤)이 대표
         assertEquals("TEXT", body.getString("detailType"))
     }
 

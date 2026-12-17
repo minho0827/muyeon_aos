@@ -129,6 +129,32 @@ object ContentBlocks {
         if (size > 1) add(text())
     }
 
+    /**
+     * ★ 12-17 대표 사진 칸이 없는 글쓰기(레슨) — 대표 사진(images) 중 블록에 없는 것을 맨 앞 사진으로 넣는다(1번 = 대표).
+     *   블록이 없으면(예전 글) 소개 글 · 블록에 없는 대표 사진 · 상세 이미지 · 빈 글 칸. 사진은 하나도 빠지지 않고 최대 10장.
+     */
+    fun withCovers(server: List<ContentBlock>?, description: String?, covers: List<String>?, detailImages: List<String>?): List<ContentBlock> {
+        val base = server?.let { mergeTexts(it) }
+        val inBlocks = (base?.filterIsInstance<ContentBlock.Image>()?.map { it.source } ?: detailImages.orEmpty()).toSet()
+        val extra = covers.orEmpty().filter { it.isNotBlank() && it !in inBlocks }.distinct()
+        if (base == null) {
+            val photos = (extra + detailImages.orEmpty().filter { it.isNotBlank() }).take(MAX_PHOTOS)
+            return buildList {
+                add(text(description.orEmpty()))
+                photos.forEach { add(ContentBlock.Image(newId(), it, null)) }
+                if (photos.isNotEmpty()) add(text())
+            }
+        }
+        if (extra.isEmpty()) return base
+        val room = (MAX_PHOTOS - imageCount(base)).coerceAtLeast(0)
+        val add = extra.take(room).map { ContentBlock.Image(newId(), it, null) }
+        if (add.isEmpty()) return base
+        // 첫 글 칸(소개) 뒤가 아니라 맨 앞 사진 자리 — 첫 사진이 대표가 되게 첫 사진 앞에, 사진이 없으면 첫 글 뒤에.
+        val firstImg = base.indexOfFirst { it is ContentBlock.Image }
+        val at = if (firstImg >= 0) firstImg else minOf(1, base.size)
+        return ensureTail(base.toMutableList().apply { addAll(at, add) })
+    }
+
     /** 서버 응답 `contentBlocks` — 없거나(null) 모양이 틀리면 null(예전 칸으로 연다). 모르는 type 은 건너뛴다. */
     fun fromServer(raw: Any?): List<ContentBlock>? {
         val arr = when (raw) {

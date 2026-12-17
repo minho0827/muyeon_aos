@@ -1,5 +1,6 @@
 package com.muyeon.app.ui.lesson
 
+import androidx.compose.ui.platform.testTag
 import com.muyeon.app.ui.blocks.blockImeHideOnDrag
 import com.muyeon.app.ui.common.requiredField
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -83,7 +84,6 @@ fun LessonWizardScreen(
     var draft by rememberSaveable(stateSaver = LessonWizardDraftCodec.Saver) { mutableStateOf(LessonWizardDraft()) }
     var initialized by rememberSaveable { mutableStateOf(false) }
     var finished by remember { mutableStateOf(false) }
-    var uploading by remember { mutableStateOf(false) }
     var submitting by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     // 레슨 판매 한도 초과(403 LESSON_MEMBERSHIP_REQUIRED) — 멤버십 화면으로 안내.
@@ -150,16 +150,6 @@ fun LessonWizardScreen(
         return api.uploadImage(bytes).getOrNull()
     }
 
-    val photoPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickMultipleVisualMedia(maxItems = 10),
-    ) { uris ->
-        if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        uploading = true
-        scope.launch {
-            uris.forEach { u -> upload(u)?.let { draft = draft.copy(images = draft.images + it) } }
-            uploading = false
-        }
-    }
     val canProceed = when (step) {
         0 -> draft.title.trim().isNotEmpty() && draft.genre.isNotEmpty()
         2 -> draft.isOnline || draft.place.trim().isNotEmpty() || draft.address.trim().isNotEmpty()
@@ -199,6 +189,12 @@ fun LessonWizardScreen(
                 fontFamily = customFontFamily, fontWeight = FontWeight.Medium, fontSize = 13.sp,
                 lineHeight = 18.sp, color = MuyeonColors.textSub,
             )
+            if (step == 1) Text(
+                androidx.compose.ui.res.stringResource(com.muyeon.app.R.string.block_cover_hint),
+                fontFamily = customFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
+                lineHeight = 18.sp, color = MuyeonColors.primary,
+                modifier = Modifier.testTag("lesson.cover.hint"),
+            )
         }
 
         Column(
@@ -208,8 +204,7 @@ fun LessonWizardScreen(
         ) {
             when (step) {
                 0 -> StepBasic(draft, bylines, ownerMode, lessonId != null) { draft = it }
-                1 -> StepIntro(draft, uploading, editor, submitting, { draft = it },
-                    onPickPhotos = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) })
+                1 -> StepIntro(draft, editor, submitting)
                 2 -> StepLocation(draft, api.token, if (lessonId == null) recentPlaces else emptyList()) { draft = it }
                 3 -> StepSchedule(draft) { draft = it }
                 4 -> StepExtra(draft) { draft = it }
@@ -379,15 +374,10 @@ private fun WizardChips(options: List<Pair<String, String>>, selected: String, o
 @Composable
 private fun StepIntro(
     d: LessonWizardDraft,
-    uploading: Boolean,
     editor: com.muyeon.app.ui.blocks.BlockEditorController,
     locked: Boolean,
-    onChange: (LessonWizardDraft) -> Unit,
-    onPickPhotos: () -> Unit,
 ) {
-    WizardField("대표 사진") {
-        PhotoStrip(d.images, uploading, onPickPhotos) { url -> onChange(d.copy(images = d.images - url)) }
-    }
+    // ★ 12-17 대표 사진 칸 없음(사용자 결정 B) — 글 사이 첫 사진이 대표 사진(AI 레슨과 같다).
     // ★ 12-17 상세 페이지 — 글 사이 사진(PACERA 글쓰기). [글] [이미지 (이용권)] 고르기 없음, 사진은 누구나 무료.
     WizardField(androidx.compose.ui.res.stringResource(com.muyeon.app.R.string.block_section_title)) {
         com.muyeon.app.ui.blocks.BlockEditorColumn(
@@ -628,9 +618,9 @@ private fun StepExtra(d: LessonWizardDraft, onChange: (LessonWizardDraft) -> Uni
 @Composable
 private fun StepPreview(d: LessonWizardDraft) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (d.images.isNotEmpty()) {
+        com.muyeon.app.ui.blocks.ContentBlocks.imageUrls(d.blocks).firstOrNull()?.let { cover ->
             AsyncImage(
-                QuoteUi.imageUrl(d.images.first()), null, contentScale = ContentScale.Crop,
+                QuoteUi.imageUrl(cover), null, contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(12.dp)),
                 placeholder = com.muyeon.app.ui.components.imageLoadingPainter(),
             )
@@ -774,35 +764,6 @@ internal fun WizardToggle(label: String, on: Boolean, onChange: (Boolean) -> Uni
             lineHeight = 17.sp, color = MuyeonColors.textHead, modifier = Modifier.weight(1f),
         )
         Switch(checked = on, onCheckedChange = onChange, colors = SwitchDefaults.colors(checkedTrackColor = MuyeonColors.primary))
-    }
-}
-
-@Composable
-private fun PhotoStrip(images: List<String>, uploading: Boolean, onAdd: () -> Unit, onRemove: (String) -> Unit) {
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(
-            Modifier.size(78.dp).clip(RoundedCornerShape(10.dp))
-                .border(1.dp, MuyeonColors.border, RoundedCornerShape(10.dp))
-                .clickable(enabled = !uploading, onClick = onAdd),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Filled.Add, "사진 추가", tint = MuyeonColors.secondary, modifier = Modifier.size(22.dp))
-        }
-        images.forEach { url ->
-            Box {
-                AsyncImage(
-                    QuoteUi.imageUrl(url), null, contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(78.dp).clip(RoundedCornerShape(10.dp)),
-                    placeholder = com.muyeon.app.ui.components.imageLoadingPainter(),
-                )
-                Icon(
-                    Icons.Filled.Close, "삭제", tint = Color.White,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(2.dp).size(16.dp)
-                        .clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.5f))
-                        .clickable { onRemove(url) },
-                )
-            }
-        }
     }
 }
 

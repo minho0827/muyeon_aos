@@ -24,7 +24,10 @@ object LessonWizardDraftCodec {
     fun decode(s: String?): Pair<LessonWizardDraft, Int>? = runCatching {
         val o = JSONObject(s ?: return null)
         val d = gson.fromJson(o.getString("draft"), LessonWizardDraft::class.java)
-        d.copy(blocks = ContentBlocks.decode(o.optJSONArray("blocks"))) to o.optInt("step", 0)
+        val blocks = ContentBlocks.decode(o.optJSONArray("blocks"))
+        // ★ 12-17 예전 임시 저장 글의 대표 사진(images) → 블록 맨 앞 사진으로(1번 = 대표).
+        val moved = if (d.images.isEmpty()) blocks else ContentBlocks.withCovers(blocks, null, d.images, null)
+        d.copy(blocks = moved, images = emptyList()) to o.optInt("step", 0)
     }.getOrNull()
 
     /** 화면 회전 · 프로세스 종료 복원(rememberSaveable). */

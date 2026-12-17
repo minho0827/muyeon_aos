@@ -120,6 +120,7 @@ data class LessonWizardDraft(
     var level: String = "",
     var isExperience: Boolean = false,
     var lessonKind: String = "REGULAR", // REGULAR(정규) / ONEDAY(원데이) / EXPERIENCE(체험, 학원만)
+    /** 예전 대표 사진 칸 — ★ 12-17 부터 비워 둔다(블록 사진이 레슨 사진, 1번 = 대표). 예전 임시 저장 글만 값이 있고 열 때 블록 앞으로 옮긴다. */
     var images: List<String> = emptyList(),
     /** ★ 12-17 상세 페이지 = 글 · 사진 블록(첫 글 칸 = 레슨 소개). [글] [이미지 (이용권)] 고르기는 없앴다. */
     @Transient var blocks: List<com.muyeon.app.ui.blocks.ContentBlock> = com.muyeon.app.ui.blocks.ContentBlocks.empty(),
@@ -184,7 +185,8 @@ data class LessonWizardDraft(
         put("level", level)
         put("lessonKind", lessonKind) // 서버가 isExperience 를 유형에 맞춰 둔다
         put("description", intro)
-        put("images", JSONArray(images))
+        // ★ 12-17 대표 사진 칸 없음 — 블록 사진 순서 그대로(1번 = 대표), AI 레슨과 같다.
+        put("images", JSONArray(com.muyeon.app.ui.blocks.ContentBlocks.imageUrls(blocks)))
         // ★ 12-17 쓴 순서 그대로 — 서버가 description · detailImages(TEXT)도 같이 채운다. 예전 칸도 같은 값으로 보낸다(예전 서버 대비).
         put("detailType", "TEXT")
         put("detailImages", JSONArray(com.muyeon.app.ui.blocks.ContentBlocks.imageUrls(blocks)))
@@ -308,8 +310,8 @@ data class LessonProductDetail(
         keptEndDate = endDate?.take(10)?.takeIf { it.isNotEmpty() && scheduleDates.isNullOrEmpty() },
         keepEndDate = !endDate.isNullOrEmpty() && scheduleDates.isNullOrEmpty(),
         repeatWeeks = 0,
-        images = images ?: emptyList(),
-        blocks = com.muyeon.app.ui.blocks.ContentBlocks.forEditing(contentBlocks, description, detailImages),
+        images = emptyList(),
+        blocks = com.muyeon.app.ui.blocks.ContentBlocks.withCovers(contentBlocks, description, images, detailImages),
         isOnline = LessonFormat.isOnline(formats, place), formats = formats ?: emptyList(),
         place = place.orEmpty(), address = address.orEmpty(),
         region = region.orEmpty(), regionCode = regionCode.orEmpty(), lat = lat, lng = lng,
