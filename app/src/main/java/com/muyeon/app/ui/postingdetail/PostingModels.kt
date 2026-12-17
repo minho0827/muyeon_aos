@@ -77,6 +77,8 @@ sealed interface JobBody {
     data class Images(val urls: List<String>) : JobBody
     data class Membership(val items: List<PostingItem>) : JobBody
     data class Fields(val items: List<PostingItem>) : JobBody
+    /** ★ 12-17 칸들(상세 설명 뺌) + 쓴 순서 그대로 글 · 사진. */
+    data class Blocks(val items: List<PostingItem>, val blocks: List<com.muyeon.app.ui.blocks.ContentBlock>, val membership: Boolean) : JobBody
 }
 
 data class SubDetailModel(

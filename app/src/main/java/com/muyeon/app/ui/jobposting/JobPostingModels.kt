@@ -185,8 +185,7 @@ data class JobForm(
     var careerText: String? = null,
     var description: String? = null,
     var status: String? = null,     // DRAFT(임시저장) | OPEN
-    // ★ 2026-10-28 상세 페이지 이미지(쇼핑몰식 상세컷) — TEXT | IMAGE. images(좌우 넘겨보기)와 별개.
-    //  멤버십 DETAIL_IMAGE 가 있어야 IMAGE 로 저장된다(서버 assertDetailImageAllowed, 이미 IMAGE 면 통과).
+    // 예전 상세 칸(TEXT | IMAGE) — ★ 12-17 부터 블록에서 맞춰 넣는다([setBlocks]). images(좌우 넘겨보기)와 별개.
     var detailType: String? = null,
     var detailImages: List<String>? = null,
     // 원하는 강사 조건 — 웹 JobCreate·iOS JobPreferences 와 **키 이름까지 동일**해야 한다.
@@ -194,7 +193,22 @@ data class JobForm(
     var pref: JobPref = JobPref(),
     /** ★ 12-17 불러온 공고의 coverDefault.id(사진 없고 스위치 켜짐일 때만) — 본문에는 안 넣는다(저장은 DefaultCoverViewModel 값). */
     var coverDefaultId: Int? = null,
+    /** ★ 12-17 상세 내용 = 글 · 사진 블록(PACERA 글쓰기). null = 아직 안 만듦(예전 칸에서 만든다 — [withBlocks]). */
+    var blocks: List<com.muyeon.app.ui.blocks.ContentBlock>? = null,
 ) {
+    /** 블록이 없으면 예전 칸(상세 설명 + 상세 이미지)으로 만든다. 끝은 늘 빈 글 칸. */
+    fun withBlocks(): JobForm =
+        if (blocks != null && com.muyeon.app.ui.blocks.ContentBlocks.hasContent(blocks!!)) this
+        else copy(blocks = com.muyeon.app.ui.blocks.ContentBlocks.fromLegacy(description, detailImages))
+
+    /** 블록이 바뀜 — 예전 칸(description · detailType · detailImages)도 같은 값으로 맞춘다(서버도 같은 규칙으로 채움). */
+    fun setBlocks(list: List<com.muyeon.app.ui.blocks.ContentBlock>): JobForm = copy(
+        blocks = list,
+        description = com.muyeon.app.ui.blocks.ContentBlocks.bodyText(list).ifEmpty { null },
+        detailType = "TEXT",
+        detailImages = com.muyeon.app.ui.blocks.ContentBlocks.imageUrls(list).ifEmpty { null },
+    )
+
     fun toJson(isEdit: Boolean = false): JSONObject = JSONObject().apply {
         put("title", title)
         putOpt("academy", academy); putOpt("genre", genre)
@@ -225,6 +239,8 @@ data class JobForm(
         if (isEdit) put("detailImages", JSONArray(detailImages ?: emptyList<String>()))
         else detailImages?.takeIf { it.isNotEmpty() }?.let { put("detailImages", JSONArray(it)) }
         pref.toJson()?.let { put("preferences", it) }
+        // ★ 12-17 쓴 순서 그대로(글 · 사진). 수정에서 다 지웠으면 빈 배열.
+        blocks?.let { b -> com.muyeon.app.ui.blocks.ContentBlocks.toServer(b)?.let { put("contentBlocks", it) } }
     }
 
     companion object {
@@ -247,6 +263,7 @@ data class JobForm(
                 careerLevels = o.stringList("careerLevels"), careerText = o.stringOrNull("careerText"),
                 description = o.stringOrNull("description"),
                 detailType = o.stringOrNull("detailType"), detailImages = o.stringList("detailImages"),
+                blocks = com.muyeon.app.ui.blocks.ContentBlocks.fromServer(o.opt("contentBlocks"))?.let { com.muyeon.app.ui.blocks.ContentBlocks.mergeTexts(it) },
                 target = d.stringOrNull("target"), address = d.stringOrNull("address"),
                 addressDetail = d.stringOrNull("addressDetail"),
                 lat = d.coordOrNull("lat"), lng = d.coordOrNull("lng"),

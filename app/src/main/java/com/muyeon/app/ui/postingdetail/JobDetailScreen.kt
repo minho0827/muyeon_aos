@@ -131,6 +131,16 @@ private fun JobBodyView(body: JobBody, p: LoadedPosting) {
         is JobBody.Images -> JobDetailImages(body.urls, p.vm.imageRatios)
         is JobBody.Membership -> PostingProfileItems(body.items)
         is JobBody.Fields -> PostingItems(body.items, { p.url(context, it) }, { p.vm.show(PostingOverlay.PayHistory(it)) })
+        is JobBody.Blocks -> {
+            if (body.membership) PostingProfileItems(body.items)
+            else PostingItems(body.items, { p.url(context, it) }, { p.vm.show(PostingOverlay.PayHistory(it)) })
+            if (com.muyeon.app.ui.blocks.ContentBlocks.hasContent(body.blocks)) PostingSection(stringResource(R.string.posting_f_desc)) {
+                com.muyeon.app.ui.blocks.ContentBlocksView(
+                    body.blocks, textStyle = AppTypography.Body14, textColor = AppColors.TextHead,
+                    onImage = { i, urls -> com.muyeon.app.ui.common.ImageViewerActivity.start(context, org.json.JSONArray(urls).toString(), i, false) },
+                )
+            }
+        }
     }
 }
 

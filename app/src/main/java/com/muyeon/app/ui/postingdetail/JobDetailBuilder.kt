@@ -21,6 +21,8 @@ internal object JobDetailBuilder {
         val demo = isDemo(d)
         val membership = d.jBool("profileMembershipActive")
         val detailImages = d.jStrings("detailImages")
+        // ★ 12-17 글 · 사진 블록 — 있으면 쓴 순서 그대로(상세 설명 칸 대신). 없으면 예전 모양.
+        val blocks = com.muyeon.app.ui.blocks.ContentBlocks.fromServer(d.opt("contentBlocks") ?: det.opt("contentBlocks"))
         return JobDetailModel(
             title = d.jStr("title").orEmpty(),
             images = (listOfNotNull(d.jStr("imageUrl")) + d.jStrings("images") + listOfNotNull(d.jStr("image"))).distinct(),
@@ -40,6 +42,7 @@ internal object JobDetailBuilder {
             deadline = deadlineBox(d, det.jStr("deadline"), dl, closed, R.string.posting_deadline_open, R.string.posting_deadline_unknown,
                 R.string.posting_deadline_end, det.jStr("applyMethod"), showStat = true),
             body = when {
+                blocks != null -> JobBody.Blocks(items(d, det, withDesc = false), blocks, membership)
                 membership && d.jStr("detailType") == "IMAGE" && detailImages.isNotEmpty() -> JobBody.Images(detailImages)
                 membership -> JobBody.Membership(items(d, det))
                 else -> JobBody.Fields(items(d, det))
@@ -59,7 +62,7 @@ internal object JobDetailBuilder {
         else -> BarButton(R.string.posting_apply_resume, BarAction.APPLY)
     }
 
-    private fun items(d: JSONObject, det: JSONObject): List<PostingItem> {
+    private fun items(d: JSONObject, det: JSONObject, withDesc: Boolean = true): List<PostingItem> {
         val salary = PostingLabels.salary(d.jStr("salary"))
         val pay = d.jStr("pay")
         val pref = det.optJSONObject("preferences") ?: JSONObject()
@@ -88,7 +91,7 @@ internal object JobDetailBuilder {
             field(R.string.posting_f_address, det.jStr("address"))
             field(R.string.posting_f_subway, det.jStr("subway"))
             area(R.string.posting_f_preference, prefs.joinToString("\n"))
-            area(R.string.posting_f_desc, d.jStr("description") ?: d.jStr("desc"))
+            if (withDesc) area(R.string.posting_f_desc, d.jStr("description") ?: d.jStr("desc"))
         }
     }
 

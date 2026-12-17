@@ -141,9 +141,11 @@ internal fun JobPostingDetailContent(form: JobForm, showPlaceholders: Boolean) {
         p.note?.takeIf { it.isNotEmpty() }?.let { add(it) }
     }
     val description = form.description?.takeIf { it.isNotEmpty() }
+    // ★ 12-17 글 · 사진 블록 — 있으면 쓴 순서 그대로(상세 설명 자리).
+    val blocks = form.blocks?.takeIf { com.muyeon.app.ui.blocks.ContentBlocks.hasContent(it) }
     val images = form.images?.takeIf { it.isNotEmpty() }
     // 이미지형 상세컷 — detailType == IMAGE 일 때만(iOS JobPostingDetailContent 와 동일).
-    val detailCuts = form.detailImages?.takeIf { form.detailType == "IMAGE" && it.isNotEmpty() }
+    val detailCuts = form.detailImages?.takeIf { blocks == null && form.detailType == "IMAGE" && it.isNotEmpty() }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // 공고 상세(JobDetail)에 노출되는 항목과 1:1 — 빠짐 없이 전부 표시.
@@ -171,10 +173,14 @@ internal fun JobPostingDetailContent(form: JobForm, showPlaceholders: Boolean) {
                 PostingBody(preferenceLines.joinToString("\n"))
             }
         }
-        if (showPlaceholders || description != null) {
+        if (showPlaceholders || description != null || blocks != null) {
             HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MuyeonColors.border)
             PostingHead("상세 설명")
-            description?.let { PostingBody(it) } ?: PreviewPlaceholder("공고 상세 설명이 여기에 보여요")
+            when {
+                blocks != null -> com.muyeon.app.ui.blocks.ContentBlocksView(blocks)
+                description != null -> PostingBody(description)
+                else -> PreviewPlaceholder("공고 상세 설명이 여기에 보여요")
+            }
         }
         detailCuts?.let {
             HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MuyeonColors.border)

@@ -96,21 +96,16 @@ fun JobPostingWizardScreen(
     /** ★ 2026-11-10 레슨 요청 → '채용 공고 쓰기'의 미리 채우기 번호(GET /quotes/recruit-prefill/<id>). 새 공고 전용. */
     prefillId: String? = null,
 ) {
-    var form by remember { mutableStateOf(JobForm()) }
+    var form by remember { mutableStateOf(JobForm().withBlocks()) }
     // ★ 12-17 비트 기본 이미지는 AI 레슨 개설에만 — 채용은 예전 대표 이미지 칸 + 사진 시트(앨범 · 촬영 · 삭제), 사진 없으면 목록은 '○○ 강사 구해요!' 썸네일.
     var coverSheet by rememberSaveable { mutableStateOf(false) }
     // 미저장 이탈 가드 기준값 — 로드 직후(신규는 빈 폼) 스냅샷과 비교해 dirty 판정.
-    var baseline by remember { mutableStateOf(JobForm()) }
+    var baseline by remember { mutableStateOf(form) }
     var step by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(jobId != null || prefillId != null) }
     var saving by remember { mutableStateOf(false) }
     var uploadingCover by remember { mutableStateOf(false) }
     var uploadingDetail by remember { mutableStateOf(false) }
-    // ★ 2026-10-28 상세 페이지 이미지(detailImages) — 레슨 위저드와 같은 이용권 판정(멤버십 DETAIL_IMAGE).
-    var uploadingDetailCut by remember { mutableStateOf(false) }
-    var hasDetailEnt by remember { mutableStateOf(false) }
-    // 불러온 공고가 이미 이미지형이면 이용권 없이도 계속 고칠 수 있다(서버와 같은 기준).
-    var existingDetailType by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     // 공고 공개 한도 초과(403 POSTING_MEMBERSHIP_REQUIRED) — tier 유무로 안내를 나눈다.
     var postingLimit by remember { mutableStateOf<PostingLimitException?>(null) }
@@ -123,15 +118,18 @@ fun JobPostingWizardScreen(
     val required = com.muyeon.app.ui.common.rememberRequiredForm()
 
     LaunchedEffect(jobId) {
-        jobId?.let { api.loadJob(it).onSuccess { f -> form = f; baseline = f; existingDetailType = f.detailType } }
+        jobId?.let { api.loadJob(it).onSuccess { f -> val w = f.withBlocks(); form = w; baseline = w } }
         // ★ 2026-11-10 문진 답으로 빈 칸만 채운다(iOS JobWizardVM.loadRecruitPrefill). 실패(만료·권한·네트워크)는 조용히 빈 폼.
         //  baseline 은 빈 폼 그대로 → 채워진 내용도 '작성 중'으로 보고 이탈 확인을 띄운다.
         if (jobId == null && prefillId != null) {
-            api.recruitPrefillJob(prefillId).onSuccess { job -> form = applyRecruitPrefill(form, job) }
+            api.recruitPrefillJob(prefillId).onSuccess { job -> form = applyRecruitPrefill(form, job).withBlocks() }
         }
         loading = false
     }
-    LaunchedEffect(Unit) { hasDetailEnt = LessonWizardApi(api.token).hasDetailImage() }
+    // ★ 12-17 상세 내용 = 글 · 사진 블록(PACERA 글쓰기). 상세 이미지 이용권 없음 — 사진은 누구나 무료 · 최대 10장.
+    val toasts = remember { com.muyeon.app.ui.blocks.BlockToastState() }
+    val blocks = form.blocks.orEmpty()
+    val editor = com.muyeon.app.ui.blocks.rememberBlockEditor(blocks, locked = saving, onBlocks = { form = form.setBlocks(it) }, onToast = toasts::show)
     // 단계 전환 시 최상단으로 — 안 하면 중간부터 보인다(iOS scrollTo(topAnchor)).
     LaunchedEffect(step) { scroll.scrollTo(0) }
 
@@ -195,29 +193,6 @@ fun JobPostingWizardScreen(
         }
     }
 
-    val detailCutAllowed = hasDetailEnt || existingDetailType == "IMAGE"
-    val detailCuts = form.detailImages ?: emptyList()
-    val detailCutPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickMultipleVisualMedia(maxItems = IMAGES_MAX),
-    ) { uris ->
-        if (uris.isEmpty() || !detailCutAllowed) return@rememberLauncherForActivityResult
-        uploadingDetailCut = true
-        scope.launch {
-            val room = (IMAGES_MAX - (form.detailImages?.size ?: 0)).coerceAtLeast(0)
-            var list = form.detailImages ?: emptyList()
-            var failed = false
-            uris.take(room).forEach { u ->
-                val bytes = readBytes(u)
-                if (bytes == null) failed = true
-                else api.uploadImage(bytes).onSuccess { list = list + it }.onFailure { failed = true }
-            }
-            // 올리면 IMAGE, 하나도 없으면 그대로(레슨 위저드와 동일).
-            form = form.copy(detailImages = list.ifEmpty { null }, detailType = if (list.isEmpty()) form.detailType else "IMAGE")
-            if (failed) errorMessage = "상세 이미지 업로드에 실패했어요."
-            uploadingDetailCut = false
-        }
-    }
-
     fun save(asDraft: Boolean) {
         if (saving) return
         // 등록·수정 저장은 마감일 선택이 필수(임시저장은 작성 중이라 예외). 수정 모드 Step1 '저장'도 여기서 막는다.
@@ -228,6 +203,15 @@ fun JobPostingWizardScreen(
         }
         saving = true
         scope.launch {
+            // ★ 12-17 글 사이 앨범 사진부터 올린다 — 하나라도 실패하면 멈춘다(빠진 사진으로 올리지 않는다).
+            val uploaded = mutableMapOf<String, String>()
+            for (b in (form.blocks ?: emptyList()).filterIsInstance<com.muyeon.app.ui.blocks.ContentBlock.Image>()) {
+                val local = b.local ?: continue
+                val url = readBytes(android.net.Uri.parse(local))?.let { api.uploadImage(it).getOrNull() }
+                if (url == null) { saving = false; errorMessage = ctx.getString(R.string.block_upload_failed); return@launch }
+                uploaded[b.id] = url
+            }
+            if (uploaded.isNotEmpty()) form = form.setBlocks(com.muyeon.app.ui.blocks.ContentBlocks.withUploaded(form.blocks.orEmpty(), uploaded))
             // 수정 모드에서 기존 상태(마감·보류)를 임의로 OPEN 으로 되돌리지 않는다.
             //  임시저장(DRAFT)만 '등록하기' 시 OPEN 으로 전환.
             val status = when {
@@ -254,7 +238,7 @@ fun JobPostingWizardScreen(
     // ★ 2026-11-02 AI 이미지 자동입력 — 모든 단계의 칸을 한 번에 채운다(저장은 사용자가 [등록하기]로).
     //  빈 값 = 모름 → 기존 값 유지. 학원명(academy)은 계정 이름으로 쓰므로 무시, 지역 선택도 건드리지 않는다.
     fun applyAiDraft(d: org.json.JSONObject) {
-        form = applyJobAiDraft(form, d)
+        form = applyJobAiDraft(form, d).let { f -> if (f.blocks.orEmpty().let(com.muyeon.app.ui.blocks.ContentBlocks::hasContent)) f else f.copy(blocks = null).withBlocks() }
     }
 
     // 뒤로가기 공통 — 2단계 이상은 이전 단계로, 1단계는 이탈 확인.
@@ -366,29 +350,15 @@ fun JobPostingWizardScreen(
                 }
                 1 -> {
                     SectionHead("상세 정보", "지원자에게 보여 줄 상세 내용을 입력해 주세요.")
-                    JobMultiline("상세 설명", form.description.orEmpty(), "근무 내용, 지원 자격 등 자세히 적어주세요.") {
-                        form = form.copy(description = it)
-                    }
-                    if (detailCutAllowed) {
-                        DetailImages(
-                            images = detailCuts, uploading = uploadingDetailCut,
-                            title = "상세 페이지 이미지", membershipBadge = true,
-                            hint = "이미지를 올리면 공고 상세에 글 대신 이미지가 세로로 보여요(최대 10장).",
-                            onAdd = {
-                                detailCutPicker.launch(
-                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                                )
-                            },
-                            onRemove = { idx ->
-                                val left = detailCuts.filterIndexed { i, _ -> i != idx }
-                                form = form.copy(
-                                    detailImages = left.ifEmpty { null },
-                                    detailType = if (left.isEmpty()) "TEXT" else form.detailType,
-                                )
-                            },
+                    // ★ 12-17 상세 내용 — 글 사이 사진(PACERA 글쓰기). [글] [이미지 (이용권)] · 잠금 카드 없음.
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            stringResource(R.string.block_section_title),
+                            fontFamily = customFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = MuyeonColors.textHead,
                         )
-                    } else {
-                        DetailCutsLocked(onMembership = onOpenMembership)
+                        com.muyeon.app.ui.blocks.BlockEditorColumn(
+                            editor, blocks, stringResource(R.string.block_job_first), locked = saving, tag = "job.blocks", inset = 12.dp,
+                        )
                     }
                     JobField("학원명", form.academy.orEmpty(), "예) 미노발레아카데미") { form = form.copy(academy = it) }
                     // ★ 2026-12-09 근무지 주소는 카카오 검색으로만 고른다(좌표 같이 저장) + 나머지 주소(선택).
@@ -507,6 +477,8 @@ fun JobPostingWizardScreen(
             Spacer(Modifier.height(12.dp))
         }
 
+        // ★ 12-17 상세 정보 단계 — 아래 줄(사진 · n/10) 위에 [이전] [다음].
+        if (step == 1) com.muyeon.app.ui.blocks.BlockEditorToolbar(editor, blocks, locked = saving, tag = "job.blocks")
         Row(
             Modifier.padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -611,6 +583,7 @@ fun JobPostingWizardScreen(
     errorMessage?.let { msg ->
         QuoteDialog("오류", msg, "확인", onConfirm = { errorMessage = null }, onDismiss = { errorMessage = null })
     }
+    com.muyeon.app.ui.blocks.BlockToastHost(toasts, editor)
 }
 
 /**
@@ -953,42 +926,6 @@ private fun MembershipBadge() {
     )
 }
 
-/** 상세 페이지 이미지 잠금 — 이용권이 없을 때. 웹 DetailImageField 잠금 카드와 같은 안내 + [멤버십 혜택 보기]. */
-@Composable
-private fun DetailCutsLocked(onMembership: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "상세 페이지 이미지",
-                fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp,
-                lineHeight = 18.sp, color = MuyeonColors.textHead,
-            )
-            MembershipBadge()
-        }
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFFF7F7F7)).padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Lock, null, tint = MuyeonColors.textSub, modifier = Modifier.size(14.dp))
-                Text(
-                    "멤버십이 있으면 공고 상세를 이미지로 꾸밀 수 있어요.",
-                    fontFamily = customFontFamily, fontWeight = FontWeight.Medium, fontSize = 13.sp,
-                    lineHeight = 17.sp, color = MuyeonColors.textSub,
-                )
-            }
-            Text(
-                "멤버십 혜택 보기",
-                fontFamily = customFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, lineHeight = 16.sp,
-                color = MuyeonColors.primary,
-                modifier = Modifier.clip(RoundedCornerShape(8.dp))
-                    .border(1.dp, MuyeonColors.primary, RoundedCornerShape(8.dp))
-                    .clickable(onClick = onMembership)
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-            )
-        }
-    }
-}
 
 @Composable
 private fun DeadlineRow(deadline: String?, onPick: () -> Unit, onToggleOpenEnded: (Boolean) -> Unit) {
