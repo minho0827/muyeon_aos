@@ -14,4 +14,6 @@ class HomeActions(
     val login: () -> Unit,
     val dial: (String) -> Unit,
     val mail: (String) -> Unit,
+    /** ★ 2026-12-17 위 바 P 동전 → 혜택 화면. */
+    val openBenefits: () -> Unit = {},
 )

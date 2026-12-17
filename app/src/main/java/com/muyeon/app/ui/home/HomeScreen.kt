@@ -125,11 +125,26 @@ fun HomeScreen(isLoggedIn: Boolean, actions: HomeActions, viewModel: HomeViewMod
     PagerTabSync(teacherPager, teacherTabs, s.teacherGenre, viewModel::selectTeacherGenre)
     PagerTabSync(lessonPager, lessonTabs, s.lessonTab, viewModel::selectLessonTab)
 
+    // ★ 2026-12-17 위 바 P 동전 — 로그인 + 포인트 서버 스위치 켜짐(GET /points/me enabled)일 때만. MY '혜택' 칸과 같은 값.
+    //   홈을 볼 때마다 다시 본다(서버 스위치가 바뀌었을 수 있다). 꺼져 있으면 칸 자체가 없다(지금 위 바 그대로).
+    val benefitsAccess = org.koin.compose.koinInject<com.muyeon.app.ui.benefits.BenefitsAccess>()
+    val pointsMe by benefitsAccess.me.collectAsStateWithLifecycle()
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LifecycleResumeEffect(isLoggedIn) {
+        if (isLoggedIn) scope.launch { benefitsAccess.refreshMe() }
+        onPauseOrDispose { }
+    }
+    // 화면이 맨 위(RESUMED)일 때만 — 두 번 눌러 혜택이 두 장 쌓이지 않게.
+    val onPoints: (() -> Unit)? = if (isLoggedIn && pointsMe?.enabled == true) ({
+        if (owner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) actions.openBenefits()
+    }) else null
+
     Column(Modifier.fillMaxSize().background(AppColors.Surface)) {
         HomeTopBar(
             s.mode, viewModel::setMode, s.unread, onBell = { if (s.isLoggedIn) actions.native("openNotifications", emptyMap()) else actions.login() }, // ★ 11-17 비회원 → 로그인(빈 알림 화면이 열렸다)
             chatUnread = com.muyeon.app.ui.floating.FloatingState.chatUnread,
             onChat = if (s.isLoggedIn) ({ actions.native("openChatList", emptyMap()) }) else null,
+            onPoints = onPoints,
         )
         // 밑줄은 넘기는 중에도 따라간다(반 넘게 넘기면 옆 탭) — 목록 받기는 멈춘 장 기준(PagerTabSync).
         if (s.mode == HomeMode.TEACHERS) {

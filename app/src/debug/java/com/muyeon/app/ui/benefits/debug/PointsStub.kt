@@ -196,7 +196,7 @@ object PointsStub {
         method == "GET" && path == "/points/costs" -> 200 to costsBody()
         method == "GET" && path == "/points/purchase/products" -> 200 to purchaseProducts()
         method == "POST" && path == "/points/purchase/google" -> purchaseGoogle(sent)
-        method == "GET" && path == "/points/me" -> 200 to """{"enabled":true,"earn":true,"spend":true,"balance":$balance,"totalEarned":$balance,"totalSpent":0,"totalExpired":0,"debt":0,"expiringSoon":null}"""
+        method == "GET" && path == "/points/me" -> 200 to """{"enabled":${config.benefits != "off"},"earn":true,"spend":true,"balance":$balance,"totalEarned":$balance,"totalSpent":0,"totalExpired":0,"debt":0,"expiringSoon":null}"""
         method == "GET" && path == "/points/history" -> 200 to history()
         method == "GET" && path == "/points/rules" -> 200 to """{"enabled":true,"earn":true,"spend":true,"expiryYears":1,"minBalance":1000,"unit":100,"maxRate":0.5}"""
         path == "/uploads/image" || path.startsWith("/uploads") -> 200 to """{"url":"https://stub.muyeon/proof.jpg","imageUrl":"https://stub.muyeon/proof.jpg"}"""
