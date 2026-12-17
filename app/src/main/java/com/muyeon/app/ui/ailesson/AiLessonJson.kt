@@ -158,14 +158,7 @@ object AiLessonJson {
 
     fun encodeCompose(c: ComposeState): JSONObject = JSONObject()
         .put("draftId", c.draftId).put("title", c.title).put("public", c.isPublic).put("req", c.acceptRequests).put("dirty", c.dirty)
-        .put("blocks", JSONArray().apply {
-            c.blocks.forEach { b ->
-                when (b) {
-                    is ComposeBlock.Text -> put(JSONObject().put("id", b.id).put("t", "t").put("v", b.value))
-                    is ComposeBlock.Image -> put(JSONObject().put("id", b.id).put("t", "i").put("u", b.url ?: JSONObject.NULL).put("l", b.local ?: JSONObject.NULL))
-                }
-            }
-        })
+        .put("blocks", com.muyeon.app.ui.blocks.ContentBlocks.encode(c.blocks))
 
     fun decodeCompose(o: JSONObject): ComposeState = ComposeState(
         draftId = o.optString("draftId"),
@@ -173,9 +166,6 @@ object AiLessonJson {
         isPublic = o.optBoolean("public", true),
         acceptRequests = o.optBoolean("req", true),
         dirty = o.optBoolean("dirty", false),
-        blocks = (o.optJSONArray("blocks") ?: JSONArray()).objs().map { b ->
-            if (b.optString("t") == "i") ComposeBlock.Image(b.optString("id"), b.str("u"), b.str("l"))
-            else ComposeBlock.Text(b.optString("id"), b.optString("v"))
-        },
+        blocks = com.muyeon.app.ui.blocks.ContentBlocks.decode(o.optJSONArray("blocks")),
     )
 }

@@ -70,7 +70,7 @@ class AiLessonScheduleTest {
         val r = RepeatSpec(RepeatMode.WEEKLY, RepeatEnd.OnDate("2027-01-13"))
         assertEquals(r, AiLessonJson.decodeRepeat(AiLessonJson.encodeRepeat(r)))
         assertEquals(PriceChoice.Custom("45000"), AiLessonJson.decodePrice(AiLessonJson.encodePrice(PriceChoice.Custom("45000"))))
-        val c = ComposeState("d1", "제목", listOf(ComposeBlock.Text("a", "본문"), ComposeBlock.Image("b", "https://x/1.jpg", null)), dirty = true)
+        val c = ComposeState("d1", "제목", listOf(com.muyeon.app.ui.blocks.ContentBlock.Text("a", "본문"), com.muyeon.app.ui.blocks.ContentBlock.Image("b", "https://x/1.jpg", null)), dirty = true)
         assertEquals(c, AiLessonJson.decodeCompose(AiLessonJson.encodeCompose(c)))
         assertEquals(300, AiLessonJson.rewardPoints("""{"id":1,"reward":{"points":300}}"""))
         assertNull(AiLessonJson.rewardPoints("""{"id":1,"reward":null}"""))

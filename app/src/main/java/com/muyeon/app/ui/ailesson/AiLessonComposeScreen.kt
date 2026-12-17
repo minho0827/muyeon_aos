@@ -71,6 +71,11 @@ import com.muyeon.app.ui.ailesson.components.repeatText
 import com.muyeon.app.ui.ailesson.components.scheduleLine
 import com.muyeon.app.ui.ailesson.components.templateMeta
 import com.muyeon.app.ui.common.MuyeonSwitch
+import com.muyeon.app.ui.blocks.BlockEditorColumn
+import com.muyeon.app.ui.blocks.BlockEditorToolbar
+import com.muyeon.app.ui.blocks.ContentBlock
+import com.muyeon.app.ui.blocks.rememberBlockEditor
+import androidx.compose.runtime.LaunchedEffect
 import com.muyeon.app.ui.common.WriteExitDialog
 import com.muyeon.app.ui.common.rememberMuyeonSheetState
 
@@ -88,14 +93,17 @@ fun AiLessonComposeScreen(vm: AiLessonViewModel, onLeave: () -> Unit) {
     var askExit by rememberSaveable { mutableStateOf(false) }
     var settings by rememberSaveable { mutableStateOf(false) }
     var priceOpen by rememberSaveable { mutableStateOf(false) }
-    var menuFor by rememberSaveable { mutableStateOf<String?>(null) }
-    var reorder by rememberSaveable { mutableStateOf(false) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(AiLessonLimits.MAX_PHOTOS)) { uris ->
-        uris.forEach { persist(context, it) }
-        vm.addComposeImages(uris.map { it.toString() })
+    val editor = rememberBlockEditor(c.blocks, locked = s.pasting, onBlocks = vm::setBlocks, onToast = vm::blockToast)
+    val scroll = rememberScrollState()
+    // 붙여 넣는 동안 새 블록이 보이게 아래로 따라간다.
+    LaunchedEffect(s.pasting, c.blocks.size, c.blocks.lastOrNull()?.let { (it as? ContentBlock.Text)?.value?.length }) {
+        if (s.pasting) scroll.animateScrollTo(scroll.maxValue)
     }
 
-    fun tryLeave() { if (c.dirty) askExit = true else onLeave() }
+    fun tryLeave() {
+        if (s.pasting) { vm.finishPaste(); return }
+        if (c.dirty) askExit = true else onLeave()
+    }
     BackHandler(enabled = !s.submitting) { tryLeave() }
 
     Box(Modifier.fillMaxSize().background(Color.White)) {
@@ -103,8 +111,8 @@ fun AiLessonComposeScreen(vm: AiLessonViewModel, onLeave: () -> Unit) {
             AiTopBar(stringResource(R.string.ai_lesson_compose_title), onClose = { tryLeave() }, centerTitle = true) {
                 Text(
                     stringResource(R.string.ai_lesson_submit), style = aiText(14, FontWeight.Bold),
-                    color = if (s.canSubmit) AiInk.or500 else AiInk.hint,
-                    modifier = Modifier.aiClick(enabled = !s.submitting) {
+                    color = if (s.canSubmit && !s.pasting) AiInk.or500 else AiInk.hint,
+                    modifier = Modifier.aiClick(enabled = !s.submitting && !s.pasting) {
                         focus.clearFocus()
                         val miss = vm.missing()
                         if (miss == null) vm.submit(context) else {
@@ -115,10 +123,10 @@ fun AiLessonComposeScreen(vm: AiLessonViewModel, onLeave: () -> Unit) {
                 )
             }
             Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).testTag("ai.compose"),
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).testTag("ai.compose"),
             ) {
                 BasicTextField(
-                    value = c.title, onValueChange = vm::setTitle, singleLine = true,
+                    value = c.title, onValueChange = vm::setTitle, singleLine = true, readOnly = s.pasting,
                     textStyle = aiText(19, FontWeight.Bold, 1.3f).copy(color = AiInk.head),
                     cursorBrush = SolidColor(AiInk.or500),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
@@ -139,44 +147,23 @@ fun AiLessonComposeScreen(vm: AiLessonViewModel, onLeave: () -> Unit) {
                     modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 10.dp),
                 )
                 Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(1.dp).background(AiInk.fill))
-                Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    c.blocks.forEachIndexed { i, b ->
-                        when (b) {
-                            is ComposeBlock.Text -> TextBlock(b, first = i == 0) { vm.setText(b.id, it) }
-                            is ComposeBlock.Image -> ImageBlock(b, c.blocks.filterIsInstance<ComposeBlock.Image>().indexOf(b)) { menuFor = b.id }
-                        }
-                    }
-                }
+                BlockEditorColumn(editor, c.blocks, stringResource(R.string.ai_lesson_body_placeholder), locked = s.pasting, modifier = Modifier.padding(top = 6.dp), tag = "ai.compose")
                 Box(Modifier.fillMaxWidth().height(60.dp).pointerInput(Unit) { detectTapGestures { focus.clearFocus() } })
             }
             // 아래 줄 — 사진 · n/10 · 톱니.
-            Row(
-                Modifier.fillMaxWidth().background(AiInk.fill).navigationBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val attach = stringResource(R.string.ai_lesson_attach)
-                Box(
-                    Modifier.size(48.dp).aiClick(enabled = !s.submitting) {
-                        if (c.imageCount >= AiLessonLimits.MAX_PHOTOS) vm.toast(R.string.ai_lesson_photos_limit)
-                        else picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                    }.semantics { contentDescription = attach }.testTag("ai.compose.photo"),
-                    Alignment.Center,
-                ) { Icon(painterResource(R.drawable.ic_chat_photos), null, tint = AiInk.head.copy(alpha = 0.7f), modifier = Modifier.size(22.dp)) }
-                if (c.imageCount > 0) Text(stringResource(R.string.ai_lesson_photo_count, c.imageCount), style = aiText(12), color = AiInk.sub, modifier = Modifier.testTag("ai.compose.count"))
-                Spacer(Modifier.weight(1f))
+            BlockEditorToolbar(editor, c.blocks, locked = s.pasting, modifier = Modifier.navigationBarsPadding(), tag = "ai.compose") {
                 val set = stringResource(R.string.ai_lesson_settings)
                 Box(
-                    Modifier.size(48.dp).aiClick { focus.clearFocus(); settings = true }.semantics { contentDescription = set }.testTag("ai.compose.settings"),
+                    Modifier.size(48.dp).aiClick(enabled = !s.pasting) { focus.clearFocus(); settings = true }.semantics { contentDescription = set }.testTag("ai.compose.settings"),
                     Alignment.Center,
                 ) { Icon(painterResource(R.drawable.ic_web_gear), null, tint = AiInk.head.copy(alpha = 0.7f), modifier = Modifier.size(22.dp)) }
             }
         }
+        if (s.pasting) PastingLock()
         if (s.submitting) SubmittingOverlay()
     }
 
     if (settings) SettingsSheet(vm, s, pick, priceOpen, onPriceToggle = { priceOpen = !priceOpen }, onDismiss = { settings = false; priceOpen = false })
-    menuFor?.let { id -> BlockMenuSheet(onDismiss = { menuFor = null }, onReorder = { menuFor = null; reorder = true }, onDelete = { menuFor = null; vm.removeBlock(id) }) }
-    if (reorder) ReorderSheet(c, onMove = vm::moveImage, onDismiss = { reorder = false })
     if (askExit) {
         WriteExitDialog(
             onKeepAndLeave = { vm.keepAndLeave(); onLeave() },
@@ -186,31 +173,7 @@ fun AiLessonComposeScreen(vm: AiLessonViewModel, onLeave: () -> Unit) {
     }
 }
 
-@Composable
-private fun TextBlock(b: ComposeBlock.Text, first: Boolean, onChange: (String) -> Unit) {
-    BasicTextField(
-        value = b.value, onValueChange = onChange,
-        textStyle = aiText(15, line = 1.6f).copy(color = AiInk.head),
-        cursorBrush = SolidColor(AiInk.or500),
-        decorationBox = { inner ->
-            Box {
-                if (b.value.isEmpty()) Text(stringResource(if (first) R.string.ai_lesson_body_placeholder else R.string.ai_lesson_body_more), style = aiText(15, line = 1.6f), color = AiInk.off)
-                inner()
-            }
-        },
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag(if (first) "ai.compose.body" else "ai.compose.text.${b.id}"),
-    )
-}
 
-@Composable
-private fun ImageBlock(b: ComposeBlock.Image, index: Int, onLongPress: () -> Unit) {
-    Box(
-        Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().aspectRatio(4f / 5f).clip(RoundedCornerShape(8.dp))
-            .background(AiInk.fill)
-            .pointerInput(b.id) { detectTapGestures(onLongPress = { onLongPress() }) }
-            .testTag("ai.compose.image.$index"),
-    ) { AiImage(b.source, Modifier.fillMaxSize()) }
-}
 
 @Composable
 private fun SubmittingOverlay() {
@@ -277,48 +240,14 @@ private fun SettingsSheet(vm: AiLessonViewModel, s: AiFlowState, pick: PickedTem
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** AI 초안 붙여넣는 중 — 위 칩 + 화면 잠금(누름 막기). */
 @Composable
-private fun BlockMenuSheet(onDismiss: () -> Unit, onReorder: () -> Unit, onDelete: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberMuyeonSheetState(skipPartiallyExpanded = true), containerColor = Color.White) {
-        Column(Modifier.aiTags().fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp)) {
-            Text(
-                stringResource(R.string.ai_lesson_block_reorder), style = aiText(16), color = AiInk.head,
-                modifier = Modifier.fillMaxWidth().aiClick(onClick = onReorder).padding(horizontal = 20.dp, vertical = 16.dp).testTag("ai.block.reorder"),
-            )
-            Text(
-                stringResource(R.string.ai_lesson_block_delete), style = aiText(16), color = AiInk.or700,
-                modifier = Modifier.fillMaxWidth().aiClick(onClick = onDelete).padding(horizontal = 20.dp, vertical = 16.dp).testTag("ai.block.delete"),
-            )
-        }
+private fun PastingLock() {
+    Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } }.testTag("ai.pasting")) {
+        Text(
+            stringResource(R.string.block_ai_pasting), style = aiText(13, FontWeight.SemiBold), color = Color.White,
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 100.dp).clip(RoundedCornerShape(16.dp)).background(AiInk.head)
+                .padding(horizontal = 14.dp, vertical = 8.dp).testTag("ai.pasting.chip"),
+        )
     }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ReorderSheet(c: ComposeState, onMove: (String, Boolean) -> Unit, onDismiss: () -> Unit) {
-    val images = c.blocks.filterIsInstance<ComposeBlock.Image>()
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberMuyeonSheetState(skipPartiallyExpanded = true), containerColor = Color.White) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 16.dp).testTag("ai.reorder").aiTags()) {
-            Text(stringResource(R.string.ai_lesson_block_reorder), style = aiText(18, FontWeight.Bold), color = AiInk.head, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
-            images.forEachIndexed { i, b ->
-                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    AiImage(b.source, Modifier.size(56.dp).clip(RoundedCornerShape(6.dp)))
-                    Text("${i + 1}", style = aiText(14, FontWeight.Bold), color = AiInk.head, modifier = Modifier.padding(start = 12.dp).weight(1f))
-                    ReorderButton(stringResource(R.string.ai_lesson_reorder_up), i > 0, "ai.reorder.up.$i") { onMove(b.id, true) }
-                    Spacer(Modifier.width(6.dp))
-                    ReorderButton(stringResource(R.string.ai_lesson_reorder_down), i < images.size - 1, "ai.reorder.down.$i") { onMove(b.id, false) }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ReorderButton(text: String, enabled: Boolean, tag: String, onClick: () -> Unit) {
-    Box(
-        Modifier.width(64.dp).height(36.dp).clip(RoundedCornerShape(8.dp)).border(1.dp, if (enabled) AiInk.or300 else AiInk.line, RoundedCornerShape(8.dp))
-            .aiClick(enabled, onClick).testTag(tag),
-        Alignment.Center,
-    ) { Text(text, style = aiText(13, FontWeight.SemiBold), color = if (enabled) AiInk.or700 else AiInk.off) }
 }

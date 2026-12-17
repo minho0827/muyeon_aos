@@ -1,5 +1,8 @@
 package com.muyeon.app.ui.ailesson
 
+import com.muyeon.app.ui.blocks.ContentBlock
+import com.muyeon.app.ui.blocks.ContentBlocks
+
 /**
  * ★ 2026-12-16 AI 레슨 만들기 — 서버 계약(docs/plans/ai-lesson-dev-plan.md §3)의 앱 쪽 모델.
  *   id 는 서버가 숫자로 주지만 화면은 글자로 들고 다닌다(보낼 때 숫자면 숫자로 — [AiLessonJson.idValue]).
@@ -74,28 +77,18 @@ sealed interface PriceChoice {
     data object Skip : PriceChoice
 }
 
-/** 새 레슨 본문 블록 — 글 또는 사진(url = 서버 사진 · local = 앨범에서 고른 content uri). */
-sealed interface ComposeBlock {
-    val id: String
-
-    data class Text(override val id: String, val value: String) : ComposeBlock
-    data class Image(override val id: String, val url: String?, val local: String?) : ComposeBlock {
-        val source: String get() = url ?: local.orEmpty()
-    }
-}
-
 /** 새 레슨(글쓰기) 화면 값. */
 data class ComposeState(
     val draftId: String,
     val title: String,
-    val blocks: List<ComposeBlock>,
+    val blocks: List<ContentBlock>,
     val isPublic: Boolean = true,
     val acceptRequests: Boolean = true,
     /** 고친 것이 있으면 나가기 팝업. */
     val dirty: Boolean = false,
 ) {
-    val imageCount: Int get() = blocks.count { it is ComposeBlock.Image }
-    val bodyText: String get() = blocks.filterIsInstance<ComposeBlock.Text>().map { it.value.trim() }.filter { it.isNotEmpty() }.joinToString("\n\n")
+    val imageCount: Int get() = ContentBlocks.imageCount(blocks)
+    val bodyText: String get() = ContentBlocks.bodyText(blocks)
 }
 
 object AiLessonLimits {

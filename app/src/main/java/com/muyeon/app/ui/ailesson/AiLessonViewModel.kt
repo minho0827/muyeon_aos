@@ -18,6 +18,8 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.json.JSONArray
+import com.muyeon.app.ui.blocks.ContentBlock
+import com.muyeon.app.ui.blocks.ContentBlocks
 import org.json.JSONObject
 
 /** 본문을 한 글로 묶을 때 쓰는 머리말(문자열 리소스 — 화면이 넘긴다). */
@@ -65,7 +67,8 @@ class AiLessonViewModel(
     }
 
     private fun persist() {
-        val s = _state.value
+        // 붙여넣는 중에는 다 붙인 글을 남긴다(앱이 꺼졌다 켜지면 다시 붙이지 않고 완성본으로).
+        val s = _state.value.let { cur -> pasteTarget?.let { cur.copy(compose = it) } ?: cur }
         val json = encode(s).toString()
         saved[K_FLOW] = json
         if (s.compose != null) store.save(json)
@@ -189,10 +192,7 @@ class AiLessonViewModel(
         when (u) {
             is AiUndo.Chip -> set { it.copy(excluded = it.excluded - u.key) }
             is AiUndo.Row -> set { s -> s.copy(rows = s.rows.toMutableList().apply { add(u.index.coerceIn(0, size), u.row) }) }
-            is AiUndo.Block -> set { s ->
-                val c = s.compose ?: return@set s
-                s.copy(compose = c.copy(blocks = c.blocks.toMutableList().apply { add(u.index.coerceIn(0, size), u.block) }, dirty = true))
-            }
+            is AiUndo.Blocks -> set { s -> s.compose?.let { c -> s.copy(compose = c.copy(blocks = u.snapshot, dirty = true)) } ?: s }
         }
     }
 
@@ -335,70 +335,88 @@ class AiLessonViewModel(
         val s = _state.value
         val d = s.gen.valueOrNull() ?: return false
         if (s.compose?.draftId == d.draftId) return true
-        val body = buildString {
-            append(d.description)
-            if (d.recommendFor.isNotEmpty()) append("\n\n").append(labels.who).append('\n').append(d.recommendFor.joinToString("\n") { "· $it" })
-            if (d.curriculum.isNotEmpty()) append("\n\n").append(labels.curriculum).append('\n').append(d.curriculum.joinToString(" · "))
-            if (d.preparation.isNotEmpty()) append("\n\n").append(labels.preparation(d.preparation))
-        }.trim()
-        val blocks = buildList {
-            add(ComposeBlock.Text(newId(), body))
-            s.picks.forEach { src -> add(image(src)) }
-            add(ComposeBlock.Text(newId(), ""))
-        }
-        set { it.copy(compose = ComposeState(draftId = d.draftId, title = d.title, blocks = blocks)) }
+        val final = ComposeState(draftId = d.draftId, title = d.title, blocks = ContentBlocks.aiPlan(pasteTexts(d, labels), s.picks), dirty = true)
+        startPaste(final)
         return true
+    }
+
+    /** 붙여 넣을 글 — 소개 · "이런 분께\n…" · "커리큘럼\n…" · "준비물 …"(빈 칸은 건너뜀, 사진 자리는 그대로). */
+    internal fun pasteTexts(d: AiDraft, labels: AiBodyLabels): List<String> = listOf(
+        d.description.trim(),
+        if (d.recommendFor.isEmpty()) "" else labels.who + "\n" + d.recommendFor.joinToString("\n") { "· $it" },
+        if (d.curriculum.isEmpty()) "" else labels.curriculum + "\n" + d.curriculum.joinToString("\n"),
+        if (d.preparation.isBlank()) "" else labels.preparation(d.preparation.trim()),
+    )
+
+    // ── AI 초안 붙여넣기(시안 pasteDraft) ──
+
+    private var pasteTarget: ComposeState? = null
+    private var pasteJob: Job? = null
+
+    /** 완성본을 먼저 남기고(임시 저장 · 복원용) 화면에는 제목 → 블록 차례로 쳐 넣는다. 그동안 입력 잠금. */
+    private fun startPaste(final: ComposeState) {
+        pasteTarget = final
+        _state.update { it.copy(compose = final.copy(title = "", blocks = emptyList()), pasting = true) }
+        persist()
+        pasteJob?.cancel()
+        pasteJob = viewModelScope.launch {
+            val title = final.title
+            var i = 0
+            while (i < title.length) {
+                i = minOf(title.length, i + 2)
+                val t = title.take(i)
+                showPaste { it.copy(title = t) }
+                delay(PASTE_TITLE_MS)
+            }
+            delay(200)
+            for (b in final.blocks) {
+                when (b) {
+                    is ContentBlock.Text -> {
+                        showPaste { it.copy(blocks = it.blocks + b.copy(value = "")) }
+                        if (b.value.isEmpty()) { delay(120); continue }
+                        var j = 0
+                        while (j < b.value.length) {
+                            j = minOf(b.value.length, j + 4)
+                            val v = b.value.take(j)
+                            showPaste { c -> c.copy(blocks = c.blocks.dropLast(1) + b.copy(value = v)) }
+                            delay(PASTE_TEXT_MS)
+                        }
+                        delay(180)
+                    }
+                    is ContentBlock.Image -> { showPaste { it.copy(blocks = it.blocks + b) }; delay(420) }
+                }
+            }
+            finishPaste()
+        }
+    }
+
+    private fun showPaste(block: (ComposeState) -> ComposeState) = _state.update { s -> s.compose?.let { s.copy(compose = block(it)) } ?: s }
+
+    /** 붙여넣기 끝(또는 뒤로 눌러 건너뜀) — 완성본으로 바꾸고 잠금을 푼다. */
+    fun finishPaste() {
+        val target = pasteTarget ?: return
+        pasteJob?.cancel()
+        pasteJob = null
+        pasteTarget = null
+        set { it.copy(compose = target, pasting = false) }
+        toast(R.string.block_ai_pasted)
     }
 
     // ── 5 새 레슨 ──
 
-    private fun newId() = "b" + System.nanoTime().toString(36) + (++seq)
-
-    private fun image(src: String) =
-        if (src.startsWith("content:") || src.startsWith("file:")) ComposeBlock.Image(newId(), null, src) else ComposeBlock.Image(newId(), src, null)
-
     private fun editCompose(block: (ComposeState) -> ComposeState) = set { s -> s.compose?.let { s.copy(compose = block(it).copy(dirty = true)) } ?: s }
 
-    fun setTitle(v: String) = editCompose { it.copy(title = v.replace("\n", "").take(AiLessonLimits.TITLE_MAX)) }
+    fun setTitle(v: String) = if (_state.value.pasting) Unit else editCompose { it.copy(title = v.replace("\n", "").take(AiLessonLimits.TITLE_MAX)) }
 
-    fun setText(id: String, v: String) = editCompose { c ->
-        c.copy(blocks = c.blocks.map { if (it.id == id && it is ComposeBlock.Text) it.copy(value = v) else it })
+    /** 블록 글쓰기가 바꾼 목록(글 · 사진 넣기 · 지우기 · 순서). 붙여넣는 중에는 무시. */
+    fun setBlocks(list: List<ContentBlock>) {
+        if (_state.value.pasting) return
+        editCompose { it.copy(blocks = list) }
     }
 
-    /** 앨범 사진 — 마지막 빈 글 칸 앞에 넣는다(최대 10장). */
-    fun addComposeImages(uris: List<String>) {
-        val c = _state.value.compose ?: return
-        if (uris.isEmpty()) return
-        val room = AiLessonLimits.MAX_PHOTOS - c.imageCount
-        if (room <= 0) { toast(R.string.ai_lesson_photos_limit); return }
-        val add = uris.take(room).map { image(it) }
-        editCompose { cc ->
-            val list = cc.blocks.toMutableList()
-            val at = if (list.lastOrNull() is ComposeBlock.Text) list.size - 1 else list.size
-            list.addAll(at, add)
-            cc.copy(blocks = list)
-        }
-        toast(if (add.size < uris.size) R.string.ai_lesson_photos_limit else R.string.ai_lesson_photos_added_compose, add.size)
-    }
-
-    fun removeBlock(id: String) {
-        val c = _state.value.compose ?: return
-        val i = c.blocks.indexOfFirst { it.id == id }.takeIf { it >= 0 } ?: return
-        val b = c.blocks[i]
-        editCompose { it.copy(blocks = it.blocks.filterNot { x -> x.id == id }) }
-        toast(R.string.ai_lesson_photo_removed, undo = AiUndo.Block(i, b))
-    }
-
-    /** 사진 순서 — 사진끼리만 자리를 바꾼다(글 칸은 그대로). */
-    fun moveImage(id: String, up: Boolean) = editCompose { c ->
-        val list = c.blocks.toMutableList()
-        val imgIdx = list.indices.filter { list[it] is ComposeBlock.Image }
-        val pos = imgIdx.indexOfFirst { list[it].id == id }
-        val other = if (up) pos - 1 else pos + 1
-        if (pos < 0 || other !in imgIdx.indices) return@editCompose c
-        val a = imgIdx[pos]; val b = imgIdx[other]
-        val tmp = list[a]; list[a] = list[b]; list[b] = tmp
-        c.copy(blocks = list)
+    /** 블록 알림 — 지우기면 [되돌리기](4초). */
+    fun blockToast(t: com.muyeon.app.ui.blocks.BlockToast) {
+        _toast.value = AiToast(++seq, R.string.ai_lesson_failed, undo = t.undo?.let { AiUndo.Blocks(it) }, raw = t.message)
     }
 
     fun setPublic(on: Boolean) = editCompose { it.copy(isPublic = on) }
@@ -412,8 +430,9 @@ class AiLessonViewModel(
 
     /** [삭제하고 나가기] — 새 레슨 글을 버린다. */
     fun discardCompose() {
+        pasteJob?.cancel(); pasteJob = null; pasteTarget = null
         store.clear()
-        set { it.copy(compose = null) }
+        set { it.copy(compose = null, pasting = false) }
     }
 
     /** 빠진 것 — null 이면 올릴 수 있음. */
@@ -429,7 +448,7 @@ class AiLessonViewModel(
 
     fun submit(context: Context) {
         val s = _state.value
-        if (s.submitting || !s.canSubmit) return
+        if (s.submitting || s.pasting || !s.canSubmit) return
         val c = s.compose ?: return
         val pick = s.pick ?: return
         set { it.copy(submitting = true) }
@@ -437,13 +456,15 @@ class AiLessonViewModel(
             run {
                 // 앨범 사진부터 올린다 — 하나라도 실패하면 멈춘다(빠진 사진으로 올리지 않는다).
                 val uploaded = mutableMapOf<String, String>()
-                for (b in c.blocks.filterIsInstance<ComposeBlock.Image>()) {
+                for (b in c.blocks.filterIsInstance<ContentBlock.Image>()) {
                     val local = b.local ?: continue
                     val url = repo.upload(context, local).getOrElse { e -> set { it.copy(submitting = false) }; toastError(e); return@launch }
                     uploaded[b.id] = url
                 }
-                val images = c.blocks.filterIsInstance<ComposeBlock.Image>().mapNotNull { b -> b.url ?: uploaded[b.id] }
-                val payload = payload(s, c, pick, images)
+                val done = c.copy(blocks = ContentBlocks.withUploaded(c.blocks, uploaded))
+                if (uploaded.isNotEmpty()) set { st -> st.copy(compose = st.compose?.copy(blocks = ContentBlocks.withUploaded(st.compose.blocks, uploaded))) }
+                val images = ContentBlocks.imageUrls(done.blocks)
+                val payload = payload(s, done, pick, images)
                 repo.create(payload)
                     .onSuccess { reward ->
                         store.clear()
@@ -461,6 +482,8 @@ class AiLessonViewModel(
             .put("description", c.bodyText)
             .put("genre", pick.genreName)
             .put("images", JSONArray(images))
+            // ★ 12-17 쓴 순서 그대로(글 · 사진) — 서버가 예전 칸(description · detailImages)도 같이 채운다.
+            .put("contentBlocks", ContentBlocks.toServer(c.blocks) ?: JSONArray())
             .put("price", AiLessonPrice.value(s.price))
             .put("templateId", AiLessonJson.idValue(pick.template.id))
             .put("aiDraftId", c.draftId)
@@ -515,5 +538,7 @@ class AiLessonViewModel(
 
     private companion object {
         const val K_FLOW = "aiLesson.flow"
+        const val PASTE_TITLE_MS = 22L
+        const val PASTE_TEXT_MS = 14L
     }
 }

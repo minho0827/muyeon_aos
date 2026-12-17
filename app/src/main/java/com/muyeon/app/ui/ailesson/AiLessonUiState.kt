@@ -39,6 +39,8 @@ data class AiFlowState(
     /** 앨범에서 올린 사진(아직 서버에 없음). */
     val album: List<String> = emptyList(),
     val compose: ComposeState? = null,
+    /** AI 초안 붙여넣는 중(입력 잠금) — 저장하지 않는다(복원된 글은 다시 붙이지 않음). */
+    val pasting: Boolean = false,
     val submitting: Boolean = false,
 ) {
     fun uses(key: String) = key !in excluded
@@ -51,7 +53,8 @@ data class AiFlowState(
 sealed interface AiUndo {
     data class Chip(val key: String) : AiUndo
     data class Row(val index: Int, val row: TimeRow) : AiUndo
-    data class Block(val index: Int, val block: ComposeBlock) : AiUndo
+    /** 블록 지우기 — 지우기 전 목록 그대로. */
+    data class Blocks(val snapshot: List<com.muyeon.app.ui.blocks.ContentBlock>) : AiUndo
 }
 
 /** 아래 알림 — 문구 리소스 + 인자, 되돌리기면 [undo]. */
