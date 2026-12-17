@@ -491,7 +491,7 @@ fun JobPostingWizardScreen(
                     filled = false, enabled = !saving, modifier = Modifier.weight(1f),
                 ) { save(jobId == null) }
             } else {
-                JobButton("이전", filled = false, enabled = true, modifier = Modifier.weight(1f)) { step -= 1 }
+                JobButton("이전", filled = false, enabled = true, modifier = Modifier.weight(1f), back = true) { step -= 1 }
             }
             if (step < 3) {
                 // 공통 필수값 확인 — 이 단계에서 빠진 칸으로 스크롤·강조·토스트(RequiredForm). 마감일은 단계 2 묶음.

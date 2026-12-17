@@ -839,7 +839,7 @@ private fun WizardButton(
             .clip(RoundedCornerShape(12.dp))
             .background(
                 when {
-                    !filled -> Color(0xFFE5E5EA)
+                    !filled -> Color(0xFFF3ECE6) // [이전] 따뜻한 회색 — 채용 쓰기 · iOS 와 같음
                     enabled -> MuyeonColors.primary
                     else -> Color.Gray.copy(alpha = 0.4f)
                 },

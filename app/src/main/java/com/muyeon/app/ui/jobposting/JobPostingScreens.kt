@@ -669,16 +669,24 @@ private fun JobTimeMenu(title: String, options: List<String>, onPick: (String) -
 }
 
 @Composable
-internal fun JobButton(text: String, filled: Boolean, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun JobButton(
+    text: String, filled: Boolean, enabled: Boolean, modifier: Modifier = Modifier,
+    /** ★ 12-17 위저드 [이전] — 레슨 쓰기 · iOS 와 같은 따뜻한 회색. */
+    back: Boolean = false,
+    onClick: () -> Unit,
+) {
     Text(
         text,
         fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 19.sp,
-        color = if (filled) Color.White else MuyeonColors.primary, textAlign = TextAlign.Center,
+        color = when { filled -> Color.White; back -> MuyeonColors.textHead; else -> MuyeonColors.primary }, textAlign = TextAlign.Center,
         modifier = modifier.clip(RoundedCornerShape(12.dp))
-            .background(if (filled) MuyeonColors.primary else MuyeonColors.primary.copy(alpha = 0.08f))
+            .background(when { filled -> MuyeonColors.primary; back -> WIZARD_BACK_GREY; else -> MuyeonColors.primary.copy(alpha = 0.08f) })
             .clickable(enabled = enabled, onClick = onClick).padding(vertical = 16.dp),
     )
 }
+
+/** 위저드 [이전] 바탕 — 따뜻한 회색(레슨 쓰기와 같음). */
+internal val WIZARD_BACK_GREY = Color(0xFFF3ECE6)
 
 /** 웹 `openMyJobPostings` 브릿지 진입점. 결과: JOB_POSTINGS. */
 class JobPostingActivity : com.muyeon.app.result.ResultActivity() {
