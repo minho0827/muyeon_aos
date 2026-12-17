@@ -168,7 +168,9 @@ fun CoverPhotoSheet(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
                 )
                 SheetRow(stringResource(R.string.cover_album), "cover.album") { pick(onAlbum) }
-                SheetRow(stringResource(R.string.cover_camera), "cover.camera") { pick(onCamera) }
+                // 12-17 카메라 없는 기기는 [사진 촬영]을 숨긴다.
+                val hasCamera = LocalContext.current.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY)
+                if (hasCamera) SheetRow(stringResource(R.string.cover_camera), "cover.camera") { pick(onCamera) }
                 if (canNext) SheetRow(stringResource(R.string.cover_next), "cover.next") { pick(onNext) }
                 if (canDelete) SheetRow(stringResource(R.string.cover_delete), "cover.delete") { pick(onDelete) }
                 SheetRow(stringResource(R.string.cover_cancel), "cover.cancel", muted = true) { pick {} }
