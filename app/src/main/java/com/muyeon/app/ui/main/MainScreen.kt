@@ -148,6 +148,7 @@ fun MainScreen(
                             login = { onOpenWeb(WebPaths.login(MainTab.HOME.webPath)) },
                             dial = { tel -> context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + tel.replace("-", "")))) },
                             mail = { mail -> runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:$mail"))) } },
+                            openBenefits = { onOpenDetail(Screen.Benefits.route) }, // ★ 12-17 위 바 P 동전 → 혜택
                         ),
                     )
                 }

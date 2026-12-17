@@ -59,6 +59,8 @@
     <string name="points_guide_lesson_deposit">레슨 예약금에 사용</string>
     <!-- ★ 2026-12-08 포인트 2단계 혜택(혜택 화면 · 참여 동의 시트 · 스타일 글 보기 · 진입점) -->
     <string name="benefits_title">혜택</string>
+    <!-- ★ 2026-12-17 홈 위 바 오른쪽 P 동전(에이블리 홈처럼) → 혜택 -->
+    <string name="home_points">포인트 혜택</string>
     <string name="benefits_my_points">내 포인트</string>
     <string name="benefits_join">참여하기</string>
     <string name="benefits_go">보러가기</string>

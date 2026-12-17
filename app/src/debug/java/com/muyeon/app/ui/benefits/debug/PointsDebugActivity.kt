@@ -82,6 +82,9 @@ import com.muyeon.app.ui.resume.ResumeMode
  *     --ei purchaseFail 0       서버 확인 실패(500) 횟수
  *     --es purchaseOwned P3000  결제됐는데 서버 확인 못 한 구매 하나(앱 시작 재전송) · --ez resend true 로 바로 재전송
  *
+ *   ★ 12-17 홈 위 바 P 동전:
+ *     --es screen home          홈(로그인 흉내) — P 동전 → 혜택. --es benefits off 면 P 없음(GET /points/me enabled=false)
+ *
  *   요청 기록: adb logcat -s PointsStub
  */
 class PointsDebugActivity : ResultActivity() {
@@ -121,12 +124,32 @@ class PointsDebugActivity : ResultActivity() {
             if (intent.getBooleanExtra("resend", false)) org.koin.core.context.GlobalContext.get().get<com.muyeon.app.ui.points.purchase.PointPurchaseSync>().flushUnfinished()
         }
         val screen = intent.getStringExtra("screen") ?: "benefits"
+        // ★ 12-17 홈 — 로그인 흉내(토큰이 없으면 가짜 토큰) · 포인트 값은 새로 받는다.
+        if (screen == "home") {
+            val koin = org.koin.core.context.GlobalContext.get()
+            val real = koin.get<com.muyeon.domain.common.TokenStore>()
+            koin.loadModules(
+                listOf(
+                    org.koin.dsl.module {
+                        single<com.muyeon.domain.common.TokenStore> {
+                            object : com.muyeon.domain.common.TokenStore {
+                                override fun accessToken() = real.accessToken() ?: "debug"
+                                override fun myUserId(): Long? = real.myUserId() ?: 9L
+                            }
+                        }
+                        single { com.muyeon.app.ui.benefits.BenefitsAccess(get(), get(), get()) }
+                    },
+                ),
+                allowOverride = true,
+            )
+        }
         // ★ 12-17 글 · 사진 블록 — 사진 고르기는 가짜(고를 때마다 picks 장).
         com.muyeon.app.ui.blocks.debug.BlocksStub.installPicker(intent.getIntExtra("picks", 2))
         setEdgeContent {
             Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
                 when (screen) {
                     "quote" -> Quote()
+                    "home" -> Home()
                     "coverJob", "coverSub", "coverCasting", "coverLesson" -> CoverWrite(screen)
                     "blocksLesson", "blocksLessonEdit", "blocksJob", "blocksJobEdit" -> BlocksWrite(screen)
                     "lessonDetail" -> com.muyeon.app.ui.lesson.LessonContentDetailScreen(
@@ -201,6 +224,31 @@ class PointsDebugActivity : ResultActivity() {
                     },
                     returned = benefitsReturned,
                     onReturnHandled = { entry.savedStateHandle[BenefitsResult.KEY_REFRESH] = false },
+                )
+            }
+        }
+    }
+
+    /** ★ 12-17 홈 — 앱 셸과 같은 쌓기: 위 바 P 동전 = 위에 혜택 한 장, 뒤로 = 홈. */
+    @Composable
+    private fun Home() {
+        val nav = rememberNavController()
+        NavHost(nav, startDestination = "home") {
+            composable("home") { entry ->
+                com.muyeon.app.ui.home.HomeScreen(
+                    isLoggedIn = true,
+                    actions = com.muyeon.app.ui.home.HomeActions(
+                        openPath = { }, native = { _, _ -> }, openTab = { }, login = { }, dial = { }, mail = { },
+                        openBenefits = { if (nav.currentBackStackEntry == entry) nav.navigate("benefits") },
+                    ),
+                )
+            }
+            composable("benefits") { entry ->
+                val top = { nav.currentBackStackEntry == entry }
+                BenefitsScreen(
+                    onBack = { if (top()) nav.popBackStack() },
+                    onMyPoints = { }, onStyle = { }, onLessons = { },
+                    onOpenPath = { }, onOpenExternal = { },
                 )
             }
         }
