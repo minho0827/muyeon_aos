@@ -98,7 +98,7 @@ class CastingStageApi(internal val token: String?) {
             val c = items.getJSONObject(i)
             StageCasting(
                 id = c.optInt("id"), title = c.optString("title"), team = c.str("team"), genre = c.str("genre"),
-                imageUrl = c.str("imageUrl") ?: c.str("image") ?: com.muyeon.app.ui.cover.DefaultCovers.url(c), deadline = c.optJSONObject("details")?.str("deadline"),
+                imageUrl = c.str("imageUrl") ?: c.str("image"), deadline = c.optJSONObject("details")?.str("deadline"),
                 highlighted = c.optBoolean("highlighted", false),
             )
         }
@@ -114,7 +114,7 @@ class CastingStageApi(internal val token: String?) {
             place = c.str("place"), region = c.str("region"), schedule = c.str("schedule"), gender = c.str("gender"),
             height = c.str("height"), headcount = c.optInt("headcount"), videoRequired = c.optBoolean("videoRequired"),
             awardPreferred = c.optBoolean("awardPreferred"), status = c.str("status"),
-            photos = imgs.ifEmpty { listOfNotNull(c.str("imageUrl") ?: com.muyeon.app.ui.cover.DefaultCovers.url(c)) }, details = map,
+            photos = imgs.ifEmpty { listOfNotNull(c.str("imageUrl")) }, details = map,
             authorId = c.optInt("authorId", 0).takeIf { it > 0 },
         )
     }

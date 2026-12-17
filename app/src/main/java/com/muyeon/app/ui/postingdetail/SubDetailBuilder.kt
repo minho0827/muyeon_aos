@@ -54,7 +54,7 @@ internal object SubDetailBuilder {
         val closedChip = st.closed || dl?.closed == true
         return SubDetailModel(
             title = d.jStr("title") ?: d.jStr("academy").orEmpty(),
-            images = d.jStrings("images").ifEmpty { listOfNotNull(d.jStr("imageUrl") ?: d.jStr("image") ?: com.muyeon.app.ui.cover.DefaultCovers.url(d)) },
+            images = d.jStrings("images").ifEmpty { listOfNotNull(d.jStr("imageUrl") ?: d.jStr("image")) },
             chips = buildList {
                 if (!closedChip) deadlineChip(dl, false)?.let(::add)
                 genre?.let { add(HeadChip(it, Level.Middle)) }

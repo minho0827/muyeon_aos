@@ -40,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -96,10 +97,8 @@ fun JobPostingWizardScreen(
     prefillId: String? = null,
 ) {
     var form by remember { mutableStateOf(JobForm()) }
-    // ★ 12-17 대표 사진 기본 이미지(비트) — 꺼짐 · 오류면 예전 대표 이미지 칸 그대로.
-    val coverVm: com.muyeon.app.ui.cover.DefaultCoverViewModel = org.koin.compose.viewmodel.koinViewModel(key = "cover.job.${jobId ?: "new"}")
-    val coverUi by coverVm.state.collectAsState()
-    LaunchedEffect(Unit) { coverVm.start(editing = jobId != null) }
+    // ★ 12-17 비트 기본 이미지는 AI 레슨 개설에만 — 채용은 예전 대표 이미지 칸 + 사진 시트(앨범 · 촬영 · 삭제), 사진 없으면 목록은 '○○ 강사 구해요!' 썸네일.
+    var coverSheet by rememberSaveable { mutableStateOf(false) }
     // 미저장 이탈 가드 기준값 — 로드 직후(신규는 빈 폼) 스냅샷과 비교해 dirty 판정.
     var baseline by remember { mutableStateOf(JobForm()) }
     var step by remember { mutableIntStateOf(0) }
@@ -124,7 +123,7 @@ fun JobPostingWizardScreen(
     val required = com.muyeon.app.ui.common.rememberRequiredForm()
 
     LaunchedEffect(jobId) {
-        jobId?.let { api.loadJob(it).onSuccess { f -> form = f; baseline = f; existingDetailType = f.detailType; coverVm.setExisting(f.coverDefaultId, !f.imageUrl.isNullOrEmpty()) } }
+        jobId?.let { api.loadJob(it).onSuccess { f -> form = f; baseline = f; existingDetailType = f.detailType } }
         // ★ 2026-11-10 문진 답으로 빈 칸만 채운다(iOS JobWizardVM.loadRecruitPrefill). 실패(만료·권한·네트워크)는 조용히 빈 폼.
         //  baseline 은 빈 폼 그대로 → 채워진 내용도 '작성 중'으로 보고 이탈 확인을 띄운다.
         if (jobId == null && prefillId != null) {
@@ -133,7 +132,6 @@ fun JobPostingWizardScreen(
         loading = false
     }
     LaunchedEffect(Unit) { hasDetailEnt = LessonWizardApi(api.token).hasDetailImage() }
-    LaunchedEffect(form.genre) { coverVm.setGenre(form.genre, !form.imageUrl.isNullOrEmpty()) }
     // 단계 전환 시 최상단으로 — 안 하면 중간부터 보인다(iOS scrollTo(topAnchor)).
     LaunchedEffect(step) { scroll.scrollTo(0) }
 
@@ -161,7 +159,7 @@ fun JobPostingWizardScreen(
         scope.launch {
             readBytes(uri)?.let { bytes ->
                 api.uploadImage(bytes)
-                    .onSuccess { form = form.copy(imageUrl = it); coverVm.onUserPhoto() }
+                    .onSuccess { form = form.copy(imageUrl = it) }
                     .onFailure { errorMessage = "이미지 업로드에 실패했어요." }
             } ?: run { errorMessage = "이미지 업로드에 실패했어요." }
             uploadingCover = false
@@ -174,7 +172,7 @@ fun JobPostingWizardScreen(
         scope.launch {
             readBytes(uri)?.let { bytes ->
                 api.uploadImage(bytes)
-                    .onSuccess { form = form.copy(imageUrl = it); coverVm.onUserPhoto() }
+                    .onSuccess { form = form.copy(imageUrl = it) }
                     .onFailure { errorMessage = "이미지 업로드에 실패했어요." }
             } ?: run { errorMessage = "이미지 업로드에 실패했어요." }
             uploadingCover = false
@@ -237,7 +235,7 @@ fun JobPostingWizardScreen(
                 !form.status.isNullOrEmpty() && form.status != "DRAFT" -> form.status
                 else -> "OPEN"
             }
-            api.saveJob(jobId, form.copy(status = status), coverVm.saveValue(!form.imageUrl.isNullOrEmpty(), jobId != null))
+            api.saveJob(jobId, form.copy(status = status))
                 .onSuccess { baseline = form; onSaved() }
                 .onFailure {
                     val msg = it.message.orEmpty()
@@ -353,18 +351,7 @@ fun JobPostingWizardScreen(
                         }
                         RequiredHint(required, "region")
                     }
-                    if (coverUi.ready != null) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(
-                                "대표 이미지",
-                                fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp,
-                                lineHeight = 18.sp, color = MuyeonColors.textHead,
-                            )
-                            com.muyeon.app.ui.cover.CoverSlotCard(form.imageUrl, coverUi, uploadingCover, onTap = coverVm::openSheet)
-                        }
-                    } else CoverUpload(form.imageUrl, uploadingCover) {
-                        coverPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                    }
+                    CoverUpload(form.imageUrl, uploadingCover) { coverSheet = true }
                     DetailImages(
                         images = images, uploading = uploadingDetail,
                         onAdd = {
@@ -577,14 +564,14 @@ fun JobPostingWizardScreen(
         ) { DatePicker(state) }
     }
 
-    if (coverUi.sheet) com.muyeon.app.ui.cover.CoverPhotoSheet(
-        canNext = coverUi.canNext,
-        canDelete = !form.imageUrl.isNullOrEmpty() || coverUi.picked != null,
+    if (coverSheet) com.muyeon.app.ui.cover.CoverPhotoSheet(
+        canNext = false,
+        canDelete = !form.imageUrl.isNullOrEmpty(),
         onAlbum = { coverPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
         onCamera = coverCamera,
-        onNext = { form = form.copy(imageUrl = null); coverVm.next() },
-        onDelete = { form = form.copy(imageUrl = null); coverVm.remove() },
-        onDismiss = coverVm::closeSheet,
+        onNext = {},
+        onDelete = { form = form.copy(imageUrl = null) },
+        onDismiss = { coverSheet = false },
     )
     if (showExit) {
         JobExitPrompt(

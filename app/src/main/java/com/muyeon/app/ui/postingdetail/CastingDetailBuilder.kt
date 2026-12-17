@@ -16,7 +16,7 @@ internal object CastingDetailBuilder {
         val closed = c.jStr("status") == "CLOSED" || dl?.closed == true
         return CastingDetailModel(
             title = c.jStr("title").orEmpty(),
-            images = c.jStrings("images").ifEmpty { listOfNotNull(c.jStr("image") ?: c.jStr("imageUrl") ?: com.muyeon.app.ui.cover.DefaultCovers.url(c)) },
+            images = c.jStrings("images").ifEmpty { listOfNotNull(c.jStr("image") ?: c.jStr("imageUrl")) },
             chips = buildList {
                 if (closed) add(closedChip()) else deadlineChip(dl, false)?.let(::add)
                 c.jStr("genre")?.let { add(HeadChip(it, Level.Row)) }

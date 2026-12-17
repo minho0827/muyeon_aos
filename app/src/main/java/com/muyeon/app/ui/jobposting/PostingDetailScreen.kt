@@ -204,7 +204,7 @@ fun PostingDetailScreen(
 @Composable
 internal fun DetailHeader(kind: String, d: JSONObject, summary: MyPosting?, status: String?, pending: Boolean = false) {
     // 대표 이미지가 없으면 상세 이미지 첫 장(웹 ImageCarousel 과 동일 폴백). 없으면 자리를 차지하지 않는다.
-    val hero = d.stringOrNull("imageUrl") ?: d.stringOrNull("image") ?: d.stringList("images")?.firstOrNull() ?: com.muyeon.app.ui.cover.DefaultCovers.url(d)
+    val hero = d.stringOrNull("imageUrl") ?: d.stringOrNull("image") ?: d.stringList("images")?.firstOrNull()
     // 자르지 않고 전체(HeroImage). 누르면 크게 보기.
     val ctx = androidx.compose.ui.platform.LocalContext.current
     hero?.let { h ->

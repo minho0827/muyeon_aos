@@ -21,7 +21,7 @@ data class JobCardDto(
     fun toDomain() = id?.let {
         JobCard(
             it, title?.takeIf { t -> t.isNotBlank() }.orEmpty(), academy?.takeIf { a -> a.isNotBlank() },
-            (image?.takeIf { s -> s.isNotBlank() } ?: imageUrl?.takeIf { s -> s.isNotBlank() } ?: coverDefault?.url)?.takeIf { s -> s.isNotBlank() }, genre?.takeIf { s -> s.isNotBlank() }, job?.takeIf { s -> s.isNotBlank() },
+            (image?.takeIf { s -> s.isNotBlank() } ?: imageUrl?.takeIf { s -> s.isNotBlank() })?.takeIf { s -> s.isNotBlank() }, genre?.takeIf { s -> s.isNotBlank() }, job?.takeIf { s -> s.isNotBlank() },
             region?.takeIf { s -> s.isNotBlank() }, days?.takeIf { s -> s.isNotBlank() }, time?.takeIf { s -> s.isNotBlank() },
             pay?.takeIf { s -> s.isNotBlank() }, salary, fields.orEmpty(), details?.deadline, createdAt, highlighted == true,
         )

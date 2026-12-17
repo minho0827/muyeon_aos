@@ -38,7 +38,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -93,13 +92,6 @@ fun SubWizardScreen(
         else koinViewModel(qualifier = org.koin.core.qualifier.named(SubWizardViewModel.EDIT)) { org.koin.core.parameter.parametersOf(editId) },
 ) {
     val context = LocalContext.current
-    // ★ 12-17 대표 사진 기본 이미지(비트) — 꺼짐 · 오류면 예전 사진 칸 그대로.
-    val coverVm: com.muyeon.app.ui.cover.DefaultCoverViewModel = koinViewModel(key = "cover.sub.${editId ?: "new"}")
-    val coverUi by coverVm.state.collectAsState()
-    LaunchedEffect(Unit) { coverVm.start(editing = editId != null) }
-    val subPhoto = vm.answer(SubWizardQuestions.IMAGE).text?.takeIf { it.isNotBlank() }
-    LaunchedEffect(vm.loaded) { if (vm.isEdit && vm.loaded) coverVm.setExisting(vm.editCoverId, subPhoto != null) }
-    LaunchedEffect(vm.genre) { coverVm.setGenre(vm.genre, subPhoto != null) }
     vm.titleTemplate = stringResource(R.string.subwiz_auto_title)
     val targetText = RecruitLabels.TARGETS.associateWith { t -> RecruitLabels.target(t)?.let { stringResource(it) } ?: t }
     vm.targetLabel = { targetText[it] ?: it }
@@ -126,7 +118,7 @@ fun SubWizardScreen(
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
             if (vm.isEdit) com.muyeon.app.ui.subwizard.components.SubEditNotice(vm.dispatchLocked, vm.payLocked)
             else Text(stringResource(R.string.subwiz_form_intro), style = AppTypography.Body14, color = AppColors.TextSub, modifier = Modifier.padding(top = 12.dp))
-            vm.fields.forEach { f -> FieldSection(vm, f, required, coverVm) { regionPicker = true } }
+            vm.fields.forEach { f -> FieldSection(vm, f, required) { regionPicker = true } }
             // 제목(자동 — 고칠 수 있음) · 학원 이름
             SubFormSection(stringResource(R.string.subwiz_f_title), required = true, check = required to "title", filled = vm.title.isNotBlank()) {
                 TextBox(vm.title, stringResource(R.string.subwiz_title_hint), onChange = vm::editTitle)
@@ -147,7 +139,7 @@ fun SubWizardScreen(
                     when {
                         !required.validate(context) -> Unit
                         vm.timeError() == true -> Toast.makeText(context, R.string.subwiz_past, Toast.LENGTH_SHORT).show()
-                        else -> vm.submit(coverVm.saveValue(subPhoto != null, vm.isEdit))
+                        else -> vm.submit()
                     }
                 },
             )
@@ -168,7 +160,7 @@ fun SubWizardScreen(
 
 /** 항목 하나 — 종류에 맞는 입력(칩·달력·시간·지역·글·사진). */
 @Composable
-private fun FieldSection(vm: SubWizardViewModel, f: SubField, required: com.muyeon.app.ui.common.RequiredForm, coverVm: com.muyeon.app.ui.cover.DefaultCoverViewModel, onPickRegion: () -> Unit) {
+private fun FieldSection(vm: SubWizardViewModel, f: SubField, required: com.muyeon.app.ui.common.RequiredForm, onPickRegion: () -> Unit) {
     val filled = when (f.type) {
         SubFieldType.TIME -> vm.classTime() != null
         SubFieldType.TEXT, SubFieldType.IMAGE -> true
@@ -196,7 +188,7 @@ private fun FieldSection(vm: SubWizardViewModel, f: SubField, required: com.muye
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = AppColors.TextHint, modifier = Modifier.size(20.dp))
             }
             SubFieldType.TEXT -> TextBox(vm.answer(f.id).text.orEmpty(), stringResource(R.string.subwiz_desc_hint), minHeight = 96, onChange = vm::setText)
-            SubFieldType.IMAGE -> ImageStep(vm, coverVm)
+            SubFieldType.IMAGE -> ImageStep(vm)
         }
     }
 }
@@ -242,7 +234,7 @@ private fun TextBox(value: String, hint: String, minHeight: Int = 52, onChange: 
 
 /** 대표 사진 1장 — 사진 고르기 → 올리기(JobPostingApi.uploadImage, 웹 SubCreate 와 같은 업로드) → 미리보기. */
 @Composable
-private fun ImageStep(vm: SubWizardViewModel, coverVm: com.muyeon.app.ui.cover.DefaultCoverViewModel) {
+private fun ImageStep(vm: SubWizardViewModel) {
     val context = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val url = vm.answer(SubWizardQuestions.IMAGE).text
@@ -251,7 +243,7 @@ private fun ImageStep(vm: SubWizardViewModel, coverVm: com.muyeon.app.ui.cover.D
         scope.launch {
             val bytes = runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
             val r = bytes?.let { com.muyeon.app.ui.jobposting.JobPostingApi(TokenManager.getAccessToken(context)).uploadImage(it) }
-            r?.onSuccess { vm.setImage(it); coverVm.onUserPhoto() }?.onFailure { Toast.makeText(context, it.message ?: context.getString(R.string.subwiz_image_failed), Toast.LENGTH_SHORT).show() }
+            r?.onSuccess { vm.setImage(it) }?.onFailure { Toast.makeText(context, it.message ?: context.getString(R.string.subwiz_image_failed), Toast.LENGTH_SHORT).show() }
             vm.uploading = false
         }
     }
@@ -259,22 +251,18 @@ private fun ImageStep(vm: SubWizardViewModel, coverVm: com.muyeon.app.ui.cover.D
         if (uri == null) return@rememberLauncherForActivityResult
         upload(uri)
     }
-    val coverUi by coverVm.state.collectAsState()
-    // ★ 12-17 켜짐 — 3:4 칸 + 사진 시트. 꺼짐 · 오류는 아래 예전 칸 그대로.
-    if (coverUi.ready != null) {
-        val camera = com.muyeon.app.ui.cover.rememberCoverCamera(onShot = ::upload, onDenied = { Toast.makeText(context, R.string.cover_camera_denied, Toast.LENGTH_SHORT).show() })
-        com.muyeon.app.ui.cover.CoverSlotCard(url, coverUi, vm.uploading, onTap = coverVm::openSheet)
-        if (coverUi.sheet) com.muyeon.app.ui.cover.CoverPhotoSheet(
-            canNext = coverUi.canNext,
-            canDelete = !url.isNullOrBlank() || coverUi.picked != null,
-            onAlbum = { picker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-            onCamera = camera,
-            onNext = { vm.setImage(null); coverVm.next() },
-            onDelete = { vm.setImage(null); coverVm.remove() },
-            onDismiss = coverVm::closeSheet,
-        )
-        return
-    }
+    // ★ 12-17 비트 기본 이미지는 AI 레슨 개설에만 — 대타는 예전 칸, 고르기 버튼은 사진 시트(앨범 · 촬영 · 삭제).
+    var sheet by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    val camera = com.muyeon.app.ui.cover.rememberCoverCamera(onShot = ::upload, onDenied = { Toast.makeText(context, R.string.cover_camera_denied, Toast.LENGTH_SHORT).show() })
+    if (sheet) com.muyeon.app.ui.cover.CoverPhotoSheet(
+        canNext = false,
+        canDelete = !url.isNullOrBlank(),
+        onAlbum = { picker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+        onCamera = camera,
+        onNext = {},
+        onDelete = { vm.setImage(null) },
+        onDismiss = { sheet = false },
+    )
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         url?.takeIf { it.isNotBlank() }?.let {
             com.muyeon.app.ui.components.RemoteImage(it, Modifier.fillMaxWidth().heightIn(max = 220.dp).clip(RoundedCornerShape(12.dp)))
@@ -282,7 +270,7 @@ private fun ImageStep(vm: SubWizardViewModel, coverVm: com.muyeon.app.ui.cover.D
         QuotePrimaryButton(
             text = stringResource(when { vm.uploading -> R.string.subwiz_image_uploading; url.isNullOrBlank() -> R.string.subwiz_image_pick; else -> R.string.subwiz_image_repick }),
             modifier = Modifier.fillMaxWidth(), filled = false, enabled = !vm.uploading,
-            onClick = { picker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            onClick = { sheet = true },
         )
     }
 }

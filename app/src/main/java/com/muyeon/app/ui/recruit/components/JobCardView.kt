@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -52,7 +53,7 @@ fun JobCardView(card: JobCard, grid: Boolean, status: String?, liked: Boolean, o
             // ★ 2026-11-14 사진 없는 공고 — 장르별 '○○ 강사 구해요!' 그림. 사진을 못 불러와도 같은 그림(깨진 칸을 보이지 않는다).
             val fallback = RecruitLabels.jobThumb(card.genre)
             if (card.image.isNullOrBlank()) {
-                Image(painterResource(fallback), null, frame, contentScale = ContentScale.Crop)
+                Image(painterResource(fallback), null, frame.testTag("job.thumb.default"), contentScale = ContentScale.Crop)
             } else {
                 RemoteImage(card.image, frame, fallbackRes = fallback, thumbnail = true)
             }
