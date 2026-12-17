@@ -17,7 +17,7 @@
     <string name="bump_sheet_balance_error">보유 포인트 확인 실패</string>
     <string name="bump_sheet_rule">같은 공고 하루 1번 · 올린 지 1시간 뒤부터</string>
     <string name="bump_sheet_cancel">취소</string>
-    <string name="bump_sheet_confirm">%1$sP로 끌어올리기</string>
+    <string name="bump_sheet_confirm">끌어올리기</string>
     <string name="bump_sheet_balance_label">보유 포인트</string>
     <string name="bump_sheet_balance_change">%1$sP → %2$sP</string>
     <string name="bump_done">끌어올리기 완료</string>

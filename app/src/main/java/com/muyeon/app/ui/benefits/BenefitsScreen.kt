@@ -115,6 +115,14 @@ fun BenefitsScreen(
         if (charged) viewModel.reloadQuietly()
     }
     val canBuy = com.muyeon.app.ui.points.purchase.rememberPurchaseVisible()
+    // ★ 12-18 [알림 모두 켜기] — 안드로이드 13+ 알림 권한이 없으면 먼저 묻는다(거절해도 서버는 켠다).
+    val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.pickupAllOn() }
+    val allOn: () -> Unit = {
+        val need = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+            androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (need) notifPerm.launch(android.Manifest.permission.POST_NOTIFICATIONS) else viewModel.pickupAllOn()
+    }
+    val allOnLatest by rememberUpdatedState(allOn)
     val actions = remember(viewModel, canBuy) {
         BenefitsContentActions(
             onMyPoints = { cb.onMyPoints() },
@@ -132,7 +140,7 @@ fun BenefitsScreen(
             onBeetAnimDone = viewModel::beetAnimShown,
             onPickup = viewModel::pickup,
             onPickupReminder = viewModel::pickupReminder,
-            onOpenSettings = onOpenPath,
+            onPickupAllOn = { allOnLatest() },
         )
     }
 

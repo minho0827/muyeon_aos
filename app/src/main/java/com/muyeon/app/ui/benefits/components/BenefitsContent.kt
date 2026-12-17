@@ -46,8 +46,8 @@ class BenefitsContentActions(
     val onBeetAnimDone: (Long) -> Unit = {},
     val onPickup: () -> Unit = {},
     val onPickupReminder: (Boolean) -> Unit = {},
-    /** 줍기 알림 — 광고 알림 수신 동의 없음 → [알림 설정](서버 settingsPath). */
-    val onOpenSettings: (String) -> Unit = {},
+    /** ★ 12-18 줍기 알림 — 광고 알림 수신 동의 없음 → [알림 모두 켜기](화면 이동 없음). */
+    val onPickupAllOn: () -> Unit = {},
 )
 
 /**
@@ -76,7 +76,7 @@ fun BenefitsContent(
         // ★ 12-17 3초 미션 맨 위 — 떨어진 포인트 줍기(스위치 꺼짐 = 칸 없음).
         info.pickup?.let { p ->
             item(key = "pickup") {
-                com.muyeon.app.ui.earnloop.pickup.PickupCard(p, ui.pickupBusy, ui.pickupAsk, ui.reminderBusy, anchors, actions.onPickup, actions.onPickupReminder, onSettings = { actions.onOpenSettings(p.settingsPath) })
+                com.muyeon.app.ui.earnloop.pickup.PickupCard(p, ui.pickupBusy, ui.pickupAsk, ui.reminderBusy, anchors, actions.onPickup, actions.onPickupReminder, onAllOn = actions.onPickupAllOn)
             }
             item(key = "pickup.gap") { Spacer(Modifier.height(Dimensions.spacingM)) }
         }

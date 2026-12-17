@@ -42,7 +42,7 @@ object EarnLoopStub {
     // 비트
     private var cells = 5; private var stage = 2; private var harvests = 0; private var watered = false; private var nutrient = false; private var weekHarvests = 0
     // 줍기
-    private var picked = false; private var reminder = false
+    private var picked = false; private var reminder = false; private var agreed = false
     // 무용 질문
     private var qnaFails = 0
     private val questions = mutableListOf<Q>()
@@ -54,7 +54,7 @@ object EarnLoopStub {
     @Synchronized fun reset(c: Config) {
         config = c
         cells = 5; stage = 2; harvests = 0; watered = false; nutrient = false; weekHarvests = 0
-        picked = false; reminder = false
+        picked = false; reminder = false; agreed = false
         qnaFails = 0; nextId = 150
         questions.clear()
         questions += Q(101, "발레 입시 6개월 전 준비 순서?", "예중 입시 6개월 남음. 기본기 · 작품 · 체력 중 무엇부터 해야 하는지 궁금합니다.", "BALLET", "OPEN", true, "나", 2,
@@ -77,7 +77,12 @@ object EarnLoopStub {
             path == "/benefits/pickup" && method == "POST" -> if (!on) NOT_FOUND else pickup()
             path == "/benefits/pickup/reminder" && method == "POST" -> when {
                 !on -> NOT_FOUND
-                !config.consent -> 200 to """{"reminder":false,"consentRequired":true,"settingsPath":"/notificationSettings"}"""
+                // ★ 12-18 agreeAll(알림 모두 켜기) — 운영 서버처럼 동의까지 켜고 agreedAt 을 준다.
+                JSONObject(sent.ifBlank { "{}" }).optBoolean("agreeAll") -> {
+                    reminder = true; agreed = true
+                    200 to JSONObject().put("reminder", true).put("agreedAt", "2026-12-17T15:30:00.000Z").toString()
+                }
+                !config.consent && !agreed -> 200 to """{"reminder":false,"consentRequired":true,"settingsPath":"/notificationSettings"}"""
                 else -> { reminder = JSONObject(sent.ifBlank { "{}" }).optBoolean("on"); 200 to """{"reminder":$reminder}""" }
             }
             path == "/benefits/quote-outcomes" -> if (!on) 200 to """{"enabled":false,"items":[]}""" else 200 to outcomes(query)
@@ -145,7 +150,7 @@ object EarnLoopStub {
 
     private fun pickupView(): JSONObject = JSONObject().put("pickedToday", picked).put("todayAmount", 6).put("bonus", 2).put("bonusReady", config.mission)
         .put("tomorrowAmount", 7).put("maxAmount", 10).put("streak", if (picked) 3 else 2).put("reminder", reminder)
-        .put("reminderConsent", config.consentView).put("settingsPath", "/notificationSettings")
+        .put("reminderConsent", config.consentView || agreed).put("settingsPath", "/notificationSettings")
 
     private fun pickup(): Pair<Int, String> {
         if (picked) return 200 to JSONObject().put("amount", 0).put("base", JSONObject.NULL).put("bonus", JSONObject.NULL).put("streak", 3).put("tomorrowAmount", 7).put("maxAmount", 10)

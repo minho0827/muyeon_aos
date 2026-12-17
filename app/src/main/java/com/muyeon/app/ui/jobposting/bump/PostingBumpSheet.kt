@@ -35,7 +35,7 @@ import com.muyeon.app.ui.theme.Dimensions
 
 /**
  * ★ 2026-12-17 끌어올리기 확인 시트(★ 12-17 A안 S3 · C7 · C9 · C33 포인트 사용 확인) — "300P 사용" · 공고 제목 ·
- *   "목록 맨 위 · 24시간 강조" · 회색 칸 [보유 포인트 1,000P → 700P] · 규칙 · [취소] [300P로 끌어올리기](같은 크기 — 컴포넌트 크기 규칙).
+ *   "목록 맨 위 · 24시간 강조" · 회색 칸 [보유 포인트 1,000P → 700P] · 규칙 · [취소] [끌어올리기](같은 크기 — 컴포넌트 크기 규칙 · ★ 12-18 제목이 "300P 사용"이라 버튼은 짧게, 두 줄 잘림 막음).
  *   시스템 뒤로 · 바깥 누름 = [취소]. 보내는 중에는 닫히지 않고 두 버튼 모두 막힌다.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
@@ -66,7 +66,7 @@ fun PostingBumpSheet(ui: BumpSheetUi, onConfirm: () -> Unit, onDismiss: () -> Un
             Text(stringResource(R.string.bump_sheet_rule), style = AppTypography.Caption12, color = AppColors.TextSub)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingS)) {
                 SheetButton(SheetAction(stringResource(R.string.bump_sheet_cancel), primary = false, onClick = onDismiss), Modifier.weight(1f).testTag("bump.cancel"), enabled = !ui.sending)
-                SheetButton(SheetAction(stringResource(R.string.bump_sheet_confirm, PointsFormat.number(ui.target.cost)), primary = true, onClick = onConfirm), Modifier.weight(1f).testTag("bump.confirm"), enabled = !ui.sending)
+                SheetButton(SheetAction(stringResource(R.string.bump_sheet_confirm), primary = true, onClick = onConfirm), Modifier.weight(1f).testTag("bump.confirm"), enabled = !ui.sending)
             }
         }
     }

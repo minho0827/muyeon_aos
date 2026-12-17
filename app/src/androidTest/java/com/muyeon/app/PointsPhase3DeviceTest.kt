@@ -112,6 +112,18 @@ class PointsPhase3DeviceTest {
 
     // ───────────────────────── 끌어올리기 ─────────────────────────
 
+    /** ★ 12-18 확인 버튼 "300P로 끌어올리기"가 [취소]와 같은 폭이라 두 줄로 잘림 → "끌어올리기"(제목이 "300P 사용"). */
+    @Test fun 끌어올리기_확인버튼_짧은문구_취소와같은크기() {
+        open("screen" to "postings", "balance" to 1_000L)
+        tap(res("bump.go.JOB-11"))
+        find(res("bump.sheet"))
+        find(By.text("300P 사용"))
+        assertEquals("끌어올리기", textOf("bump.confirm"))
+        val a = find(res("bump.confirm")).visibleBounds; val b = find(res("bump.cancel")).visibleBounds
+        assertTrue(kotlin.math.abs(a.width() - b.width()) <= 1); assertEquals(a.height(), b.height())
+        shot("12_bump_confirm_short")
+    }
+
     @Test fun 끌어올리기_연타해도_시트하나_요청한번_강조중_내일다시() {
         open("screen" to "postings", "balance" to 1_000L)
         find(res("bump.go.JOB-11"))
