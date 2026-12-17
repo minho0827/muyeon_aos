@@ -159,7 +159,8 @@ data class AnswerPosted(val id: Int, val rewardable: Boolean, val reason: String
 data class AdoptResult(val status: String, val amount: Long, val note: String? = null)
 
 /** POST /benefits/pickup/reminder — 광고 알림 수신 동의가 없으면 [consentRequired](켜지 않음). */
-data class ReminderResult(val reminder: Boolean, val consentRequired: Boolean, val settingsPath: String? = null)
+/** ★ 12-18 agreeAll(알림 모두 켜기) 이면 서버가 동의 시각 [agreedAt](ISO)을 준다. */
+data class ReminderResult(val reminder: Boolean, val consentRequired: Boolean, val settingsPath: String? = null, val agreedAt: String? = null)
 
 /** 무용 질문 장르 — 서버에 코드로 보낸다(iOS 와 같은 표). 모르는 코드는 그대로 보인다. */
 enum class QnaGenre(val code: String) {

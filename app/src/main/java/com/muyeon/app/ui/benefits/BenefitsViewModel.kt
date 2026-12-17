@@ -365,6 +365,26 @@ class BenefitsViewModel(
         }
     }
 
+    /**
+     * ★ 12-18 [알림 모두 켜기] — 광고 알림 수신 동의가 없을 때. 화면 이동 없이 서버가 푸시 · 광고 알림 · 모든 알림 종류를 켠다.
+     *   성공 → 줄 닫기 + "알림 켜짐 · 광고 알림 수신 동의 YYYY.MM.DD"(KST). (안드로이드 13+ 알림 권한 요청은 화면이 먼저 한다.)
+     */
+    fun pickupAllOn() {
+        if (_state.value.reminderBusy) return
+        _state.update { it.copy(reminderBusy = true) }
+        viewModelScope.launch {
+            earn.pickupReminder(on = true, agreeAll = true).onSuccess { r ->
+                _state.update { st ->
+                    st.copy(pickupAsk = false, content = st.content.mapContent { info ->
+                        info.copy(pickup = info.pickup?.copy(reminder = true, reminderConsent = true))
+                    })
+                }
+                toast(BenefitsToast.Res(com.muyeon.app.R.string.earn_pickup_all_on_done, agreedDate(r.agreedAt)))
+            }.onFailure { toast(BenefitsToast.Failed(it.message.orEmpty())) }
+            _state.update { it.copy(reminderBusy = false) }
+        }
+    }
+
     private fun beetStatusText(status: String): Int = when (status) {
         "already" -> com.muyeon.app.R.string.earn_beet_already
         "full" -> com.muyeon.app.R.string.earn_beet_full
@@ -472,4 +492,12 @@ class BenefitsViewModel(
 /** ★ 2026-12-16 SNS 인증 스크린샷 올리기 — 사진 줄이기 + /uploads/image(앱 공용). VM 이 안드로이드를 모르게. */
 fun interface ProofImageUploader {
     suspend fun upload(uri: String): ApiResult<String>
+}
+
+/** 서버 동의 시각(ISO) → KST "YYYY.MM.DD". 없거나 못 읽으면 오늘(KST). */
+internal fun agreedDate(iso: String?): String {
+    val kst = java.time.ZoneId.of("Asia/Seoul")
+    val day = iso?.let { runCatching { java.time.OffsetDateTime.parse(it).atZoneSameInstant(kst).toLocalDate() }.getOrNull()
+        ?: runCatching { java.time.Instant.parse(it).atZone(kst).toLocalDate() }.getOrNull() } ?: java.time.LocalDate.now(kst)
+    return day.format(java.time.format.DateTimeFormatter.ofPattern("yyyy.MM.dd"))
 }

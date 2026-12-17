@@ -13,10 +13,11 @@
     <string name="earn_pickup_next">내일 %1$sP · 최대 %2$sP</string>
     <string name="earn_pickup_remind_on">알림 받기</string>
     <string name="earn_pickup_remind_skip">직접 올게요</string>
-    <string name="earn_pickup_remind_set">내일 오전 8시 알림</string>
+    <string name="earn_pickup_remind_set">알림 켜짐</string>
     <string name="earn_quote_card">견적 성과 돌려받기</string>
     <string name="earn_pickup_consent">광고 알림 수신 동의 필요</string>
-    <string name="earn_pickup_consent_settings">알림 설정</string>
+    <string name="earn_pickup_consent_settings">알림 모두 켜기</string>
+    <string name="earn_pickup_all_on_done">알림 켜짐 · 광고 알림 수신 동의 %1$s</string>
 
     <!-- 비트 키우기 -->
     <string name="earn_beet_title">비트 키우기</string>

@@ -62,7 +62,7 @@ fun PickupCard(
     onPick: () -> Unit,
     onReminder: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    onSettings: () -> Unit = {},
+    onAllOn: () -> Unit = {},
 ) {
     val shape = RoundedCornerShape(Dimensions.cardRadius)
     Column(
@@ -102,9 +102,9 @@ fun PickupCard(
                 stringResource(R.string.earn_pickup_consent), style = AppTypography.Sub13, color = AppColors.TextSub, modifier = Modifier.testTag("pickup.consent"),
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingS)) {
-                // 오전 8시 알림은 광고 알림 — 수신 동의가 없으면 [알림 받기] 대신 [알림 설정](같은 크기).
+                // 오전 8시 알림은 광고 알림 — 수신 동의가 없으면 [알림 받기] 대신 [알림 모두 켜기](같은 크기 · ★ 12-18 화면 이동 없이 서버가 모두 켬).
                 if (pickup.reminderConsent) MdButton(stringResource(R.string.earn_pickup_remind_on), { onReminder(true) }, Modifier.weight(1f), enabled = !reminderBusy, loading = reminderBusy, tag = "pickup.remindOn")
-                else MdButton(stringResource(R.string.earn_pickup_consent_settings), onSettings, Modifier.weight(1f), tag = "pickup.consentSettings")
+                else MdButton(stringResource(R.string.earn_pickup_consent_settings), onAllOn, Modifier.weight(1f), enabled = !reminderBusy, loading = reminderBusy, tag = "pickup.allOn")
                 MdButton(stringResource(R.string.earn_pickup_remind_skip), { onReminder(false) }, Modifier.weight(1f), filled = false, enabled = !reminderBusy, tag = "pickup.remindSkip")
             }
         }

@@ -10,7 +10,8 @@ import org.json.JSONObject
 interface EarnLoopRepository {
     suspend fun beetAct(action: String): Result<BeetActResult>
     suspend fun pickup(): Result<PickupResult>
-    suspend fun pickupReminder(on: Boolean): Result<ReminderResult>
+    /** [agreeAll] = 알림 모두 켜기(푸시 · 광고 알림 · 모든 알림 종류를 서버가 켠다). */
+    suspend fun pickupReminder(on: Boolean, agreeAll: Boolean = false): Result<ReminderResult>
     suspend fun quoteOutcomes(responseIds: List<Int>): Result<Map<Int, QuoteOutcome>>
     /** null = 꺼짐. */
     suspend fun lessonPromo(): Result<LessonPromo?>
@@ -33,11 +34,14 @@ class EarnLoopApi(private val http: NativeHttp) : EarnLoopRepository {
     override suspend fun beetAct(action: String) = http.call("/benefits/beet/$action", "POST").mapCatching(BeetActResult::parse)
     override suspend fun pickup() = http.call("/benefits/pickup", "POST").mapCatching(PickupResult::parse)
     /** 동의 없음 = 응답 consentRequired/needsConsent true · 또는 오류 코드에 CONSENT(→ 실패 대신 consentRequired 로 돌려준다). */
-    override suspend fun pickupReminder(on: Boolean): Result<ReminderResult> =
-        http.call("/benefits/pickup/reminder", "POST", JSONObject().put("on", on)).mapCatching {
+    override suspend fun pickupReminder(on: Boolean, agreeAll: Boolean): Result<ReminderResult> =
+        http.call("/benefits/pickup/reminder", "POST", JSONObject().put("on", on).apply { if (agreeAll) put("agreeAll", true) }).mapCatching {
             val o = JSONObject(it)
             val need = o.optBoolean("consentRequired") || o.optBoolean("needsConsent")
-            ReminderResult(if (need) false else o.optBoolean("reminder", on), need, o.optString("settingsPath").trim().ifBlank { null })
+            ReminderResult(
+                if (need) false else o.optBoolean("reminder", on), need, o.optString("settingsPath").trim().ifBlank { null },
+                o.optString("agreedAt").trim().takeIf { a -> a.isNotEmpty() && a != "null" },
+            )
         }.recoverCatching { e ->
             if ((e as? com.muyeon.app.ui.common.ApiMessageError)?.code?.uppercase()?.contains("CONSENT") == true) ReminderResult(false, true) else throw e
         }
@@ -82,7 +86,7 @@ object NoEarnLoop : EarnLoopRepository {
     private fun <T> off(): Result<T> = Result.failure(IllegalStateException("off"))
     override suspend fun beetAct(action: String): Result<BeetActResult> = off()
     override suspend fun pickup(): Result<PickupResult> = off()
-    override suspend fun pickupReminder(on: Boolean): Result<ReminderResult> = off()
+    override suspend fun pickupReminder(on: Boolean, agreeAll: Boolean): Result<ReminderResult> = off()
     override suspend fun quoteOutcomes(responseIds: List<Int>): Result<Map<Int, QuoteOutcome>> = Result.success(emptyMap())
     override suspend fun lessonPromo(): Result<LessonPromo?> = Result.success(null)
     override suspend fun promoVisit(code: String, lessonId: Int): Result<String> = Result.success("off")

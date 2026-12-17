@@ -132,7 +132,7 @@ class EarnLoopDeviceTest {
         assertNull(maybe(res("pickup.go"), 500))
         shot("03_pickup_remind")
         tap(res("pickup.remindOn"))
-        find(has("내일 오전 8시 알림"))
+        find(By.text("알림 켜짐"))
         gone(res("pickup.remindOn"))
         assertEquals(1, PointsStub.count("POST /benefits/pickup/reminder"))
         assertTrue(PointsStub.calls.any { it.startsWith("POST /benefits/pickup/reminder") && it.contains("\"on\":true") })
@@ -147,28 +147,41 @@ class EarnLoopDeviceTest {
         assertEquals(0, PointsStub.count("POST /benefits/pickup/reminder"))
     }
 
-    @Test fun 줍기알림_동의없음_서버응답_알림설정으로바뀜() {
+    @Test fun 줍기알림_동의없음_서버응답_알림모두켜기로바뀜() {
         open("screen" to "benefits", "consent" to false)
         tap(res("pickup.go")); tap(res("pickup.ok"))
         tap(res("pickup.remindOn"))
-        // 시트 자리 그대로 · [알림 받기] → "광고 알림 수신 동의 필요" + [알림 설정](직접 올게요와 같은 크기).
+        // 시트 자리 그대로 · [알림 받기] → "광고 알림 수신 동의 필요" + [알림 모두 켜기](직접 올게요와 같은 크기).
         find(res("pickup.consent"))
         gone(res("pickup.remindOn"))
-        val a = find(res("pickup.consentSettings")).visibleBounds; val b = find(res("pickup.remindSkip")).visibleBounds
+        assertEquals("알림 모두 켜기", textOf("pickup.allOn"))
+        val a = find(res("pickup.allOn")).visibleBounds; val b = find(res("pickup.remindSkip")).visibleBounds
         // weight(1f) 두 칸 — 픽셀 반올림 1px 차이는 같은 크기.
         assertTrue(kotlin.math.abs(a.width() - b.width()) <= 1); assertEquals(a.height(), b.height())
-        assertNull(maybe(By.text("내일 오전 8시 알림"), 500))
         shot("24_pickup_consent")
-        tap(res("pickup.consentSettings"))
-        waitText("debug.target.path", "/notificationSettings")
+        allOnAndCheck()
     }
 
-    @Test fun 줍기알림_처음부터_동의없음() {
+    @Test fun 줍기알림_처음부터_동의없음_알림모두켜기() {
         open("screen" to "benefits", "consentView" to false)
         tap(res("pickup.go")); tap(res("pickup.ok"))
-        find(res("pickup.consent")); find(res("pickup.consentSettings"))
+        find(res("pickup.consent")); find(res("pickup.allOn"))
         assertNull(device.findObject(res("pickup.remindOn")))
         assertEquals(0, PointsStub.count("POST /benefits/pickup/reminder"))
+        allOnAndCheck()
+    }
+
+    /** ★ 12-18 [알림 모두 켜기] — 화면 이동 없이 agreeAll 한 번 · 줄 닫힘 · 토스트에 동의 날짜(KST). 권한 창이 뜨면 허용. */
+    private fun allOnAndCheck() {
+        val ask = android.os.Build.VERSION.SDK_INT >= 33 &&
+            ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        tap(res("pickup.allOn"))
+        if (ask) find(By.res("com.android.permissioncontroller:id/permission_allow_button")).click()
+        find(By.text("알림 켜짐 · 광고 알림 수신 동의 2026.12.18"))
+        shot("25_pickup_all_on")
+        gone(res("pickup.allOn"))
+        assertNull(device.findObject(res("debug.target.path")))
+        assertEquals(1, PointsStub.calls.count { it.startsWith("POST /benefits/pickup/reminder") && it.contains("\"agreeAll\":true") })
     }
 
     @Test fun 비트_물_영양제_수확_자람() {
