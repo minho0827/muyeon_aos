@@ -32,6 +32,8 @@ object AiLessonStub {
         val longBody: Boolean = false,
         /** ★ 12-17 비트 기본 이미지 GET /default-covers: none(404 = 지금 운영 그대로) | on(9분야 × 5장) | off(enabled:false) */
         val beet: String = "none",
+        /** ★ 12-18 강사·무용수 프로필 등록 여부(GET /lesson-templates profileReady) — 기본 true(기존 시험 그대로). */
+        val profileReady: Boolean = true,
     )
 
     @Volatile var config = Config()
@@ -78,7 +80,7 @@ object AiLessonStub {
     private fun fail(kind: String): Pair<Int, String> = if (kind == "network") -1 to "" else 500 to """{"message":"서버 점검 중"}"""
 
     private fun templates(): String {
-        if (config.templates == "empty") return """{"enabled":true,"version":1,"genres":[]}"""
+        if (config.templates == "empty") return """{"enabled":true,"version":1,"profileReady":${config.profileReady},"genres":[]}"""
         val t = { id: Int, title: String, badge: String?, level: String, targets: String, format: String, min: Int, made: Boolean ->
             JSONObject().put("id", id).put("title", title).put("summary", "$title 요약").put("badge", badge ?: JSONObject.NULL)
                 .put("level", level).put("targets", JSONArray(targets.split(","))).put("format", format).put("durationMin", min).put("made", made)
@@ -88,7 +90,7 @@ object AiLessonStub {
             .put(t(108, "원데이 발레 체험", "새로", "입문", "성인", "그룹", 60, true))
         val modern = JSONArray().put(t(301, "현대무용 입시 기초", null, "입시", "중고등", "1:1", 90, false))
             .put(t(302, "컨템포러리 즉흥 클래스", null, "중급", "성인", "그룹", 60, false))
-        return JSONObject().put("enabled", config.templates != "off").put("version", 1).put(
+        return JSONObject().put("enabled", config.templates != "off").put("version", 1).put("profileReady", config.profileReady).put(
             "genres", JSONArray()
                 .put(JSONObject().put("code", "ballet").put("name", "발레").put("templates", ballet))
                 .put(JSONObject().put("code", "contemporary").put("name", "현대무용").put("templates", modern))

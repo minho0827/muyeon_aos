@@ -31,6 +31,7 @@ import com.muyeon.app.utils.TokenManager
  *     --ez keepDraft false      임시 저장 글 남기기(기본은 지우고 시작)
  *     --es beet none            none(404) | on | off — ★ 12-17 비트 기본 이미지
  *     --ei picks 2              글쓰기 화면 [사진] 한 번에 붙는 장수(가짜 고르기)
+ *     --ez profileReady true    ★ 12-18 false = 프로필 미등록(AI 흐름에 등록 안내 팝업)
  *
  *   요청 기록: adb logcat -s AiLessonStub
  */
@@ -51,6 +52,7 @@ class AiLessonDebugActivity : ComponentActivity() {
                 reward = intent.getBooleanExtra("reward", true),
                 longBody = intent.getBooleanExtra("long", false),
                 beet = intent.getStringExtra("beet") ?: "none",
+                profileReady = intent.getBooleanExtra("profileReady", true),
             )
             // ★ 12-17 비트 기본 이미지 — 받아 둔 목록을 버리고 이번 설정으로 다시 받는다.
             org.koin.core.context.GlobalContext.get().get<com.muyeon.app.ui.cover.DefaultCoverRepository>().clearCache()

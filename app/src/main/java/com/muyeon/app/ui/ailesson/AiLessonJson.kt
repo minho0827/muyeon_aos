@@ -21,6 +21,7 @@ object AiLessonJson {
         return TemplateCatalog(
             enabled = o.optBoolean("enabled", false),
             version = o.optInt("version", 0),
+            profileReady = o.optBoolean("profileReady", false),
             genres = (o.optJSONArray("genres") ?: JSONArray()).objs().map { g ->
                 TemplateGenre(
                     code = g.str("code").orEmpty(),

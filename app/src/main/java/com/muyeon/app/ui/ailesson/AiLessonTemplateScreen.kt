@@ -57,8 +57,13 @@ import androidx.compose.runtime.setValue
 /** L2 템플릿 고르기 — 장르 탭(가로 스크롤 · 좌우 밀기 동기화) · 타이틀 목록 · 배지 · 만듦. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AiLessonTemplateScreen(vm: AiLessonViewModel, onBack: () -> Unit, onNext: () -> Unit) {
+fun AiLessonTemplateScreen(vm: AiLessonViewModel, onBack: () -> Unit, onNext: () -> Unit, onProfile: () -> Unit) {
     val s by vm.state.collectAsStateWithLifecycle()
+    // ★ 12-18 프로필 미등록 — 템플릿 대신 등록 안내 팝업(빈 바탕 위).
+    if (s.needsProfile) {
+        AiProfileGateScreen(onClose = onBack, onProfile = onProfile)
+        return
+    }
     Column(Modifier.fillMaxSize().background(Color.White)) {
         AiTopBar(stringResource(R.string.ai_lesson_templates_title), onClose = onBack)
         Box(Modifier.weight(1f)) {

@@ -63,7 +63,10 @@ class AiLessonActivity : ComponentActivity() {
                     popEnterTransition = MuyeonNav.popEnter, popExitTransition = MuyeonNav.popExit,
                 ) {
                     composable(R_TEMPLATES) {
-                        AiLessonTemplateScreen(vm, onBack = { finish() }, onNext = { nav.navigate(R_INFO) { launchSingleTop = true } })
+                        AiLessonTemplateScreen(
+                            vm, onBack = { finish() }, onNext = { nav.navigate(R_INFO) { launchSingleTop = true } },
+                            onProfile = { AiProfileGate.openProfile(this@AiLessonActivity); finish() },
+                        )
                     }
                     composable(R_INFO) {
                         AiLessonInfoScreen(vm, onBack = { back() }, onMake = { nav.navigate(R_GENERATING) { launchSingleTop = true } })
