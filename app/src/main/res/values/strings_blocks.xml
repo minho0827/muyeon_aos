@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ★ 2026-12-17 글·사진 블록 글쓰기(레슨 쓰기 · 채용 쓰기 · AI 레슨 새 레슨) — 명사형. -->
+<resources>
+    <string name="block_text_more">내용 입력</string>
+    <string name="block_lesson_first">레슨 소개 입력</string>
+    <string name="block_job_first">공고 내용 입력</string>
+    <string name="block_attach">사진 첨부</string>
+    <string name="block_count">%1$d/10</string>
+    <string name="block_photos_limit">사진은 10장까지</string>
+    <string name="block_photos_added">사진 %1$d장 추가</string>
+    <string name="block_photo_removed">사진 삭제</string>
+    <string name="block_undo">되돌리기</string>
+    <string name="block_photo_delete_desc">사진 삭제</string>
+    <string name="block_photo_desc">사진 %1$d</string>
+    <string name="block_reorder">순서 편집</string>
+    <string name="block_delete">삭제</string>
+    <string name="block_confirm">확인</string>
+    <string name="block_back">뒤로</string>
+    <string name="block_empty_line">(빈 줄)</string>
+    <string name="block_drag_handle">순서 바꾸기 손잡이</string>
+    <string name="block_section_title">상세 페이지</string>
+    <string name="block_upload_failed">사진 올리기 실패 · 다시 시도</string>
+    <string name="block_need_body">상세 내용 입력</string>
+    <string name="block_ai_pasting">AI 초안 붙여넣는 중</string>
+    <string name="block_ai_pasted">AI 초안 붙여넣기 완료 · 이어서 수정</string>
+</resources>
