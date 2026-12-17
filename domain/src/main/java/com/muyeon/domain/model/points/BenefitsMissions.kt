@@ -90,3 +90,42 @@ data class PointShortage(
 }
 
 data class QuickMission(val code: String, val title: String, val amount: Long)
+
+/**
+ * ★ 2026-12-17 비트 키우기(GET /benefits 의 beet · GET /benefits/beet). 서버: earn-loop.service beetView.
+ *   [note] 가 있으면(본인 인증 전 등) 버튼은 막는다.
+ */
+data class BenefitBeet(
+    val cells: Int,
+    val goal: Int,
+    val stage: Int,
+    val harvestCount: Int,
+    val wateredToday: Boolean,
+    val nutrientToday: Boolean,
+    val nutrientAvailable: Boolean,
+    val canHarvest: Boolean,
+    val harvestAmount: Long,
+    val weekHarvests: Int,
+    val weekMax: Int,
+    val week: List<BeetDay>,
+    val note: String?,
+)
+
+/** 이번 주 하루(월~일) — 'yyyy-MM-dd'. */
+data class BeetDay(val day: String, val watered: Boolean, val nutrient: Boolean, val harvested: Boolean)
+
+/** ★ 2026-12-17 떨어진 포인트 줍기(GET /benefits 의 pickup). */
+data class BenefitPickup(
+    val pickedToday: Boolean,
+    val todayAmount: Long,
+    val bonus: Long,
+    val bonusReady: Boolean,
+    val tomorrowAmount: Long,
+    val maxAmount: Long,
+    val streak: Int,
+    val reminder: Boolean,
+    /** 광고 알림 수신 동의(없으면 true) — false 면 [알림 받기] 대신 "광고 알림 수신 동의 필요" + [알림 설정]. */
+    val reminderConsent: Boolean = true,
+    /** [알림 설정] 이 여는 앱 경로(서버가 준다). */
+    val settingsPath: String = "/notificationSettings",
+)

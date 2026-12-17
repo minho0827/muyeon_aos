@@ -37,13 +37,47 @@ object BenefitsRules {
         val hidden = buildSet {
             if (info.attendance != null) add(CODE_ATTENDANCE)
             if (info.draw != null) add(CODE_DRAW)
+            // ★ 12-17 비트 수확 · 줍기는 위 카드로(바로 적립 — 줄이 없다).
+            add(CODE_BEET_HARVEST); add(CODE_PICKUP)
         }
         val list = info.missions.filter { it.code !in hidden }
-        return com.muyeon.domain.model.points.MissionGroup.entries.mapNotNull { g -> list.filter { it.group == g }.takeIf { it.isNotEmpty() }?.let { g to it } }
+        // ★ 12-17 서버 순서 그대로 — 묶음은 missions[] 에 처음 나온 차례, 줄은 서버 차례(앱이 다시 정렬하지 않는다).
+        //  견적 성과(답장 · 예약 확정)는 [sections] 가 따로 한 카드로 그린다.
+        val rest = list.filter { it.code !in QUOTE_CODES }
+        return rest.map { it.group }.distinct().map { g -> g to rest.filter { it.group == g } }
     }
+
+    /** 혜택 미션 칸 — 묶음 하나 또는 '견적 성과 돌려받기' 카드 하나. */
+    sealed interface MissionSection {
+        data class Group(val group: com.muyeon.domain.model.points.MissionGroup, val missions: List<com.muyeon.domain.model.points.BenefitMission>) : MissionSection
+        data class Quote(val missions: List<com.muyeon.domain.model.points.BenefitMission>) : MissionSection
+    }
+
+    /**
+     * ★ 12-17 미션 칸 차례 — 서버 missions[] 차례 그대로(다시 정렬 안 함).
+     *   quote_reply · quote_booked 는 묶음 안이 아니라 '견적 성과 돌려받기' 카드 하나로, quote_reply 가 처음 나온 자리에.
+     */
+    fun sections(info: BenefitsInfo): List<MissionSection> {
+        val groups = groups(info).toMap()
+        val quote = info.missions.filter { it.code in QUOTE_CODES }
+        val anchor = (info.missions.firstOrNull { it.code == CODE_QUOTE_REPLY } ?: quote.firstOrNull())?.code
+        val out = mutableListOf<MissionSection>()
+        val seen = mutableSetOf<com.muyeon.domain.model.points.MissionGroup>()
+        info.missions.forEach { m ->
+            if (m.code == anchor) out += MissionSection.Quote(quote)
+            else if (m.code !in QUOTE_CODES && seen.add(m.group)) groups[m.group]?.let { out += MissionSection.Group(m.group, it) }
+        }
+        return out
+    }
+
+    const val CODE_QUOTE_REPLY = "quote_reply"
+    const val CODE_QUOTE_BOOKED = "quote_booked"
+    private val QUOTE_CODES = setOf(CODE_QUOTE_REPLY, CODE_QUOTE_BOOKED)
 
     const val CODE_ATTENDANCE = "attendance"
     const val CODE_DRAW = "draw"
+    const val CODE_BEET_HARVEST = "beet_harvest"
+    const val CODE_PICKUP = "pickup"
 
     /**
      * ★ 12-17 이동 팝업 제목용 — 하던 일 이름(기능 이름) → 쓰던 것 이름. "견적 보내기" → "견적서".

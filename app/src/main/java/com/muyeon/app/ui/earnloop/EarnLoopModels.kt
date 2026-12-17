@@ -1,0 +1,174 @@
+package com.muyeon.app.ui.earnloop
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * ★ 2026-12-17 포인트 계속 모으기 A안 — 앱 모델(서버: muyeon-backend earn-loop.service · dance-qna.service).
+ *   설계: muyeon-backend docs/plans/earn-loop-a-design.md. JSON 은 org.json 으로 직접 읽는다(빈 칸은 기본값).
+ */
+
+private fun JSONObject.str(k: String): String? = if (isNull(k)) null else optString(k).takeIf { it.isNotBlank() }
+private fun JSONObject.lng(k: String): Long? = if (isNull(k) || !has(k)) null else optLong(k)
+private fun JSONArray?.objects(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
+
+/** POST /benefits/beet/water · nutrient · harvest. */
+data class BeetActResult(val status: String, val cells: Int?, val goal: Int?, val stage: Int?, val canHarvest: Boolean, val amount: Long, val balance: Long?) {
+    val ok: Boolean get() = status == "ok"
+    companion object {
+        fun parse(text: String): BeetActResult = JSONObject(text).let { o ->
+            BeetActResult(
+                o.optString("status", "error"), o.lng("cells")?.toInt(), o.lng("goal")?.toInt(), o.lng("stage")?.toInt(),
+                o.optBoolean("canHarvest"), o.lng("amount") ?: 0, o.lng("balance"),
+            )
+        }
+    }
+}
+
+/** POST /benefits/pickup. */
+data class PickupResult(
+    val amount: Long, val base: Long?, val bonus: Long?, val streak: Int, val tomorrowAmount: Long, val maxAmount: Long, val balance: Long?, val already: Boolean,
+) {
+    companion object {
+        fun parse(text: String): PickupResult = JSONObject(text).let { o ->
+            PickupResult(
+                o.lng("amount") ?: 0, o.lng("base"), o.lng("bonus"), o.optInt("streak"), o.lng("tomorrowAmount") ?: 0, o.lng("maxAmount") ?: 0,
+                o.lng("balance"), o.optBoolean("already"),
+            )
+        }
+    }
+}
+
+/** GET /benefits/quote-outcomes — 한 단계(답장 · 예약 확정). status: none|waiting|ready|paid|cancelled. */
+data class OutcomeStep(val status: String, val amount: Long)
+
+data class QuoteOutcome(val responseId: Int, val charged: Long, val reply: OutcomeStep, val booked: OutcomeStep) {
+    companion object {
+        /** enabled:false 면 빈 표. */
+        fun parse(text: String): Map<Int, QuoteOutcome> {
+            val o = JSONObject(text)
+            if (!o.optBoolean("enabled")) return emptyMap()
+            fun step(x: JSONObject?) = OutcomeStep(x?.optString("status", "none") ?: "none", x?.optLong("amount") ?: 0)
+            return o.optJSONArray("items").objects().associate { i ->
+                val id = i.optInt("responseId")
+                id to QuoteOutcome(id, i.optLong("charged"), step(i.optJSONObject("reply")), step(i.optJSONObject("booked")))
+            }
+        }
+    }
+}
+
+/** GET /benefits/lesson-promo. */
+data class LessonPromo(
+    val code: String,
+    val visitAmount: Long,
+    val dailyCap: Long,
+    val requestAmount: Long,
+    val todayEarned: Long,
+    val lessons: List<PromoLesson>,
+) {
+    /** 오늘 들어온 사람 수 · 하루 최대 사람 수. */
+    val todayPeople: Int get() = if (visitAmount <= 0) 0 else (todayEarned / visitAmount).toInt()
+    val maxPeople: Int get() = if (visitAmount <= 0) 0 else (dailyCap / visitAmount).toInt()
+
+    companion object {
+        /** enabled:false 면 null. */
+        fun parse(text: String): LessonPromo? {
+            val o = JSONObject(text)
+            if (!o.optBoolean("enabled")) return null
+            return LessonPromo(
+                o.optString("code"), o.optLong("visitAmount", 50), o.optLong("dailyCap", 100), o.optLong("requestAmount", 200), o.optLong("todayEarned"),
+                o.optJSONArray("lessons").objects().map { l ->
+                    PromoLesson(
+                        l.optInt("lessonId"), l.optString("title"), l.str("image"), l.optString("link"), l.optString("promoText"),
+                        l.optJSONArray("hashtags")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() } }.orEmpty(),
+                    )
+                },
+            )
+        }
+    }
+}
+
+data class PromoLesson(val lessonId: Int, val title: String, val image: String?, val link: String, val promoText: String, val hashtags: List<String>) {
+    /** 복사·공유할 글 — 문구 · 해시태그 · 링크. */
+    fun shareText(): String = buildString {
+        append(promoText.trim())
+        if (hashtags.isNotEmpty()) append("\n").append(hashtags.joinToString(" ") { if (it.startsWith("#")) it else "#$it" })
+        append("\n").append(link)
+    }
+}
+
+// ───────────────────────── 무용 질문 ─────────────────────────
+
+data class QnaAuthor(val id: Int, val name: String, val image: String?, val isTeacher: Boolean, val isDancer: Boolean = false) {
+    companion object {
+        fun parse(o: JSONObject?) = QnaAuthor(o?.optInt("id") ?: 0, o?.str("name") ?: "회원", o?.str("image"), o?.optBoolean("isTeacher") == true, o?.optBoolean("isDancer") == true)
+    }
+}
+
+/** 질문 상태 — OPEN(답변 대기) · ADOPTED(채택 완료) · CLOSED(마감) · HIDDEN(숨김). */
+data class QnaQuestionItem(
+    val id: Int, val title: String, val preview: String, val genre: String?, val answerCount: Int, val status: String, val createdAt: String?, val mine: Boolean, val author: QnaAuthor,
+) {
+    companion object {
+        fun parse(o: JSONObject) = QnaQuestionItem(
+            o.optInt("id"), o.optString("title"), o.optString("preview"), o.str("genre"), o.optInt("answerCount"), o.optString("status", "OPEN"),
+            o.str("createdAt"), o.optBoolean("mine"), QnaAuthor.parse(o.optJSONObject("author")),
+        )
+    }
+}
+
+data class QnaPage(val items: List<QnaQuestionItem>, val nextCursor: String?) {
+    companion object {
+        fun parse(text: String): QnaPage = JSONObject(text).let { o ->
+            QnaPage(o.optJSONArray("items").objects().map(QnaQuestionItem::parse), if (o.isNull("nextCursor") || !o.has("nextCursor")) null else o.optString("nextCursor"))
+        }
+    }
+}
+
+data class QnaQuestion(
+    val id: Int, val title: String, val body: String, val genre: String?, val status: String, val answerCount: Int, val createdAt: String?, val mine: Boolean, val author: QnaAuthor,
+)
+
+/** [earnable] false = 강사 · 무용수 답변이 아니라 채택돼도 0P(없으면 true). */
+data class QnaAnswer(val id: Int, val body: String, val createdAt: String?, val adopted: Boolean, val hidden: Boolean, val mine: Boolean, val author: QnaAuthor, val earnable: Boolean = true)
+
+/** [askerVerified] 내 질문일 때만 true/false(본인 인증 여부), 남의 질문이면 null. */
+data class QnaDetail(val question: QnaQuestion, val answers: List<QnaAnswer>, val canAdopt: Boolean, val myAnswerId: Int?, val rewardAmount: Long, val askerVerified: Boolean? = null) {
+    companion object {
+        fun parse(text: String): QnaDetail = JSONObject(text).let { o ->
+            val q = o.getJSONObject("question")
+            QnaDetail(
+                QnaQuestion(
+                    q.optInt("id"), q.optString("title"), q.optString("body"), q.str("genre"), q.optString("status", "OPEN"), q.optInt("answerCount"),
+                    q.str("createdAt"), q.optBoolean("mine"), QnaAuthor.parse(q.optJSONObject("author")),
+                ),
+                o.optJSONArray("answers").objects().map { a ->
+                    QnaAnswer(a.optInt("id"), a.optString("body"), a.str("createdAt"), a.optBoolean("adopted"), a.optBoolean("hidden"), a.optBoolean("mine"), QnaAuthor.parse(a.optJSONObject("author")), a.optBoolean("earnable", true))
+                },
+                o.optBoolean("canAdopt"), if (o.isNull("myAnswerId") || !o.has("myAnswerId")) null else o.optInt("myAnswerId"), o.optLong("rewardAmount", 50),
+                if (o.has("askerVerified") && !o.isNull("askerVerified")) o.optBoolean("askerVerified") else null,
+            )
+        }
+    }
+}
+
+/** POST /dance-qna/questions/:id/answers — rewardable=false 면 [reason] short|contact|copy|ineligible. */
+data class AnswerPosted(val id: Int, val rewardable: Boolean, val reason: String?)
+
+/** POST adopt — reward.status ok 면 [amount] 적립(받기 대기). 0P 면 서버가 [note](까닭 한 줄)를 줄 수 있다. */
+data class AdoptResult(val status: String, val amount: Long, val note: String? = null)
+
+/** POST /benefits/pickup/reminder — 광고 알림 수신 동의가 없으면 [consentRequired](켜지 않음). */
+data class ReminderResult(val reminder: Boolean, val consentRequired: Boolean, val settingsPath: String? = null)
+
+/** 무용 질문 장르 — 서버에 코드로 보낸다(iOS 와 같은 표). 모르는 코드는 그대로 보인다. */
+enum class QnaGenre(val code: String) {
+    BALLET("BALLET"), MODERN("MODERN"), KOREAN("KOREAN"), STREET("STREET"), ETC("ETC");
+
+    companion object {
+        fun from(code: String?): QnaGenre? = entries.firstOrNull { it.code == code }
+    }
+}
+
+/** 목록 칸 — 전체 · 답변 대기 · 채택 완료 · 내 질문. */
+enum class QnaFilter(val code: String) { ALL("all"), OPEN("open"), ADOPTED("adopted"), MINE("mine") }

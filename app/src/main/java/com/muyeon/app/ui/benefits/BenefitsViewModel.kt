@@ -37,6 +37,8 @@ class BenefitsViewModel(
     private val repo: BenefitsRepository,
     private val access: BenefitsAccess,
     private val uploader: ProofImageUploader,
+    /** ★ 12-17 포인트 계속 모으기 A안(비트 · 줍기) — 단위 시험처럼 안 넘기면 아무것도 안 함. */
+    private val earn: com.muyeon.app.ui.earnloop.EarnLoopRepository = com.muyeon.app.ui.earnloop.NoEarnLoop,
 ) : ViewModel() {
     private val _state = MutableStateFlow(BenefitsScreenUi(goal = goalOf(saved)))
     val state: StateFlow<BenefitsScreenUi> = _state.asStateFlow()
@@ -264,6 +266,115 @@ class BenefitsViewModel(
         }
     }
 
+    // ── ★ 12-17 포인트 계속 모으기 A안: 비트 키우기 · 떨어진 포인트 줍기 ──
+
+    /** 비트 [물 주기] · [영양제] · [수확] — 하나 보내는 동안 다른 버튼도 막는다. 성공하면 그 자리에서 바로 바꾸고 다시 받는다. */
+    fun beet(action: String) {
+        val s = _state.value
+        val b = s.content.dataOrNullInfo()?.beet ?: return
+        if (s.beetBusy != null || b.note != null) return
+        val allowed = when (action) {
+            BEET_WATER -> !b.wateredToday && !b.canHarvest
+            BEET_NUTRIENT -> b.nutrientAvailable && !b.nutrientToday && !b.canHarvest
+            BEET_HARVEST -> b.canHarvest
+            else -> false
+        }
+        if (!allowed) return
+        _state.update { it.copy(beetBusy = action) }
+        viewModelScope.launch {
+            earn.beetAct(action).onSuccess { r ->
+                if (r.ok) {
+                    _state.update { st ->
+                        st.copy(
+                            beetAnim = BeetAnim(++rewardSeq, action, if (action == BEET_HARVEST) r.amount else 0),
+                            content = st.content.mapContent { info ->
+                                info.copy(beet = info.beet?.let { x ->
+                                    when (action) {
+                                        BEET_HARVEST -> x.copy(cells = 0, stage = r.stage ?: (x.stage + 1), canHarvest = false, harvestCount = x.harvestCount + 1, weekHarvests = x.weekHarvests + 1)
+                                        else -> x.copy(
+                                            cells = r.cells ?: (x.cells + 1).coerceAtMost(x.goal), canHarvest = r.canHarvest,
+                                            wateredToday = x.wateredToday || action == BEET_WATER, nutrientToday = x.nutrientToday || action == BEET_NUTRIENT,
+                                        )
+                                    }
+                                })
+                            },
+                        )
+                    }
+                    if (action == BEET_HARVEST && r.amount > 0) earned(r.amount, r.balance, RewardAnchor.BEET)
+                } else toast(BenefitsToast.Res(beetStatusText(r.status)))
+                fetch(pull = true)
+            }.onFailure { toast(BenefitsToast.Failed(it.message.orEmpty())) }
+            _state.update { it.copy(beetBusy = null) }
+        }
+    }
+
+    /** 비트 움직임이 끝났다. */
+    fun beetAnimShown(id: Long) { if (_state.value.beetAnim?.id == id) _state.update { it.copy(beetAnim = null) } }
+
+    /** 떨어진 포인트 [줍기] — 결과 시트를 연다(동전은 [확인]에서). */
+    fun pickup() {
+        val s = _state.value
+        val p = s.content.dataOrNullInfo()?.pickup ?: return
+        if (s.pickupBusy || p.pickedToday || s.pickupSheet != null) return
+        _state.update { it.copy(pickupBusy = true) }
+        viewModelScope.launch {
+            earn.pickup().onSuccess { r ->
+                _state.update { st ->
+                    st.copy(
+                        pickupSheet = if (r.already || r.amount <= 0) null
+                        else PickupSheetUi(r.amount, r.base ?: r.amount, r.bonus ?: 0, r.tomorrowAmount, r.maxAmount, r.balance),
+                        content = st.content.mapContent { info ->
+                            info.copy(pickup = info.pickup?.copy(pickedToday = true, todayAmount = r.amount.takeIf { it > 0 } ?: info.pickup!!.todayAmount, tomorrowAmount = r.tomorrowAmount, maxAmount = r.maxAmount, streak = r.streak))
+                        },
+                    )
+                }
+                if (r.already) toast(BenefitsToast.Res(com.muyeon.app.R.string.earn_beet_already))
+            }.onFailure { toast(BenefitsToast.Failed(it.message.orEmpty())) }
+            _state.update { it.copy(pickupBusy = false) }
+        }
+    }
+
+    /** 줍기 결과 [확인] · 닫기 — 동전이 날아가고, 알림을 아직 안 켰으면 "알림 받기" 줄. */
+    fun closePickup() {
+        val sheet = _state.value.pickupSheet ?: return
+        val reminderOn = _state.value.content.dataOrNullInfo()?.pickup?.reminder == true
+        _state.update { it.copy(pickupSheet = null, pickupAsk = !reminderOn) }
+        earned(sheet.amount, sheet.balance, RewardAnchor.PICKUP)
+        viewModelScope.launch { fetch(pull = true) }
+    }
+
+    /** [알림 받기](on) · [직접 올게요](off — 서버에 안 보냄, 줄만 닫음). */
+    fun pickupReminder(on: Boolean) {
+        if (_state.value.reminderBusy) return
+        if (!on) { _state.update { it.copy(pickupAsk = false) }; return }
+        _state.update { it.copy(reminderBusy = true) }
+        viewModelScope.launch {
+            earn.pickupReminder(true).onSuccess { r ->
+                // 광고 알림 수신 동의가 없으면 켜지 않고, 같은 자리를 "동의 필요 + [알림 설정]" 으로 바꾼다.
+                if (r.consentRequired) _state.update { st ->
+                    st.copy(content = st.content.mapContent { info ->
+                        info.copy(pickup = info.pickup?.let { p -> p.copy(reminderConsent = false, settingsPath = r.settingsPath ?: p.settingsPath) })
+                    })
+                }
+                else {
+                    _state.update { st -> st.copy(pickupAsk = false, content = st.content.mapContent { info -> info.copy(pickup = info.pickup?.copy(reminder = r.reminder)) }) }
+                    toast(BenefitsToast.Res(com.muyeon.app.R.string.earn_pickup_remind_set))
+                }
+            }.onFailure { toast(BenefitsToast.Failed(it.message.orEmpty())) }
+            _state.update { it.copy(reminderBusy = false) }
+        }
+    }
+
+    private fun beetStatusText(status: String): Int = when (status) {
+        "already" -> com.muyeon.app.R.string.earn_beet_already
+        "full" -> com.muyeon.app.R.string.earn_beet_full
+        "no_mission" -> com.muyeon.app.R.string.earn_beet_no_mission
+        "week_cap" -> com.muyeon.app.R.string.earn_beet_week_cap
+        "month_cap" -> com.muyeon.app.R.string.earn_beet_month_cap
+        "not_ready" -> com.muyeon.app.R.string.earn_beet_not_ready
+        else -> com.muyeon.app.R.string.earn_beet_identity
+    }
+
     /** 동전이 다 도착했다 — 화면 숫자를 새 잔액으로. 목표를 채웠으면 이어 가기 팝업. */
     fun rewardShown(id: Long) {
         val fly = _state.value.reward ?: return
@@ -346,6 +457,9 @@ class BenefitsViewModel(
         const val ARG_REQUIRED = "required"
         const val ARG_LABEL = "label"
         private const val KEY_PROMPTED = "benefits.goalPrompted"
+        const val BEET_WATER = "water"
+        const val BEET_NUTRIENT = "nutrient"
+        const val BEET_HARVEST = "harvest"
 
         fun goalOf(saved: SavedStateHandle): CollectGoal? {
             val req = saved.get<Any>(ARG_REQUIRED)?.toString()?.toLongOrNull() ?: return null

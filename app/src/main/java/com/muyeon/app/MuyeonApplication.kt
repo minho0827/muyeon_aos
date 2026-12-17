@@ -26,6 +26,8 @@ class MuyeonApplication : Application() {
                     com.muyeon.domain.di.domainModule,
                     com.muyeon.app.di.appModule,
                     com.muyeon.app.di.viewModelModule,
+                    // ★ 2026-12-17 포인트 계속 모으기 A안
+                    com.muyeon.app.ui.earnloop.earnLoopModule,
                 ),
             )
         }

@@ -21,6 +21,9 @@ data class BenefitsDto(
     val missions: List<BenefitMissionDto>? = null,
     val attendance: BenefitAttendanceDto? = null,
     val draw: BenefitDrawDto? = null,
+    // ★ 2026-12-17 포인트 계속 모으기 A안(스위치 꺼짐이면 칸 없음)
+    val beet: BenefitBeetDto? = null,
+    val pickup: BenefitPickupDto? = null,
 ) {
     fun toDomain(): BenefitsInfo = BenefitsInfo(
         enabled = enabled == true,
@@ -31,6 +34,8 @@ data class BenefitsDto(
         missions = missions.orEmpty().mapNotNull { it.toDomain() },
         attendance = attendance?.toDomain(),
         draw = draw?.toDomain(),
+        beet = beet?.toDomain(),
+        pickup = pickup?.toDomain(),
     )
 }
 

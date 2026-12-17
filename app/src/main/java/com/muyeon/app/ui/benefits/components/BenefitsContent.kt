@@ -4,6 +4,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -36,6 +41,13 @@ class BenefitsContentActions(
     val onMissionClaim: (BenefitMission) -> Unit = {},
     /** ★ 12-17 [포인트 구매] — null 이면 줄 없음(구매 스위치 꺼짐). */
     val onBuy: (() -> Unit)? = null,
+    // ★ 12-17 포인트 계속 모으기 A안 — 비트 키우기 · 떨어진 포인트 줍기.
+    val onBeet: (String) -> Unit = {},
+    val onBeetAnimDone: (Long) -> Unit = {},
+    val onPickup: () -> Unit = {},
+    val onPickupReminder: (Boolean) -> Unit = {},
+    /** 줍기 알림 — 광고 알림 수신 동의 없음 → [알림 설정](서버 settingsPath). */
+    val onOpenSettings: (String) -> Unit = {},
 )
 
 /**
@@ -60,7 +72,14 @@ fun BenefitsContent(
         item(key = "me") { BenefitsMyPointsRow(shown, actions.onMyPoints, anchors) }
         actions.onBuy?.let { buy -> item(key = "buy") { com.muyeon.app.ui.points.purchase.PurchaseEntryRow(buy) } }
         item(key = "gap.top") { SectionGap() }
-        if (info.attendance != null || info.draw != null) item(key = "cards.top") { Spacer(Modifier.height(Dimensions.spacingL)) }
+        if (info.attendance != null || info.draw != null || info.pickup != null) item(key = "cards.top") { Spacer(Modifier.height(Dimensions.spacingL)) }
+        // ★ 12-17 3초 미션 맨 위 — 떨어진 포인트 줍기(스위치 꺼짐 = 칸 없음).
+        info.pickup?.let { p ->
+            item(key = "pickup") {
+                com.muyeon.app.ui.earnloop.pickup.PickupCard(p, ui.pickupBusy, ui.pickupAsk, ui.reminderBusy, anchors, actions.onPickup, actions.onPickupReminder, onSettings = { actions.onOpenSettings(p.settingsPath) })
+            }
+            item(key = "pickup.gap") { Spacer(Modifier.height(Dimensions.spacingM)) }
+        }
         info.attendance?.let { a ->
             item(key = "attendance") {
                 AttendanceCard(a, ui.attending, ui.stampPop, anchors, actions.onAttend, actions.onStampShown, Modifier.testTag("benefits.attendanceCard"))
@@ -71,14 +90,37 @@ fun BenefitsContent(
             item(key = "draw") { DrawCard(d, ui.drawing, anchors, actions.onDraw) }
             item(key = "draw.gap") { Spacer(Modifier.height(Dimensions.spacingM)) }
         }
+        // ★ 12-17 출석·뽑기 바로 아래 — 비트 키우기(스위치 꺼짐 = 칸 없음).
+        info.beet?.let { b ->
+            item(key = "beet") { com.muyeon.app.ui.earnloop.beet.BeetCard(b, ui.beetBusy, ui.beetAnim, anchors, actions.onBeet, actions.onBeetAnimDone) }
+            item(key = "beet.gap") { Spacer(Modifier.height(Dimensions.spacingM)) }
+        }
         items(info.events, key = { "e.${it.code}" }) { e ->
             BenefitEventRow(e, claiming = ui.claiming != null, onConsent = { actions.onConsent(e) }, onClaim = { actions.onClaim(e) }, onGo = actions.onGoStyle)
             HorizontalDivider(Modifier, thickness = 1.dp, color = AppColors.Divider)
         }
-        BenefitsRules.groups(info).forEach { (group, missions) ->
-            item(key = "g.${group.code}") { MissionGroupHeader(stringResource(MissionLabels.group(group))) }
-            items(missions, key = { "m.${it.code}" }) { m ->
-                MissionRow(m, busy = ui.missionBusy != null, anchors = anchors, onGo = { actions.onMissionGo(m) }, onClaim = { actions.onMissionClaim(m) })
+        BenefitsRules.sections(info).forEach { sec ->
+            when (sec) {
+                is BenefitsRules.MissionSection.Group -> {
+                    item(key = "g.${sec.group.code}") { MissionGroupHeader(stringResource(MissionLabels.group(sec.group))) }
+                    items(sec.missions, key = { "m.${it.code}" }) { m ->
+                        MissionRow(m, busy = ui.missionBusy != null, anchors = anchors, onGo = { actions.onMissionGo(m) }, onClaim = { actions.onMissionClaim(m) })
+                    }
+                }
+                // ★ 12-17 견적 성과(답장 · 예약 확정) — 한 카드로. 부제(예약 확정 안내)는 서버 글 그대로.
+                is BenefitsRules.MissionSection.Quote -> item(key = "g.quote") {
+                    val shape = androidx.compose.foundation.shape.RoundedCornerShape(Dimensions.cardRadius)
+                    Column(
+                        Modifier.padding(horizontal = Dimensions.gutter, vertical = Dimensions.spacingS).fillMaxWidth()
+                            .border(1.dp, com.muyeon.app.ui.common.MuyeonTone.OR200, shape).background(AppColors.Surface, shape)
+                            .testTag("benefits.quoteCard"),
+                    ) {
+                        MissionGroupHeader(stringResource(com.muyeon.app.R.string.earn_quote_card))
+                        sec.missions.forEach { m ->
+                            MissionRow(m, busy = ui.missionBusy != null, anchors = anchors, onGo = { actions.onMissionGo(m) }, onClaim = { actions.onMissionClaim(m) })
+                        }
+                    }
+                }
             }
         }
         item(key = "gap.spend") { SectionGap() }

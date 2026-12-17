@@ -44,6 +44,14 @@ object PointsLabels {
         "mission_sns_youtube" -> R.string.points_reason_sns_youtube
         "mission_sns_kakao" -> R.string.points_reason_sns_kakao
         "mission_revoke" -> R.string.points_reason_mission_revoke
+        // ★ 2026-12-17 포인트 계속 모으기 A안
+        "mission_quote_reply" -> R.string.points_reason_quote_reply
+        "mission_quote_booked" -> R.string.points_reason_quote_booked
+        "mission_beet_harvest" -> R.string.points_reason_beet_harvest
+        "mission_pickup" -> R.string.points_reason_pickup
+        "mission_qna_adopted" -> R.string.points_reason_qna_adopted
+        "mission_promo_visit" -> R.string.points_reason_promo_visit
+        "mission_promo_request" -> R.string.points_reason_promo_request
         "spend_feature" -> R.string.points_reason_spend_feature
         "refund_feature" -> R.string.points_reason_refund_feature
         else -> if (reason.startsWith("mission_sns_")) R.string.points_reason_sns else R.string.points_reason_unknown

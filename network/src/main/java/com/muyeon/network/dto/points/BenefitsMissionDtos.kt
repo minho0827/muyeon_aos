@@ -137,3 +137,61 @@ object PointShortageParser {
         else -> null
     }
 }
+
+/** ★ 2026-12-17 비트 키우기 — enabled:false 면 null. */
+@JsonClass(generateAdapter = true)
+data class BenefitBeetDto(
+    val enabled: Boolean? = null,
+    val cells: Int? = null,
+    val goal: Int? = null,
+    val stage: Int? = null,
+    val harvestCount: Int? = null,
+    val wateredToday: Boolean? = null,
+    val nutrientToday: Boolean? = null,
+    val nutrientAvailable: Boolean? = null,
+    val canHarvest: Boolean? = null,
+    val harvestAmount: Long? = null,
+    val weekHarvests: Int? = null,
+    val weekMax: Int? = null,
+    val week: List<BeetDayDto>? = null,
+    val note: String? = null,
+) {
+    fun toDomain(): com.muyeon.domain.model.points.BenefitBeet? {
+        if (enabled == false) return null
+        val g = (goal ?: 7).coerceAtLeast(1)
+        return com.muyeon.domain.model.points.BenefitBeet(
+            cells = (cells ?: 0).coerceIn(0, g), goal = g, stage = (stage ?: 0).coerceAtLeast(0), harvestCount = (harvestCount ?: 0).coerceAtLeast(0),
+            wateredToday = wateredToday == true, nutrientToday = nutrientToday == true, nutrientAvailable = nutrientAvailable == true,
+            canHarvest = canHarvest == true, harvestAmount = (harvestAmount ?: 0).coerceAtLeast(0),
+            weekHarvests = (weekHarvests ?: 0).coerceAtLeast(0), weekMax = (weekMax ?: 0).coerceAtLeast(0),
+            week = week.orEmpty().mapNotNull { it.toDomain() }, note = note?.takeIf { it.isNotBlank() },
+        )
+    }
+}
+
+@JsonClass(generateAdapter = true)
+data class BeetDayDto(val day: String? = null, val watered: Boolean? = null, val nutrient: Boolean? = null, val harvested: Boolean? = null) {
+    fun toDomain() = day?.takeIf { it.isNotBlank() }?.let { com.muyeon.domain.model.points.BeetDay(it, watered == true, nutrient == true, harvested == true) }
+}
+
+/** ★ 2026-12-17 떨어진 포인트 줍기. */
+@JsonClass(generateAdapter = true)
+data class BenefitPickupDto(
+    val pickedToday: Boolean? = null,
+    val todayAmount: Long? = null,
+    val bonus: Long? = null,
+    val bonusReady: Boolean? = null,
+    val tomorrowAmount: Long? = null,
+    val maxAmount: Long? = null,
+    val streak: Int? = null,
+    val reminder: Boolean? = null,
+    val reminderConsent: Boolean? = null,
+    val settingsPath: String? = null,
+) {
+    fun toDomain() = com.muyeon.domain.model.points.BenefitPickup(
+        pickedToday = pickedToday == true, todayAmount = (todayAmount ?: 0).coerceAtLeast(0), bonus = (bonus ?: 0).coerceAtLeast(0),
+        bonusReady = bonusReady == true, tomorrowAmount = (tomorrowAmount ?: 0).coerceAtLeast(0), maxAmount = (maxAmount ?: 0).coerceAtLeast(0),
+        streak = (streak ?: 0).coerceAtLeast(0), reminder = reminder == true,
+        reminderConsent = reminderConsent != false, settingsPath = settingsPath?.trim()?.ifBlank { null } ?: "/notificationSettings",
+    )
+}

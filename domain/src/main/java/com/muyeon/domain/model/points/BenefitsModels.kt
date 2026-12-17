@@ -14,6 +14,10 @@ data class BenefitsInfo(
     val missions: List<BenefitMission> = emptyList(),
     val attendance: BenefitAttendance? = null,
     val draw: BenefitDraw? = null,
+    /** ★ 2026-12-17 포인트 계속 모으기 A안 — 비트 키우기(스위치 꺼짐 = null). */
+    val beet: BenefitBeet? = null,
+    /** ★ 2026-12-17 떨어진 포인트 줍기(스위치 꺼짐 = null). */
+    val pickup: BenefitPickup? = null,
 )
 
 /** 이벤트 한 줄. 시각은 서버 ISO(UTC) 문자열 그대로. */

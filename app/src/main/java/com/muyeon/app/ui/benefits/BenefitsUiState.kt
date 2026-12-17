@@ -43,7 +43,25 @@ data class BenefitsScreenUi(
     val continuePrompt: Boolean = false,
     /** 막 출석했다 — 오늘 도장 튀어 오름. */
     val stampPop: Boolean = false,
+    /** ★ 12-17 비트 키우기 — 보내는 중인 동작(water|nutrient|harvest). */
+    val beetBusy: String? = null,
+    /** 비트 자라는 움직임 하나 — [BeetAnim.id] 가 바뀌면 새로 돈다. */
+    val beetAnim: BeetAnim? = null,
+    /** ★ 12-17 줍기 보내는 중. */
+    val pickupBusy: Boolean = false,
+    /** 줍기 결과 시트 — null 이면 닫힘. */
+    val pickupSheet: PickupSheetUi? = null,
+    /** 결과 [확인] 뒤 "내일 nP · 최대 nP" + [알림 받기]/[직접 올게요] 줄. */
+    val pickupAsk: Boolean = false,
+    /** 알림 받기 보내는 중. */
+    val reminderBusy: Boolean = false,
 )
+
+/** ★ 12-17 비트 움직임 — kind = water|nutrient|harvest, [amount] = 수확 포인트. */
+data class BeetAnim(val id: Long, val kind: String, val amount: Long = 0)
+
+/** ★ 12-17 줍기 결과 — 금액 · 보너스 · 내일 · 최대. */
+data class PickupSheetUi(val amount: Long, val base: Long, val bonus: Long, val tomorrow: Long, val max: Long, val balance: Long?)
 
 /** 뽑기 결과 시트 — 숫자가 0 → [amount] 로 굴러간다. */
 data class DrawSheetUi(val amount: Long, val multiplier: Int, val balance: Long?)
@@ -55,6 +73,8 @@ data class RewardFly(val id: Long, val amount: Long, val from: String, val targe
 object RewardAnchor {
     const val ATTENDANCE = "attendance"
     const val DRAW = "draw"
+    const val BEET = "beet"
+    const val PICKUP = "pickup"
     fun mission(code: String) = "mission.$code"
     fun event(code: String) = "event.$code"
 }
@@ -78,4 +98,6 @@ sealed interface BenefitsToast {
     data class Failed(val message: String) : BenefitsToast
     /** ★ 12-16 SNS 인증 사진을 보냈다 — 운영 확인 후 지급. */
     data object ProofSent : BenefitsToast
+    /** ★ 12-17 문구 자원 하나(인자 하나까지). */
+    data class Res(val res: Int, val arg: String? = null) : BenefitsToast
 }

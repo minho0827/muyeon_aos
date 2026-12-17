@@ -99,6 +99,7 @@ fun BenefitsScreen(
                         BenefitsToast.Closed -> context.getString(R.string.benefits_event_closed)
                         BenefitsToast.ProofSent -> context.getString(R.string.benefits_sns_sent)
                         is BenefitsToast.Failed -> t.message
+                        is BenefitsToast.Res -> if (t.arg != null) context.getString(t.res, t.arg) else context.getString(t.res)
                     }
                     toast = MuyeonToastData(++seq, text)
                 }
@@ -127,6 +128,11 @@ fun BenefitsScreen(
             onMissionGo = { m -> if (viewModel.go(m)) MissionTargets.pathOf(m.go)?.let { p -> if (MissionTargets.isExternal(p)) cb.onOpenExternal(p) else cb.onOpenPath(p) } },
             onMissionClaim = viewModel::claimMission,
             onBuy = if (canBuy) ({ buy.launch(Unit) }) else null,
+            onBeet = viewModel::beet,
+            onBeetAnimDone = viewModel::beetAnimShown,
+            onPickup = viewModel::pickup,
+            onPickupReminder = viewModel::pickupReminder,
+            onOpenSettings = onOpenPath,
         )
     }
 
@@ -147,6 +153,7 @@ fun BenefitsScreen(
     }
     s.consent?.let { e -> BenefitConsentSheet(e, busy = s.consenting, onAgree = viewModel::agree, onDismiss = viewModel::dismissConsent) }
     s.drawSheet?.let { d -> DrawResultSheet(d, viewModel::closeDraw) }
+    s.pickupSheet?.let { p -> com.muyeon.app.ui.earnloop.pickup.PickupResultSheet(p, viewModel::closePickup) }
     s.sns?.let { m ->
         val account = MissionTargets.pathOf(m.go)
         SnsProofSheet(

@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ★ 2026-12-17 포인트 계속 모으기 A안(비트 키우기 · 떨어진 포인트 줍기 · 무용 질문 · 내 레슨 홍보 · 견적 성과). iOS 와 같은 문구. -->
+<resources>
+    <!-- 떨어진 포인트 줍기 -->
+    <string name="earn_pickup_title">떨어진 포인트 %sP</string>
+    <string name="earn_pickup_bonus_ready">미션 보너스 +%sP</string>
+    <string name="earn_pickup_bonus_wait">미션 1개 하면 +%sP</string>
+    <string name="earn_pickup_go">줍기</string>
+    <string name="earn_pickup_done">오늘 줍기 완료 · 내일 %sP</string>
+    <string name="earn_pickup_result">%1$sP + %2$sP 받음</string>
+    <string name="earn_pickup_result_plain">%sP 받음</string>
+    <string name="earn_pickup_ok">확인</string>
+    <string name="earn_pickup_next">내일 %1$sP · 최대 %2$sP</string>
+    <string name="earn_pickup_remind_on">알림 받기</string>
+    <string name="earn_pickup_remind_skip">직접 올게요</string>
+    <string name="earn_pickup_remind_set">내일 오전 8시 알림</string>
+    <string name="earn_quote_card">견적 성과 돌려받기</string>
+    <string name="earn_pickup_consent">광고 알림 수신 동의 필요</string>
+    <string name="earn_pickup_consent_settings">알림 설정</string>
+
+    <!-- 비트 키우기 -->
+    <string name="earn_beet_title">비트 키우기</string>
+    <string name="earn_beet_stage">새싹 %1$d단계 · 수확까지 %2$d칸</string>
+    <string name="earn_beet_stage_ready">새싹 %d단계 · 수확 가능</string>
+    <string name="earn_beet_water">물 주기</string>
+    <string name="earn_beet_water_done">물 주기 완료</string>
+    <string name="earn_beet_nutrient">영양제</string>
+    <string name="earn_beet_nutrient_done">영양제 완료</string>
+    <string name="earn_beet_harvest">수확 %sP</string>
+    <string name="earn_beet_identity">본인 인증 후 이용</string>
+    <string name="earn_beet_week_count">이번 주 수확 %1$d/%2$d</string>
+    <string name="earn_beet_hint">물 하루 1번 · 미션 1개 하면 영양제 +1칸</string>
+    <string name="earn_beet_harvested">비트 수확 %sP</string>
+    <string name="earn_beet_already">오늘 이미 완료</string>
+    <string name="earn_beet_full">칸이 다 참</string>
+    <string name="earn_beet_no_mission">오늘 미션 1개 뒤 가능</string>
+    <string name="earn_beet_week_cap">이번 주 수확 횟수 다 씀</string>
+    <string name="earn_beet_month_cap">이번 달 수확 한도 다 씀</string>
+    <string name="earn_beet_not_ready">칸이 아직 덜 참</string>
+    <string name="earn_beet_float">+%sP</string>
+    <string name="earn_day_mon">월</string>
+    <string name="earn_day_tue">화</string>
+    <string name="earn_day_wed">수</string>
+    <string name="earn_day_thu">목</string>
+    <string name="earn_day_fri">금</string>
+    <string name="earn_day_sat">토</string>
+    <string name="earn_day_sun">일</string>
+
+    <!-- 무용 질문 -->
+    <string name="qna_title">무용 질문</string>
+    <string name="qna_filter_all">전체</string>
+    <string name="qna_filter_open">답변 대기</string>
+    <string name="qna_filter_adopted">채택 완료</string>
+    <string name="qna_filter_mine">내 질문</string>
+    <string name="qna_write">질문 올리기</string>
+    <string name="qna_empty">질문 없음</string>
+    <string name="qna_empty_mine">올린 질문 없음</string>
+    <string name="qna_error">무용 질문을 불러오지 못함</string>
+    <string name="qna_off">지금 운영하지 않는 기능</string>
+    <string name="qna_answers">답변 %d</string>
+    <string name="qna_status_adopted">채택 완료</string>
+    <string name="qna_status_closed">마감</string>
+    <string name="qna_status_hidden">숨김</string>
+    <string name="qna_banner">답변이 채택되면 %sP</string>
+    <string name="qna_more">더 보기</string>
+    <string name="qna_answer_write">답변 쓰기</string>
+    <string name="qna_answer_mine_done">내 답변 등록 완료</string>
+    <string name="qna_adopt">채택</string>
+    <string name="qna_adopted_label">채택</string>
+    <string name="qna_adopt_q">이 답변 채택</string>
+    <string name="qna_adopt_msg">채택 뒤에는 바꿀 수 없음</string>
+    <string name="qna_adopt_ok">채택 완료 · 답변자 %sP</string>
+    <string name="qna_adopt_plain">채택 완료</string>
+    <string name="qna_adopt_note">채택 완료 · %s</string>
+    <string name="qna_adopt_msg_role">강사 · 무용수 답변이 아니라 0P</string>
+    <string name="qna_adopt_msg_unverified">본인 인증 전이라 답변한 분께 0P</string>
+    <string name="qna_adopted_role">채택 완료 · 강사 · 무용수 답변이 아니라 0P</string>
+    <string name="qna_adopted_unverified">채택 완료 · 본인 인증 전이라 0P</string>
+    <string name="qna_reason_role">강사 · 무용수 답변이 아니라 채택돼도 0P</string>
+    <string name="qna_lesson_request">이 강사에게 레슨 요청</string>
+    <string name="qna_report">신고</string>
+    <string name="qna_reported">신고 완료</string>
+    <string name="qna_delete">삭제</string>
+    <string name="qna_delete_q">삭제</string>
+    <string name="qna_delete_msg">삭제 뒤 되돌릴 수 없음</string>
+    <string name="qna_deleted">삭제 완료</string>
+    <string name="qna_cancel">취소</string>
+    <string name="qna_no_answers">아직 답변 없음</string>
+    <string name="qna_hidden_answer">숨김 처리된 답변</string>
+    <string name="qna_detail_error">질문을 불러오지 못함</string>
+    <string name="qna_too_many">오늘 올릴 수 있는 개수 다 씀</string>
+    <string name="qna_genre">장르 (선택)</string>
+    <string name="qna_genre_ballet">발레</string>
+    <string name="qna_genre_modern">현대무용</string>
+    <string name="qna_genre_korean">한국무용</string>
+    <string name="qna_genre_street">실용무용</string>
+    <string name="qna_genre_etc">기타</string>
+    <string name="qna_field_title">제목</string>
+    <string name="qna_field_title_hint">제목 (2~60자)</string>
+    <string name="qna_field_body">내용</string>
+    <string name="qna_field_body_hint">궁금한 점 (10자 이상)</string>
+    <string name="qna_answer_hint">답변 내용</string>
+    <string name="qna_answer_tip">의미 있는 글자 30자 이상이면 채택 때 적립</string>
+    <string name="qna_submit">올리기</string>
+    <string name="qna_posted">올리기 완료</string>
+    <string name="qna_count">%1$d/%2$d</string>
+    <string name="qna_reason_short">30자 미만 · 채택돼도 적립 없음</string>
+    <string name="qna_reason_contact">연락처 · 링크 포함 · 적립 없음</string>
+    <string name="qna_reason_copy">같은 답변 반복 · 적립 없음</string>
+    <string name="qna_reason_ineligible">본인 인증 전 · 적립 없음</string>
+    <string name="qna_answer_posted">답변 등록 완료</string>
+    <string name="qna_close">닫기</string>
+
+    <!-- 내 레슨 홍보 -->
+    <string name="promo_title">내 레슨 홍보</string>
+    <string name="promo_head">링크로 1명 들어오면 %1$sP · 하루 %2$sP</string>
+    <string name="promo_today">오늘 %1$d/%2$d명</string>
+    <string name="promo_request">들어온 분이 레슨 요청하면 +%sP</string>
+    <string name="promo_share">문구 복사하고 공유</string>
+    <string name="promo_copied">홍보 문구 복사 완료</string>
+    <string name="promo_share_chooser">내 레슨 홍보</string>
+    <string name="promo_empty">공개 중인 레슨 없음</string>
+    <string name="promo_create">레슨 만들기</string>
+    <string name="promo_error">홍보 정보를 불러오지 못함</string>
+
+    <!-- 견적 성과 -->
+    <string name="outcome_reply_paid">답장 +%sP 돌려받음</string>
+    <string name="outcome_reply_ready">답장 %sP 받기 가능</string>
+    <string name="outcome_reply_waiting">답장 %sP 확인 중</string>
+    <string name="outcome_booked_paid">예약 확정 +%sP 돌려받음</string>
+    <string name="outcome_booked_ready">예약 확정 %sP 받기 가능</string>
+    <string name="outcome_booked_waiting">예약 확정 %sP 확인 중</string>
+
+    <!-- 포인트 내역 사유 -->
+    <string name="points_reason_quote_reply">견적 답장 돌려받기</string>
+    <string name="points_reason_quote_booked">견적 예약 확정 돌려받기</string>
+    <string name="points_reason_beet_harvest">비트 수확</string>
+    <string name="points_reason_pickup">떨어진 포인트 줍기</string>
+    <string name="points_reason_qna_adopted">답변 채택</string>
+    <string name="points_reason_promo_visit">레슨 홍보 방문</string>
+    <string name="points_reason_promo_request">홍보로 온 레슨 요청</string>
+</resources>

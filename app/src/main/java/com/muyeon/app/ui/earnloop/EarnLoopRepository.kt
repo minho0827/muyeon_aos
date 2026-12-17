@@ -1,0 +1,89 @@
+package com.muyeon.app.ui.earnloop
+
+import com.muyeon.app.ui.common.NativeHttp
+import org.json.JSONObject
+
+/**
+ * ★ 2026-12-17 포인트 계속 모으기 A안 — 혜택 화면 안 새 기능의 서버 호출(화면 · ViewModel 은 이 인터페이스만 본다).
+ *   기기 시험은 디버그 가짜 서버(EarnLoopStub). 스위치가 꺼진 기능은 서버가 404 · enabled:false.
+ */
+interface EarnLoopRepository {
+    suspend fun beetAct(action: String): Result<BeetActResult>
+    suspend fun pickup(): Result<PickupResult>
+    suspend fun pickupReminder(on: Boolean): Result<ReminderResult>
+    suspend fun quoteOutcomes(responseIds: List<Int>): Result<Map<Int, QuoteOutcome>>
+    /** null = 꺼짐. */
+    suspend fun lessonPromo(): Result<LessonPromo?>
+    suspend fun promoVisit(code: String, lessonId: Int): Result<String>
+}
+
+/** 무용 질문(/dance-qna) — 나중에 커뮤니티 탭으로 옮겨도 그대로 쓰게 혜택과 따로. */
+interface DanceQnaRepository {
+    suspend fun list(filter: QnaFilter, cursor: String?): Result<QnaPage>
+    suspend fun detail(id: Int): Result<QnaDetail>
+    suspend fun createQuestion(title: String, body: String, genre: String?): Result<Int>
+    suspend fun deleteQuestion(id: Int): Result<Unit>
+    suspend fun answer(questionId: Int, body: String): Result<AnswerPosted>
+    suspend fun deleteAnswer(id: Int): Result<Unit>
+    suspend fun adopt(questionId: Int, answerId: Int): Result<AdoptResult>
+    suspend fun report(targetType: String, targetId: Int, reason: String): Result<Boolean>
+}
+
+class EarnLoopApi(private val http: NativeHttp) : EarnLoopRepository {
+    override suspend fun beetAct(action: String) = http.call("/benefits/beet/$action", "POST").mapCatching(BeetActResult::parse)
+    override suspend fun pickup() = http.call("/benefits/pickup", "POST").mapCatching(PickupResult::parse)
+    /** 동의 없음 = 응답 consentRequired/needsConsent true · 또는 오류 코드에 CONSENT(→ 실패 대신 consentRequired 로 돌려준다). */
+    override suspend fun pickupReminder(on: Boolean): Result<ReminderResult> =
+        http.call("/benefits/pickup/reminder", "POST", JSONObject().put("on", on)).mapCatching {
+            val o = JSONObject(it)
+            val need = o.optBoolean("consentRequired") || o.optBoolean("needsConsent")
+            ReminderResult(if (need) false else o.optBoolean("reminder", on), need, o.optString("settingsPath").trim().ifBlank { null })
+        }.recoverCatching { e ->
+            if ((e as? com.muyeon.app.ui.common.ApiMessageError)?.code?.uppercase()?.contains("CONSENT") == true) ReminderResult(false, true) else throw e
+        }
+    override suspend fun quoteOutcomes(responseIds: List<Int>): Result<Map<Int, QuoteOutcome>> {
+        val ids = responseIds.filter { it > 0 }.distinct().take(50)
+        if (ids.isEmpty()) return Result.success(emptyMap())
+        return http.get("/benefits/quote-outcomes?responseIds=" + ids.joinToString(",")).mapCatching(QuoteOutcome::parse)
+    }
+    override suspend fun lessonPromo() = http.get("/benefits/lesson-promo").mapCatching(LessonPromo::parse)
+    override suspend fun promoVisit(code: String, lessonId: Int) =
+        http.call("/benefits/lesson-promo/visit", "POST", JSONObject().put("code", code).put("lessonId", lessonId)).mapCatching { JSONObject(it).optString("status") }
+}
+
+class DanceQnaApi(private val http: NativeHttp) : DanceQnaRepository {
+    override suspend fun list(filter: QnaFilter, cursor: String?) =
+        http.get("/dance-qna/questions?filter=${filter.code}&limit=20" + (cursor?.let { "&cursor=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: ""))
+            .mapCatching(QnaPage::parse)
+    override suspend fun detail(id: Int) = http.get("/dance-qna/questions/$id").mapCatching(QnaDetail::parse)
+    override suspend fun createQuestion(title: String, body: String, genre: String?) =
+        http.call("/dance-qna/questions", "POST", JSONObject().put("title", title).put("body", body).apply { if (genre != null) put("genre", genre) })
+            .mapCatching { JSONObject(it).optInt("id") }
+    override suspend fun deleteQuestion(id: Int) = http.call("/dance-qna/questions/$id", "DELETE").map { }
+    override suspend fun answer(questionId: Int, body: String) =
+        http.call("/dance-qna/questions/$questionId/answers", "POST", JSONObject().put("body", body)).mapCatching {
+            val o = JSONObject(it)
+            AnswerPosted(o.optInt("id"), o.optBoolean("rewardable", true), if (o.isNull("reason")) null else o.optString("reason").ifBlank { null })
+        }
+    override suspend fun deleteAnswer(id: Int) = http.call("/dance-qna/answers/$id", "DELETE").map { }
+    override suspend fun adopt(questionId: Int, answerId: Int) =
+        http.call("/dance-qna/questions/$questionId/adopt", "POST", JSONObject().put("answerId", answerId)).mapCatching {
+            val r = JSONObject(it).optJSONObject("reward")
+            fun str(k: String) = r?.takeIf { o -> o.has(k) && !o.isNull(k) }?.optString(k)?.trim()?.ifBlank { null }
+            AdoptResult(r?.optString("status", "off") ?: "off", r?.optLong("amount") ?: 0, str("note") ?: str("message"))
+        }
+    override suspend fun report(targetType: String, targetId: Int, reason: String) =
+        http.call("/dance-qna/report", "POST", JSONObject().put("targetType", targetType).put("targetId", targetId).put("reason", reason))
+            .mapCatching { JSONObject(it).optBoolean("hidden") }
+}
+
+/** 아무것도 안 하는 저장소 — 혜택 ViewModel 단위 시험 · 기능 꺼짐 기본값. */
+object NoEarnLoop : EarnLoopRepository {
+    private fun <T> off(): Result<T> = Result.failure(IllegalStateException("off"))
+    override suspend fun beetAct(action: String): Result<BeetActResult> = off()
+    override suspend fun pickup(): Result<PickupResult> = off()
+    override suspend fun pickupReminder(on: Boolean): Result<ReminderResult> = off()
+    override suspend fun quoteOutcomes(responseIds: List<Int>): Result<Map<Int, QuoteOutcome>> = Result.success(emptyMap())
+    override suspend fun lessonPromo(): Result<LessonPromo?> = Result.success(null)
+    override suspend fun promoVisit(code: String, lessonId: Int): Result<String> = Result.success("off")
+}

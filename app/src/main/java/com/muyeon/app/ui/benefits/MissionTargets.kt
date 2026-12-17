@@ -16,6 +16,10 @@ object MissionTargets {
         "MyLessonsDone" to "/myQuotes",
         "InviteFriends" to "/events/friend-invite",
         "AcademyVerify" to "/verify/academy",
+        // ★ 12-17 포인트 계속 모으기 A안 — 무용 질문 · 내 레슨 홍보(앱 화면) · 보낸 견적(견적 성과 돌려받기).
+        "DanceQna" to "/benefits/qna",
+        "LessonPromo" to "/benefits/promo",
+        "MyQuotesSent" to "/myQuotes?tab=sent",
     )
 
     fun pathOf(go: MissionGo?): String? {
