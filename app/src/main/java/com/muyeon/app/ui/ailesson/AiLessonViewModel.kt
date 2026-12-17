@@ -335,7 +335,7 @@ class AiLessonViewModel(
         val s = _state.value
         val d = s.gen.valueOrNull() ?: return false
         if (s.compose?.draftId == d.draftId) return true
-        val final = ComposeState(draftId = d.draftId, title = d.title, blocks = ContentBlocks.aiPlan(pasteTexts(d, labels), s.picks), dirty = true)
+        val final = ComposeState(draftId = d.draftId, title = d.title, blocks = ContentBlocks.aiPlan(pasteTexts(d, labels), s.picks))
         startPaste(final)
         return true
     }

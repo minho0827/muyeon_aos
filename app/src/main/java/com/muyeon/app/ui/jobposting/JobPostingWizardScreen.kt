@@ -1,5 +1,6 @@
 package com.muyeon.app.ui.jobposting
 
+import com.muyeon.app.ui.blocks.blockImeHideOnDrag
 import com.muyeon.app.R
 import com.muyeon.app.ui.common.requiredField
 import com.muyeon.app.ui.common.RequiredHint
@@ -277,7 +278,7 @@ fun JobPostingWizardScreen(
         }
 
         Column(
-            Modifier.weight(1f).verticalScroll(scroll)
+            Modifier.weight(1f).blockImeHideOnDrag().verticalScroll(scroll)
                 .padding(horizontal = 20.dp).padding(top = 18.dp),
             verticalArrangement = Arrangement.spacedBy(22.dp),
         ) {
@@ -357,7 +358,7 @@ fun JobPostingWizardScreen(
                             fontFamily = customFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = MuyeonColors.textHead,
                         )
                         com.muyeon.app.ui.blocks.BlockEditorColumn(
-                            editor, blocks, stringResource(R.string.block_job_first), locked = saving, tag = "job.blocks", inset = 12.dp,
+                            editor, blocks, stringResource(R.string.block_job_first), locked = saving, tag = "job.blocks", inset = 0.dp,
                         )
                     }
                     JobField("학원명", form.academy.orEmpty(), "예) 미노발레아카데미") { form = form.copy(academy = it) }

@@ -60,8 +60,8 @@ object ContentBlocks {
     fun imageUrls(blocks: List<ContentBlock>): List<String> = blocks.filterIsInstance<ContentBlock.Image>().mapNotNull { it.url }
 
     /**
-     * 사진 넣기(PACERA addMediaAtCursor) — 커서가 있던 글 칸 바로 뒤, 커서가 없으면 맨 끝.
-     *   그 뒤에 글 칸이 없으면 빈 글 칸을 만들어 커서를 옮긴다. 10장을 넘는 것은 자른다.
+     * 사진 넣기(PACERA addMedia) — 커서가 있던 글 칸 바로 뒤, 커서가 없으면 맨 끝.
+     *   그 뒤 빈 글 칸으로 커서를 옮긴다(없으면 만든다). 10장을 넘는 것은 자른다.
      */
     fun insertImages(blocks: List<ContentBlock>, cursorId: String?, sources: List<String>): BlockInsert {
         val room = room(blocks)
@@ -73,16 +73,30 @@ object ContentBlocks {
         val at = if (ci >= 0) ci + 1 else list.size
         list.addAll(at, picks)
         val next = at + picks.size
-        val focusId = if (next >= list.size || list[next] !is ContentBlock.Text) {
+        // PACERA addMedia — 바로 뒤가 빈 글 칸이면 그 칸을 쓰고, 아니면(글이 있거나 사진) 빈 글 칸을 새로 넣는다.
+        val after = list.getOrNull(next)
+        val focusId = if (after is ContentBlock.Text && after.value.isBlank()) after.id else {
             val t = text()
             list.add(next, t)
             t.id
-        } else list[next].id
+        }
         return BlockInsert(list, picks.map { it.id }, focusId, take.size < sources.size)
     }
 
-    /** 블록 지우기 — 지운 뒤 붙은 글 칸은 합친다. 되돌리기는 지우기 전 목록을 그대로 쓴다. */
-    fun remove(blocks: List<ContentBlock>, id: String): List<ContentBlock> = mergeTexts(blocks.filterNot { it.id == id })
+    /**
+     * 블록 지우기(PACERA removeBlock) — 연달아 붙은 **빈** 글 칸만 하나로 접는다(쓴 글은 그대로 두 칸).
+     *   글 칸이 하나도 없으면 빈 칸을 하나 둔다. 되돌리기는 지우기 전 목록을 그대로 쓴다.
+     */
+    fun remove(blocks: List<ContentBlock>, id: String): List<ContentBlock> {
+        val out = mutableListOf<ContentBlock>()
+        for (b in blocks) {
+            if (b.id == id) continue
+            val p = out.lastOrNull()
+            if (b is ContentBlock.Text && b.value.isBlank() && p is ContentBlock.Text && p.value.isBlank()) continue
+            out += b
+        }
+        return ensureTail(out)
+    }
 
     /**
      * 이웃한 글 칸 합치기(시안 mergeTexts) — 빈 칸은 버리고, 앞 칸이 비었으면 뒤 칸 글로 채우고, 둘 다 있으면 줄바꿈으로 잇는다.
@@ -186,17 +200,21 @@ object ContentBlocks {
     fun decodeString(s: String?): List<ContentBlock> = decode(s?.let { runCatching { JSONArray(it) }.getOrNull() })
 
     /**
-     * AI 초안 붙여넣기 순서 — 소개 → 1번 사진 → 이런 분께 → 2번 사진 → 커리큘럼 → 3번 사진 → 준비물 → 남은 사진 → 빈 글 칸.
+     * AI 초안 붙여넣기 순서 — 소개 → 1번 사진 → 이런 분께 → 2번 사진 → 커리큘럼 → 3번 사진 → 준비물 → 남은 사진 → 빈 글 칸(끝이 사진일 때).
      *   빈 글은 건너뛰되 사진 자리는 그대로(시안 register).
      */
     fun aiPlan(texts: List<String>, photos: List<String>): List<ContentBlock> = buildList {
         val ph = photos.take(MAX_PHOTOS)
         var used = 0
         texts.forEach { t ->
-            if (t.isNotBlank()) add(text(t))
+            if (t.isNotBlank()) {
+                // 사진이 모자라 글이 이어지면 한 칸에 빈 줄로 잇는다(서버도 붙은 글 칸은 합친다).
+                val p = lastOrNull()
+                if (p is ContentBlock.Text) set(lastIndex, p.copy(value = p.value + "\n\n" + t)) else add(text(t))
+            }
             ph.getOrNull(used)?.let { add(image(it)); used++ }
         }
         ph.drop(used).forEach { add(image(it)) }
-        add(text())
+        if (lastOrNull() !is ContentBlock.Text) add(text())
     }
 }

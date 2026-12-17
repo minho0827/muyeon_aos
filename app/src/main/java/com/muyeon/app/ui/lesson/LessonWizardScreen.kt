@@ -1,5 +1,6 @@
 package com.muyeon.app.ui.lesson
 
+import com.muyeon.app.ui.blocks.blockImeHideOnDrag
 import com.muyeon.app.ui.common.requiredField
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -134,6 +135,15 @@ fun LessonWizardScreen(
         store.save(lessonId, draft, step)
     }
     androidx.activity.compose.BackHandler(enabled = !submitting) { showExit = true }
+    // 화면을 벗어나면(홈 · 다른 앱 · 앨범) 바로 저장 — 0.3초 기다림 중에 앱이 죽어도 남게(PACERA ON_STOP).
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP && initialized && !finished) store.save(lessonId, draft, step)
+        }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
 
     suspend fun upload(uri: android.net.Uri): String? {
         val bytes = com.muyeon.app.ui.common.UploadImagePreparer.prepare(context, uri) ?: return null
@@ -192,7 +202,7 @@ fun LessonWizardScreen(
         }
 
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState())
+            Modifier.weight(1f).blockImeHideOnDrag().verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp).padding(top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
@@ -382,7 +392,7 @@ private fun StepIntro(
     WizardField(androidx.compose.ui.res.stringResource(com.muyeon.app.R.string.block_section_title)) {
         com.muyeon.app.ui.blocks.BlockEditorColumn(
             editor, d.blocks, androidx.compose.ui.res.stringResource(com.muyeon.app.R.string.block_lesson_first),
-            locked = locked, tag = "lesson.blocks", inset = 12.dp,
+            locked = locked, tag = "lesson.blocks", inset = 0.dp,
         )
     }
 }

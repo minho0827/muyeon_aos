@@ -39,10 +39,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -70,10 +68,11 @@ import kotlinx.coroutines.launch
 fun BlockReorderScreen(blocks: List<ContentBlock>, onConfirm: (List<ContentBlock>) -> Unit, onCancel: () -> Unit) {
     val items = remember { mutableStateListOf<ContentBlock>().apply { addAll(blocks) } }
     val list = rememberLazyListState()
-    val haptic = LocalHapticFeedback.current
+    // PACERA 와 같은 진동 — 잡을 때 길게 누름, 이웃을 넘을 때마다 째깍.
+    val view = androidx.compose.ui.platform.LocalView.current
     val scope = rememberCoroutineScope()
     val drag = remember(list, scope) {
-        ReorderDrag(list, scope, onMove = { from, to -> items.add(to, items.removeAt(from)) }, onCross = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) })
+        ReorderDrag(list, scope, onMove = { from, to -> items.add(to, items.removeAt(from)) }, onCross = { view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK) })
     }
     val edge = with(LocalDensity.current) { 64.dp.toPx() }
     val step = with(LocalDensity.current) { 8.dp.toPx() }
@@ -112,7 +111,7 @@ fun BlockReorderScreen(blocks: List<ContentBlock>, onConfirm: (List<ContentBlock
                     } else Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = tween(200))
                     ReorderRow(b, i, rowMod, handle = Modifier.pointerInput(b.id) {
                         detectDragGestures(
-                            onDragStart = { drag.start(b.id); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) },
+                            onDragStart = { drag.start(b.id); view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS) },
                             onDrag = { change, amount -> change.consume(); drag.by(amount.y) },
                             onDragEnd = { drag.end() },
                             onDragCancel = { drag.end() },

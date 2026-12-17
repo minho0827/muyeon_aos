@@ -55,6 +55,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -121,6 +123,8 @@ class BlockEditorController internal constructor(last: String?, menuFor: String?
     var menuFor by mutableStateOf(menuFor)
     var reorder by mutableStateOf(reorder)
     var pendingFocus by mutableStateOf<String?>(null)
+    /** 커서 옮기기 전 기다림 — 사진 넣기는 넣는 움직임 뒤(0.45초), 아래 빈 곳 누르기는 바로. */
+    internal var focusDelayMs = FOCUS_AFTER_MS
     internal val leaving = mutableStateListOf<String>()
 
     private fun commit(next: List<ContentBlock>) {
@@ -135,6 +139,7 @@ class BlockEditorController internal constructor(last: String?, menuFor: String?
         if (r.added.isEmpty()) { onToast(BlockToast(texts.limit)); return }
         commit(r.blocks)
         last = r.focusId
+        focusDelayMs = FOCUS_AFTER_MS
         pendingFocus = r.focusId
         onToast(BlockToast(if (r.clipped) texts.limit else texts.added(r.added.size)))
     }
@@ -145,6 +150,16 @@ class BlockEditorController internal constructor(last: String?, menuFor: String?
     }
 
     fun openMenu(id: String) { if (!locked) menuFor = id }
+
+    /** 아래 빈 곳 누르기(PACERA focusTailTextBlock) — 마지막 글 칸에 커서, 끝이 사진이면 빈 글 칸을 만든다. */
+    fun focusTail() {
+        if (locked) return
+        val tail = blocks.lastOrNull()
+        val id = if (tail is ContentBlock.Text) tail.id else ContentBlocks.text().also { commit(blocks + it) }.id
+        last = id
+        focusDelayMs = 0L
+        pendingFocus = id
+    }
 
     /** ✕ 또는 시트 [삭제] — 0.18초 사라지는 움직임 뒤 [remove]. */
     fun requestRemove(id: String) { if (!locked && id !in leaving) leaving += id }
@@ -165,8 +180,9 @@ class BlockEditorController internal constructor(last: String?, menuFor: String?
     /** 순서 편집 [확인]. */
     fun applyReorder(list: List<ContentBlock>) {
         reorder = false
+        // PACERA applyBlockOrder — 순서만 바꾼다(글 칸 합치지 않음). 같은 순서면 바뀐 것 없음.
         if (list.map { it.id } == blocks.map { it.id }) return
-        commit(ContentBlocks.mergeTexts(list))
+        commit(list)
     }
 
     companion object {
@@ -230,6 +246,8 @@ private const val ENTER_MS = 360
 private const val LEAVE_MS = 180
 /** 넣기 움직임이 끝난 뒤 커서를 옮긴다(시안 0.45초). */
 private const val FOCUS_AFTER_MS = 450L
+/** 커서 아래 여유 — 커서 줄이 아래 줄(사진 · n/10)에 딱 붙지 않게. */
+private val CURSOR_PAD = 32.dp
 
 /** 블록 순서가 바뀐 직후(0.6초)만 자리 이동을 움직임으로 — 글을 쓰며 높이가 바뀔 때는 바로. */
 internal class PlacementClock {
@@ -314,6 +332,22 @@ fun BlockEditorColumn(
                 }
             }
         }
+        // 아래 빈 곳(PACERA 60) — 누르면 마지막 글 칸에 커서. 블록이 늘면(사진 넣기 아닐 때) 여기까지 내려 보인다.
+        val tailBring = remember { BringIntoViewRequester() }
+        val count = blocks.size
+        val prev = remember { intArrayOf(count) }
+        LaunchedEffect(count) {
+            val grew = count > prev[0]
+            prev[0] = count
+            if (!grew || c.pendingFocus != null) return@LaunchedEffect // 줄면 보던 자리 그대로
+            delay(150)
+            runCatching { tailBring.bringIntoView() }
+        }
+        Box(
+            Modifier.fillMaxWidth().height(60.dp).bringIntoViewRequester(tailBring)
+                .pointerInput(locked) { if (!locked) detectTapGestures { c.focusTail() } }
+                .testTag("$tag.tail"),
+        )
     }
     SideEffect { initial[0] = false }
 
@@ -333,15 +367,40 @@ fun BlockEditorColumn(
 private fun TextBlockField(c: BlockEditorController, b: ContentBlock.Text, hint: String, locked: Boolean, modifier: Modifier, tag: String, inset: androidx.compose.ui.unit.Dp) {
     val requester = remember { FocusRequester() }
     val bring = remember { BringIntoViewRequester() }
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     var tfv by remember { mutableStateOf(TextFieldValue(b.value, TextRange(b.value.length))) }
+    var focused by remember { mutableStateOf(false) }
+    var layout by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
+    val followPad = with(LocalDensity.current) { CURSOR_PAD.toPx() }
     // 밖에서 글이 바뀌면(붙여넣기 · 칸 합치기 · 되돌리기) 그 글로, 커서는 끝.
     val shown = if (tfv.text == b.value) tfv else TextFieldValue(b.value, TextRange(b.value.length))
+    // PACERA 커서 따라가기 — 엔터 · 입력 때마다 커서 자리(+아래 여유)만 보이게. 칸 전체를 보이게 하면
+    //   칸이 화면보다 길 때 '이미 보임'이라 안 움직인다.
+    LaunchedEffect(shown.text, shown.selection) {
+        if (!focused) return@LaunchedEffect
+        delay(50)
+        val lr = layout
+        val rect = lr?.let { l ->
+            val at = shown.selection.end.coerceIn(0, l.layoutInput.text.length)
+            runCatching { l.getCursorRect(at) }.getOrNull()?.let { androidx.compose.ui.geometry.Rect(it.left, it.top, it.right, it.bottom + followPad) }
+        }
+        runCatching { if (rect != null) bring.bringIntoView(rect) else bring.bringIntoView() }
+    }
+    // 커서 옮기기(사진 넣은 뒤 · 아래 빈 곳) — 앨범에서 막 돌아오면 창이 포커스를 못 받아 몇 번 다시 건다(PACERA).
     LaunchedEffect(c.pendingFocus) {
         if (c.pendingFocus != b.id) return@LaunchedEffect
-        delay(FOCUS_AFTER_MS)
+        delay(c.focusDelayMs)
         tfv = TextFieldValue(b.value, TextRange(b.value.length))
-        runCatching { requester.requestFocus() }
-        bring.bringIntoView()
+        runCatching { bring.bringIntoView() }
+        repeat(40) {
+            if (runCatching { requester.requestFocus() }.isSuccess) {
+                keyboard?.show(); delay(150); keyboard?.show()
+                runCatching { bring.bringIntoView() }
+                if (c.pendingFocus == b.id) c.pendingFocus = null
+                return@LaunchedEffect
+            }
+            delay(30)
+        }
         if (c.pendingFocus == b.id) c.pendingFocus = null
     }
     val style = aiText(15, line = 1.6f)
@@ -351,6 +410,7 @@ private fun TextBlockField(c: BlockEditorController, b: ContentBlock.Text, hint:
         readOnly = locked,
         textStyle = style.copy(color = AiInk.head),
         cursorBrush = SolidColor(AiInk.or500),
+        onTextLayout = { layout = it },
         decorationBox = { inner ->
             Box {
                 if (shown.text.isEmpty()) Text(hint, style = style, color = AiInk.off)
@@ -359,7 +419,7 @@ private fun TextBlockField(c: BlockEditorController, b: ContentBlock.Text, hint:
         },
         modifier = modifier.fillMaxWidth().padding(horizontal = inset, vertical = 8.dp)
             .bringIntoViewRequester(bring).focusRequester(requester)
-            .onFocusChanged { if (it.isFocused) c.last = b.id }
+            .onFocusChanged { focused = it.isFocused; if (it.isFocused) c.last = b.id }
             .testTag(tag),
     )
 }
@@ -510,3 +570,19 @@ fun BlockToastHost(state: BlockToastState, c: BlockEditorController, modifier: M
 
 /** 되돌리기 알림 머무는 시간. */
 const val UNDO_MS = 4_000
+
+/**
+ * 글 목록을 아래로 끌면 키보드를 내린다(PACERA imeHideOnDrag · iOS scrollDismissesKeyboard). 블록 편집기를 품은 세로 스크롤에 건다.
+ */
+fun Modifier.blockImeHideOnDrag(): Modifier = composed {
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val conn = remember(keyboard) {
+        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+            override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+                if (source == androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput && available.y > 6f) keyboard?.hide()
+                return androidx.compose.ui.geometry.Offset.Zero
+            }
+        }
+    }
+    this.then(Modifier.nestedScroll(conn))
+}

@@ -1,5 +1,6 @@
 package com.muyeon.app.ui.ailesson
 
+import com.muyeon.app.ui.blocks.blockImeHideOnDrag
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -123,7 +124,7 @@ fun AiLessonComposeScreen(vm: AiLessonViewModel, onLeave: () -> Unit) {
                 )
             }
             Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).testTag("ai.compose"),
+                Modifier.weight(1f).fillMaxWidth().blockImeHideOnDrag().verticalScroll(scroll).testTag("ai.compose"),
             ) {
                 BasicTextField(
                     value = c.title, onValueChange = vm::setTitle, singleLine = true, readOnly = s.pasting,
@@ -148,7 +149,6 @@ fun AiLessonComposeScreen(vm: AiLessonViewModel, onLeave: () -> Unit) {
                 )
                 Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(1.dp).background(AiInk.fill))
                 BlockEditorColumn(editor, c.blocks, stringResource(R.string.ai_lesson_body_placeholder), locked = s.pasting, modifier = Modifier.padding(top = 6.dp), tag = "ai.compose")
-                Box(Modifier.fillMaxWidth().height(60.dp).pointerInput(Unit) { detectTapGestures { focus.clearFocus() } })
             }
             // 아래 줄 — 사진 · n/10 · 톱니.
             BlockEditorToolbar(editor, c.blocks, locked = s.pasting, modifier = Modifier.navigationBarsPadding(), tag = "ai.compose") {

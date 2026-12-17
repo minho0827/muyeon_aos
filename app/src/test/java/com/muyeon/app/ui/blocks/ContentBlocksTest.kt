@@ -13,12 +13,19 @@ import org.junit.Test
 class ContentBlocksTest {
     private fun kinds(b: List<ContentBlock>) = b.joinToString(",") { if (it is Text) "t" else "i" }
 
-    @Test fun 사진은_커서_글_바로_뒤에_넣고_뒤에_글이_없으면_빈_글을_만든다() {
+    @Test fun 사진은_커서_글_바로_뒤에_넣고_그_아래_빈_글로_커서() {
         val a = ContentBlocks.text("첫 글")
         val b = ContentBlocks.text("둘째 글")
+        // 뒤가 글이 있는 칸이면 빈 칸을 새로 넣는다(PACERA)
         val r = ContentBlocks.insertImages(listOf(a, b), a.id, listOf("content://1", "content://2"))
-        assertEquals("t,i,i,t", kinds(r.blocks))
-        assertEquals(b.id, r.focusId) // 뒤 글로 커서
+        assertEquals("t,i,i,t,t", kinds(r.blocks))
+        assertEquals(r.blocks[3].id, r.focusId)
+        assertEquals("", (r.blocks[3] as Text).value)
+        // 뒤가 빈 칸이면 그 칸을 쓴다
+        val empty = ContentBlocks.text("")
+        val r1 = ContentBlocks.insertImages(listOf(a, empty), a.id, listOf("content://1"))
+        assertEquals("t,i,t", kinds(r1.blocks))
+        assertEquals(empty.id, r1.focusId)
         val r2 = ContentBlocks.insertImages(listOf(a), a.id, listOf("content://1"))
         assertEquals("t,i,t", kinds(r2.blocks))
         assertEquals(r2.blocks.last().id, r2.focusId)
@@ -41,12 +48,15 @@ class ContentBlocksTest {
         assertTrue(r2.added.isEmpty())
     }
 
-    @Test fun 사진을_지우면_붙은_글은_줄바꿈으로_합친다() {
+    @Test fun 사진을_지우면_빈_글_칸만_접고_쓴_글은_그대로() {
         val img = ContentBlocks.image("https://x/1.jpg")
         val list = listOf(ContentBlocks.text("위"), img, ContentBlocks.text("아래"))
         val out = ContentBlocks.remove(list, img.id)
-        assertEquals(1, out.size)
-        assertEquals("위\n아래", (out[0] as Text).value)
+        assertEquals("t,t", kinds(out))
+        assertEquals("위", (out[0] as Text).value)
+        val img2 = ContentBlocks.image("https://x/2.jpg")
+        val out2 = ContentBlocks.remove(listOf(ContentBlocks.text("a"), ContentBlocks.text(""), img2, ContentBlocks.text("")), img2.id)
+        assertEquals("t,t", kinds(out2))
     }
 
     @Test fun 서버_형식은_빈_글을_빼고_사진은_주소만() {
@@ -89,6 +99,10 @@ class ContentBlocksTest {
         assertEquals("", (plan.last() as Text).value)
         // 빈 글은 건너뛰되 사진 자리는 그대로
         assertEquals("t,i,i,t", kinds(ContentBlocks.aiPlan(listOf("소개", ""), listOf("content://1", "content://2"))))
+        // 사진이 2장이면 커리큘럼 · 준비물은 한 칸(빈 줄로 이음), 끝이 글이면 그 칸에 이어 쓴다
+        val two = ContentBlocks.aiPlan(listOf("소개", "이런 분께", "커리큘럼", "준비물"), listOf("content://1", "content://2"))
+        assertEquals("t,i,t,i,t", kinds(two))
+        assertEquals("커리큘럼\n\n준비물", (two.last() as Text).value)
     }
 
     @Test fun 임시_저장_형식은_앨범_주소까지_그대로() {
