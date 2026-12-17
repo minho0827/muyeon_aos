@@ -117,7 +117,8 @@ class AiLessonViewModel(
             if (wait > 0) delay(wait)
             r.onSuccess { c ->
                 val genres = c.visibleGenres
-                set { it.copy(catalog = if (genres.isEmpty()) AiUiState.Empty else AiUiState.Content(genres), genreIndex = it.genreIndex.coerceIn(0, (genres.size - 1).coerceAtLeast(0))) }
+                set { it.copy(catalog = if (genres.isEmpty()) AiUiState.Empty else AiUiState.Content(genres), needsProfile = !c.profileReady,
+                    genreIndex = it.genreIndex.coerceIn(0, (genres.size - 1).coerceAtLeast(0))) }
             }.onFailure { e -> set { it.copy(catalog = errorOf(e)) } }
         }
     }
@@ -129,7 +130,7 @@ class AiLessonViewModel(
                 val genres = c.visibleGenres
                 set {
                     val keep = it.selectedId?.takeIf { id -> genres.any { g -> g.templates.any { t -> t.id == id } } }
-                    it.copy(catalog = if (genres.isEmpty()) AiUiState.Empty else AiUiState.Content(genres), selectedId = keep,
+                    it.copy(catalog = if (genres.isEmpty()) AiUiState.Empty else AiUiState.Content(genres), selectedId = keep, needsProfile = !c.profileReady,
                         genreIndex = it.genreIndex.coerceIn(0, (genres.size - 1).coerceAtLeast(0)))
                 }
             }.onFailure(::toastError)
@@ -144,6 +145,7 @@ class AiLessonViewModel(
     /** [이 템플릿으로 만들기] — 내 정보를 새로 읽는다. */
     fun confirmTemplate(): Boolean {
         val s = _state.value
+        if (s.needsProfile) return false
         val genres = s.catalog.valueOrNull() ?: return false
         val genre = genres.getOrNull(s.genreIndex) ?: return false
         val t = genre.templates.firstOrNull { it.id == s.selectedId } ?: return false

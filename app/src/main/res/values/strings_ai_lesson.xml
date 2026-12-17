@@ -34,6 +34,10 @@
     <string name="ai_lesson_templates_empty">템플릿 없음</string>
     <string name="ai_lesson_templates_empty_desc">곧 추가 예정</string>
     <string name="ai_lesson_templates_error">템플릿 불러오기 실패</string>
+    <!-- ★ 12-18 프로필 미등록 안내 -->
+    <string name="ai_lesson_profile_gate_title">프로필 등록 필요</string>
+    <string name="ai_lesson_profile_gate_message">AI 레슨은 내 프로필 정보를 불러와 만들어요. 강사 프로필이나 무용수 프로필을 등록한 뒤 이용할 수 있어요.</string>
+    <string name="ai_lesson_profile_gate_register">프로필 등록</string>
 
     <!-- 내 정보 확인 -->
     <string name="ai_lesson_info_title">내 정보 확인</string>

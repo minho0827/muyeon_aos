@@ -19,6 +19,8 @@ data class PickedTemplate(val template: LessonTemplate, val genreName: String)
 /** 흐름 전체 값 — 화면마다 필요한 조각만 읽는다. SavedStateHandle·임시 저장에는 [AiLessonViewModel.encode] 로. */
 data class AiFlowState(
     val catalog: AiUiState<List<TemplateGenre>> = AiUiState.Loading,
+    /** ★ 12-18 프로필(강사·무용수) 미등록 — 템플릿 대신 등록 안내 팝업. 저장하지 않는다(열 때마다 서버로 다시 판단). */
+    val needsProfile: Boolean = false,
     val genreIndex: Int = 0,
     val selectedId: String? = null,
     val pick: PickedTemplate? = null,

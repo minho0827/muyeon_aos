@@ -23,7 +23,11 @@ data class LessonTemplate(
 
 data class TemplateGenre(val code: String, val name: String, val templates: List<LessonTemplate>)
 
-data class TemplateCatalog(val enabled: Boolean, val version: Int, val genres: List<TemplateGenre>) {
+/**
+ * @param profileReady ★ 12-18 강사·무용수 프로필을 등록(공개)했는지 — AI 초안이 프로필 정보를 불러오므로 false 면 템플릿 대신 등록 안내 팝업.
+ *   서버가 안 보내면 false(등록 안 됨).
+ */
+data class TemplateCatalog(val enabled: Boolean, val version: Int, val genres: List<TemplateGenre>, val profileReady: Boolean = false) {
     /** 템플릿이 하나라도 있는 장르만 탭으로. */
     val visibleGenres: List<TemplateGenre> get() = genres.filter { it.templates.isNotEmpty() }
 }
