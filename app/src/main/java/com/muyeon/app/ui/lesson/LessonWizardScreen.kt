@@ -27,6 +27,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -76,9 +77,11 @@ fun LessonWizardScreen(
     onCreated: (Int) -> Unit,
     aiDraftId: String? = null, // AI 도우미 초안(3단계) — 개설 모드에서 칸을 채운다
 ) {
-    var step by remember { mutableIntStateOf(0) }
-    var draft by remember { mutableStateOf(LessonWizardDraft()) }
-    var hasDetailImageEnt by remember { mutableStateOf(false) }
+    // ★ 12-17 쓰던 값은 회전 · 프로세스 종료(rememberSaveable) · 앱 종료(임시 저장)에도 그대로.
+    var step by rememberSaveable { mutableIntStateOf(0) }
+    var draft by rememberSaveable(stateSaver = LessonWizardDraftCodec.Saver) { mutableStateOf(LessonWizardDraft()) }
+    var initialized by rememberSaveable { mutableStateOf(false) }
+    var finished by remember { mutableStateOf(false) }
     var uploading by remember { mutableStateOf(false) }
     var submitting by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -87,6 +90,12 @@ fun LessonWizardScreen(
     var showExit by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val store = remember { LessonWizardDraftStore(context) }
+    // ★ 12-17 상세 페이지 = 글 · 사진 블록(PACERA 글쓰기). 사진은 누구나 무료 · 최대 10장.
+    val toasts = remember { com.muyeon.app.ui.blocks.BlockToastState() }
+    val editor = com.muyeon.app.ui.blocks.rememberBlockEditor(
+        draft.blocks, locked = submitting, onBlocks = { draft = draft.copy(blocks = it) }, onToast = toasts::show,
+    )
     // 명의 후보(소속) — 개설 모드에서만 채운다. 활성유형은 웹이 syncActiveType 으로 넘겨준 값.
     var bylines by remember { mutableStateOf<List<LessonByline>>(emptyList()) }
     // ★ 2026-11-16 주체(학원 / 개인)와 문구는 표(LessonOwnerMode · LessonProviderCopy)로 — 유형이 바뀌면 다시 읽는다.
@@ -96,8 +105,8 @@ fun LessonWizardScreen(
     var recentPlaces by remember { mutableStateOf<List<LessonWizardDraft>>(emptyList()) }
     LaunchedEffect(lessonId) {
         if (lessonId == null) recentPlaces = api.recentPlaces()
-        hasDetailImageEnt = api.hasDetailImage()
         if (lessonId == null) bylines = api.affiliations(ownerMode)
+        if (initialized) return@LaunchedEffect
         if (lessonId != null) {
             api.getProduct(lessonId).onSuccess { d ->
                 draft = d.toDraft() // 온라인 판정은 LessonFormat.isOnline(formats·장소명)
@@ -109,14 +118,22 @@ fun LessonWizardScreen(
                 fun s(k: String) = p.optString(k).takeIf { it.isNotEmpty() && it != "null" }
                 draft = draft.copy(
                     title = s("title") ?: draft.title,
-                    intro = s("description") ?: draft.intro,
+                    blocks = s("description")?.let { com.muyeon.app.ui.blocks.ContentBlocks.fromLegacy(it, null) } ?: draft.blocks,
                     notice = s("notice") ?: draft.notice,
                     cancelPolicy = s("cancelPolicy") ?: draft.cancelPolicy,
                     genre = draft.genre.ifEmpty { s("genre") ?: "" },
                 )
             }
-        }
+        } else store.load(lessonId)?.let { (d, st) -> draft = d; step = st.coerceIn(0, STEP_TITLES.lastIndex) }
+        initialized = true
     }
+    // 앱이 꺼져도 남게 — 바뀔 때마다(0.3초 모아서) 임시 저장.
+    LaunchedEffect(draft, step, initialized) {
+        if (!initialized || finished) return@LaunchedEffect
+        kotlinx.coroutines.delay(300)
+        store.save(lessonId, draft, step)
+    }
+    androidx.activity.compose.BackHandler(enabled = !submitting) { showExit = true }
 
     suspend fun upload(uri: android.net.Uri): String? {
         val bytes = com.muyeon.app.ui.common.UploadImagePreparer.prepare(context, uri) ?: return null
@@ -133,17 +150,6 @@ fun LessonWizardScreen(
             uploading = false
         }
     }
-    val detailPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickMultipleVisualMedia(maxItems = 10),
-    ) { uris ->
-        if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        uploading = true
-        scope.launch {
-            uris.forEach { u -> upload(u)?.let { draft = draft.copy(detailImages = draft.detailImages + it) } }
-            uploading = false
-        }
-    }
-
     val canProceed = when (step) {
         0 -> draft.title.trim().isNotEmpty() && draft.genre.isNotEmpty()
         2 -> draft.isOnline || draft.place.trim().isNotEmpty() || draft.address.trim().isNotEmpty()
@@ -192,9 +198,8 @@ fun LessonWizardScreen(
         ) {
             when (step) {
                 0 -> StepBasic(draft, bylines, ownerMode, lessonId != null) { draft = it }
-                1 -> StepIntro(draft, hasDetailImageEnt, uploading, { draft = it },
-                    onPickPhotos = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                    onPickDetail = { detailPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) })
+                1 -> StepIntro(draft, uploading, editor, submitting, { draft = it },
+                    onPickPhotos = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) })
                 2 -> StepLocation(draft, api.token, if (lessonId == null) recentPlaces else emptyList()) { draft = it }
                 3 -> StepSchedule(draft) { draft = it }
                 4 -> StepExtra(draft) { draft = it }
@@ -202,6 +207,8 @@ fun LessonWizardScreen(
             }
         }
 
+        // ★ 12-17 상세 페이지 단계 — 아래 줄(사진 · n/10) 위에 [이전] [다음].
+        if (step == 1) com.muyeon.app.ui.blocks.BlockEditorToolbar(editor, draft.blocks, locked = submitting, tag = "lesson.blocks")
         // 하단 버튼
         Row(
             Modifier.fillMaxWidth().background(MuyeonColors.surface).padding(horizontal = 16.dp, vertical = 12.dp),
@@ -229,6 +236,15 @@ fun LessonWizardScreen(
                 }
                 submitting = true
                 scope.launch {
+                    // ★ 12-17 글 사이 앨범 사진부터 올린다 — 하나라도 실패하면 멈춘다(빠진 사진으로 올리지 않는다).
+                    val uploaded = mutableMapOf<String, String>()
+                    for (b in draft.blocks.filterIsInstance<com.muyeon.app.ui.blocks.ContentBlock.Image>()) {
+                        val local = b.local ?: continue
+                        val url = upload(android.net.Uri.parse(local))
+                        if (url == null) { submitting = false; errorMessage = context.getString(com.muyeon.app.R.string.block_upload_failed); return@launch }
+                        uploaded[b.id] = url
+                    }
+                    if (uploaded.isNotEmpty()) draft = draft.copy(blocks = com.muyeon.app.ui.blocks.ContentBlocks.withUploaded(draft.blocks, uploaded))
                     // 명의 키는 개설에만 붙인다(수정은 서버가 명의를 바꾸지 않는다).
                     // 체험을 고를 수 없는 경우(강사 개인 레슨)엔 체험으로 보내지 않는다 — 명의를 바꾸기 전 값이 남아 있을 수 있다.
                     val sendDraft = if (draft.lessonKind != "EXPERIENCE" || draft.experienceVisible(ownerMode, lessonId != null)) draft
@@ -236,6 +252,8 @@ fun LessonWizardScreen(
                     val result = if (lessonId != null) api.updateProduct(lessonId, sendDraft.toPayload())
                     else api.createProduct(sendDraft.toCreatePayload(ownerMode))
                     result.onSuccess { id ->
+                        finished = true
+                        store.clear(lessonId)
                         if (lessonId == null) com.muyeon.app.ui.assistant.AssistantDraft.saved(context, aiDraftId, "LESSON", id, draft.intro) // AI 초안 채택 기록
                         onCreated(if (id > 0) id else (lessonId ?: 0))
                     }
@@ -247,15 +265,15 @@ fun LessonWizardScreen(
     }
     }
 
+    // ★ 12-17 나가기 팝업 3버튼 — [나가기] 임시 저장 남김 · [삭제하고 나가기] · [취소].
     if (showExit) {
-        QuoteDialog(
-            title = "작성을 그만둘까요?",
-            message = "저장하지 않은 내용은 사라져요.",
-            confirmText = "나가기",
-            onConfirm = { showExit = false; onClose() },
+        com.muyeon.app.ui.common.WriteExitDialog(
+            onKeepAndLeave = { showExit = false; finished = true; store.save(lessonId, draft, step); onClose() },
+            onDeleteAndLeave = { showExit = false; finished = true; store.clear(lessonId); onClose() },
             onDismiss = { showExit = false },
         )
     }
+    com.muyeon.app.ui.blocks.BlockToastHost(toasts, editor)
     errorMessage?.let { msg ->
         QuoteDialog("알림", msg, "확인", onConfirm = { errorMessage = null }, onDismiss = { errorMessage = null })
     }
@@ -351,45 +369,21 @@ private fun WizardChips(options: List<Pair<String, String>>, selected: String, o
 @Composable
 private fun StepIntro(
     d: LessonWizardDraft,
-    hasDetailEnt: Boolean,
     uploading: Boolean,
+    editor: com.muyeon.app.ui.blocks.BlockEditorController,
+    locked: Boolean,
     onChange: (LessonWizardDraft) -> Unit,
     onPickPhotos: () -> Unit,
-    onPickDetail: () -> Unit,
 ) {
-    WizardField("레슨 소개") {
-        WizardMultiline(d.intro, "어떤 레슨인지, 누구에게 맞는지 알려주세요.") { onChange(d.copy(intro = it)) }
-    }
     WizardField("대표 사진") {
         PhotoStrip(d.images, uploading, onPickPhotos) { url -> onChange(d.copy(images = d.images - url)) }
     }
-    // 상세페이지 — 이미지형은 멤버십 features 에 DETAIL_IMAGE 가 있는 회원만(서버·웹과 같은 판정).
-    WizardField("상세 페이지") {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("TEXT" to "글", "IMAGE" to "이미지").forEach { (v, label) ->
-                    val on = d.detailType == v
-                    val locked = v == "IMAGE" && !hasDetailEnt
-                    Text(
-                        if (locked) "$label (이용권)" else label,
-                        fontFamily = customFontFamily,
-                        fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
-                        fontSize = 13.sp, lineHeight = 16.sp, textAlign = TextAlign.Center,
-                        color = if (on) Color.White else if (locked) MuyeonColors.secondary else MuyeonColors.textSub,
-                        modifier = Modifier.weight(1f)
-                            .clip(RoundedCornerShape(50))
-                            .background(if (on) MuyeonColors.primary else Color(0xFFF2F2F7))
-                            .clickable(enabled = !locked) { onChange(d.copy(detailType = v)) }
-                            .padding(vertical = 9.dp),
-                    )
-                }
-            }
-            if (d.detailType == "IMAGE") {
-                PhotoStrip(d.detailImages, uploading, onPickDetail) { url ->
-                    onChange(d.copy(detailImages = d.detailImages - url))
-                }
-            }
-        }
+    // ★ 12-17 상세 페이지 — 글 사이 사진(PACERA 글쓰기). [글] [이미지 (이용권)] 고르기 없음, 사진은 누구나 무료.
+    WizardField(androidx.compose.ui.res.stringResource(com.muyeon.app.R.string.block_section_title)) {
+        com.muyeon.app.ui.blocks.BlockEditorColumn(
+            editor, d.blocks, androidx.compose.ui.res.stringResource(com.muyeon.app.R.string.block_lesson_first),
+            locked = locked, tag = "lesson.blocks", inset = 12.dp,
+        )
     }
 }
 

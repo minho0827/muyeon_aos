@@ -120,10 +120,9 @@ data class LessonWizardDraft(
     var level: String = "",
     var isExperience: Boolean = false,
     var lessonKind: String = "REGULAR", // REGULAR(정규) / ONEDAY(원데이) / EXPERIENCE(체험, 학원만)
-    var intro: String = "",
     var images: List<String> = emptyList(),
-    var detailType: String = "TEXT",
-    var detailImages: List<String> = emptyList(),
+    /** ★ 12-17 상세 페이지 = 글 · 사진 블록(첫 글 칸 = 레슨 소개). [글] [이미지 (이용권)] 고르기는 없앴다. */
+    @Transient var blocks: List<com.muyeon.app.ui.blocks.ContentBlock> = com.muyeon.app.ui.blocks.ContentBlocks.empty(),
     /** 온라인(비대면) 레슨 — 서버에는 formats 의 "온라인" 으로 저장된다(LessonFormat). */
     var isOnline: Boolean = false,
     /** 진행 방식(formats) — 수정 때 서버 값을 그대로 들고 와서 "온라인" 만 토글로 넣고 뺀다. */
@@ -175,6 +174,9 @@ data class LessonWizardDraft(
     /** 반복 표시 — "8주" / "매주 반복" / "2026-12-31까지". */
     fun repeatText(): String = if (keepEndDate) "${keptEndDate.orEmpty()}까지" else LessonOptions.repeatLabel(repeatWeeks)
 
+    /** 레슨 소개(예전 description) — 글 칸을 빈 줄로 이은 것. */
+    val intro: String get() = com.muyeon.app.ui.blocks.ContentBlocks.bodyText(blocks)
+
     /** 서버 payload — 키 이름은 iOS/웹과 동일해야 한다(레슨 개설·수정 공용). */
     fun toPayload(): JSONObject = JSONObject().apply {
         put("title", title)
@@ -183,8 +185,10 @@ data class LessonWizardDraft(
         put("lessonKind", lessonKind) // 서버가 isExperience 를 유형에 맞춰 둔다
         put("description", intro)
         put("images", JSONArray(images))
-        put("detailType", detailType)
-        put("detailImages", JSONArray(detailImages))
+        // ★ 12-17 쓴 순서 그대로 — 서버가 description · detailImages(TEXT)도 같이 채운다. 예전 칸도 같은 값으로 보낸다(예전 서버 대비).
+        put("detailType", "TEXT")
+        put("detailImages", JSONArray(com.muyeon.app.ui.blocks.ContentBlocks.imageUrls(blocks)))
+        com.muyeon.app.ui.blocks.ContentBlocks.toServer(blocks)?.let { put("contentBlocks", it) }
         put("formats", JSONArray(LessonFormat.applyOnline(formats, isOnline)))
         put("place", LessonFormat.payloadPlace(place, isOnline))
         put("address", listOf(address, addressDetail).filter { it.isNotEmpty() }.joinToString(" "))
@@ -285,6 +289,8 @@ data class LessonProductDetail(
     val calendarId: Int?,
     val detailType: String?,
     val detailImages: List<String>?,
+    /** ★ 12-17 글 · 사진 블록(없으면 null → 예전 칸으로 연다). */
+    val contentBlocks: List<com.muyeon.app.ui.blocks.ContentBlock>? = null,
     val purposes: List<String>?,
     val ageGroups: List<String>?,
     val formats: List<String>?,
@@ -294,7 +300,7 @@ data class LessonProductDetail(
     /** 프리필 draft 로 변환. */
     fun toDraft() = LessonWizardDraft(
         title = title.orEmpty(), genre = genre.orEmpty(), level = level.orEmpty(),
-        isExperience = isExperience == true, intro = description.orEmpty(),
+        isExperience = isExperience == true,
         lessonKind = lessonKind?.takeIf { k -> LessonOptions.lessonKinds.any { it.first == k } }
             ?: if (isExperience == true) "EXPERIENCE" else "REGULAR",
         dates = scheduleDates ?: emptyList(),
@@ -303,7 +309,7 @@ data class LessonProductDetail(
         keepEndDate = !endDate.isNullOrEmpty() && scheduleDates.isNullOrEmpty(),
         repeatWeeks = 0,
         images = images ?: emptyList(),
-        detailType = detailType ?: "TEXT", detailImages = detailImages ?: emptyList(),
+        blocks = com.muyeon.app.ui.blocks.ContentBlocks.forEditing(contentBlocks, description, detailImages),
         isOnline = LessonFormat.isOnline(formats, place), formats = formats ?: emptyList(),
         place = place.orEmpty(), address = address.orEmpty(),
         region = region.orEmpty(), regionCode = regionCode.orEmpty(), lat = lat, lng = lng,
@@ -340,6 +346,7 @@ data class LessonProductDetail(
             homepage = o.stringOrNull("homepage"), notice = o.stringOrNull("notice"),
             cancelPolicy = o.stringOrNull("cancelPolicy"), calendarId = o.intOrNull("calendarId"),
             detailType = o.stringOrNull("detailType"), detailImages = o.stringList("detailImages"),
+            contentBlocks = com.muyeon.app.ui.blocks.ContentBlocks.fromServer(o.opt("contentBlocks")),
             purposes = o.stringList("purposes"), ageGroups = o.stringList("ageGroups"),
             formats = o.stringList("formats"),
         )
@@ -418,53 +425,6 @@ class LessonWizardApi(internal val token: String?) {
             }
         }
     }
-
-    /**
-     * 레슨 이미지 꾸미기(DETAIL_IMAGE) 사용 가능 여부.
-     *  서버·웹과 같은 판정 — /monetization/membership/me 의 `features` 에 DETAIL_IMAGE 가 있는가.
-     *  (예전엔 이용권 행만 봐서 멤버십 등급으로 열린 회원도 잠겨 보일 수 있었다.)
-     *  features 가 없는 구 서버·조회 실패면 예전 이용권(entitlements) 판정으로 폴백한다.
-     */
-    suspend fun hasDetailImage(): Boolean = withContext(Dispatchers.IO) {
-        membershipFeatures()?.let { return@withContext "DETAIL_IMAGE" in it }
-        hasDetailImageEntitlement()
-    }
-
-    /** membership/me `features`. 필드가 없거나 실패하면 null(폴백 신호). */
-    private fun membershipFeatures(): Set<String>? = runCatching {
-        val req = Request.Builder().url("$apiBase/monetization/membership/me")
-            .apply { if (!token.isNullOrEmpty()) addHeader("Authorization", "Bearer $token") }.withActiveType()
-            .build()
-        client.newCall(req).execute().use { res ->
-            if (!res.isSuccessful) return@use null
-            val arr = JSONObject(res.body?.string().orEmpty().ifBlank { "{}" }).optJSONArray("features")
-                ?: return@use null
-            (0 until arr.length()).mapNotNull { i ->
-                when (val v = arr.opt(i)) {
-                    is String -> v
-                    is JSONObject -> v.stringOrNull("featureType")
-                    else -> null
-                }
-            }.toSet()
-        }
-    }.getOrNull()
-
-    /** 구 판정 — DETAIL_IMAGE 이용권(ACTIVE) 보유 여부. */
-    private fun hasDetailImageEntitlement(): Boolean =
-        runCatching {
-            val req = Request.Builder().url("$apiBase/monetization/entitlements/me")
-                .apply { if (!token.isNullOrEmpty()) addHeader("Authorization", "Bearer $token") }.withActiveType()
-                .build()
-            client.newCall(req).execute().use { res ->
-                if (!res.isSuccessful) return@use false
-                val arr = JSONArray(res.body?.string().orEmpty().ifBlank { "[]" })
-                (0 until arr.length()).any { i ->
-                    val o = arr.optJSONObject(i) ?: return@any false
-                    val status = o.stringOrNull("status")
-                    o.optString("featureType") == "DETAIL_IMAGE" && (status == null || status == "ACTIVE")
-                }
-            }
-        }.getOrDefault(false)
 
     suspend fun uploadImage(bytes: ByteArray): Result<String> = withContext(Dispatchers.IO) {
         runCatching {

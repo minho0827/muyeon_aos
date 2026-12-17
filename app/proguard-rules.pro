@@ -70,3 +70,6 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 -keep,includedescriptorclasses class com.muyeon.app.**$$serializer { *; }
+
+# ★ 2026-12-17 레슨 쓰기 임시 저장(Gson) — 필드 이름 그대로.
+-keep class com.muyeon.app.ui.lesson.LessonWizardDraft { <fields>; }

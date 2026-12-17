@@ -106,6 +106,8 @@ data class LessonContentDetail(
     val price: Int?,
     val images: List<String>?,
     val detailImages: List<String>?,
+    /** ★ 12-17 글 · 사진 블록(쓴 순서). null 이면 예전 모양(소개 + 상세 이미지). */
+    val contentBlocks: List<com.muyeon.app.ui.blocks.ContentBlock>? = null,
     val viewCount: Int?,
     val creatorId: Int?,
     val creatorName: String?,
@@ -142,6 +144,7 @@ data class LessonContentDetail(
                 price = if (o.has("price") && !o.isNull("price")) o.optInt("price") else null,
                 images = strings("images")?.takeIf { it.isNotEmpty() } ?: com.muyeon.app.ui.cover.DefaultCovers.url(o)?.let { listOf(it) },
                 detailImages = strings("detailImages"),
+                contentBlocks = com.muyeon.app.ui.blocks.ContentBlocks.fromServer(o.opt("contentBlocks")),
                 viewCount = if (o.has("viewCount") && !o.isNull("viewCount")) o.optInt("viewCount") else null,
                 creatorId = c?.optInt("id"),
                 creatorName = c?.optString("name")?.ifEmpty { null },

@@ -204,7 +204,24 @@ fun LessonContentDetailScreen(
                     }
                 }
 
-                d.description?.takeIf { it.isNotEmpty() }?.let {
+                // ★ 12-17 글 · 사진 블록이 있으면 쓴 순서 그대로(글 사이 사진). 없으면 예전 모양(소개 + 상세 이미지).
+                d.contentBlocks?.let { blocks ->
+                    HorizontalDivider(color = MuyeonColors.border)
+                    Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            stringResource(R.string.lesson_detail_section_intro),
+                            fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 16.sp,
+                            lineHeight = 19.sp, color = MuyeonColors.textHead,
+                        )
+                        com.muyeon.app.ui.blocks.ContentBlocksView(
+                            blocks,
+                            textStyle = androidx.compose.ui.text.TextStyle(fontFamily = customFontFamily, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 24.sp),
+                            textColor = MuyeonColors.body,
+                            onImage = { i, urls -> ImageViewerActivity.start(ctx, JSONArray(urls).toString(), i, false) },
+                        )
+                    }
+                }
+                if (d.contentBlocks == null) d.description?.takeIf { it.isNotEmpty() }?.let {
                     HorizontalDivider(color = MuyeonColors.border)
                     Column(
                         Modifier.fillMaxWidth().padding(20.dp),
@@ -223,7 +240,7 @@ fun LessonContentDetailScreen(
                     }
                 }
 
-                d.detailImages?.takeIf { it.isNotEmpty() }?.let { detailImages ->
+                if (d.contentBlocks == null) d.detailImages?.takeIf { it.isNotEmpty() }?.let { detailImages ->
                     HorizontalDivider(color = MuyeonColors.border)
                     Column(
                         Modifier.fillMaxWidth().padding(20.dp),
