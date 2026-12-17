@@ -92,6 +92,7 @@ class PointsDebugActivity : ResultActivity() {
         if (savedInstanceState == null && !intent.getBooleanExtra("keep", false)) {
             PointsStub.reset(configOf(intent))
             com.muyeon.app.ui.cover.debug.CoverStub.reset(intent.getBooleanExtra("cover", true), intent.getIntExtra("coverFail", 0))
+            com.muyeon.app.ui.blocks.debug.BlocksStub.reset(intent.getBooleanExtra("legacy", false))
             runCatching { org.koin.core.context.GlobalContext.get().get<com.muyeon.app.ui.cover.DefaultCoverRepository>().clearCache() }
             // ★ 12-17 금액은 가짜 서버 값으로 다시 받는다(저장 값 비움 → 지금 값 → 가짜 서버 값).
             com.muyeon.app.ui.points.PointCosts.resetForTest(this)
@@ -110,11 +111,18 @@ class PointsDebugActivity : ResultActivity() {
             if (intent.getBooleanExtra("resend", false)) org.koin.core.context.GlobalContext.get().get<com.muyeon.app.ui.points.purchase.PointPurchaseSync>().flushUnfinished()
         }
         val screen = intent.getStringExtra("screen") ?: "benefits"
+        // ★ 12-17 글 · 사진 블록 — 사진 고르기는 가짜(고를 때마다 picks 장).
+        com.muyeon.app.ui.blocks.debug.BlocksStub.installPicker(intent.getIntExtra("picks", 2))
         setEdgeContent {
             Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
                 when (screen) {
                     "quote" -> Quote()
                     "coverJob", "coverSub", "coverCasting", "coverLesson" -> CoverWrite(screen)
+                    "blocksLesson", "blocksLessonEdit", "blocksJob", "blocksJobEdit" -> BlocksWrite(screen)
+                    "lessonDetail" -> com.muyeon.app.ui.lesson.LessonContentDetailScreen(
+                        api = remember { com.muyeon.app.ui.lesson.LessonBrowseApi(null) }, lessonProductId = 501,
+                        onClose = { finish() }, onSelectLesson = {}, onSelectTeacher = {},
+                    )
                     "purchase" -> com.muyeon.app.ui.points.purchase.PointPurchaseScreen(onBack = { finish() })
                     "points" -> com.muyeon.app.ui.points.PointsScreen(onBack = { finish() })
                     "resume" -> Resume()
@@ -199,6 +207,26 @@ class PointsDebugActivity : ResultActivity() {
             )
             else -> com.muyeon.app.ui.lesson.LessonWizardScreen(
                 api = remember { com.muyeon.app.ui.lesson.LessonWizardApi(null) }, lessonId = null, onClose = { finish() }, onCreated = { saved = true },
+            )
+        }
+    }
+
+    /** ★ 12-17 글 · 사진 블록 쓰기(새 글 · 고치기 레슨 501 · 채용 601) — 저장하면 '저장 완료'(본문은 CoverStub.saved). */
+    @Composable
+    private fun BlocksWrite(screen: String) {
+        var saved by rememberSaveable { mutableStateOf(false) }
+        if (saved) {
+            Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.White).testTag("debug.cover.saved")) { Text("저장 완료", Modifier.padding(20.dp)) }
+            return
+        }
+        when (screen) {
+            "blocksJob", "blocksJobEdit" -> com.muyeon.app.ui.jobposting.JobPostingWizardScreen(
+                api = remember { com.muyeon.app.ui.jobposting.JobPostingApi(null) }, jobId = if (screen == "blocksJobEdit") 601 else null,
+                onClose = { finish() }, onSaved = { saved = true },
+            )
+            else -> com.muyeon.app.ui.lesson.LessonWizardScreen(
+                api = remember { com.muyeon.app.ui.lesson.LessonWizardApi(null) }, lessonId = if (screen == "blocksLessonEdit") 501 else null,
+                onClose = { finish() }, onCreated = { saved = true },
             )
         }
     }

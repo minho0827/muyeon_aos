@@ -29,6 +29,7 @@ import com.muyeon.app.utils.TokenManager
  *     --ez reward true          등록 응답 reward {points:300} / null
  *     --ez long false           소개 12줄
  *     --ez keepDraft false      임시 저장 글 남기기(기본은 지우고 시작)
+ *     --ei picks 2              글쓰기 화면 [사진] 한 번에 붙는 장수(가짜 고르기)
  *
  *   요청 기록: adb logcat -s AiLessonStub
  */
@@ -51,6 +52,8 @@ class AiLessonDebugActivity : ComponentActivity() {
             )
             if (!intent.getBooleanExtra("keepDraft", false)) PrefsAiLessonDraftStore(this).clear()
         }
+        // ★ 12-17 글쓰기 화면 사진 버튼 — 가짜 고르기(고를 때마다 picks 장).
+        com.muyeon.app.ui.blocks.debug.BlocksStub.installPicker(intent.getIntExtra("picks", 2))
         setEdgeContent {
             val api = remember { LessonProductApi(TokenManager.getAccessToken(this)) }
             Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
