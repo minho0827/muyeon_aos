@@ -94,7 +94,9 @@ fun AiLessonComposeScreen(vm: AiLessonViewModel, onLeave: () -> Unit) {
     var askExit by rememberSaveable { mutableStateOf(false) }
     var settings by rememberSaveable { mutableStateOf(false) }
     var priceOpen by rememberSaveable { mutableStateOf(false) }
-    val editor = rememberBlockEditor(c.blocks, locked = s.pasting, onBlocks = vm::setBlocks, onToast = vm::blockToast)
+    // ★ 12-17 비트 기본 이미지 누름 → 사진 시트(AI 레슨 개설에서만).
+    var beetFor by rememberSaveable { mutableStateOf<String?>(null) }
+    val editor = rememberBlockEditor(c.blocks, locked = s.pasting, onBlocks = vm::setBlocks, onToast = vm::blockToast, onBeetTap = { beetFor = it })
     val scroll = rememberScrollState()
     // 붙여 넣는 동안 새 블록이 보이게 아래로 따라간다.
     LaunchedEffect(s.pasting, c.blocks.size, c.blocks.lastOrNull()?.let { (it as? ContentBlock.Text)?.value?.length }) {
@@ -163,6 +165,12 @@ fun AiLessonComposeScreen(vm: AiLessonViewModel, onLeave: () -> Unit) {
         if (s.submitting) SubmittingOverlay()
     }
 
+    beetFor?.let { id ->
+        if (c.blocks.none { it.id == id && (it as? ContentBlock.Image)?.beetId != null }) { androidx.compose.runtime.SideEffect { beetFor = null }; return@let }
+        BeetPhotoSheet(vm, id, onDelete = { editor.requestRemove(id) }, onDismiss = { beetFor = null })
+    }
+    BeetPreload(vm)
+
     if (settings) SettingsSheet(vm, s, pick, priceOpen, onPriceToggle = { priceOpen = !priceOpen }, onDismiss = { settings = false; priceOpen = false })
     if (askExit) {
         WriteExitDialog(
@@ -174,6 +182,54 @@ fun AiLessonComposeScreen(vm: AiLessonViewModel, onLeave: () -> Unit) {
 }
 
 
+
+/**
+ * ★ 12-17 비트 기본 이미지 사진 시트 — [앨범에서 선택] [사진 촬영] [다른 비트 이미지] [삭제] [취소].
+ *   [다른 비트 이미지] = 시트가 0.2초에 사라진 뒤 0.1초 있다가 바로 바뀜(누른 뒤 약 0.3초 · 겹쳐 흐려짐 없음).
+ */
+@Composable
+private fun BeetPhotoSheet(vm: AiLessonViewModel, blockId: String, onDelete: () -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val album = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) { com.muyeon.app.ui.blocks.persistPhoto(context, uri); vm.replaceBeet(blockId, uri.toString()) }
+    }
+    val deniedMsg = stringResource(R.string.cover_camera_denied)
+    val camera = com.muyeon.app.ui.cover.rememberCoverCamera(
+        onShot = { vm.replaceBeet(blockId, it.toString()) },
+        onDenied = { android.widget.Toast.makeText(context, deniedMsg, android.widget.Toast.LENGTH_SHORT).show() },
+    )
+    com.muyeon.app.ui.cover.CoverPhotoSheet(
+        canNext = vm.beetPool().isNotEmpty(),
+        canDelete = true,
+        onAlbum = {
+            com.muyeon.app.ui.blocks.BlockPhotoSource.debugFake?.let { fake -> fake(context, 1).firstOrNull()?.let { vm.replaceBeet(blockId, it) } }
+                ?: album.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        },
+        onCamera = camera,
+        // 시트는 이미 닫혀(화면에서 빠짐) — 기다림은 ViewModel 쪽에서.
+        onNext = { vm.nextBeet(blockId, afterMs = BEET_SWAP_AFTER_MS) },
+        onDelete = onDelete,
+        onDismiss = onDismiss,
+    )
+}
+
+/** 분야 비트 이미지를 미리 받아 둔다 — [다른 비트 이미지] 때 자리 색 없이 바로 바뀌게. */
+@Composable
+private fun BeetPreload(vm: AiLessonViewModel) {
+    val ctx = LocalContext.current
+    val beet by vm.beet.collectAsStateWithLifecycle()
+    val genre = vm.state.collectAsStateWithLifecycle().value.pick?.genreName
+    LaunchedEffect(beet, genre) {
+        if (beet !is com.muyeon.app.ui.cover.CoverUiState.Ready) return@LaunchedEffect
+        val loader = coil3.SingletonImageLoader.get(ctx)
+        vm.beetPool().forEach { img ->
+            val model: Any? = if (com.muyeon.app.ui.blocks.ContentBlocks.isLocal(img.url)) android.net.Uri.parse(img.url) else com.muyeon.app.ui.quote.QuoteUi.imageUrl(img.url)
+            loader.enqueue(coil3.request.ImageRequest.Builder(ctx).data(model).build())
+        }
+    }
+}
+
+private const val BEET_SWAP_AFTER_MS = 100L
 
 @Composable
 private fun SubmittingOverlay() {

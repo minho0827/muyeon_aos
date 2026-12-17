@@ -29,6 +29,7 @@ import com.muyeon.app.utils.TokenManager
  *     --ez reward true          등록 응답 reward {points:300} / null
  *     --ez long false           소개 12줄
  *     --ez keepDraft false      임시 저장 글 남기기(기본은 지우고 시작)
+ *     --es beet none            none(404) | on | off — ★ 12-17 비트 기본 이미지
  *     --ei picks 2              글쓰기 화면 [사진] 한 번에 붙는 장수(가짜 고르기)
  *
  *   요청 기록: adb logcat -s AiLessonStub
@@ -49,7 +50,10 @@ class AiLessonDebugActivity : ComponentActivity() {
                 draftDelayMs = intent.getLongExtra("draftDelay", 0),
                 reward = intent.getBooleanExtra("reward", true),
                 longBody = intent.getBooleanExtra("long", false),
+                beet = intent.getStringExtra("beet") ?: "none",
             )
+            // ★ 12-17 비트 기본 이미지 — 받아 둔 목록을 버리고 이번 설정으로 다시 받는다.
+            org.koin.core.context.GlobalContext.get().get<com.muyeon.app.ui.cover.DefaultCoverRepository>().clearCache()
             if (!intent.getBooleanExtra("keepDraft", false)) PrefsAiLessonDraftStore(this).clear()
         }
         // ★ 12-17 글쓰기 화면 사진 버튼 — 가짜 고르기(고를 때마다 picks 장).

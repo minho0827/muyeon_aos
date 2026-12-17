@@ -118,7 +118,7 @@ val viewModelModule = module {
     // ★ 2026-12-15 비트 다듬기 화면(SavedStateHandle = Activity extra + 복원 값).
     viewModel { com.muyeon.app.ui.bit.BitRefineViewModel(get(), get()) }
     // ★ 2026-12-16 AI 레슨 만들기 흐름 하나(SavedStateHandle + 임시 저장).
-    viewModel { com.muyeon.app.ui.ailesson.AiLessonViewModel(get(), get(), get()) }
+    viewModel { com.muyeon.app.ui.ailesson.AiLessonViewModel(get(), get(), get(), covers = get()) }
     // ★ 2026-12-08 포인트 2단계 혜택 — 진입점(MY·스타일 탭·스타일 상세)이 함께 보는 값은 앱에 하나.
     single { com.muyeon.app.ui.benefits.BenefitsAccess(get(), get(), get()) }
     // ★ 2026-12-08 MY '친구 초대' 줄 — 이벤트 켜짐(open)일 때만.
