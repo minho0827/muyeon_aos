@@ -114,6 +114,8 @@ object NativeRoutes {
             "/my/depositSettlements" -> return Target.Route(Screen.DepositSettlements.route, auth = true)
             "/my/payoutAccount" -> return Target.Route(Screen.PayoutAccount.route, auth = true)
             "/benefits" -> return Target.Route(Screen.Benefits.route, auth = true) // ★ 2026-12-08 포인트 혜택
+            "/benefits/qna" -> return Target.Route(Screen.DanceQna.route, auth = true) // ★ 2026-12-17 무용 질문
+            "/benefits/promo" -> return Target.Route(Screen.LessonPromo.route, auth = true) // ★ 2026-12-17 내 레슨 홍보
             "/changePassword" -> return Target.Route(Screen.ChangePassword.route, auth = true)
             "/lessonGenres" -> return Target.Route(Screen.LessonGenres.route, auth = true)
             "/withdraw" -> return Target.Route(Screen.Withdraw.route, auth = true)

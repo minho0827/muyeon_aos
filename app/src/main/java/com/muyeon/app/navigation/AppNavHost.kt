@@ -400,6 +400,21 @@ fun AppNavHost(
                 onReturnHandled = { entry.savedStateHandle[com.muyeon.app.ui.points.PointsResult.KEY_REFRESH] = false },
             )
         }
+        // ★ 2026-12-17 포인트 계속 모으기 A안 — 무용 질문 묶음(안쪽 이동은 DanceQnaHost) · 내 레슨 홍보. 돌아가면 혜택이 다시 받는다.
+        composable(Screen.DanceQna.route) { entry ->
+            val top = { navController.currentBackStackEntry == entry }
+            com.muyeon.app.ui.earnloop.qna.DanceQnaHost(
+                onBack = { if (top()) navController.popBackStack() },
+                onOpenPath = { p -> if (top()) onOpenPath(p) },
+            )
+        }
+        composable(Screen.LessonPromo.route) { entry ->
+            val top = { navController.currentBackStackEntry == entry }
+            com.muyeon.app.ui.earnloop.promo.LessonPromoScreen(
+                onBack = { if (top()) navController.popBackStack() },
+                onCreateLesson = { if (top()) onOpenPath("/lessons/create") },
+            )
+        }
         // ★ 2026-12-14 강사 MY › 예약금 정산 — 계좌 화면이 저장하고 닫히면 남긴 결과 키로 계좌 줄만 다시 받는다(스크롤 그대로).
         composable(Screen.DepositSettlements.route) { entry ->
             val saved by entry.savedStateHandle.getStateFlow(com.muyeon.app.ui.deposit.settlement.DepositSettlementsResult.KEY_ACCOUNT_SAVED, false).collectAsState()

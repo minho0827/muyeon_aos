@@ -118,6 +118,9 @@ sealed class Screen(val route: String) {
 
     /** ★ 2026-12-08 혜택(MY '혜택' 칸 · 스타일 탭 포인트 칩 · 포인트 화면 '포인트 더 모으기'). 웹 /benefits. */
     data object Benefits : Screen("benefits")
+    /** ★ 2026-12-17 포인트 계속 모으기 A안 — 무용 질문(혜택 화면 안 · 웹 /benefits/qna) · 내 레슨 홍보(웹 /benefits/promo). */
+    data object DanceQna : Screen("benefits/qna")
+    data object LessonPromo : Screen("benefits/promo")
 
     /** ★ 2026-12-14 강사 MY › 예약금 정산 · 정산 계좌(앱 화면 — 웹 경로 /my/depositSettlements · /my/payoutAccount). */
     data object DepositSettlements : Screen("my/depositSettlements")
