@@ -78,6 +78,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -116,6 +117,8 @@ class BlockEditorController internal constructor(last: String?, menuFor: String?
     internal var onBlocks: (List<ContentBlock>) -> Unit = {}
     internal var onToast: (BlockToast) -> Unit = {}
     internal var locked: Boolean = false
+    /** ★ 12-17 비트 기본 이미지 누름(AI 레슨 개설만 넘긴다 — 다른 글쓰기는 null 이라 누름 없음). */
+    internal var onBeetTap: ((String) -> Unit)? = null
     internal var texts = BlockTexts("", "", "%d")
 
     /** 커서가 마지막으로 있던 글 칸(사진을 그 뒤에 넣는다). */
@@ -199,6 +202,7 @@ fun rememberBlockEditor(
     locked: Boolean = false,
     onBlocks: (List<ContentBlock>) -> Unit,
     onToast: (BlockToast) -> Unit,
+    onBeetTap: ((String) -> Unit)? = null,
 ): BlockEditorController {
     val c = rememberSaveable(saver = BlockEditorController.Saver) { BlockEditorController(null, null, false) }
     val limit = stringResource(R.string.block_photos_limit)
@@ -208,6 +212,7 @@ fun rememberBlockEditor(
     c.onBlocks = onBlocks
     c.onToast = onToast
     c.locked = locked
+    c.onBeetTap = onBeetTap
     c.texts = BlockTexts(limit, removed, added)
     return c
 }
@@ -447,9 +452,11 @@ private fun ImageBlockView(c: BlockEditorController, b: ContentBlock.Image, no: 
         Box(
             Modifier.fillMaxWidth().aspectRatio(4f / 5f).graphicsLayer { scaleX = press; scaleY = press }
                 .clip(shape).background(AiInk.or50)
-                .pointerInput(b.id, locked) {
+                .pointerInput(b.id, locked, b.beetId) {
                     if (locked) return@pointerInput
+                    val beet = b.beetId != null
                     detectTapGestures(
+                        onTap = { if (beet) c.onBeetTap?.invoke(b.id) },
                         onPress = { pressed = true; tryAwaitRelease(); pressed = false },
                         onLongPress = {
                             pressed = false
@@ -458,10 +465,16 @@ private fun ImageBlockView(c: BlockEditorController, b: ContentBlock.Image, no: 
                         },
                     )
                 }
-                .semantics { contentDescription = desc }
+                .semantics {
+                    contentDescription = desc
+                    // ★ 12-17 시험 · 접근성 — 비트 기본 이미지면 번호(beet:N), 직접 고른 사진이면 photo.
+                    stateDescription = b.beetId?.let { "beet:$it" } ?: "photo"
+                }
                 .testTag(tag),
         ) {
             BlockImage(b.source, Modifier.fillMaxSize())
+            // ★ 12-17 시험 표시 — 지금 든 비트 이미지 번호(화면에는 안 보임).
+            b.beetId?.let { Box(Modifier.matchParentSize().testTag("beet.$it")) }
             if (selected) Box(Modifier.fillMaxSize().border(2.dp, AiInk.or500, shape).testTag("$tag.selected"))
         }
         if (!locked) {

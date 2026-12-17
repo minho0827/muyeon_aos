@@ -13,8 +13,11 @@ sealed interface ContentBlock {
 
     data class Text(override val id: String, val value: String) : ContentBlock
 
-    /** url = 서버 사진 주소, local = 앨범에서 고른 content/file uri(올리기 전). */
-    data class Image(override val id: String, val url: String?, val local: String?) : ContentBlock {
+    /**
+     * url = 서버 사진 주소, local = 앨범에서 고른 content/file uri(올리기 전).
+     *   ★ 12-17 [beetId] = 비트 기본 이미지(AI 레슨 개설 전용) 번호 — 누르면 사진 시트([다른 비트 이미지]). 직접 고른 사진은 null.
+     */
+    data class Image(override val id: String, val url: String?, val local: String?, val beetId: Int? = null) : ContentBlock {
         val source: String get() = url ?: local.orEmpty()
     }
 }
@@ -203,7 +206,8 @@ object ContentBlocks {
         blocks.forEach { b ->
             when (b) {
                 is ContentBlock.Text -> put(JSONObject().put("id", b.id).put("t", "t").put("v", b.value))
-                is ContentBlock.Image -> put(JSONObject().put("id", b.id).put("t", "i").put("u", b.url ?: JSONObject.NULL).put("l", b.local ?: JSONObject.NULL))
+                is ContentBlock.Image -> put(JSONObject().put("id", b.id).put("t", "i").put("u", b.url ?: JSONObject.NULL).put("l", b.local ?: JSONObject.NULL)
+                    .apply { b.beetId?.let { put("bt", it) } })
             }
         }
     }
@@ -216,7 +220,7 @@ object ContentBlocks {
             val id = o.optString("id").ifEmpty { newId() }
             if (o.optString("t") == "i") {
                 val u = o.str("u"); val l = o.str("l")
-                if (u == null && l == null) null else ContentBlock.Image(id, u, l)
+                if (u == null && l == null) null else ContentBlock.Image(id, u, l, if (o.has("bt") && !o.isNull("bt")) o.optInt("bt") else null)
             } else ContentBlock.Text(id, o.optString("v"))
         }
         return list.ifEmpty { empty() }
@@ -224,6 +228,26 @@ object ContentBlocks {
 
     fun encodeString(blocks: List<ContentBlock>): String = encode(blocks).toString()
     fun decodeString(s: String?): List<ContentBlock> = decode(s?.let { runCatching { JSONArray(it) }.getOrNull() })
+
+    // ── ★ 12-17 비트 기본 이미지(AI 레슨 개설 전용) ──
+
+    /** 첫 사진 자리를 비트 이미지로 — AI 초안에 사진이 없을 때만 부른다(서버 주소 그대로 · 올리지 않음). */
+    fun aiPlanWithBeet(texts: List<String>, beetUrl: String, beetId: Int): List<ContentBlock> {
+        val plan = aiPlan(texts, listOf(beetUrl))
+        return plan.map { if (it is ContentBlock.Image) ContentBlock.Image(it.id, beetUrl, null, beetId) else it }
+    }
+
+    /** 비트 이미지 바꾸기 — 같은 자리 · 같은 id(자리 움직임 없음). */
+    fun swapBeet(blocks: List<ContentBlock>, id: String, url: String, beetId: Int): List<ContentBlock> =
+        blocks.map { if (it.id == id && it is ContentBlock.Image) ContentBlock.Image(id, url, null, beetId) else it }
+
+    /** 비트 이미지 자리를 직접 고른 사진(앨범 · 촬영)으로 — 같은 자리, 비트 표시는 지운다. */
+    fun replaceImage(blocks: List<ContentBlock>, id: String, src: String): List<ContentBlock> =
+        blocks.map {
+            if (it.id == id && it is ContentBlock.Image) {
+                if (isLocal(src)) ContentBlock.Image(id, null, src) else ContentBlock.Image(id, src, null)
+            } else it
+        }
 
     /**
      * AI 초안 붙여넣기 순서 — 소개 → 1번 사진 → 이런 분께 → 2번 사진 → 커리큘럼 → 3번 사진 → 준비물 → 남은 사진 → 빈 글 칸(끝이 사진일 때).

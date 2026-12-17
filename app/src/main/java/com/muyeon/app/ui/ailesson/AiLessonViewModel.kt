@@ -21,6 +21,10 @@ import org.json.JSONArray
 import com.muyeon.app.ui.blocks.ContentBlock
 import com.muyeon.app.ui.blocks.ContentBlocks
 import org.json.JSONObject
+import com.muyeon.app.ui.cover.CoverImage
+import com.muyeon.app.ui.cover.CoverUiState
+import com.muyeon.app.ui.cover.DefaultCoverRepository
+import com.muyeon.app.ui.cover.DefaultCovers
 
 /** 본문을 한 글로 묶을 때 쓰는 머리말(문자열 리소스 — 화면이 넘긴다). */
 data class AiBodyLabels(val who: String, val curriculum: String, val preparation: (String) -> String)
@@ -33,6 +37,8 @@ class AiLessonViewModel(
     private val saved: SavedStateHandle,
     private val repo: AiLessonRepository,
     private val store: AiLessonDraftStore,
+    /** ★ 12-17 비트 기본 이미지(AI 레슨 개설 전용) — 스위치 default_cover 꺼짐 · 오류면 지금과 같다(비트 없음). */
+    private val covers: DefaultCoverRepository? = null,
     private val today: () -> String = { AiLessonSchedule.todayKst() },
 ) : ViewModel() {
 
@@ -54,7 +60,16 @@ class AiLessonViewModel(
     private var lastRedoOf: String? = null
     private var seq = 0L
 
+    /** ★ 12-17 비트 기본 이미지 목록 — 4상태(불러오는 중 · 켜짐 · 꺼짐 · 오류). 켜짐일 때만 붙여넣기에 쓴다. */
+    private val _beet = MutableStateFlow<CoverUiState>(if (covers == null) CoverUiState.Off else CoverUiState.Loading)
+    val beet: StateFlow<CoverUiState> = _beet.asStateFlow()
+
     init {
+        covers?.let { repo ->
+            viewModelScope.launch {
+                _beet.value = repo.catalog().fold({ c -> c?.let { CoverUiState.Ready(it) } ?: CoverUiState.Off }, { CoverUiState.Error(it.message) })
+            }
+        }
         if (_state.value.catalog !is AiUiState.Content) loadTemplates()
         // 프로세스 종료 뒤 '만드는 중' 이었으면 다시 만든다.
         val s = _state.value
@@ -335,7 +350,11 @@ class AiLessonViewModel(
         val s = _state.value
         val d = s.gen.valueOrNull() ?: return false
         if (s.compose?.draftId == d.draftId) return true
-        val final = ComposeState(draftId = d.draftId, title = d.title, blocks = ContentBlocks.aiPlan(pasteTexts(d, labels), s.picks))
+        val texts = pasteTexts(d, labels)
+        // ★ 12-17 고른 사진이 없으면 첫 사진 자리에 고른 분야의 비트 이미지(꺼짐 · 오류 · 목록 없음이면 지금과 같음).
+        val beet = if (s.picks.isEmpty()) beetPool().firstOrNull() else null
+        val blocks = beet?.let { ContentBlocks.aiPlanWithBeet(texts, it.url, it.id) } ?: ContentBlocks.aiPlan(texts, s.picks)
+        val final = ComposeState(draftId = d.draftId, title = d.title, blocks = blocks)
         startPaste(final)
         return true
     }
@@ -400,6 +419,32 @@ class AiLessonViewModel(
         pasteTarget = null
         set { it.copy(compose = target, pasting = false) }
         toast(R.string.block_ai_pasted)
+    }
+
+    // ── ★ 12-17 비트 기본 이미지(AI 레슨 개설 전용) ──
+
+    /** 고른 분야의 비트 이미지(sort 순) — 켜짐이 아니면 빈 목록. */
+    fun beetPool(): List<CoverImage> {
+        val cat = (_beet.value as? CoverUiState.Ready)?.catalog ?: return emptyList()
+        return cat.pool(DefaultCovers.genreCode(_state.value.pick?.genreName))
+    }
+
+    /** [다른 비트 이미지] — 같은 분야 다음 장(끝이면 처음으로). [afterMs] 뒤 바로 바뀐다(시트가 사라진 다음). */
+    fun nextBeet(blockId: String, afterMs: Long = 0L) {
+        if (afterMs > 0) { viewModelScope.launch { delay(afterMs); nextBeet(blockId) }; return }
+        if (_state.value.pasting) return
+        val b = _state.value.compose?.blocks?.firstOrNull { it.id == blockId } as? ContentBlock.Image ?: return
+        val pool = beetPool()
+        if (pool.isEmpty() || b.beetId == null) return
+        val i = pool.indexOfFirst { it.id == b.beetId }
+        val n = pool[(i + 1) % pool.size]
+        editCompose { it.copy(blocks = ContentBlocks.swapBeet(it.blocks, blockId, n.url, n.id)) }
+    }
+
+    /** [앨범에서 선택] · [사진 촬영] — 비트 자리를 고른 사진으로(같은 자리). */
+    fun replaceBeet(blockId: String, src: String) {
+        if (_state.value.pasting) return
+        editCompose { it.copy(blocks = ContentBlocks.replaceImage(it.blocks, blockId, src)) }
     }
 
     // ── 5 새 레슨 ──

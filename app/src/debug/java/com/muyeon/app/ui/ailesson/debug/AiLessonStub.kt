@@ -30,6 +30,8 @@ object AiLessonStub {
         val reward: Boolean = true,
         /** 소개 글 12줄·긴 단어 */
         val longBody: Boolean = false,
+        /** ★ 12-17 비트 기본 이미지 GET /default-covers: none(404 = 지금 운영 그대로) | on(9분야 × 5장) | off(enabled:false) */
+        val beet: String = "none",
     )
 
     @Volatile var config = Config()
@@ -124,6 +126,10 @@ object AiLessonStub {
             else 200 to templates()
         }
         method == "GET" && path == "/lesson-templates/my-info" -> 200 to MY_INFO
+        method == "GET" && path == "/default-covers" && config.beet != "none" -> {
+            com.muyeon.app.ui.cover.debug.CoverStub.on = config.beet == "on"
+            com.muyeon.app.ui.cover.debug.CoverStub.route(method, path, sent) ?: (404 to """{"message":"stub"}""")
+        }
         method == "POST" && path.endsWith("/draft") -> {
             if (config.draftFail != "none" && draftFails < config.failTimes) { draftFails++; fail(config.draftFail) } else 200 to draft()
         }
