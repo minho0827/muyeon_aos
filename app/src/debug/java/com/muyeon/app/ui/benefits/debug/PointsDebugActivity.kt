@@ -91,6 +91,15 @@ class PointsDebugActivity : ResultActivity() {
         PointsStub.install()
         if (savedInstanceState == null && !intent.getBooleanExtra("keep", false)) {
             PointsStub.reset(configOf(intent))
+            // ★ 12-17 포인트 계속 모으기 A안 — --ez earn false(스위치 꺼짐) · --es qna ok|empty|error|off · --ez identity · --ez mission · --ei promoLessons
+            com.muyeon.app.ui.earnloop.debug.EarnLoopStub.reset(
+                com.muyeon.app.ui.earnloop.debug.EarnLoopStub.Config(
+                    on = intent.getBooleanExtra("earn", true), qna = intent.getStringExtra("qna") ?: "ok", qnaFail = intent.getIntExtra("qnaFail", 1),
+                    identity = intent.getBooleanExtra("identity", false), mission = intent.getBooleanExtra("mission", true), promoLessons = intent.getIntExtra("promoLessons", 2),
+                    consent = intent.getBooleanExtra("consent", true), consentView = intent.getBooleanExtra("consentView", true), askerVerified = intent.getBooleanExtra("askerVerified", true), answerRole = intent.getBooleanExtra("answerRole", false),
+                ),
+            )
+            if (!intent.getBooleanExtra("keepDraft", false)) getSharedPreferences("qna_draft", MODE_PRIVATE).edit().clear().commit()
             com.muyeon.app.ui.cover.debug.CoverStub.reset(intent.getBooleanExtra("cover", true), intent.getIntExtra("coverFail", 0))
             com.muyeon.app.ui.blocks.debug.BlocksStub.reset(intent.getBooleanExtra("legacy", false))
             if (!intent.getBooleanExtra("keepDraft", false)) com.muyeon.app.ui.lesson.LessonWizardDraftStore(this).run { clear(null); clear(501) }
@@ -125,6 +134,13 @@ class PointsDebugActivity : ResultActivity() {
                         onClose = { finish() }, onSelectLesson = {}, onSelectTeacher = {},
                     )
                     "purchase" -> com.muyeon.app.ui.points.purchase.PointPurchaseScreen(onBack = { finish() })
+                    // ★ 12-17 포인트 계속 모으기 A안
+                    "qna" -> com.muyeon.app.ui.earnloop.qna.DanceQnaHost(onBack = { finish() }, onOpenPath = { p -> Toast.makeText(this@PointsDebugActivity, p, Toast.LENGTH_SHORT).show() })
+                    "promo" -> com.muyeon.app.ui.earnloop.promo.LessonPromoScreen(onBack = { finish() }, onCreateLesson = { Toast.makeText(this@PointsDebugActivity, "/lessons/create", Toast.LENGTH_SHORT).show() })
+                    "sentQuotes" -> Column(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.White)) {
+                        MainTopBar(title = "보낸 견적", primary = false, onBack = { finish() })
+                        com.muyeon.app.ui.quote.SentQuotesList(api = remember { com.muyeon.app.ui.quote.QuoteApi(null) }, onOpen = { })
+                    }
                     "points" -> com.muyeon.app.ui.points.PointsScreen(onBack = { finish() })
                     "resume" -> Resume()
                     "postings" -> Postings()

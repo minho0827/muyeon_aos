@@ -144,6 +144,9 @@ object PointsStub {
 
     // ★ 3차 가짜 서버(Phase3Stub)가 같은 잔액 · 상태를 쓴다.
     internal var stubBalance: Long get() = balance; set(v) { balance = v }
+    // ★ 12-17 EarnLoopStub(다른 패키지)이 잔액을 늘린다.
+    fun addBalance(n: Long) { balance += n }
+    fun currentBalance(): Long = balance
     internal val stubBumped get() = bumped
     internal var stubRemindDone: Boolean get() = remindDone; set(v) { remindDone = v }
     internal var stubResendLeft: Int get() = resendLeft; set(v) { resendLeft = v }
@@ -157,7 +160,7 @@ object PointsStub {
         calls += "${req.method} $path $sent".trim()
         Log.i(TAG, "${req.method} $path ${sent.take(200)}")
         if (config.slowMs > 0 && path == "/benefits") Thread.sleep(config.slowMs)
-        val (code, text) = synchronized(this) { com.muyeon.app.ui.cover.debug.CoverStub.route(req.method, path, sent) ?: com.muyeon.app.ui.blocks.debug.BlocksStub.route(req.method, path) ?: Phase3Stub.route(req.method, path, req.url.query.orEmpty(), sent) ?: route(req.method, path, sent) }
+        val (code, text) = synchronized(this) { com.muyeon.app.ui.cover.debug.CoverStub.route(req.method, path, sent) ?: com.muyeon.app.ui.blocks.debug.BlocksStub.route(req.method, path) ?: com.muyeon.app.ui.earnloop.debug.EarnLoopStub.route(req.method, path, req.url.encodedQuery.orEmpty(), sent) ?: Phase3Stub.route(req.method, path, req.url.query.orEmpty(), sent) ?: route(req.method, path, sent) }
         if (code == -1) throw java.io.IOException("stub offline")
         return Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(code).message("stub")
             .body(text.toResponseBody("application/json".toMediaType())).build()
@@ -243,6 +246,7 @@ object PointsStub {
             .put("missions", list)
             .put("attendance", JSONObject().put("checkedToday", checked).put("streak", streak).put("todayAmount", if (checked) 10 else if ((streak + 1) % 3 == 0) 20 else 10))
             .put("draw", JSONObject().put("drawnToday", drawn).put("amount", drawAmount ?: JSONObject.NULL).put("multiplier", 3))
+        com.muyeon.app.ui.earnloop.debug.EarnLoopStub.decorate(o) // ★ 12-17 포인트 계속 모으기 A안
         return 200 to o.toString()
     }
 
