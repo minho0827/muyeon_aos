@@ -206,6 +206,11 @@ class AiLessonDeviceTest {
         tap(res("ai.tab.1"))
         tap(res("ai.photo.2")); tap(res("ai.photo.0"))
         find(By.desc("사진 1")); find(By.desc("사진 2")); shot("10_photos_picked")
+        // ★ 12-17 [앨범에서 올리기] 칸 = 정사각형 · 첫 사진 칸과 같은 크기
+        val album = find(res("ai.photos.album")).visibleBounds
+        val cell = find(res("ai.photo.0")).visibleBounds
+        assertTrue("정사각형 ${album.width()}x${album.height()}", kotlin.math.abs(album.width() - album.height()) <= 1)
+        assertTrue("사진 칸과 같은 크기 $album / $cell", kotlin.math.abs(album.width() - cell.width()) <= 1 && kotlin.math.abs(album.height() - cell.height()) <= 1)
         // 앨범에서 올리기 → 시스템 사진 고르기 창이 열린다 → 뒤로.
         tap(res("ai.photos.album"))
         assertTrue("사진 고르기 창", device.wait(Until.gone(res("ai.photos.album")), 5_000))

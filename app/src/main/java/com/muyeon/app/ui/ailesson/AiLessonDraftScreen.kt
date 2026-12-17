@@ -1,5 +1,6 @@
 package com.muyeon.app.ui.ailesson
 
+import androidx.compose.ui.draw.drawBehind
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -251,15 +252,27 @@ private fun PhotosTab(vm: AiLessonViewModel, s: AiFlowState, onAlbum: () -> Unit
             contentPadding = PaddingValues(bottom = 16.dp),
         ) {
             item {
-                Box(
-                    Modifier.aspectRatio(1f).clip(RoundedCornerShape(8.dp)).border(1.5.dp, AiInk.or300, RoundedCornerShape(8.dp))
-                        .aiClick(onClick = onAlbum).testTag("ai.photos.album"),
-                    Alignment.Center,
-                ) { Text(stringResource(R.string.ai_lesson_photos_album), style = aiText(11, FontWeight.SemiBold), color = AiInk.or700, textAlign = TextAlign.Center) }
+                // ★ 12-17 사진 칸과 같은 정사각형 · 점선(1.5dp, 5/4) OR200 · 둥글기 8 · 더하기 아이콘 위 글 아래(iOS 와 같다).
+                Column(
+                    Modifier.fillMaxWidth().aspectRatio(1f).drawBehind {
+                        drawRoundRect(
+                            AiInk.or200, cornerRadius = androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(
+                                width = 1.5.dp.toPx(),
+                                pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())),
+                            ),
+                        )
+                    }.clip(RoundedCornerShape(8.dp)).aiClick(onClick = onAlbum).testTag("ai.photos.album"),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+                ) {
+                    androidx.compose.material3.Icon(painterResource(R.drawable.ic_add), null, tint = AiInk.or500, modifier = Modifier.size(18.dp))
+                    Text(stringResource(R.string.ai_lesson_photos_album), style = aiText(11, FontWeight.SemiBold), color = AiInk.or700, textAlign = TextAlign.Center)
+                }
             }
             items(all, key = { it }) { src ->
                 val n = s.picks.indexOf(src) + 1
-                PhotoCell(src, n, Modifier.testTag("ai.photo.${all.indexOf(src)}")) { vm.togglePick(src) }
+                PhotoCell(src, n, Modifier.fillMaxWidth().testTag("ai.photo.${all.indexOf(src)}")) { vm.togglePick(src) }
             }
         }
     }

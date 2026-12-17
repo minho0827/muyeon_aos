@@ -132,7 +132,7 @@
     <string name="ai_lesson_feedback_sent">의견 전달 완료</string>
     <string name="ai_lesson_photos_hint">레슨 사진 고르기 · 최대 10장 · 1번 = 대표</string>
     <string name="ai_lesson_photos_hint_excluded">내 사진 빼기 선택됨 · 앨범에서 올리기 · 최대 10장 · 1번 = 대표</string>
-    <string name="ai_lesson_photos_album">+\n앨범에서\n올리기</string>
+    <string name="ai_lesson_photos_album">앨범에서\n올리기</string>
     <string name="ai_lesson_photos_max">최대 10장</string>
     <string name="ai_lesson_photos_added">앨범 사진 %1$d장 추가</string>
     <string name="ai_lesson_photo_pick_desc">사진 %1$d</string>
