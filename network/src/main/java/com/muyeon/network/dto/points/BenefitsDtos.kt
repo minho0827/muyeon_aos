@@ -24,6 +24,8 @@ data class BenefitsDto(
     // ★ 2026-12-17 포인트 계속 모으기 A안(스위치 꺼짐이면 칸 없음)
     val beet: BenefitBeetDto? = null,
     val pickup: BenefitPickupDto? = null,
+    // ★ 2026-12-18 '포인트 쓰는 곳' 줄 스위치(없으면 숨김)
+    val showSpend: Boolean? = null,
 ) {
     fun toDomain(): BenefitsInfo = BenefitsInfo(
         enabled = enabled == true,
@@ -36,6 +38,7 @@ data class BenefitsDto(
         draw = draw?.toDomain(),
         beet = beet?.toDomain(),
         pickup = pickup?.toDomain(),
+        showSpend = showSpend == true,
     )
 }
 

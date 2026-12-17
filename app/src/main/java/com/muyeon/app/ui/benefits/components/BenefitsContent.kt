@@ -123,8 +123,11 @@ fun BenefitsContent(
                 }
             }
         }
-        item(key = "gap.spend") { SectionGap() }
-        item(key = "spend") { BenefitsSpendRow(actions.onSpend) }
+        // ★ 12-18 서버 showSpend = true 일 때만 '포인트 쓰는 곳' 줄(앞 간격 포함).
+        if (info.showSpend) {
+            item(key = "gap.spend") { SectionGap() }
+            item(key = "spend") { BenefitsSpendRow(actions.onSpend) }
+        }
         item(key = "bottom") { Spacer(Modifier.height(Dimensions.spacing3XL)) }
     }
 }

@@ -51,6 +51,8 @@ object PointsStub {
         val purchase: Boolean = true,
         /** POST /points/purchase/google 실패(500) 횟수 — 결제됐는데 확인 실패 시험. */
         val purchaseFail: Int = 0,
+        /** ★ 12-18 혜택 응답 showSpend — false 면 '포인트 쓰는 곳' 줄 숨김 시험. */
+        val showSpend: Boolean = true,
     )
 
     /** 관리자 금액(가짜) — 없으면 [def]. */
@@ -242,7 +244,7 @@ object PointsStub {
                     .put("note", JSONObject.NULL),
             )
         }
-        val o = JSONObject().put("enabled", true).put("earn", true).put("spend", true).put("balance", balance).put("events", JSONArray())
+        val o = JSONObject().put("enabled", true).put("earn", true).put("spend", true).put("showSpend", c.showSpend).put("balance", balance).put("events", JSONArray())
             .put("missions", list)
             .put("attendance", JSONObject().put("checkedToday", checked).put("streak", streak).put("todayAmount", if (checked) 10 else if ((streak + 1) % 3 == 0) 20 else 10))
             .put("draw", JSONObject().put("drawnToday", drawn).put("amount", drawAmount ?: JSONObject.NULL).put("multiplier", 3))

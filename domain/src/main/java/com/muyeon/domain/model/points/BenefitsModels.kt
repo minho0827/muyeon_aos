@@ -18,6 +18,8 @@ data class BenefitsInfo(
     val beet: BenefitBeet? = null,
     /** ★ 2026-12-17 떨어진 포인트 줍기(스위치 꺼짐 = null). */
     val pickup: BenefitPickup? = null,
+    /** ★ 2026-12-18 '포인트 쓰는 곳' 줄 스위치 — 서버가 true 를 줄 때만 보인다(없거나 false = 줄 숨김). */
+    val showSpend: Boolean = false,
 )
 
 /** 이벤트 한 줄. 시각은 서버 ISO(UTC) 문자열 그대로. */

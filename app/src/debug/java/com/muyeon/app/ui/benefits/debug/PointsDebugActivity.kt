@@ -376,6 +376,7 @@ class PointsDebugActivity : ResultActivity() {
         boostFail = i.getIntExtra("boostFail", 0),
         costs = i.getStringExtra("costs").orEmpty(),
         purchase = i.getBooleanExtra("purchase", true),
+        showSpend = i.getBooleanExtra("showSpend", true),
         purchaseFail = i.getIntExtra("purchaseFail", 0),
     )
 }
