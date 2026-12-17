@@ -106,6 +106,19 @@ object PostingDetailStub {
             if (method == "DELETE") deleted += m.groupValues[2].toInt()
             return 200 to "{}"
         }
+        // ★ 12-17 채용 2계층 [공간] 시험 — 공간 목록 · 상세(가짜).
+        if (method == "GET") {
+            if (path == "/spaces/categories") return 200 to "[]"
+            if (path == "/spaces") return 200 to JSONArray((1..12).map { n ->
+                JSONObject().put("id", 700 + n).put("name", "시험 공간 $n").put("region", "서울 동작구").put("capacityMax", 10 + n).put("minPrice", 7000 + n * 1000).put("images", JSONArray())
+            }).toString()
+            Regex("/spaces/(\\d+)").matchEntire(path)?.let { m ->
+                val id = m.groupValues[1].toInt()
+                return 200 to JSONObject().put("id", id).put("name", "시험 공간 ${id - 700}").put("ownerId", 4321).put("region", "서울 동작구")
+                    .put("pricePerHour", 9000).put("images", JSONArray()).put("intro", "공간 상세 시험 소개").put("capacityMax", 12).put("hourlyEnabled", true).toString()
+            }
+            if (path.startsWith("/spaces/")) return 200 to "[]"
+        }
         if (path == "/reports") return 200 to "{}"
         if (path.startsWith("/academies/")) return 200 to academy()
         DETAIL.matchEntire(path)?.let { m ->

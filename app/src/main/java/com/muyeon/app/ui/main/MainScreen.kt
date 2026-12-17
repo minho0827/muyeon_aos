@@ -176,6 +176,13 @@ fun MainScreen(
                 //   목록 ViewModel 은 화면 칸에 남으므로, 유형에 따라 달라지는 값은 ViewModel 이 유형 알림으로 다시 맞춘다.
                 // ★ 2026-12-10 시스템 뒤로 = 탭바 ← (들어오기 전 탭). 없으면 안쪽 NavHost 가 먼저 받아 늘 홈으로 갔다.
                 composable(Screen.TabJobs.route) { androidx.activity.compose.BackHandler { viewModel.backToMain() }; androidx.compose.runtime.key(state.typeEpoch) { com.muyeon.app.ui.recruit.HireScreen(recruitActions) } }
+                // ★ 12-17 채용 2계층 [공간] — 공간 대관 목록(앱). 카드 → 앱 공간 상세. 보던 자리는 탭을 오가도 그대로(다시 읽지 않는다).
+                composable(Screen.TabJobSpaces.route) {
+                    androidx.activity.compose.BackHandler { viewModel.backToMain() }
+                    androidx.compose.runtime.key(com.muyeon.app.auth.accountEpoch(), state.typeEpoch) {
+                        SpaceRentTab(reloadOnSelect = null, header = { actions -> com.muyeon.app.ui.components.MainTopBar(stringResource(R.string.tab_space), chat = true, actions = actions) })
+                    }
+                }
                 composable(Screen.TabSubs.route) { androidx.activity.compose.BackHandler { viewModel.backToMain() }; androidx.compose.runtime.key(state.typeEpoch) { com.muyeon.app.ui.recruit.SubsScreen(recruitActions) } }
                 // ★ 2026-12-05 스타일 탭(공간 칸 자리). 보기는 비회원도 — 쓰기·내 스타일은 로그인부터.
                 composable(Screen.TabStyle.route) {
@@ -259,7 +266,7 @@ fun MainScreen(
         val gate = com.muyeon.app.ui.common.rememberTypeGate()
         val writeContext = androidx.compose.ui.platform.LocalContext.current
         val writeScope = androidx.compose.runtime.rememberCoroutineScope()
-        if (selectedTab.mode == BarMode.JOBS) {
+        if (selectedTab.mode == BarMode.JOBS && selectedTab != MainTab.JOB_SPACES) {
             val stage = com.muyeon.app.ui.castingstage.StageRoutes.SHELL
             val t = state.activeType
             val writeItems = com.muyeon.domain.model.member.WriteMenuRules.jobs(state.isLoggedIn, t).map { e ->
@@ -298,9 +305,11 @@ fun MainScreen(
         // ★ 2026-11-08 공간 탭(대관·양도양수) [+ 글쓰기] — 채용 탭과 같은 부품. 서버 등록 권한 그대로:
         //   공간 등록 POST /spaces = 학원·강사·무용수 · 양도 글 POST /studio-transfers = 학원·강사. 보고 있는 탭 항목이 먼저.
         // ★ 2026-11-16 로그인 회원이면 늘 보이고, 누르면 관문을 지난 뒤 등록 화면을 연다(등록 화면 안 유형 검사를 건너뛰지 않게).
-        if (selectedTab == MainTab.SPACES || selectedTab == MainTab.TRANSFERS) {
+        if (selectedTab == MainTab.SPACES || selectedTab == MainTab.TRANSFERS || selectedTab == MainTab.JOB_SPACES) {
             val t = state.activeType
-            val writeItems = com.muyeon.domain.model.member.WriteMenuRules.spaces(state.isLoggedIn, t, transfersFirst = selectedTab == MainTab.TRANSFERS).map { e ->
+            // ★ 12-17 채용 2계층 [공간] 은 공간 등록만(양도 글은 대관·양도 화면에서).
+            val writeItems = com.muyeon.domain.model.member.WriteMenuRules.spaces(state.isLoggedIn, t, transfersFirst = selectedTab == MainTab.TRANSFERS)
+                .filter { selectedTab != MainTab.JOB_SPACES || it.feature == TypeFeature.SPACE_CREATE }.map { e ->
                 if (e.feature == TypeFeature.SPACE_CREATE)
                     com.muyeon.app.ui.components.WriteMenuItem(stringResource(R.string.write_space), rememberVectorPainter(Icons.Rounded.MeetingRoom), AppColors.Primary, "space", e.caption) {
                         gate.require(e.feature) { com.muyeon.app.ui.space.SpaceHubActivity.startEditor(writeContext, null) }
@@ -364,6 +373,7 @@ private fun barLabel(item: BarItem, mode: BarMode, loggedIn: Boolean, activeType
             BarItem.STYLE -> R.string.tab_style
             BarItem.JOBS -> R.string.tab_recruit
             BarItem.SUBS -> R.string.tab_subs
+            BarItem.SPACE -> R.string.tab_space
             else -> R.string.tab_back
         },
     )
@@ -377,5 +387,6 @@ private fun barIcon(item: BarItem): Painter = when (item) {
     BarItem.STYLE -> rememberVectorPainter(Icons.Rounded.Checkroom)
     BarItem.JOBS -> painterResource(R.drawable.ic_tab_note)
     BarItem.SUBS -> painterResource(R.drawable.ic_tab_paper)
+    BarItem.SPACE -> painterResource(R.drawable.ic_menu_building_filled)
     BarItem.MY -> painterResource(R.drawable.ic_tab_my)
 }

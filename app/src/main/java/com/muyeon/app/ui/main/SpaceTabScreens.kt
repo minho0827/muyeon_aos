@@ -30,7 +30,11 @@ import com.muyeon.app.ui.transfer.TransferListState
  *   등록·수정·삭제하고 돌아오면 결과 키(공간 SPACE · 양도 [TransferActivity.RESULT_TRANSFERS])로 목록을 다시 읽는다.
  */
 @Composable
-fun SpaceRentTab(header: @Composable (actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) -> Unit) {
+fun SpaceRentTab(
+    /** 이 탭으로 옮겨 오면 다시 읽는다(MY 공간 대관). null = 보던 자리 그대로(★ 12-17 채용 2계층 [공간]). */
+    reloadOnSelect: MainTab? = MainTab.SPACES,
+    header: @Composable (actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) -> Unit,
+) {
     val context = LocalContext.current
     val api = remember { SpaceApi(context) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -38,7 +42,7 @@ fun SpaceRentTab(header: @Composable (actions: @Composable androidx.compose.foun
     // 공간 화면(등록 위저드·상세)이 SPACE 를 들고 닫히면 목록·찜을 다시 읽는다(MainActivity → AppResults).
     LaunchedEffect(Unit) { collectAppResults(ResultKeys.SPACE) { reloadTick++ } }
     // ★ 12-04 다른 탭에서 공간 칸으로 옮겨 오면 다시 읽는다(상세에서 돌아올 때는 그대로).
-    TabSelectedEffect(MainTab.SPACES) { reloadTick++ }
+    if (reloadOnSelect != null) TabSelectedEffect(reloadOnSelect) { reloadTick++ }
     SpaceListScreen(
         api = api, canCreate = false, onBack = null,
         onOpen = { id, date -> SpaceActivity.start(context, id, date, false) },

@@ -31,6 +31,8 @@ enum class MainTab(
     // 채용 2계층 — 채용(공고 전체 — ★ 12-11 구인·구직 나눔 없앰) · 대타공고.
     JOBS("jobs", "/jobs", R.string.tab_recruit, Screen.TabJobs.route, BarItem.JOBS, BarMode.JOBS),
     SUBS("subs", "/subs", R.string.tab_subs, Screen.TabSubs.route, BarItem.SUBS, BarMode.JOBS),
+    // ★ 12-17 채용 2계층 [공간] — 대타공고 옆. 웹 주소 없음(웹 /spaces 링크는 그대로 SPACES).
+    JOB_SPACES("jobSpaces", "/app/job-spaces", R.string.tab_space, Screen.TabJobSpaces.route, BarItem.SPACE, BarMode.JOBS),
     // ★ 2026-11-09 캐스팅은 공연 칸 안(공연·캐스팅 통합 탭 — 사용자 결정). 채용 2계층에서 뺐다. 링크 /casting 은 그대로 이 탭.
     CASTING("casting", "/casting", R.string.tab_casting, Screen.TabCasting.route, BarItem.PERFORMANCE, BarMode.MAIN),
     MY("my", "/mypage", R.string.tab_my, Screen.TabMy.route, BarItem.MY, BarMode.MAIN),
@@ -56,6 +58,7 @@ enum class MainTab(
             BarItem.STYLE -> STYLE
             BarItem.JOBS -> JOBS
             BarItem.SUBS -> SUBS
+            BarItem.SPACE -> JOB_SPACES
             BarItem.MY -> MY
             BarItem.BACK -> null
         }

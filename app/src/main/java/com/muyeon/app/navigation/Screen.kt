@@ -19,6 +19,8 @@ sealed class Screen(val route: String) {
     data object TabSubs : Screen("tab/subs")
     data object TabSpaces : Screen("tab/spaces")
     data object TabTransfers : Screen("tab/transfers")
+    /** ★ 12-17 채용 2계층 [공간] — 공간 대관 목록. */
+    data object TabJobSpaces : Screen("tab/jobSpaces")
     /** ★ 2026-12-05 스타일 탭(공간 칸 자리). */
     data object TabStyle : Screen("tab/style")
     // 캐스팅·무대 상세·목록 경로는 ui/castingstage/StageRoutes.SHELL("stage/…") 한 곳.
