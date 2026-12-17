@@ -373,6 +373,8 @@ fun SentQuotesList(
 
     // 최초 + 부모 신호(reloadSignal)마다. 목록이 있으면 스켈레톤 없이 조용히 갈아끼운다.
     LaunchedEffect(reloadSignal, filter) { isLoading = items.isEmpty(); load(); isLoading = false }
+    // ★ 2026-12-17 견적 성과 돌려받기 표시(보낸 견적 번호 = 응답 번호).
+    val outcomes = com.muyeon.app.ui.earnloop.quote.rememberQuoteOutcomes(remember(items) { items.map { it.id } })
 
     if (items.isEmpty() && !isLoading && filter.isActive) {
         ListFilterEmpty(onResetFilter)
@@ -391,7 +393,11 @@ fun SentQuotesList(
             ) {
                 itemsIndexed(items, key = { _, it -> it.id }) { _, item ->
                     Box(Modifier.clip(com.muyeon.app.ui.common.MuyeonList.cardShape).muyeonCardBorder()) {
-                        SentQuoteRow(item = item, onClick = { onOpen(item) })
+                        androidx.compose.foundation.layout.Column(Modifier.background(MuyeonColors.surface)) {
+                            SentQuoteRow(item = item, onClick = { onOpen(item) })
+                            // ★ 2026-12-17 견적 성과 돌려받기 — 켜져 있고 단계가 있을 때만 칩(꺼짐 = 지금 화면 그대로).
+                            com.muyeon.app.ui.earnloop.quote.QuoteOutcomeChips(outcomes[item.id])
+                        }
                     }
                 }
                 if (nextCursor != null) item {

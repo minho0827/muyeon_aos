@@ -49,6 +49,11 @@ object AppLinkManager {
                 com.muyeon.app.ui.benefits.ShareVisitReporter.report(ctx, code, path)
             }
         }
+        // ★ 2026-12-17 내 레슨 홍보 링크(/lessons/{번호}?pc=코드) — 로그인한 회원이면 홍보한 강사 방문 적립(서버 판정).
+        runCatching {
+            val ctx = org.koin.java.KoinJavaComponent.get<android.content.Context>(android.content.Context::class.java)
+            com.muyeon.app.ui.earnloop.promo.LessonPromoVisitReporter.report(ctx, path, uri.getQueryParameter("pc"))
+        }
         // ★ 12-05 커뮤니티 방(/chat/community/:id)은 1:1 방 규칙에 걸리지 않게 먼저 거른다 — 일반 링크로 넘겨 NativeRoutes 가 연다.
         val community = Regex("^/chat/community/\\d+/?$").matches(path)
         val roomId = if (community) null else Regex("^/chat/(\\d+)$").find(path)?.groupValues?.get(1)
