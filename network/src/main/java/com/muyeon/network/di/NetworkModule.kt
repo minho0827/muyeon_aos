@@ -80,6 +80,7 @@ val apiModule = module {
     // ★ 2026-11-08 묶음 3 — 대타공고 수정 · 커뮤니티 글쓰기/수정
     single<com.muyeon.network.api.WriteApi> { get<Retrofit>().create(com.muyeon.network.api.WriteApi::class.java) }
     single<com.muyeon.network.api.QuoteFeedApi> { get<Retrofit>().create(com.muyeon.network.api.QuoteFeedApi::class.java) }
+    single<com.muyeon.network.api.ReqListApi> { get<Retrofit>().create(com.muyeon.network.api.ReqListApi::class.java) } // ★ 12-18 레슨을 찾는 회원 새 목록
     // ★ 2026-12-05 스타일 탭
     single<com.muyeon.network.api.StyleApi> { get<Retrofit>().create(com.muyeon.network.api.StyleApi::class.java) }
     single<com.muyeon.network.api.ShopApi> { get<Retrofit>().create(com.muyeon.network.api.ShopApi::class.java) } // ★ 12-06 쇼핑 카테고리 · 브랜드

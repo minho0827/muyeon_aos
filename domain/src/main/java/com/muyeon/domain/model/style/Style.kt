@@ -119,6 +119,8 @@ data class StylePost(
     val styles: List<String> = emptyList(),
     val heightCm: Int? = null,
     val weightKg: Int? = null,
+    /** ★ 12-18 새 글을 올릴 때만 — 서버가 준 포인트 적립(없으면 null). 금액은 서버 값 그대로. */
+    val reward: StyleReward? = null,
 ) {
     /** ★ 12-06 사진 왼쪽 위 "172cm/78kg"(하나만 있으면 그것만, 둘 다 없으면 null). */
     val bodyLabel: String? get() = StyleBody.label(heightCm, weightKg)
@@ -471,3 +473,15 @@ data class StyleFeedPage(
     val page: com.muyeon.domain.common.CursorPage<StyleCard>,
     val firstPostReward: Long?,
 )
+
+/**
+ * ★ 2026-12-18 스타일 글 올리기 포인트 — POST /style/posts 응답 reward { points, code:'style_post', waitingUntil }.
+ *   [waitingUntil] 이 있으면 아직 안 들어온 적립(공개를 유지하면 그날 적립).
+ */
+data class StyleReward(val points: Long, val code: String?, val waitingUntil: String?) {
+    companion object {
+        /** 0P 이하면 없는 것으로. */
+        fun of(points: Long?, code: String?, waitingUntil: String?): StyleReward? =
+            points?.takeIf { it > 0 }?.let { StyleReward(it, code?.ifBlank { null }, waitingUntil?.ifBlank { null }) }
+    }
+}

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ★ 2026-12-18 견적 작성 전체 화면이 오르내리는 동안 뒤 화면은 그대로 둔다. -->
+<translate xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="320"
+    android:fromYDelta="0"
+    android:toYDelta="0" />

@@ -121,6 +121,8 @@ val domainModule = module {
     factory { com.muyeon.domain.usecase.write.WriteCommunityPostUseCase(get()) }
     // ★ 2026-11-08 홈 [레슨] 레슨을 찾는 회원들
     factory { com.muyeon.domain.usecase.quotefeed.QuoteFeedUseCase(get(), get(), get()) }
+    // ★ 2026-12-18 레슨을 찾는 회원 새 목록(필터 · 숨기기)
+    factory { com.muyeon.domain.usecase.reqlist.ReqListUseCase(get()) }
     // ★ 2026-12-05 스타일 탭
     factory { com.muyeon.domain.usecase.style.GetStyleFeedUseCase(get()) }
     factory { com.muyeon.domain.usecase.style.StylePostUseCase(get()) }

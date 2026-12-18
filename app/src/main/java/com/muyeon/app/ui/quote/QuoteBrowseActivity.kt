@@ -66,22 +66,12 @@ class QuoteBrowseActivity : ResultActivity() {
         }
         // 견적 요청 둘러보기(응답)는 강사·학원 전용 — 무용수 유형이면 안내 후 종료(2026-09-26 정책).
         if (!ActiveRole.allowLessonProvider(this)) { finish(); return }
-        setEdgeContent {
-            val api = remember { QuoteApi(TokenManager.getAccessToken(this)) }
-            // 레슨 설정(견적 수신 조건)에서 돌아오면 바뀐 조건으로 다시 읽는다.
-            var prefsReload by rememberSaveable { mutableIntStateOf(0) }
-            val settingsLauncher = rememberResultLauncher { keys ->
-                if (ResultKeys.QUOTE_PREFS in keys) prefsReload++
-            }
-            QuoteBrowseScreen(
-                api = api,
-                onClose = { finish() },
-                // 전공 등록 / 견적 수신 조건 — 네이티브 미이식 화면이라 웹 경로로(브릿지 폴백과 동일).
-                onGoGenreSettings = { openWebAndFinish("/lessonGenres") },
-                onGoLessonSettings = {
-                    settingsLauncher.launch(com.muyeon.app.ui.lesson.LessonActivity.settingsIntent(this))
-                },
-                reloadSignal = prefsReload,
+        // ★ 2026-12-18 레슨을 찾는 회원 새 목록(필터 · 숨기기 · 상세 시트 · 견적 작성 전체 화면). 예전 모아보기(QuoteBrowseScreen)는
+        //   개인 레슨 관리의 '수강생 찾기' 탭에만 남는다.
+        setEdgeContent(background = androidx.compose.ui.graphics.Color.White) {
+            com.muyeon.app.ui.reqlist.ReqListScreen(
+                viewModel = org.koin.androidx.compose.koinViewModel(),
+                onBack = { finish() },
             )
         }
     }

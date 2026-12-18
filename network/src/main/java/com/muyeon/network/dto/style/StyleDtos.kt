@@ -159,6 +159,10 @@ data class StyleCardDto(
 @JsonClass(generateAdapter = true)
 data class StyleStatsDto(val viewCount: Int? = null, val clickCount: Int? = null)
 
+/** ★ 12-18 POST /style/posts 의 reward { points, code, waitingUntil }. */
+@JsonClass(generateAdapter = true)
+data class StyleRewardDto(val points: Long? = null, val code: String? = null, val waitingUntil: String? = null)
+
 @JsonClass(generateAdapter = true)
 data class StylePostDto(
     val id: Long? = null,
@@ -181,6 +185,7 @@ data class StylePostDto(
     val styles: List<String>? = null,
     val heightCm: Int? = null,
     val weightKg: Int? = null,
+    val reward: StyleRewardDto? = null, // ★ 12-18 새 글 포인트(없으면 null)
 ) {
     fun toDomain(): StylePost? {
         val pid = id ?: return null
@@ -203,6 +208,7 @@ data class StylePostDto(
             styles = StyleComposeOptions.normalizeStyles(styles),
             heightCm = heightCm?.takeIf { it in StyleBody.HEIGHT_RANGE },
             weightKg = weightKg?.takeIf { it in StyleBody.WEIGHT_RANGE },
+            reward = reward?.let { com.muyeon.domain.model.style.StyleReward.of(it.points, it.code, it.waitingUntil) },
         )
     }
 }

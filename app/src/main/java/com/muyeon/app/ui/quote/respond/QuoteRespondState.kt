@@ -50,6 +50,11 @@ class QuoteRespondState(
 
     val isLoggedIn: Boolean get() = api.isLoggedIn
 
+    /** ★ 2026-12-18 작성 전체 화면이 보냄으로 돌아옴(비회원 요청 — 채팅방 없음) → 완료 화면. */
+    fun markSent() {
+        (phase as? QuoteRespondPhase.Request)?.let { phase = QuoteRespondPhase.Done(it.detail) }
+    }
+
     suspend fun load() {
         provider = isProvider()
         if (!provider) {

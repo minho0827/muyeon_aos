@@ -209,4 +209,16 @@ class StyleDtoTest {
         sent("SHOES", false).let { assertTrue(it, it.contains("\"category\":\"SHOES\"")); assertFalse(it, it.contains("categoryCode")) }
         sent(null, false).let { assertFalse(it, it.contains("categor")) }
     }
+
+    /** ★ 12-18 POST /style/posts 응답 reward — 서버 금액 그대로 · 0P · null 은 없음. */
+    @Test fun `올리기 응답 — reward`() {
+        val adapter = moshi.adapter(StylePostDto::class.java)
+        val got = adapter.fromJson("""{"id":77,"body":"b","reward":{"points":500,"code":"style_post","waitingUntil":"2026-12-25T00:00:00.000Z"}}""")!!.toDomain()!!
+        assertEquals(500L, got.reward?.points)
+        assertEquals("style_post", got.reward?.code)
+        assertEquals("2026-12-25T00:00:00.000Z", got.reward?.waitingUntil)
+        assertNull(adapter.fromJson("""{"id":77,"body":"b","reward":null}""")!!.toDomain()!!.reward)
+        assertNull(adapter.fromJson("""{"id":77,"body":"b","reward":{"points":0,"code":"style_post"}}""")!!.toDomain()!!.reward)
+        assertNull(adapter.fromJson("""{"id":77,"body":"b"}""")!!.toDomain()!!.reward)
+    }
 }

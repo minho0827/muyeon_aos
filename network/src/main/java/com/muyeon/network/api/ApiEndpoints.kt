@@ -249,6 +249,16 @@ object ApiEndpoints {
     }
 
     /**
+     * ★ 2026-12-18 레슨을 찾는 회원 새 목록 — quotes.controller.ts(available v=2 · req-list.logic.ts) · quote-hides.service.ts.
+     *   계약: muyeon-backend docs/plans/req-list-api.md.
+     */
+    object ReqList {
+        const val AVAILABLE = QuoteFeed.AVAILABLE                         // GET v=2·page·필터 → { items(카드 칸), total, hasMore, hiddenCount, sidoCounts … }
+        const val QUOTE_HIDE = "$API/me/quote-hides/{quoteId}"            // POST · DELETE → { ok, hidden }
+        const val REQUESTER_HIDE = "$API/me/requester-hides/{userId}"     // POST · DELETE → { ok, hidden } · 비회원 요청은 400 GUEST_REQUESTER
+    }
+
+    /**
      * ★ 2026-12-05 스타일 탭 — style.controller.ts(관심 토글은 scraps.controller.ts 의 style/posts/:id/scrap → [Scraps.TOGGLE]).
      *   목록·상세·칩 클릭은 로그인 선택, 나머지는 로그인.
      */

@@ -1,0 +1,348 @@
+package com.muyeon.app.ui.quote.compose
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.muyeon.app.R
+import com.muyeon.app.ui.components.EmptyView
+import com.muyeon.app.ui.components.MuyeonToastData
+import com.muyeon.app.ui.components.MuyeonToastHost
+import com.muyeon.app.ui.lesson.LessonRefundPolicyRepo
+import com.muyeon.app.ui.points.PointCostTable
+import com.muyeon.app.ui.points.PointCosts
+import com.muyeon.app.ui.points.shortage.PointShortageHost
+import com.muyeon.app.ui.points.shortage.rememberPointShortage
+import com.muyeon.app.ui.quote.GUEST_REQUEST_TAG
+import com.muyeon.app.ui.quote.QuoteDepositField
+import com.muyeon.app.ui.quote.QuoteFull
+import com.muyeon.app.ui.quote.QuoteMessageField
+import com.muyeon.app.ui.quote.QuotePill
+import com.muyeon.app.ui.quote.QuoteUi
+import com.muyeon.app.ui.quote.gate.QuoteProfileGateHost
+import com.muyeon.app.ui.quote.gate.rememberQuoteProfileGate
+import com.muyeon.app.ui.common.ApiMessageError
+import com.muyeon.app.ui.quote.respond.QuoteLessonTermsInput
+import com.muyeon.app.ui.quote.respond.QuoteRespondApi
+import com.muyeon.app.ui.quote.respond.QuoteRespondRoles
+import com.muyeon.app.ui.reqlist.ReqPalette
+import com.muyeon.app.ui.reqlist.points
+import com.muyeon.app.ui.reqlist.reqShine
+import com.muyeon.app.ui.reqlist.reqStyle
+import com.muyeon.domain.common.ApiResult
+import com.muyeon.domain.repository.PointsRepository
+import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
+
+/** 작성 화면 4상태. [Closed] = 마감 · 취소 · 이미 보냄(보낼 수 없는 요청). */
+sealed interface QuoteComposeUiState {
+    data object Loading : QuoteComposeUiState
+    data class Content(val quote: QuoteFull) : QuoteComposeUiState
+    data class Closed(val alreadySent: Boolean) : QuoteComposeUiState
+    data class Error(val message: String?) : QuoteComposeUiState
+}
+
+/**
+ * ★ 2026-12-18 견적 작성 전체 화면(시안 rl-fc) — 위 52dp [뒤로] + "{전공} 견적 보내기", 요청 요약(전공 색 6%), 입력 칸, 포인트 안내 줄,
+ *   아래 고정 [견적 보내기 · 200P](전공 색 + 반짝임). 예전 시트의 '제안을 보내시겠습니까?' 확인은 없앴다(사용자 결정 12-18).
+ *   금액을 비우면 묻는 [EmptyPriceConfirmSheet] 는 그대로.
+ */
+@Composable
+fun QuoteComposeScreen(request: QuoteComposeRequest, onClose: () -> Unit, onDone: (QuoteComposeOutcome) -> Unit) {
+    val context = LocalContext.current
+    val api = remember { QuoteRespondApi(context) }
+    var ui by remember { mutableStateOf<QuoteComposeUiState>(QuoteComposeUiState.Loading) }
+    var reload by remember { mutableIntStateOf(0) }
+    var autoMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(reload) {
+        ui = QuoteComposeUiState.Loading
+        if (request.prefillAutoMessage && autoMessage == null) autoMessage = api.myAutoMessage().orEmpty()
+        ui = api.getQuote(request.quoteId).fold(
+            onSuccess = { d ->
+                when {
+                    d == null -> QuoteComposeUiState.Closed(false)
+                    d.myResponse != null && d.myResponse.withdrawnAt == null -> QuoteComposeUiState.Closed(true)
+                    d.expired || d.quote.status != null && d.quote.status != "OPEN" -> QuoteComposeUiState.Closed(false)
+                    else -> QuoteComposeUiState.Content(d.quote)
+                }
+            },
+            onFailure = { QuoteComposeUiState.Error((it as? ApiMessageError)?.message) },
+        )
+    }
+    val pal = ReqPalette.of(request.categoryId ?: (ui as? QuoteComposeUiState.Content)?.quote?.categoryId)
+    val cat = QuoteUi.categoryLabel(request.categoryId ?: (ui as? QuoteComposeUiState.Content)?.quote?.categoryId)
+
+    Column(Modifier.fillMaxSize().background(Color.White).statusBarsPadding().navigationBarsPadding().imePadding()) {
+        // 위 줄 52dp — [뒤로] · 제목 · 오른쪽 빈칸(가운데 맞춤).
+        Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onClose).testTag("quoteCompose.back"), contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.ic_req_back), stringResource(R.string.reqlist_back), tint = Color.Unspecified, modifier = Modifier.size(18.dp))
+            }
+            Text(
+                if (cat.isNotBlank()) stringResource(R.string.quote_compose_title, cat) else stringResource(R.string.quote_compose_title_plain),
+                style = reqStyle(15f, 800, ReqPalette.Ink), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(40.dp))
+        }
+        HorizontalDivider(color = Color(0xFFF0ECE8), thickness = 1.dp)
+        when (val s = ui) {
+            QuoteComposeUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = pal.acc, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
+            }
+            is QuoteComposeUiState.Error -> EmptyView(
+                title = s.message ?: stringResource(R.string.common_list_failed),
+                modifier = Modifier.fillMaxSize(),
+                buttonText = stringResource(R.string.common_retry),
+                onButton = { reload++ },
+            )
+            is QuoteComposeUiState.Closed -> EmptyView(
+                title = stringResource(if (s.alreadySent) R.string.quote_compose_closed_sent else R.string.quote_compose_closed),
+                modifier = Modifier.fillMaxSize(),
+                content = stringResource(R.string.quote_compose_closed_sub),
+            )
+            is QuoteComposeUiState.Content -> ComposeForm(s.quote, request, pal, cat, autoMessage.orEmpty(), api, onDone)
+        }
+    }
+}
+
+@Composable
+private fun ComposeForm(
+    quote: QuoteFull,
+    request: QuoteComposeRequest,
+    pal: ReqPalette,
+    cat: String,
+    initialMessage: String,
+    api: QuoteRespondApi,
+    onDone: (QuoteComposeOutcome) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val gate = rememberQuoteProfileGate()
+    val shortage = rememberPointShortage()
+    val pointsRepo: PointsRepository = koinInject()
+    val costs by PointCosts.state.collectAsState()
+    val cost = costs.cost(PointCostTable.QUOTE_SEND)
+    var balance by remember { mutableStateOf<Long?>(null) }
+    var pointsOn by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        (pointsRepo.me() as? ApiResult.Success)?.data?.let { balance = it.balance; pointsOn = it.enabled && it.spend }
+    }
+
+    val price = rememberSaveable(saver = com.muyeon.app.ui.quote.price.components.QuotePriceFormState.Saver) {
+        com.muyeon.app.ui.quote.price.components.QuotePriceFormState(com.muyeon.app.ui.quote.price.QuotePriceInput(null))
+    }
+    val priceHint by com.muyeon.app.ui.quote.price.components.rememberQuotePriceHint(quote.id)
+    val amountFocus = remember { FocusRequester() }
+    var askEmptyPrice by remember { mutableStateOf(false) }
+    var focusAmount by remember { mutableIntStateOf(0) }
+    LaunchedEffect(focusAmount) { if (focusAmount > 0) runCatching { amountFocus.requestFocus() } }
+    var durationMin by rememberSaveable { mutableStateOf<Int?>(null) }
+    var place by rememberSaveable { mutableStateOf("") }
+    val asksPlace = QuoteLessonTermsInput.asksPlace(quote.placeOwner)
+    val durationRequired = QuoteLessonTermsInput.durationRequired(quote.isAcademyRequest)
+    var message by rememberSaveable(initialMessage) { mutableStateOf(initialMessage) }
+    var takesDeposit by rememberSaveable { mutableStateOf(false) }
+    var depositAmount by rememberSaveable { mutableIntStateOf(10_000) }
+    var refundPolicy by remember { mutableStateOf(LessonRefundPolicyRepo.current()) }
+    LaunchedEffect(Unit) { refundPolicy = LessonRefundPolicyRepo.get() }
+    var includeProfile by rememberSaveable { mutableStateOf(true) }
+    var sending by remember { mutableStateOf(false) }
+    var toast by remember { mutableStateOf<MuyeonToastData?>(null) }
+    val attachmentRole = QuoteRespondRoles.attachmentRole(com.muyeon.app.webview.ActiveRole.current(context))
+    val isAcademy = attachmentRole == "ACADEMY"
+    val depositProblem = if (takesDeposit) price.amount?.let { refundPolicy.depositError(depositAmount, it) } else null
+    val canSend = message.trim().isNotEmpty() && !sending && depositProblem == null && (!durationRequired || durationMin != null)
+    val failed = stringResource(R.string.quote_compose_failed)
+
+    fun send() {
+        if (sending) return
+        sending = true
+        scope.launch {
+            val attachmentType = if (!includeProfile) "NONE" else attachmentRole
+            api.sendResponse(
+                quote.id, price.input(), if (takesDeposit) depositAmount else null, message.trim(), attachmentType,
+                QuoteLessonTermsInput(durationMin, place.takeIf { asksPlace }),
+            ).onSuccess { roomId ->
+                PointCosts.refresh()
+                onDone(QuoteComposeOutcome(quote.id, roomId, quote.guestRequest, declined = false))
+            }.onFailure { e ->
+                sending = false
+                if (!shortage.handle(e) && !gate.blockOnSend(e)) {
+                    toast = MuyeonToastData(System.nanoTime(), (e as? ApiMessageError)?.message?.ifBlank { null } ?: failed)
+                }
+            }
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                // 요청 요약 — 전공 색 6% 바탕.
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(pal.soft).padding(14.dp).testTag("quoteCompose.summary")) {
+                    Text(cat, style = reqStyle(11f, 700, pal.acc, 1f), modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(pal.chipBg).padding(horizontal = 9.dp, vertical = 5.dp))
+                    Text(
+                        request.title ?: stringResource(R.string.reqlist_d_lesson, cat),
+                        style = reqStyle(17f, 900, ReqPalette.Ink), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp),
+                    )
+                    val sub = request.sub ?: quote.region
+                    if (!sub.isNullOrBlank()) Text(sub, style = reqStyle(12f, 600, ReqPalette.Sub), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+                    if (quote.guestRequest || quote.requesterBadge != null) {
+                        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            quote.requesterBadge?.let { QuotePill(it, ReqPalette.Sub) }
+                            if (quote.guestRequest) QuotePill(GUEST_REQUEST_TAG, ReqPalette.Sub)
+                        }
+                    }
+                }
+                com.muyeon.app.ui.quote.price.components.QuotePriceSection(price, priceHint, amountFocus)
+                com.muyeon.app.ui.chat.proposal.ProposalDurationChips(
+                    durationMin, label = stringResource(R.string.quote_respond_duration_label), required = durationRequired,
+                ) { durationMin = it }
+                if (asksPlace) {
+                    com.muyeon.app.ui.chat.proposal.ProposalPlaceField(place, label = stringResource(R.string.quote_respond_place_label)) { place = it }
+                }
+                QuoteDepositField(takesDeposit, { takesDeposit = it }, depositAmount, { depositAmount = it }, refundPolicy, depositProblem)
+                QuoteMessageField(message) { message = it }
+                ProfileRow(includeProfile, isAcademy, pal) { includeProfile = !includeProfile }
+                if (request.allowDecline && quote.isDirect) {
+                    com.muyeon.app.ui.quote.respond.decline.QuoteDeclineAction(
+                        quote, onDeclined = { onDone(QuoteComposeOutcome(quote.id, null, quote.guestRequest, declined = true)) },
+                    )
+                }
+                // 포인트 안내 줄 — 꺼져 있거나 아직 모르면 자리만(흐리게).
+                val bal = balance
+                Text(
+                    if (bal != null) stringResource(R.string.quote_compose_cost_line, points(cost), points(bal), points((bal - cost).coerceAtLeast(0))) else stringResource(R.string.reqlist_d_cost, points(cost)),
+                    style = reqStyle(12f, 600, ReqPalette.Muted),
+                    modifier = Modifier.alpha(if (pointsOn) 1f else 0f).testTag("quoteCompose.cost"),
+                )
+            }
+            // 아래 고정 [견적 보내기 · 200P] — 52dp · 둥글기 14 · 전공 색 + 반짝임.
+            Box(Modifier.fillMaxWidth().background(Color.White)) {
+                HorizontalDivider(color = Color(0xFFF0ECE8), thickness = 1.dp)
+                Box(
+                    Modifier
+                        .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 18.dp)
+                        .fillMaxWidth().height(52.dp)
+                        .shadow(if (canSend) 6.dp else 0.dp, RoundedCornerShape(14.dp), ambientColor = pal.acc, spotColor = pal.acc)
+                        .alpha(if (canSend) 1f else 0.4f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(pal.buttonBrush)
+                        .reqShine(enabled = canSend)
+                        .clickable(enabled = canSend) { if (price.amount == null) askEmptyPrice = true else send() }
+                        .testTag("quoteCompose.send"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        if (sending) stringResource(R.string.quote_compose_sending)
+                        else if (pointsOn) stringResource(R.string.quote_compose_send_cost, points(cost)) else stringResource(R.string.quote_compose_send),
+                        style = reqStyle(15f, 800, Color.White, 1f),
+                    )
+                }
+            }
+        }
+        MuyeonToastHost(toast, Modifier.align(Alignment.BottomCenter), bottomPadding = 96.dp)
+    }
+
+    if (askEmptyPrice) {
+        com.muyeon.app.ui.quote.price.components.EmptyPriceConfirmSheet(
+            hint = priceHint,
+            onFillAmount = { askEmptyPrice = false; focusAmount++ },
+            onSendAnyway = { askEmptyPrice = false; send() },
+            onDismiss = { askEmptyPrice = false },
+        )
+    }
+    // 보낼 때 프로필이 비었다(서버가 막음) — 안내창 · 프로필 작성(쓰던 글은 그대로).
+    QuoteProfileGateHost(gate) { }
+    PointShortageHost(shortage, stringResource(R.string.points_feature_quote))
+}
+
+/** 내 이력서(학원 정보) 넣기 — 동그라미 체크는 그림으로 그린다(시스템 아이콘 대신). */
+@Composable
+private fun ProfileRow(on: Boolean, academy: Boolean, pal: ReqPalette, onToggle: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                .border(1.dp, if (on) pal.acc.copy(alpha = .5f) else Color(0xFFE5DCD5), RoundedCornerShape(12.dp))
+                .background(if (on) pal.soft else Color.White)
+                .clickable(onClick = onToggle).padding(14.dp).testTag("quoteCompose.profile"),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Canvas(Modifier.size(20.dp)) {
+                if (on) {
+                    drawCircle(pal.acc)
+                    val p = Path().apply {
+                        moveTo(size.width * .28f, size.height * .52f)
+                        lineTo(size.width * .44f, size.height * .68f)
+                        lineTo(size.width * .74f, size.height * .36f)
+                    }
+                    drawPath(p, Color.White, style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round))
+                } else {
+                    drawCircle(Color(0xFFCFC4BB), style = Stroke(width = 1.6.dp.toPx()))
+                    drawLine(Color(0xFFCFC4BB), Offset(size.width / 2, size.height * .3f), Offset(size.width / 2, size.height * .7f), 1.6.dp.toPx(), StrokeCap.Round)
+                    drawLine(Color(0xFFCFC4BB), Offset(size.width * .3f, size.height / 2), Offset(size.width * .7f, size.height / 2), 1.6.dp.toPx(), StrokeCap.Round)
+                }
+            }
+            Text(
+                if (academy) "내 학원 정보 넣기" else "내 이력서 넣기",
+                style = reqStyle(14f, 700, if (on) pal.acc else ReqPalette.Ink),
+            )
+        }
+        Text("선택하면 견적 카드에서 내 공개 정보 함께 확인 가능", style = reqStyle(12f, 500, ReqPalette.Muted))
+    }
+}
+

@@ -48,6 +48,7 @@ val dataModule = module {
     single<com.muyeon.domain.repository.SubEditRepository> { com.muyeon.data.repository.SubEditRepositoryImpl(get(), get()) }
     single<com.muyeon.domain.repository.CommunityWriteRepository> { com.muyeon.data.repository.CommunityWriteRepositoryImpl(get(), get()) }
     single<com.muyeon.domain.repository.QuoteFeedRepository> { com.muyeon.data.repository.QuoteFeedRepositoryImpl(get(), get()) }
+    single<com.muyeon.domain.repository.ReqListRepository> { com.muyeon.data.repository.ReqListRepositoryImpl(get(), get()) } // ★ 12-18
     // ★ 2026-12-05 스타일 탭
     single<com.muyeon.domain.repository.StyleRepository> { com.muyeon.data.repository.StyleRepositoryImpl(get(), get(), get()) }
     // ★ 2026-12-08 포인트

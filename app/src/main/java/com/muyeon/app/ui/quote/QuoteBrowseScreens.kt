@@ -150,6 +150,13 @@ class QuoteBrowseState(private val api: QuoteApi) {
     /** 발송 성공 통지 — 같은 화면의 다른 탭(상담)이 다시 읽게 한다(QuoteBrowseScreen 이 채운다). */
     var onResponded: () -> Unit = {}
 
+    /** ★ 2026-12-18 작성 전체 화면이 보냄으로 돌아옴 — 목록에서 빼고 알림(비회원 요청은 카카오톡 안내). */
+    fun onComposed(quoteId: Int, guest: Boolean) {
+        items = items.filterNot { it.id == quoteId }
+        toast = if (guest) GUEST_QUOTE_SENT_TOAST else "견적을 보냈어요. 고객이 확인하면 알림으로 알려드릴게요."
+        onResponded()
+    }
+
     /** 견적 발송 — 성공 시 목록에서 제거(available 은 응답한 요청을 제외하므로 정합). */
     suspend fun respond(
         quoteId: Int,
@@ -682,24 +689,18 @@ private fun BrowseRespondHost(state: QuoteBrowseState, gate: com.muyeon.app.ui.q
         state.toast = declinedToast
         scope.launch { state.load() }
     }
-    // ★ 2026-12-16 포인트 부족(402) — 시트는 그대로 두고 "모으기 먼저".
-    val shortage = com.muyeon.app.ui.points.shortage.rememberPointShortage()
-    com.muyeon.app.ui.points.shortage.PointShortageHost(shortage, stringResource(R.string.points_feature_quote))
+    // ★ 2026-12-18 작성은 전체 화면(QuoteComposeActivity) — 보내면 결과를 받아 그 카드를 빼고 알림, 뒤로면 그대로.
     com.muyeon.app.ui.quote.gate.QuoteProfileGateHost(gate, onDeclined) { quote ->
-        QuoteRespondSheet(
-            quote = quote,
-            attachmentRole = state.attachmentRole,
-            onDismiss = gate::close,
-            onDeclined = onDeclined,
-            onSend = { price, deposit, message, attachmentType, terms ->
-                val sent = state.respond(quote.id, price, deposit, message, attachmentType, terms, { shortage.handle(it) || gate.blockOnSend(it) })
-                if (sent) {
-                    gate.close()
+        com.muyeon.app.ui.quote.compose.QuoteComposeOpener(gate, quote, com.muyeon.app.ui.quote.compose.QuoteComposeRequest.of(quote)) { out ->
+            when {
+                out == null -> Unit
+                out.declined -> { state.toast = declinedToast; scope.launch { state.load() } }
+                else -> {
+                    state.onComposed(out.quoteId, out.guest)
                     if (state.filtered.isEmpty()) onLastSent()
                 }
-                sent
-            },
-        )
+            }
+        }
     }
 }
 
@@ -816,185 +817,5 @@ fun QuoteRequestCard(quote: QuoteFull) {
                 }
             }
         }
-    }
-}
-
-/**
- * 견적 보내기 시트 — iOS `QuoteRespondSheet` 1:1.
- *  금액(단위 칩 · 홀비 · 메모 · 같은 장르 안내) + 예약금(선택) + 메시지 + 내 프로필 첨부 + 발송 재확인.
- *  ★ 2026-12-09 금액을 비우고 보내면 먼저 [EmptyPriceConfirmSheet] 로 한 번 묻는다.
- */
-@Composable
-internal fun QuoteRespondSheet(
-    quote: QuoteFull,
-    attachmentRole: String,                       // TEACHER | ACADEMY
-    onDismiss: () -> Unit,
-    /** 메시지 칸 처음 값 — 견적 응답 화면은 자동 인사 템플릿으로 미리 채운다(웹 QuoteRespond 프리필). 모아보기는 빈칸. */
-    initialMessage: String = "",
-    /** ★ 2026-11-14 다이렉트 요청이면 아래에 "죄송해요, 다음에 뵐게요"(사유 골라 정중히 거절). null 이면 안 보인다. */
-    onDeclined: (() -> Unit)? = null,
-    // (금액 칸, 예약금, 메시지, attachmentType, 수업 조건) → 발송 성공 여부. 실패면 시트를 열어둔 채 버튼을 되살린다.
-    onSend: suspend (com.muyeon.app.ui.quote.price.QuotePriceInput, Int?, String, String, com.muyeon.app.ui.quote.respond.QuoteLessonTermsInput) -> Boolean,
-) {
-    val scope = rememberCoroutineScope()
-    // ★ 2026-12-09 금액 · 단위 · 홀비 · 메모 + 같은 장르 금액 안내(없으면 숨김).
-    //  ★ 2026-12-10 쓰던 값은 rememberSaveable — 프로필을 작성하러 다녀오는 사이 화면이 다시 만들어져도 남는다.
-    val price = rememberSaveable(saver = com.muyeon.app.ui.quote.price.components.QuotePriceFormState.Saver) {
-        com.muyeon.app.ui.quote.price.components.QuotePriceFormState(com.muyeon.app.ui.quote.price.QuotePriceInput(null))
-    }
-    val priceHint by com.muyeon.app.ui.quote.price.components.rememberQuotePriceHint(quote.id)
-    val amountFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-    var askEmptyPrice by remember { mutableStateOf(false) }
-    var focusAmount by remember { mutableIntStateOf(0) }
-    LaunchedEffect(focusAmount) { if (focusAmount > 0) runCatching { amountFocus.requestFocus() } }
-    // ★ 2026-11-27 회당 수업 길이(필수) · 장소(장소 주인이 강사일 때만) — 회원 약속잡기가 이 값으로 고정된다.
-    var durationMin by rememberSaveable { mutableStateOf<Int?>(null) }
-    var place by rememberSaveable { mutableStateOf("") }
-    val asksPlace = com.muyeon.app.ui.quote.respond.QuoteLessonTermsInput.asksPlace(quote.placeOwner)
-    val durationRequired = com.muyeon.app.ui.quote.respond.QuoteLessonTermsInput.durationRequired(quote.isAcademyRequest)
-    var message by rememberSaveable { mutableStateOf(initialMessage) }
-    var takesDeposit by rememberSaveable { mutableStateOf(false) }
-    var depositAmount by rememberSaveable { mutableIntStateOf(10_000) }
-    // 예약금 한도(관리자 '환불 규정') — 선택지·안내·검사가 이 값을 따른다.
-    var refundPolicy by remember { mutableStateOf(LessonRefundPolicyRepo.current()) }
-    LaunchedEffect(Unit) { refundPolicy = LessonRefundPolicyRepo.get() }
-    var includeProfile by rememberSaveable { mutableStateOf(true) }
-    var confirmSend by remember { mutableStateOf(false) }
-    var sending by remember { mutableStateOf(false) }
-    val isAcademy = attachmentRole == "ACADEMY"
-    val attachmentType = if (!includeProfile) "NONE" else attachmentRole
-    // 금액을 비우면(협의) 비율 검사는 서버에 맡긴다.
-    val depositProblem = if (takesDeposit) price.amount?.let { refundPolicy.depositError(depositAmount, it) } else null
-    val canSend = message.trim().isNotEmpty() && !sending && depositProblem == null && (!durationRequired || durationMin != null)
-
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        // ★ 2026-11-09 입력부만 스크롤하고 [제안 보내기]는 그 아래 고정 — 예전엔 버튼이 스크롤 맨 끝이라
-        //   메시지 입력 중 키보드가 올라오면 내려서 찾아야 했다(iOS 같은 화면과 함께 고침).
-        Column(
-            Modifier
-                .clip(RoundedCornerShape(16.dp))
-                .background(MuyeonColors.surface),
-        ) {
-        Column(
-            Modifier
-                .weight(1f, fill = false)
-                .verticalScroll(rememberScrollState())
-                .padding(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Text(
-                "${QuoteUi.categoryLabel(quote.categoryId)} 제안 보내기",
-                fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 17.sp,
-                lineHeight = 20.sp, color = MuyeonColors.textHead,
-            )
-            // 비회원 요청 — 보낼 때 채팅방이 없다는 안내(웹 시트 헤더와 같은 문구).
-            quote.requesterBadge?.let { badge ->
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    QuotePill(badge, MuyeonColors.textSub)
-                    quote.academyName?.let { name ->
-                        Text(name, fontFamily = customFontFamily, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = MuyeonColors.textSub)
-                    }
-                }
-            }
-            if (quote.guestRequest) {
-                // ★ 2026-11-25 안내 문장은 빼고 배지만 둔다(운영 요청).
-                QuotePill(GUEST_REQUEST_TAG, MuyeonColors.textSub)
-            }
-            com.muyeon.app.ui.quote.price.components.QuotePriceSection(price, priceHint, amountFocus)
-            com.muyeon.app.ui.chat.proposal.ProposalDurationChips(
-                durationMin, label = stringResource(com.muyeon.app.R.string.quote_respond_duration_label), required = durationRequired,
-            ) { durationMin = it }
-            if (asksPlace) {
-                com.muyeon.app.ui.chat.proposal.ProposalPlaceField(
-                    place, label = stringResource(com.muyeon.app.R.string.quote_respond_place_label),
-                ) { place = it }
-            }
-            // 예약금 — 한도는 관리자 '환불 규정'(서버 quotes.service 도 같은 값으로 검사)
-            QuoteDepositField(takesDeposit, { takesDeposit = it }, depositAmount, { depositAmount = it }, refundPolicy, depositProblem)
-            QuoteMessageField(message) { message = it }
-
-            // 내 프로필 첨부 — 켜면 견적 카드에 기본 이력서(강사) / 학원 기본정보(학원)가 붙는다.
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFFF2F2F7))
-                    .clickable { includeProfile = !includeProfile }
-                    .padding(14.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    if (includeProfile) Icons.Filled.CheckCircle else Icons.Filled.AddCircleOutline,
-                    null,
-                    tint = if (includeProfile) MuyeonColors.primary else MuyeonColors.textHead,
-                    modifier = Modifier.size(20.dp),
-                )
-                Text(
-                    if (isAcademy) "내 학원 정보 넣기" else "내 이력서 넣기",
-                    fontFamily = customFontFamily, fontWeight = FontWeight.Medium, fontSize = 15.sp,
-                    lineHeight = 18.sp,
-                    color = if (includeProfile) MuyeonColors.primary else MuyeonColors.textHead,
-                )
-            }
-            Text(
-                "선택하면 견적 카드에서 내 공개 정보를 함께 확인할 수 있어요.",
-                fontFamily = customFontFamily, fontSize = 12.sp, lineHeight = 16.sp,
-                color = MuyeonColors.textSub,
-            )
-            if (quote.isDirect && onDeclined != null) {
-                com.muyeon.app.ui.quote.respond.decline.QuoteDeclineAction(quote, onDeclined = { onDismiss(); onDeclined() })
-            }
-        }
-
-            Text(
-                if (sending) "보내는 중…" else "제안 보내기",
-                fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 16.sp,
-                lineHeight = 19.sp, color = Color.White, textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 20.dp)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(26.dp))
-                    .background(if (canSend) MuyeonColors.primary else Color.Gray.copy(alpha = 0.4f))
-                    .clickable(enabled = canSend) { if (price.amount == null) askEmptyPrice = true else confirmSend = true }
-                    .padding(vertical = 15.dp),
-            )
-        }
-    }
-
-    if (askEmptyPrice) {
-        com.muyeon.app.ui.quote.price.components.EmptyPriceConfirmSheet(
-            hint = priceHint,
-            onFillAmount = { askEmptyPrice = false; focusAmount++ },
-            onSendAnyway = { askEmptyPrice = false; if (!sending) confirmSend = true },
-            onDismiss = { askEmptyPrice = false },
-        )
-    }
-
-    if (confirmSend) {
-        QuoteDialog(
-            title = "제안을 보내시겠습니까?",
-            message = if (includeProfile) {
-                if (isAcademy) "학원 기본정보가 견적 카드에 함께 전달돼요." else "기본 이력서가 견적 카드에 함께 전달돼요."
-            } else {
-                "프로필 없이 금액과 메시지만 전달돼요."
-            },
-            confirmText = "제안 보내기",
-            onConfirm = {
-                confirmSend = false
-                sending = true
-                scope.launch {
-                    val sent = onSend(
-                        price.input(),
-                        if (takesDeposit) depositAmount else null,
-                        message.trim(),
-                        attachmentType,
-                        com.muyeon.app.ui.quote.respond.QuoteLessonTermsInput(durationMin, place.takeIf { asksPlace }),
-                    )
-                    if (!sent) sending = false   // iOS `if !sent { sending = false }`
-                }
-            },
-            onDismiss = { confirmSend = false },
-        )
     }
 }

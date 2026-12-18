@@ -1,0 +1,257 @@
+package com.muyeon.app.ui.reqlist.components
+
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.muyeon.app.R
+import com.muyeon.app.ui.reqlist.ReqLabels
+import com.muyeon.app.ui.reqlist.ReqPalette
+import com.muyeon.app.ui.reqlist.drawReqWave
+import com.muyeon.app.ui.reqlist.points
+import com.muyeon.app.ui.reqlist.reqShine
+import com.muyeon.app.ui.reqlist.reqStyle
+import com.muyeon.domain.model.reqlist.ReqCardRules
+import com.muyeon.domain.model.reqlist.ReqListItem
+
+/** 상세 시트 아래 버튼이 할 일. */
+enum class ReqDetailAction { SEND, VIEW_SENT, CHARGE }
+
+/** 아래 줄 상태 — 보냄 · 모자람 · 보낼 수 있음. */
+fun reqDetailAction(item: ReqListItem, balance: Long?, cost: Long, pointsOn: Boolean): ReqDetailAction = when {
+    item.mySent -> ReqDetailAction.VIEW_SENT
+    pointsOn && balance != null && balance < cost -> ReqDetailAction.CHARGE
+    else -> ReqDetailAction.SEND
+}
+
+/**
+ * ★ 2026-12-18 요청 상세 — 하나뿐인 아래 시트(시안 H안). 카드를 눌러도, 카드의 [견적 보내기]를 눌러도 이 시트.
+ *   위 104dp 전공 색 칸 + 물결 + 대각선 진한 막(16%) · 겹친 흰 카드(제목 · 대상 · 숫자 셋 · 남긴 말 · 세 줄) · 아래 78dp 고정 줄.
+ *   본문을 20 넘게 내리면 화면 가득 커진다(손잡이를 눌러도).
+ */
+@Composable
+fun ReqDetailSheet(
+    item: ReqListItem,
+    now: Long,
+    balance: Long?,
+    cost: Long,
+    pointsOn: Boolean,
+    busy: Boolean,
+    onClose: () -> Unit,
+    onAction: (ReqDetailAction) -> Unit,
+) {
+    val pal = ReqPalette.of(item.categoryId)
+    val scroll = rememberScrollState()
+    var full by remember(item.id) { mutableStateOf(false) }
+    LaunchedEffect(scroll.value) { if (scroll.value > 20) full = true }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val parentH = maxHeight
+        val h by animateDpAsState(if (full) parentH - 30.dp else parentH * .72f, tween(300, easing = ReqSheetEasing), label = "detailH")
+        Column(
+            Modifier.fillMaxWidth().height(h)
+                .shadow(12.dp, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                .background(Color.White)
+                .clickable(remember { MutableInteractionSource() }, indication = null) { }
+                .testTag("reqlist.detail"),
+        ) {
+            Box(Modifier.fillMaxWidth().height(22.dp).clickable(remember { MutableInteractionSource() }, indication = null) { full = !full }, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(38.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFFDDD6D0)))
+            }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = 24.dp)) {
+                    Hero(pal)
+                    Body(item, now, pal)
+                }
+                Box(
+                    Modifier.padding(start = 14.dp, top = 8.dp).size(34.dp).clip(CircleShape).background(Color.White.copy(alpha = .9f))
+                        .clickable(onClick = onClose).testTag("reqlist.detail.back"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(painterResource(R.drawable.ic_req_back), stringResource(R.string.reqlist_back), tint = Color.Unspecified, modifier = Modifier.size(16.dp))
+                }
+            }
+            BottomBar(item, pal, balance, cost, pointsOn, busy, onAction)
+        }
+    }
+}
+
+@Composable
+private fun Hero(pal: ReqPalette) {
+    Box(
+        Modifier.fillMaxWidth().height(104.dp).drawBehind {
+            drawRect(pal.brush(size))
+            drawReqWave(pal.acc)
+            // 대각선 진한 막 — polygon(62% 0, 100% 0, 100% 100%, 30% 100%) · 글자색 16%.
+            val p = Path().apply {
+                moveTo(size.width * .62f, 0f); lineTo(size.width, 0f); lineTo(size.width, size.height); lineTo(size.width * .30f, size.height); close()
+            }
+            drawPath(p, ReqPalette.Ink.copy(alpha = .16f))
+        },
+    )
+}
+
+@Composable
+private fun Body(item: ReqListItem, now: Long, pal: ReqPalette) {
+    Column(
+        Modifier.fillMaxWidth().offset(y = (-28).dp)
+            .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(Color.White)
+            .padding(start = 18.dp, end = 18.dp, top = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            ReqLabels.category(item), style = reqStyle(11f, 700, pal.acc, 1f),
+            modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(pal.chipBg).padding(horizontal = 9.dp, vertical = 5.dp),
+        )
+        Text(
+            ReqLabels.title(item), style = reqStyle(23f, 900, Color(0xFF161210), 1.28f, -.7f), textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 10.dp).testTag("reqlist.detail.title"),
+        )
+        Text(ReqLabels.whoRegion(item), style = reqStyle(13f, 600, ReqPalette.Sub), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
+        // 숫자 셋 — 시작 · 마감 · 올라옴.
+        Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp)) {
+            Stat(stringResource(if (ReqCardRules.startsSoon(item)) R.string.reqlist_d_now else R.string.reqlist_d_nego), stringResource(R.string.reqlist_d_start), first = true)
+            val dd = when (val d = ReqCardRules.deadline(item.expiresAt, now)) {
+                ReqCardRules.Deadline.Today -> stringResource(R.string.reqlist_d_today)
+                is ReqCardRules.Deadline.Days -> stringResource(R.string.reqlist_d_dday, d.n)
+                null -> "-"
+            }
+            Stat(dd, stringResource(R.string.reqlist_d_deadline))
+            Stat(ReqLabels.ago(item, now) ?: "-", stringResource(R.string.reqlist_d_posted))
+        }
+        // 남긴 말 — 없으면 학원은 급여 · 고용 형태, 그 밖은 '남긴 말 없음'.
+        val memo = item.memo
+            ?: if (item.isAcademy) listOfNotNull(item.payLabel, item.employmentLabel).joinToString(" · ").ifBlank { null } else null
+        Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 12.dp)) {
+            Text(
+                memo?.let { "“$it”" } ?: stringResource(R.string.reqlist_d_memo_none),
+                style = reqStyle(12.5f, 500, Color(0xFF5C524B), 1.6f), textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp).testTag("reqlist.detail.memo"),
+            )
+            HorizontalDivider(color = Color(0xFFF0EAE5), thickness = 1.dp)
+        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 6.dp)) {
+            Feat(R.drawable.ic_req_pin, ReqLabels.method(item), item.regionLabel)
+            Feat(R.drawable.ic_req_cal, ReqLabels.days(item) ?: ReqLabels.start(item), item.whenLabel ?: ReqLabels.start(item))
+            if (item.isAcademy) Feat(R.drawable.ic_req_won, item.payLabel ?: "-", item.employmentLabel)
+            else {
+                val f = ReqLabels.formats(item)
+                Feat(R.drawable.ic_req_people, f?.let { if (it.endsWith("레슨")) it else stringResource(R.string.reqlist_d_lesson, it) } ?: "-", ReqLabels.who(item))
+            }
+        }
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.Stat(value: String, label: String, first: Boolean = false) {
+    Column(
+        Modifier.weight(1f).drawBehind {
+            if (!first) drawLine(Color(0xFFEEE7E1), Offset(0f, 0f), Offset(0f, size.height), 1.dp.toPx())
+        },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(value, style = reqStyle(16f, 800, ReqPalette.Ink), maxLines = 1)
+        Text(label, style = reqStyle(10.5f, 600, Color(0xFF8E8E8E)), maxLines = 1)
+    }
+}
+
+@Composable
+private fun Feat(icon: Int, title: String, sub: String?) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(painterResource(icon), null, tint = Color.Unspecified, modifier = Modifier.padding(top = 1.dp).size(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = reqStyle(13f, 700, ReqPalette.Ink, 1.35f))
+            Text(sub ?: "", style = reqStyle(11.5f, 500, Color(0xFF8E8E8E), 1.45f), modifier = Modifier.alpha(if (sub.isNullOrBlank()) 0f else 1f))
+        }
+    }
+}
+
+/** 아래 78dp 고정 줄 — 왼쪽 두 줄(금액 · 포인트) + 오른쪽 150×48 버튼. */
+@Composable
+private fun BottomBar(
+    item: ReqListItem, pal: ReqPalette, balance: Long?, cost: Long, pointsOn: Boolean, busy: Boolean, onAction: (ReqDetailAction) -> Unit,
+) {
+    val action = reqDetailAction(item, balance, cost, pointsOn)
+    Column(Modifier.fillMaxWidth().background(Color.White).navigationBarsPadding()) {
+        HorizontalDivider(color = Color(0xFFEEEEEE), thickness = 1.dp)
+        Row(Modifier.fillMaxWidth().height(78.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).alpha(if (action == ReqDetailAction.VIEW_SENT || pointsOn) 1f else 0f).testTag("reqlist.detail.cost")) {
+                val (title, sub) = when (action) {
+                    ReqDetailAction.VIEW_SENT -> stringResource(R.string.reqlist_d_sent_title) to stringResource(R.string.reqlist_d_sent_sub)
+                    ReqDetailAction.CHARGE -> stringResource(R.string.reqlist_d_cost, points(cost)) to
+                        stringResource(R.string.reqlist_d_short, points(balance ?: 0), points(cost - (balance ?: 0)))
+                    ReqDetailAction.SEND -> stringResource(R.string.reqlist_d_cost, points(cost)) to
+                        (balance?.let { stringResource(R.string.reqlist_d_balance, points(it), points((it - cost).coerceAtLeast(0))) } ?: "")
+                }
+                Text(title, style = reqStyle(14f, 800, ReqPalette.Ink), maxLines = 1)
+                Text(sub, style = reqStyle(11f, 500, Color(0xFF8E8E8E)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.width(10.dp))
+            Box(
+                Modifier.width(150.dp).height(48.dp)
+                    .shadow(6.dp, RoundedCornerShape(12.dp), ambientColor = pal.acc, spotColor = pal.acc)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(pal.buttonBrush)
+                    .reqShine(enabled = action == ReqDetailAction.SEND && !busy)
+                    .alpha(if (busy) .6f else 1f)
+                    .clickable(enabled = !busy) { onAction(action) }
+                    .testTag("reqlist.detail.go"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    stringResource(
+                        when (action) {
+                            ReqDetailAction.VIEW_SENT -> R.string.reqlist_sent_view
+                            ReqDetailAction.CHARGE -> R.string.reqlist_d_charge
+                            ReqDetailAction.SEND -> R.string.reqlist_send
+                        },
+                    ),
+                    style = reqStyle(14f, 800, Color.White, 1f), maxLines = 1,
+                )
+            }
+        }
+    }
+}

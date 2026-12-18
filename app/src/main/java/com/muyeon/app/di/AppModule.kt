@@ -158,6 +158,7 @@ val viewModelModule = module {
     viewModel { p -> com.muyeon.app.ui.lessonlist.LessonListViewModel(p.values.getOrNull(0) as String?, p.values.getOrNull(1) as String?, get(), get(), get(), get(), get(), get(), get()) }
     // ★ 2026-11-08 홈 [레슨] 레슨을 찾는 회원들 전체보기
     viewModel { p -> com.muyeon.app.ui.quotefeed.QuoteFeedViewModel(p.values.getOrNull(0) as String?, get(), get()) }
+    viewModel { com.muyeon.app.ui.reqlist.ReqListViewModel(get(), get(), get(), get()) } // ★ 12-18 레슨을 찾는 회원 새 목록
     // ★ 2026-11-08 로그인 · 아이디 찾기/비밀번호 재설정 — 인자: type(id·pw)
     viewModel { com.muyeon.app.ui.auth.LoginViewModel(get(), get()) }
     viewModel { p -> com.muyeon.app.ui.auth.AccountRecoveryViewModel(p.get(), get(), get()) }

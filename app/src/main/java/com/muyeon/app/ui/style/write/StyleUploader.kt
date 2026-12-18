@@ -54,6 +54,12 @@ class StyleUploader(
     private val _state = MutableStateFlow<StyleUploadState?>(null)
     val state: StateFlow<StyleUploadState?> = _state.asStateFlow()
 
+    /** ★ 12-18 새 글 포인트(서버 reward) — 스타일 탭이 적립 팝업을 띄우고 [consumeReward] 로 비운다. */
+    private val _reward = MutableStateFlow<com.muyeon.domain.model.style.StyleReward?>(null)
+    val reward: StateFlow<com.muyeon.domain.model.style.StyleReward?> = _reward.asStateFlow()
+
+    fun consumeReward() { _reward.value = null }
+
     private var job: Job? = null
     private var draft: StyleDraft? = null
     private var dir: File? = null
@@ -109,6 +115,7 @@ class StyleUploader(
             when (val r = write.save(null, d)) {
                 is ApiResult.Success -> {
                     StyleResults.publishCreated(r.data.id)
+                    r.data.reward?.let { _reward.value = it }
                     _state.value = _state.value?.copy(phase = StyleUploadState.Phase.DONE)
                     // 폴더를 옮기지 못했으면(dir == null) 쓰던 글 자리에 남아 있다 — 이어 쓰기로 다시 묻지 않게 지운다.
                     if (dir == null) files.deleteDraft() else files.deleteUpload(dir)

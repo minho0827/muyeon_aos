@@ -134,7 +134,16 @@ fun BenefitsScreen(
             onAttend = viewModel::attend,
             onStampShown = viewModel::stampShown,
             onDraw = viewModel::draw,
-            onMissionGo = { m -> if (viewModel.go(m)) MissionTargets.pathOf(m.go)?.let { p -> if (MissionTargets.isExternal(p)) cb.onOpenExternal(p) else cb.onOpenPath(p) } },
+            onMissionGo = { m ->
+                if (viewModel.go(m)) MissionTargets.pathOf(m.go)?.let { p ->
+                    when {
+                        MissionTargets.isExternal(p) -> cb.onOpenExternal(p)
+                        // ★ 12-18 스타일 미션 — 스타일 탭으로 바로(경로를 웹 · 시트로 열지 않는다).
+                        p == MissionTargets.STYLE_TAB -> goStyle()
+                        else -> cb.onOpenPath(p)
+                    }
+                }
+            },
             onMissionClaim = viewModel::claimMission,
             onBuy = if (canBuy) ({ buy.launch(Unit) }) else null,
             onBeet = viewModel::beet,

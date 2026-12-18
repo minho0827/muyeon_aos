@@ -20,4 +20,10 @@ class MissionTargetsTest {
     @Test fun unknownNativeFallsBackToWebPath() {
         assertEquals("/x", MissionTargets.pathOf(MissionGo("Nope", emptyMap(), "/x")))
     }
+
+    /** ★ 12-18 스타일 글 올리기 [참여] — 올리기 시트 경로가 아니라 스타일 탭(혜택 화면이 탭 이동으로 연다). */
+    @Test fun styleComposeGoesToStyleTab() {
+        assertEquals(MissionTargets.STYLE_TAB, MissionTargets.pathOf(MissionGo("StyleCompose", emptyMap(), "/style/write")))
+        assertEquals(MissionTargets.STYLE_TAB, MissionTargets.pathOf(MissionGo("StyleFeed", emptyMap(), "/style")))
+    }
 }

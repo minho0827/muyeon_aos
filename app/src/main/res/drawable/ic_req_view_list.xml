@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ★ 2026-12-18 레슨을 찾는 회원 새 목록(시안 req-list-mock 그대로) · 줄 보기(색은 tint) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="16dp" android:height="16dp"
+    android:viewportWidth="16" android:viewportHeight="16">
+    <path android:fillColor="#FFFFFF" android:pathData="M2.7,2h1.6a1.2,1.2 0,0 1,1.2,1.2v1.6a1.2,1.2 0,0 1,-1.2,1.2h-1.6a1.2,1.2 0,0 1,-1.2,-1.2v-1.6a1.2,1.2 0,0 1,1.2,-1.2z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M8,3h5.5a1,1 0,0 1,1,1v0a1,1 0,0 1,-1,1h-5.5a1,1 0,0 1,-1,-1v-0a1,1 0,0 1,1,-1z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M2.7,10h1.6a1.2,1.2 0,0 1,1.2,1.2v1.6a1.2,1.2 0,0 1,-1.2,1.2h-1.6a1.2,1.2 0,0 1,-1.2,-1.2v-1.6a1.2,1.2 0,0 1,1.2,-1.2z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M8,11h5.5a1,1 0,0 1,1,1v0a1,1 0,0 1,-1,1h-5.5a1,1 0,0 1,-1,-1v-0a1,1 0,0 1,1,-1z" />
+</vector>

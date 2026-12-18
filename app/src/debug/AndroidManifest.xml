@@ -13,6 +13,13 @@
             android:exported="true"
             android:screenOrientation="portrait"
             android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+        <!-- ★ 2026-12-18 로그인·서버 없이 레슨을 찾는 회원 새 목록(필터 · 숨기기 · 상세 시트 · 견적 작성 전체 화면) -->
+        <activity
+            android:name=".ui.reqlist.debug.ReqListDebugActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar"
+            android:windowSoftInputMode="adjustResize" />
         <!-- 로그인·서버 없이 견적 보내기 전 프로필 확인 -->
         <activity
             android:name=".ui.quote.debug.QuoteGateDebugActivity"

@@ -129,6 +129,14 @@ fun StyleFeedScreen(
     }
     androidx.compose.runtime.LaunchedEffect(uploadTick) { if (viewModel.takeUploadTick(uploadTick)) startWrite() }
     val upload by uploader.state.collectAsStateWithLifecycle()
+    // ★ 12-18 스타일 글 포인트 — 서버가 준 금액 그대로 적립 팝업(적립 예정이면 날짜 안내).
+    val styleReward by uploader.reward.collectAsStateWithLifecycle()
+    styleReward?.let { r ->
+        com.muyeon.app.ui.points.reward.PointRewardDialog(
+            com.muyeon.app.ui.points.reward.PointReward(r.points, r.code, r.waitingUntil),
+            androidx.compose.ui.res.stringResource(com.muyeon.app.R.string.points_reward_style_post),
+        ) { uploader.consumeReward() }
+    }
 
     TabReselectEffect(MainTab.STYLE) { if (s.open) search.cancel() else viewModel.onTabReselect() }
     BackHandler(enabled = s.open) { search.cancel() }
