@@ -33,6 +33,7 @@ class InvitePopupObserverTest {
         }
         override suspend fun request(): ApiResult<GiftRequestResult> = error("unused")
         override suspend fun popupSeen(): ApiResult<Unit> = error("unused")
+        override suspend fun cards(): ApiResult<List<com.muyeon.domain.model.gift.GiftEventCard>> = error("unused")
     }
 
     private class Invites(var me: ApiResult<MyInvite> = ApiResult.Success(MyInvite(true, 3, 1))) : InvitesRepository {

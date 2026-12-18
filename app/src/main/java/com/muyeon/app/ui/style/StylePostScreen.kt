@@ -183,20 +183,7 @@ fun StylePostScreen(
                     }
                     val tags = post.productTags  // ★ 12-05 같은 상품은 한 칸(사진 위 태그는 그대로)
                     if (tags.isNotEmpty()) item(key = "products") {
-                        // ★ 12-05 사진 바로 아래 옆으로 미는 상품 줄 — 다음 상품이 살짝 보이게(하나뿐이면 꽉 채움), 아래 얇은 구분선
-                        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
-                            val cardW = if (tags.size == 1) maxWidth - Dimensions.gutter * 2 else maxWidth - Dimensions.gutter * 2 - ProductPeek
-                            androidx.compose.foundation.lazy.LazyRow(
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = Dimensions.gutter),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                modifier = Modifier.padding(vertical = 12.dp),
-                            ) {
-                                items(tags.size, key = { tags[it].id ?: it.toLong() }) { i ->
-                                    StyleProductRow(tags[i], Modifier.width(cardW)) { viewModel.openTag(tags[i]) }
-                                }
-                            }
-                        }
-                        HorizontalDivider(thickness = 1.dp, color = AppColors.Divider)
+                        StyleProductStrip(tags) { viewModel.openTag(it) }
                     }
                     item(key = "actions") {
                         ActionRow(
@@ -338,16 +325,16 @@ private fun ArchivedBanner() {
     )
 }
 
-/** 작성자 줄 — ★ 12-05 사진·이름을 누르면 상대 스타일 페이지. */
+/** 작성자 줄 — ★ 12-05 사진·이름을 누르면 상대 스타일 페이지. ★ 12-06 [onAuthor] null 이면 누르기 없음(미리보기). */
 @Composable
-private fun AuthorRow(post: StylePost, onAuthor: (Long) -> Unit) {
+internal fun AuthorRow(post: StylePost, onAuthor: ((Long) -> Unit)?) {
     val authorId = post.author.id
     Row(
         Modifier.fillMaxWidth().padding(horizontal = Dimensions.gutter).padding(bottom = Dimensions.spacingM),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
-            Modifier.weight(1f, fill = false).then(if (authorId != null) Modifier.clickable { onAuthor(authorId) } else Modifier),
+            Modifier.weight(1f, fill = false).then(if (authorId != null && onAuthor != null) Modifier.clickable { onAuthor(authorId) } else Modifier),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Avatar(post.author.image, 32.dp)
@@ -371,9 +358,12 @@ private fun MyStatsLine(views: Int, clicks: Int, onInsights: () -> Unit) {
     }
 }
 
-/** ★ 12-05 참고 화면 — 왼쪽 공유, 오른쪽 ♡ N · 댓글 N · 관심. */
+/** ★ 12-05 참고 화면 — 왼쪽 공유, 오른쪽 ♡ N · 댓글 N · 관심. ★ 12-06 [enabled] false 면 모두 누르기 없음(미리보기). */
 @Composable
-private fun ActionRow(post: StylePost, busy: Boolean, onLike: () -> Unit, onComment: () -> Unit, onScrap: () -> Unit, onShare: () -> Unit) {
+internal fun ActionRow(
+    post: StylePost, busy: Boolean, onLike: () -> Unit, onComment: () -> Unit, onScrap: () -> Unit, onShare: () -> Unit,
+    enabled: Boolean = true,
+) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -381,10 +371,10 @@ private fun ActionRow(post: StylePost, busy: Boolean, onLike: () -> Unit, onComm
     ) {
         Icon(
             Icons.Outlined.Share, stringResource(R.string.style_share), tint = AppColors.TextHead,
-            modifier = Modifier.size(32.dp).clickable(onClick = onShare).padding(4.dp),
+            modifier = Modifier.size(32.dp).clickable(enabled = enabled, onClick = onShare).padding(4.dp),
         )
         Spacer(Modifier.weight(1f))
-        Row(Modifier.clickable(enabled = !busy, onClick = onLike).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.clickable(enabled = enabled && !busy, onClick = onLike).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 if (post.likedByMe) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                 stringResource(if (post.likedByMe) R.string.common_like_cancel else R.string.common_like),
@@ -393,24 +383,24 @@ private fun ActionRow(post: StylePost, busy: Boolean, onLike: () -> Unit, onComm
             Spacer(Modifier.width(4.dp))
             Text("${post.likeCount}", style = AppTypography.Body15.copy(fontWeight = FontWeight.SemiBold), color = AppColors.TextHead)
         }
-        Row(Modifier.clickable(onClick = onComment).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.clickable(enabled = enabled, onClick = onComment).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.ChatBubbleOutline, stringResource(R.string.style_section_comments), tint = AppColors.TextHead, modifier = Modifier.size(24.dp))
             Spacer(Modifier.width(4.dp))
             Text("${post.commentCount}", style = AppTypography.Body15.copy(fontWeight = FontWeight.SemiBold), color = AppColors.TextHead)
         }
         Icon(
             if (post.scrappedByMe) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder, stringResource(R.string.style_scrap),
-            tint = AppColors.TextHead, modifier = Modifier.size(32.dp).clickable(onClick = onScrap).padding(3.dp),
+            tint = AppColors.TextHead, modifier = Modifier.size(32.dp).clickable(enabled = enabled, onClick = onScrap).padding(3.dp),
         )
     }
 }
 
 /** ★ 12-05 "댓글 N개 모두 보기"(0개면 "첫 댓글을 남겨 보세요") — 14 Normal TextHint, 좌우 gutter, 높이 고정 44(iOS 같음). */
 @Composable
-private fun CommentsSummaryRow(count: Int, onTap: () -> Unit) {
+internal fun CommentsSummaryRow(count: Int, onTap: (() -> Unit)?) {
     Box(
         Modifier.fillMaxWidth().height(44.dp)
-            .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = onTap)
+            .clickable(enabled = onTap != null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { onTap?.invoke() }
             .padding(horizontal = Dimensions.gutter),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -419,6 +409,27 @@ private fun CommentsSummaryRow(count: Int, onTap: () -> Unit) {
             style = AppTypography.Body14, color = AppColors.TextHint, maxLines = 1,
         )
     }
+}
+
+/**
+ * ★ 12-05 사진 바로 아래 옆으로 미는 상품 줄 — 다음 상품이 살짝 보이게(하나뿐이면 꽉 채움), 아래 얇은 구분선.
+ *   ★ 12-06 글쓰기 미리보기도 같이 쓴다(누르기 없음 = [onTag] 빈 함수).
+ */
+@Composable
+internal fun StyleProductStrip(tags: List<StyleTag>, onTag: (StyleTag) -> Unit) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val cardW = if (tags.size == 1) maxWidth - Dimensions.gutter * 2 else maxWidth - Dimensions.gutter * 2 - ProductPeek
+        androidx.compose.foundation.lazy.LazyRow(
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = Dimensions.gutter),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(vertical = 12.dp),
+        ) {
+            items(tags.size, key = { tags[it].id ?: it.toLong() }) { i ->
+                StyleProductRow(tags[i], Modifier.width(cardW)) { onTag(tags[i]) }
+            }
+        }
+    }
+    HorizontalDivider(thickness = 1.dp, color = AppColors.Divider)
 }
 
 /** 다음 상품 카드가 오른쪽에 보이는 폭. */
