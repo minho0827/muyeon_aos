@@ -61,6 +61,8 @@ object NativeRoutes {
             "/casting/all" -> return Target.Action("openCastingStage", mapOf("screen" to "castingList"))
             "/teachers" -> return Target.Action("openHomeTeachers")
             "/lessons/create" -> return Target.Action("openLessonCreate")
+            // ★ 2026-12-18 혜택 미션 [AI로 레슨 만들기] — 내 레슨의 [AI 레슨 만들기]와 같은 AI 화면(프로필 등록 안내 포함). AI 꺼짐이면 일반 개설.
+            "/lessons/create/ai" -> return Target.Action("openAiLesson")
             // ★ 2026-11-08 받은/보낸 견적 — 앱 화면(openMyQuotes)이 있는데 웹으로 가던 주소(견적 요청 완료 '견적 보기' 등).
             "/myQuotes" -> return Target.Action("openMyQuotes", (query["tab"] ?: "sent".takeIf { query["sent"] == "1" })?.let { mapOf("tab" to it) } ?: emptyMap())
             // ★ 2026-11-08 링크·푸시 점검 — 받은 견적 푸시(/home?quotesPopup=1)는 받은 견적 화면, 자동견적 발송 내역은 앱 화면(iOS 와 같다).
