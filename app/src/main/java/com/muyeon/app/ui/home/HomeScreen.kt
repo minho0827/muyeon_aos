@@ -125,17 +125,16 @@ fun HomeScreen(isLoggedIn: Boolean, actions: HomeActions, viewModel: HomeViewMod
     PagerTabSync(teacherPager, teacherTabs, s.teacherGenre, viewModel::selectTeacherGenre)
     PagerTabSync(lessonPager, lessonTabs, s.lessonTab, viewModel::selectLessonTab)
 
-    // ★ 2026-12-17 위 바 P 동전 — 로그인 + 포인트 서버 스위치 켜짐(GET /points/me enabled)일 때만. MY '혜택' 칸과 같은 값.
-    //   홈을 볼 때마다 다시 본다(서버 스위치가 바뀌었을 수 있다). 꺼져 있으면 칸 자체가 없다(지금 위 바 그대로).
+    // ★ 2026-12-17 위 바 P 동전 — 로그인이면 늘(★ 12-18 포인트 상시: GET /points/me 결과·서버 스위치와 상관없이).
+    //   홈을 볼 때마다 잔액을 다시 받는다. 비로그인은 칸 자체가 없다.
     val benefitsAccess = org.koin.compose.koinInject<com.muyeon.app.ui.benefits.BenefitsAccess>()
-    val pointsMe by benefitsAccess.me.collectAsStateWithLifecycle()
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     LifecycleResumeEffect(isLoggedIn) {
         if (isLoggedIn) scope.launch { benefitsAccess.refreshMe() }
         onPauseOrDispose { }
     }
     // 화면이 맨 위(RESUMED)일 때만 — 두 번 눌러 혜택이 두 장 쌓이지 않게.
-    val onPoints: (() -> Unit)? = if (isLoggedIn && pointsMe?.enabled == true) ({
+    val onPoints: (() -> Unit)? = if (isLoggedIn) ({
         if (owner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) actions.openBenefits()
     }) else null
 

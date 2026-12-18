@@ -36,10 +36,9 @@ class ReqListViewModelTest {
     )
 
     @Test fun `상세 시트 버튼 — 보냄 · 모자람 · 보낼 수 있음 · 포인트 꺼짐`() {
-        assertEquals(ReqDetailAction.VIEW_SENT, reqDetailAction(item(true), 0, 200, true))
-        assertEquals(ReqDetailAction.CHARGE, reqDetailAction(item(false), 150, 200, true))
-        assertEquals(ReqDetailAction.SEND, reqDetailAction(item(false), 1624, 200, true))
-        assertEquals(ReqDetailAction.SEND, reqDetailAction(item(false), null, 200, true))
-        assertEquals(ReqDetailAction.SEND, reqDetailAction(item(false), 0, 200, false))
+        assertEquals(ReqDetailAction.VIEW_SENT, reqDetailAction(item(true), 0, 200))
+        assertEquals(ReqDetailAction.CHARGE, reqDetailAction(item(false), 150, 200))
+        assertEquals(ReqDetailAction.SEND, reqDetailAction(item(false), 1624, 200))
+        assertEquals(ReqDetailAction.SEND, reqDetailAction(item(false), null, 200))
     }
 }

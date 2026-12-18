@@ -317,7 +317,7 @@ class PointsDebugActivity : ResultActivity() {
             )
             "coverSub" -> com.muyeon.app.ui.subwizard.SubWizardScreen(onClose = { finish() }, onCreated = { saved = true })
             "coverCasting" -> com.muyeon.app.ui.castingstage.create.CastingCreateScreen(
-                api = remember { com.muyeon.app.ui.castingstage.data.CastingStageApi(null) }, onClose = { finish() }, onCreated = { saved = true }, onOpenMembership = {},
+                api = remember { com.muyeon.app.ui.castingstage.data.CastingStageApi(null) }, onClose = { finish() }, onCreated = { saved = true },
             )
             else -> com.muyeon.app.ui.lesson.LessonWizardScreen(
                 api = remember { com.muyeon.app.ui.lesson.LessonWizardApi(null) }, lessonId = null, onClose = { finish() }, onCreated = { saved = true },

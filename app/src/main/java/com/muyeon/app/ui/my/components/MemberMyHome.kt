@@ -19,7 +19,6 @@ import com.muyeon.app.ui.my.MyIcons
 import com.muyeon.app.ui.my.MyMenuBuilder
 import com.muyeon.app.ui.my.MyMenuItem
 import com.muyeon.app.ui.my.MyUiState
-import com.muyeon.app.ui.my.membershipSummary
 import com.muyeon.app.ui.theme.Dimensions
 import com.muyeon.domain.model.member.ActiveType
 
@@ -49,8 +48,7 @@ fun MemberMyHome(
     /** ★ 2026-12-06 내 브랜드 상품 관리 — 관리할 브랜드가 있을 때만(GET /shop/manage/brands 가 비지 않음). */
     shopManage: Boolean = false,
     onShopManage: () -> Unit = {},
-    /** ★ 2026-12-08 바로가기 '혜택'(이벤트 선물 그림) — 포인트 서버가 켜져 있을 때만 세 번째 칸. */
-    benefits: Boolean = false,
+    /** ★ 2026-12-08 바로가기 '혜택'(이벤트 선물 그림) — 세 번째 칸. ★ 12-18 포인트 상시라 늘 보인다(서버 스위치와 상관없이). */
     onBenefits: () -> Unit = {},
     /** ★ 2026-12-08 '친구 초대' 줄 — 이벤트가 켜져 있을 때만(FriendInviteAccess). */
     friendInvite: Boolean = false,
@@ -59,7 +57,6 @@ fun MemberMyHome(
     val str: (Int) -> String = context::getString
     val type = state.activeType
     val groups = MyMenuBuilder.build(type, state.serverMenus, state.info, str)
-    val summary = membershipSummary(state.info?.membership, str)
     val noti = state.info?.notiUnread ?: 0
     val quote = state.info?.quoteUnread ?: 0
     val typeLabel = com.muyeon.domain.model.member.ActiveTypeInfos.of(type).title
@@ -75,10 +72,7 @@ fun MemberMyHome(
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = com.muyeon.app.ui.main.tabBarBottomPadding()), horizontalAlignment = Alignment.CenterHorizontally) {
         MyProfileHeader(stringResource(R.string.my_header, name, withEuro(typeLabel)), onClick = onHeader)
         val community = MyShortcut(stringResource(R.string.tab_community), MyIcons.of("filled-community"), onShortcutCommunity)
-        MyShortcutsCard(
-            if (benefits) listOf(middle, community, MyShortcut(stringResource(R.string.benefits_title), MyIcons.of("event"), onBenefits))
-            else listOf(middle, community),
-        )
+        MyShortcutsCard(listOf(middle, community, MyShortcut(stringResource(R.string.benefits_title), MyIcons.of("event"), onBenefits)))
         Column(Modifier.offset(y = (-60).dp)) {
             MyRegionRow(regionName, onRegion)
             // ★ 2026-12-06 공간 대관 줄 숨김(사용자 결정, iOS 같음). 12-05 에 탭바에서 이리로 옮겼던 줄. 내 스타일은 12-05 에 뺐다.
@@ -88,7 +82,7 @@ fun MemberMyHome(
                         key = item.path ?: item.bridge ?: item.title,
                         title = item.title,
                         iconRes = MyIcons.of(item.icon),
-                        desc = MyMenuBuilder.descOf(item, summary, str),
+                        desc = MyMenuBuilder.descOf(item, str),
                         showDot = (item.bridge == MyMenuBuilder.B_NOTIFICATIONS && noti > 0) ||
                             ((item.bridge == MyMenuBuilder.B_MY_QUOTES || item.bridge == MyMenuBuilder.B_LESSON_HUB) && quote > 0),
                     )

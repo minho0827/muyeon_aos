@@ -22,7 +22,7 @@ internal fun event(code: String = BenefitEvent.CODE_STYLE_VIEW, state: BenefitSt
 )
 
 internal class FakeBenefitsRepo : BenefitsRepository {
-    var info: ApiResult<BenefitsInfo> = ApiResult.Success(BenefitsInfo(true, earn = true, balance = 1240, events = listOf(event())))
+    var info: ApiResult<BenefitsInfo> = ApiResult.Success(BenefitsInfo(balance = 1240, events = listOf(event())))
     var claimResult: ApiResult<BenefitClaim> = ApiResult.Success(BenefitClaim(30, 3, false, 1270))
     var consentResult: ApiResult<BenefitConsentResult> = ApiResult.Success(BenefitConsentResult.Agreed)
     var confirm: ApiResult<StyleViewConfirm> = ApiResult.Success(StyleViewConfirm(StyleViewConfirmStatus.PENDING, 10))
@@ -59,12 +59,12 @@ internal fun mission(code: String = "comment", state: com.muyeon.domain.model.po
         go = com.muyeon.domain.model.points.MissionGo("StyleFeed", emptyMap(), "/style"), note = null,
     )
 
-internal class FakePointsRepo(var summary: ApiResult<PointsSummary> = ApiResult.Success(PointsSummary(true, earn = true, balance = 1240))) : PointsRepository {
+internal class FakePointsRepo(var summary: ApiResult<PointsSummary> = ApiResult.Success(PointsSummary(balance = 1240))) : PointsRepository {
     var meCalls = 0
     override suspend fun me(): ApiResult<PointsSummary> { meCalls++; return summary }
     override suspend fun history(type: PointsHistoryType, cursor: String?, limit: Int): ApiResult<PointsHistoryPage> =
-        ApiResult.Success(PointsHistoryPage(true, emptyList(), null))
-    override suspend fun rules(): ApiResult<PointsRules> = ApiResult.Success(PointsRules(true))
+        ApiResult.Success(PointsHistoryPage(emptyList(), null))
+    override suspend fun rules(): ApiResult<PointsRules> = ApiResult.Success(PointsRules())
 }
 
 internal class FakeTokens(var token: String? = "t", var id: Long? = 7) : TokenStore {

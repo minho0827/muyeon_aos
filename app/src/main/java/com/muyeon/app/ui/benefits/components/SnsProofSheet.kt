@@ -86,13 +86,15 @@ fun SnsProofSheet(
                     CloseIcon(!uploading, onDismiss)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(Dimensions.spacingM)) {
-                    Step(1, stringResource(R.string.benefits_sns_step1))
-                    Step(2, stringResource(R.string.benefits_sns_step2))
+                    // ★ 12-18 리포스트 미션(sns_*_repost)은 팔로우가 아니라 게시물 리포스트 안내.
+                    val repost = mission.code.endsWith("_repost")
+                    Step(1, stringResource(if (repost) R.string.benefits_sns_step1_repost else R.string.benefits_sns_step1))
+                    Step(2, stringResource(if (repost) R.string.benefits_sns_step2_repost else R.string.benefits_sns_step2))
                     Step(3, stringResource(R.string.benefits_sns_step3))
                 }
                 Text(stringResource(R.string.benefits_sns_note), style = AppTypography.Caption12, color = AppColors.TextHint)
                 Column(verticalArrangement = Arrangement.spacedBy(Dimensions.spacingS)) {
-                    onOpenAccount?.let { open -> MdButton(stringResource(R.string.benefits_sns_open), open, filled = false, enabled = !uploading, tag = "benefits.snsOpen") }
+                    onOpenAccount?.let { open -> MdButton(stringResource(if (mission.code.endsWith("_repost")) R.string.benefits_sns_open_repost else R.string.benefits_sns_open), open, filled = false, enabled = !uploading, tag = "benefits.snsOpen") }
                     MdButton(stringResource(R.string.benefits_sns_upload), onPick, enabled = !uploading, loading = uploading, tag = "benefits.snsUpload")
                 }
             }
@@ -108,7 +110,7 @@ private fun Preview(mission: BenefitMission, picked: String, uploading: Boolean,
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimensions.spacingXXS)) {
             Text(stringResource(R.string.benefits_sns_preview_title, mission.title), style = AppTypography.Title18, color = AppColors.TextHead)
-            Text(stringResource(R.string.benefits_sns_preview_hint), style = AppTypography.Caption12, color = AppColors.TextHint)
+            Text(stringResource(if (mission.code.endsWith("_repost")) R.string.benefits_sns_preview_hint_repost else R.string.benefits_sns_preview_hint), style = AppTypography.Caption12, color = AppColors.TextHint)
         }
         CloseIcon(!uploading, onDismiss)
     }

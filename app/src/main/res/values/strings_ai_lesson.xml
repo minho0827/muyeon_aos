@@ -178,4 +178,6 @@
     <string name="ai_lesson_set_public_desc">모두에게 공개</string>
     <string name="ai_lesson_set_requests">레슨 요청 받기</string>
     <string name="ai_lesson_set_requests_desc">레슨 요청 · 예약 받기</string>
+    <!-- ★ 12-18 혜택 [AI로 레슨 만들기] — 서버 AI 스위치 꺼짐 -->
+    <string name="ai_lesson_preparing">AI 레슨 만들기 준비 중</string>
 </resources>

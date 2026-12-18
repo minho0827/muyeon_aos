@@ -1,5 +1,6 @@
 package com.muyeon.app.ui.castingstage.create
 
+import com.muyeon.app.ui.common.withoutMembershipCopy
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -122,7 +123,6 @@ fun CastingCreateScreen(
     onClose: () -> Unit,
     /** 등록이 끝나면 새 공고 id(못 받으면 null). */
     onCreated: (Int?) -> Unit,
-    onOpenMembership: () -> Unit,
     /** 한도 안내의 [내 공고 관리]. null 이면 버튼 숨김. */
     onOpenMyPostings: (() -> Unit)? = null,
     /** 수정 모드(CastingEditFlow) — 원본으로 채우고 PATCH 로 저장. null 이면 새로 등록. */
@@ -318,22 +318,17 @@ fun CastingCreateScreen(
             onDismiss = { errorMessage = null },
         )
     }
-    // 공고 한도 초과 — 작성 내용은 그대로 둔다(웹 keepForm 과 같음). 멤버면 [내 공고 관리]/[등급 올리기].
+    // 공고 한도 초과 — 작성 내용은 그대로 둔다(웹 keepForm 과 같음). ★ 12-18 멤버십 제거: [내 공고 관리]/[닫기]만.
     postingLimit?.let { e ->
-        val member = e.hasData && e.tier != null
-        val message = e.serverMessage ?: if (member)
-            "${e.tier} 멤버십은 공개 중인 ${e.kindLabel} 공고를 ${e.limit ?: 0}개까지 등록할 수 있어요(현재 ${e.used ?: 0}개). 마감할 공고를 정리하거나 멤버십 등급을 올려 주세요."
-        else "무료 회원은 공개중인 공고를 1개까지 등록할 수 있어요. 멤버십에 가입하면 공고를 더 등록할 수 있어요."
+        val message = e.serverMessage.withoutMembershipCopy()
+            ?: (e.limit?.let { "공개 중인 ${e.kindLabel} 공고는 ${it}개까지 등록할 수 있어요(현재 ${e.used ?: 0}개). 마감할 공고를 정리해 주세요." }
+                ?: "공개 중인 공고 수가 한도에 도달했어요. 마감할 공고를 정리해 주세요.")
         MuyeonDialog(
-            title = if (member) "공고 등록 한도에 도달했어요" else "공고를 하나 더 등록할까요?",
+            title = "공고 등록 한도에 도달했어요",
             message = message,
-            actions = if (member) listOfNotNull(
-                onOpenMyPostings?.let { go -> MuyeonDialogAction("내 공고 관리", MuyeonDialogKind.CANCEL) { postingLimit = null; go() } },
-                MuyeonDialogAction("등급 올리기", MuyeonDialogKind.PRIMARY) { postingLimit = null; onOpenMembership() },
+            actions = listOfNotNull(
+                onOpenMyPostings?.let { go -> MuyeonDialogAction("내 공고 관리", MuyeonDialogKind.PRIMARY) { postingLimit = null; go() } },
                 MuyeonDialogAction("닫기", MuyeonDialogKind.CANCEL) { postingLimit = null },
-            ) else listOf(
-                MuyeonDialogAction("멤버십 보기", MuyeonDialogKind.PRIMARY) { postingLimit = null; onOpenMembership() },
-                MuyeonDialogAction("다음에", MuyeonDialogKind.CANCEL) { postingLimit = null },
             ),
             onDismiss = { postingLimit = null },
         )

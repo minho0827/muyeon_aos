@@ -1,5 +1,6 @@
 package com.muyeon.app.ui.jobposting
 
+import com.muyeon.app.ui.common.withoutMembershipCopy
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -70,7 +71,6 @@ fun PostingDetailScreen(
     onBack: () -> Unit,
     onEdit: (String, Int) -> Unit,
     onApplicants: (String, Int) -> Unit,
-    onOpenMembership: () -> Unit,
     onChanged: () -> Unit,
 ) {
     var summary by remember { mutableStateOf(initial) }
@@ -158,7 +158,6 @@ fun PostingDetailScreen(
                                     DispatchCard(
                                         api = api, id = id, s = d, status = status,
                                         onApplicants = { onApplicants(kind, id) },
-                                        onOpenMembership = onOpenMembership,
                                         onChanged = { onChanged(); scope.launch { reload() } },
                                     )
                                 }
@@ -469,7 +468,6 @@ private fun DispatchCard(
     s: JSONObject,
     status: String?,
     onApplicants: () -> Unit,
-    onOpenMembership: () -> Unit,
     onChanged: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -558,15 +556,8 @@ private fun DispatchCard(
     }
     info?.let { PostingInfoDialog("알림", it) { info = null } }
     errorDialog?.let { e ->
-        if (e.membership) {
-            PostingConfirmDialog(
-                title = e.title, message = e.body, confirmText = "멤버십 보기", dismissText = "다음에",
-                onConfirm = { errorDialog = null; onOpenMembership() },
-                onDismiss = { errorDialog = null },
-            )
-        } else {
-            PostingInfoDialog(e.title, e.body) { errorDialog = null }
-        }
+        // ★ 12-18 멤버십 제거 — [멤버십 보기] 없이 안내만.
+        PostingInfoDialog(e.title, e.body) { errorDialog = null }
     }
 }
 
@@ -655,7 +646,7 @@ internal object SubDispatch {
         }
     }
 
-    data class ErrorDialog(val title: String, val body: String, val membership: Boolean = false)
+    data class ErrorDialog(val title: String, val body: String)
 
     /** 서버 오류 코드 → 안내. 해당 코드가 아니면 null. 문구는 서버 메시지를 우선한다. */
     fun errorDialog(e: Throwable): ErrorDialog? {
@@ -664,9 +655,8 @@ internal object SubDispatch {
         val extra = ex.data
         return when (ex.code) {
             "SUB_DISPATCH_MEMBERSHIP_REQUIRED" -> ErrorDialog(
-                "긴급 발송은 유료 멤버십 전용이에요",
-                msg ?: "멤버십에 가입하면 조건에 맞는 강사에게 바로 알림을 보낼 수 있어요.",
-                membership = true,
+                "긴급 발송을 할 수 없어요",
+                msg.withoutMembershipCopy() ?: "지금은 긴급 발송을 이용할 수 없어요.",
             )
             "SUB_DISPATCH_RESTRICTED" -> {
                 val until = kstDateTime(extra?.stringOrNull("restrictedUntil"))

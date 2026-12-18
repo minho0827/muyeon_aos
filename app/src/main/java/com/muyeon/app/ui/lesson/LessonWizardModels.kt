@@ -1,5 +1,6 @@
 package com.muyeon.app.ui.lesson
 
+import com.muyeon.app.ui.common.withoutMembershipCopy
 import com.muyeon.app.webview.withActiveType
 import com.muyeon.app.BuildConfig
 import com.muyeon.app.ui.quote.boolOrNull
@@ -483,9 +484,8 @@ class LessonLimitException(
     /** 팝업 본문 — "레슨은 N개까지 올릴 수 있어요(현재 N개)". */
     val dialogMessage: String
         get() = if (limit != null && limit >= 0) {
-            "레슨은 ${limit}개까지 올릴 수 있어요" + (current?.let { "(현재 ${it}개)" } ?: "") +
-                ".\n멤버십 등급을 올리면 더 올릴 수 있어요."
-        } else serverMessage ?: "레슨 등록 한도를 넘었어요. 멤버십 등급을 올리면 더 올릴 수 있어요."
+            "레슨은 ${limit}개까지 올릴 수 있어요" + (current?.let { "(현재 ${it}개)" } ?: "") + "."
+        } else serverMessage.withoutMembershipCopy() ?: "레슨 등록 한도를 넘었어요."
 
     companion object {
         const val CODE = "LESSON_MEMBERSHIP_REQUIRED"

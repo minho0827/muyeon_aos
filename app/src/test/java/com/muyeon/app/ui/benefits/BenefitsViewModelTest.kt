@@ -40,7 +40,7 @@ class BenefitsViewModelTest {
     ) = BenefitsViewModel(saved, repo, access, uploader)
 
     private fun phase2(balance: Long = 1240, missions: List<com.muyeon.domain.model.points.BenefitMission> = listOf(mission())) = BenefitsInfo(
-        true, earn = true, balance = balance, missions = missions,
+        balance = balance, missions = missions,
         attendance = com.muyeon.domain.model.points.BenefitAttendance(false, 2, 20),
         draw = com.muyeon.domain.model.points.BenefitDraw(false, null, 3),
     )
@@ -104,13 +104,19 @@ class BenefitsViewModelTest {
         assertEquals(false, v.state.value.continuePrompt)
     }
 
-    @Test fun go_blocks_double_until_resume_and_sns_opens_sheet() = runTest(dispatcher) {
+    @Test fun go_blocks_double_within_a_second_and_sns_opens_sheet() = runTest(dispatcher) {
         val repo = FakeBenefitsRepo().apply { info = ApiResult.Success(phase2()) }
         val v = vm(repo)
+        var now = 10_000L
+        v.clock = { now }
         advanceUntilIdle()
         val go = mission(state = com.muyeon.domain.model.points.MissionState.GO)
         assertTrue(v.go(go))
         assertEquals(false, v.go(go))
+        // ★ 12-18 화면이 안 바뀐 채(토스트만)여도 1초 뒤엔 다른 [참여]가 눌린다.
+        now += 1_000L
+        assertTrue(v.go(go))
+        now += 1_000L
         v.onResumed()
         assertTrue(v.go(go))
         val sns = mission("sns_instagram", com.muyeon.domain.model.points.MissionState.GO, com.muyeon.domain.model.points.MissionGroup.SNS)
@@ -164,16 +170,16 @@ class BenefitsViewModelTest {
     }
 
     @Test fun empty_events_is_still_content() = runTest(dispatcher) {
-        val repo = FakeBenefitsRepo().apply { info = ApiResult.Success(BenefitsInfo(true, earn = true, balance = 0)) }
+        val repo = FakeBenefitsRepo().apply { info = ApiResult.Success(BenefitsInfo(balance = 0)) }
         val v = vm(repo)
         advanceUntilIdle()
         assertTrue((v.state.value.content as PointsUiState.Content).data.events.isEmpty())
     }
 
-    @Test fun disabled_is_empty_and_error_is_error() = runTest(dispatcher) {
-        val off = FakeBenefitsRepo().apply { info = ApiResult.Success(BenefitsInfo(false)) }
+    @Test fun always_content_and_error_is_error() = runTest(dispatcher) {
+        val off = FakeBenefitsRepo().apply { info = ApiResult.Success(BenefitsInfo()) }
         val v1 = vm(off); advanceUntilIdle()
-        assertEquals(PointsUiState.Empty, v1.state.value.content)
+        assertTrue(v1.state.value.content is PointsUiState.Content)
 
         val bad = FakeBenefitsRepo().apply { info = ApiResult.Error(RuntimeException(), "실패") }
         val v2 = vm(bad); advanceUntilIdle()
@@ -196,7 +202,7 @@ class BenefitsViewModelTest {
         val events = collect(v)
         advanceUntilIdle()
         val e = event(state = BenefitState.CLAIM, claimable = 30)
-        repo.info = ApiResult.Success(BenefitsInfo(true, earn = true, balance = 1270, events = listOf(event())))
+        repo.info = ApiResult.Success(BenefitsInfo(balance = 1270, events = listOf(event())))
         val before = repo.benefitsCalls
         v.claim(e); v.claim(e) // 두 번 눌러도 한 번
         assertEquals(e.code, v.state.value.claiming)

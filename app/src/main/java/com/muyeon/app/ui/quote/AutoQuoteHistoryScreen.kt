@@ -48,7 +48,6 @@ import com.muyeon.app.result.launchScreen
 import com.muyeon.app.theme.customFontFamily
 import com.muyeon.app.ui.chat.ChatActivity
 import com.muyeon.app.ui.common.MuyeonColors
-import com.muyeon.app.ui.membership.MembershipActivity
 import com.muyeon.app.utils.TokenManager
 import com.muyeon.app.webview.ActiveRole
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -395,7 +394,6 @@ fun AutoQuoteHistoryScreen(
             summary = state.summary,
             isCurrentMonth = state.month == months.first().ym,
             monthLabel = months.firstOrNull { it.ym == state.month }?.label ?: state.month,
-            onOpenMembership = { MembershipActivity.start(context) },
         )
         MonthChips(months, state.month) { ym -> state.selectMonth(ym) }
 
@@ -433,21 +431,7 @@ fun AutoQuoteHistoryScreen(
             }
         }
 
-        if (tab == 1 && showTabs) {
-            HorizontalDivider(color = MuyeonColors.border)
-            Text(
-                "멤버십 등급 올리기",
-                fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 16.sp,
-                lineHeight = 19.sp, color = Color.White, textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MuyeonColors.primary)
-                    .clickable { MembershipActivity.start(context) }
-                    .padding(vertical = 15.dp),
-            )
-        }
+        // ★ 12-18 멤버십 제거 — 아래 [멤버십 등급 올리기] 버튼을 뺐다.
     }
 }
 
@@ -457,13 +441,12 @@ private fun SummaryCard(
     summary: AutoSentSummary?,
     isCurrentMonth: Boolean,
     monthLabel: String,
-    onOpenMembership: () -> Unit,
 ) {
     val limit = summary?.limit ?: 0
     val noPlan = summary != null && limit == 0
     val text = when {
         summary == null -> " "
-        noPlan -> "자동견적은 멤버십에서 이용할 수 있어요"
+        noPlan -> "$monthLabel 자동견적 이용 없음"
         limit < 0 -> "$monthLabel 자동견적 ${summary.used}회 사용 · 무제한"
         else -> buildString {
             append("$monthLabel 자동견적 ${summary.used} / ${limit}회 사용")
@@ -479,7 +462,6 @@ private fun SummaryCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(MuyeonColors.primary.copy(alpha = 0.07f))
-            .then(if (noPlan) Modifier.clickable(onClick = onOpenMembership) else Modifier)
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -488,9 +470,6 @@ private fun SummaryCard(
             fontFamily = customFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
             lineHeight = 18.sp, color = MuyeonColors.textHead, modifier = Modifier.weight(1f),
         )
-        if (noPlan) {
-            Icon(Icons.Filled.KeyboardArrowRight, null, tint = MuyeonColors.chevron, modifier = Modifier.size(16.dp))
-        }
     }
 }
 

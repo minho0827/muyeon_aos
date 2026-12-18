@@ -1,5 +1,6 @@
 package com.muyeon.app.ui.assistant
 
+import com.muyeon.app.ui.common.withoutMembershipCopy
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -310,9 +311,8 @@ fun AssistantFlowPage(
         when (phase) {
             Phase.LOADING -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AppColor.Primary) }
             Phase.ERROR -> Message("AI 도우미를 열지 못했어요", errorMsg ?: "잠시 후 다시 시도해 주세요.", "닫기", onClose)
-            Phase.LOCKED -> Message("AI 작성 도우미는\n프로 멤버십 혜택이에요", errorMsg ?: "프로 멤버십에 가입하면 이력서, 레슨 소개, 공고를 AI가 작성해 드려요.", "멤버십 보기") {
-                onOpen(AssistantItem("membership", "멤버십", null, "멤버십", "NATIVE", "openMembership", emptyMap(), "/pricing", null, false, emptyList(), emptyList()))
-            }
+            // ★ 12-18 멤버십 제거 — [멤버십 보기] 대신 [닫기].
+            Phase.LOCKED -> Message("AI 작성 도우미를\n지금 쓸 수 없어요", errorMsg.withoutMembershipCopy() ?: "잠시 후 다시 시도해 주세요.", "닫기", onClose)
             Phase.GENERATING -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 CircularProgressIndicator(color = AppColor.Primary, strokeWidth = 3.dp, modifier = Modifier.size(44.dp))
                 Spacer(Modifier.height(20.dp))

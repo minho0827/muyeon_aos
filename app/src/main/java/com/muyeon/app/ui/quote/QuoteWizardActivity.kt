@@ -443,10 +443,6 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
                         message = e.message,
                         onJob = { openWebAndFinish(recruitPath(e.paths, "JOB", "/jobs/create")) },
                         onSub = { openWebAndFinish(recruitPath(e.paths, "SUB", "/subs/create")) },
-                        onMembership = {
-                            lessonLimit = null
-                            com.muyeon.app.ui.membership.MembershipActivity.start(this@QuoteWizardActivity)
-                        },
                         onDismiss = { lessonLimit = null },
                         showPostings = !e.generalLessonLimit,
                     )

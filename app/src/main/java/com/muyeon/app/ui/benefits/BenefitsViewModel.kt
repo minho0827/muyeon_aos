@@ -50,6 +50,9 @@ class BenefitsViewModel(
     private var rewardSeq = 0L
     /** 미션 [참여]로 다른 화면에 갔다 — 돌아오면(다시 보이면) 조용히 다시 받는다. */
     private var wentOut = false
+    private var lastGoAt = Long.MIN_VALUE / 2
+    /** 연타 막기 시계(시험에서 바꾼다). */
+    internal var clock: () -> Long = { android.os.SystemClock.elapsedRealtime() }
 
     init { load() }
 
@@ -223,8 +226,11 @@ class BenefitsViewModel(
             return false
         }
         if (MissionTargets.pathOf(m.go) == null) return false
-        // 연타 — 이미 나가는 중이면(다시 보이기 전) 한 번 더 열지 않는다.
-        if (wentOut) return false
+        // 연타 — 1초 안에 한 번 더 누르면 열지 않는다.
+        //  ★ 12-18 예전엔 '다시 보이기 전'까지 막아서, 화면이 안 바뀌는 길(토스트만 · AI 레슨 준비 중)을 누르면 다른 [참여]가 모두 안 눌렸다.
+        val now = clock()
+        if (now - lastGoAt < GO_LOCK_MS) return false
+        lastGoAt = now
         wentOut = true
         return true
     }
@@ -462,7 +468,7 @@ class BenefitsViewModel(
                 access.put(r.data)
                 _state.update {
                     it.copy(
-                        content = if (r.data.enabled) PointsUiState.Content(r.data) else PointsUiState.Empty,
+                        content = PointsUiState.Content(r.data),
                         // 동전이 날아가는 중이 아니면 화면 숫자도 서버 값으로.
                         shownBalance = if (it.reward == null) r.data.balance else it.shownBalance,
                     )
@@ -484,6 +490,7 @@ class BenefitsViewModel(
         if (this is PointsUiState.Content) PointsUiState.Content(f(data)) else this
 
     companion object {
+        private const val GO_LOCK_MS = 1_000L
         /** 모으기 목표(포인트 부족 시트 → 혜택) — 화면 인자. */
         const val ARG_REQUIRED = "required"
         const val ARG_LABEL = "label"

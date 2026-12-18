@@ -1105,7 +1105,6 @@ fun ChatRoomScreen(
     vm.chatLimit?.let { limit ->
         com.muyeon.app.ui.resume.RecruitChatLimitDialog(
             e = limit,
-            onUpgrade = { vm.chatLimit = null; com.muyeon.app.ui.membership.MembershipActivity.start(context) },
             onDismiss = { vm.chatLimit = null },
         )
     }

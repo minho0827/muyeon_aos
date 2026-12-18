@@ -47,12 +47,12 @@ fun PointsGuideTab(
 
 /**
  * 내용 — 개조식 줄.
- *   ★ 12-17 A안(S15): 묶음 제목(포인트 적립 · 유효기간 · 사용 · 회수) 아래 개조식. 적립 · 회수 묶음은 적립이 켜져 있을 때만.
+ *   ★ 12-17 A안(S15): 묶음 제목(포인트 적립 · 유효기간 · 사용 · 회수) 아래 개조식. ★ 12-18 포인트 상시라 적립 · 회수 묶음도 늘.
  */
 @Composable
 fun PointsGuideContent(rules: PointsRules, modifier: Modifier = Modifier) {
     val sections = buildList {
-        if (rules.earn) add(R.string.points_guide_h_earn to listOf(stringResource(R.string.points_guide_earn_member), stringResource(R.string.points_guide_earn_cap)))
+        add(R.string.points_guide_h_earn to listOf(stringResource(R.string.points_guide_earn_member), stringResource(R.string.points_guide_earn_cap)))
         add(R.string.points_guide_h_expiry to listOf(stringResource(R.string.points_guide_expiry, rules.expiryYears)))
         add(
             R.string.points_guide_h_use to listOf(
@@ -64,7 +64,7 @@ fun PointsGuideContent(rules: PointsRules, modifier: Modifier = Modifier) {
         )
         add(
             R.string.points_guide_h_revoke to buildList {
-                if (rules.earn) add(stringResource(R.string.points_guide_revoke))
+                add(stringResource(R.string.points_guide_revoke))
                 add(stringResource(R.string.points_guide_withdraw))
             },
         )

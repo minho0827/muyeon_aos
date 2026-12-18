@@ -71,7 +71,6 @@ class GiftRulesTest {
 
     @Test fun `500P 카드 — 금액 있고 혜택 줄이 받기·받음·대상 아님이 아닐 때`() {
         fun info(state: BenefitState) = BenefitsInfo(
-            enabled = true,
             events = listOf(BenefitEvent("style_first_post", "", null, 500, state, null, 0, null, 0, 0, 0, 0, null)),
         )
         assertEquals(500L, GiftRules.firstPostAmount(500, null))

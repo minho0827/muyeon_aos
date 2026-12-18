@@ -138,11 +138,15 @@ object MyMenuBuilder {
      *  내 공간 관리 · 내 양도 글 · 공간 예약 내역 · 의견 남기기 · 1:1 문의 · FAQ · 학원 연결.
      *  서버 메뉴로 와도, 위에서 끼워 넣어도 마지막에 뺀다. 화면은 그대로(다른 곳 링크·알림으로는 열린다).
      */
-    val HIDDEN_BRIDGES = setOf("mySpaces", "myStudioTransfers", "mySpaceBookings", "academyInvites")
-    val HIDDEN_PATHS = setOf("/mySpaces", "/support/feedback", "/support/inquiries", "/faq", "/my/academyInvites")
+    val HIDDEN_BRIDGES = setOf("mySpaces", "myStudioTransfers", "mySpaceBookings", "academyInvites", B_MEMBERSHIP)
+    val HIDDEN_PATHS = setOf("/mySpaces", "/support/feedback", "/support/inquiries", "/faq", "/my/academyInvites", "/pricing")
+
+    /** ★ 2026-12-18 멤버십 제거(포인트 상시) — 서버 메뉴가 멤버십 줄을 보내도 뺀다(/membership/… 웹 경로 포함). */
+    private fun isMembership(item: MyMenuItem): Boolean =
+        item.bridge == B_MEMBERSHIP || item.path?.substringBefore('?')?.startsWith("/membership") == true
 
     fun isHidden(item: MyMenuItem): Boolean =
-        item.bridge in HIDDEN_BRIDGES || (item.path?.substringBefore('?') in HIDDEN_PATHS)
+        item.bridge in HIDDEN_BRIDGES || (item.path?.substringBefore('?') in HIDDEN_PATHS) || isMembership(item)
 
     /** 숨길 메뉴를 빼고 빈 묶음도 뺀다. */
     fun dropHidden(groups: List<List<MyMenuItem>>): MutableList<MutableList<MyMenuItem>> =
@@ -185,9 +189,9 @@ object MyMenuBuilder {
         },
     )
 
-    /** 설명 한 줄 — 멤버십은 이용 요약, 그 밖은 서버 desc → 기본 설명(웹 MENU_DESC). */
-    fun descOf(item: MyMenuItem, membershipSummary: String?, str: (Int) -> String): String? =
-        (if (item.bridge == "membership") membershipSummary else null) ?: item.desc ?: when {
+    /** 설명 한 줄 — 서버 desc → 기본 설명(웹 MENU_DESC). ★ 2026-12-18 멤버십 이용 요약은 뺐다(멤버십 제거). */
+    fun descOf(item: MyMenuItem, str: (Int) -> String): String? =
+        item.desc ?: when {
             item.bridge == B_LESSON_HUB -> str(R.string.my_desc_lesson_hub)
             item.bridge == B_JOB_POSTINGS || item.path == "/myPostings" -> str(R.string.my_desc_my_postings)
             item.path == "/myApplications" -> str(R.string.my_desc_my_applications)
@@ -213,6 +217,8 @@ object MyMenuBuilder {
     private fun MyMenuItem.dancerBlocked() = bridge in DANCER_BLOCKED_BRIDGES || DANCER_BLOCKED_PATHS.containsMatchIn(path.orEmpty())
 
     const val B_NOTIFICATIONS = "notifications"
+    /** ★ 2026-12-18 멤버십 줄 — MY 에서 늘 뺀다(isHidden). */
+    const val B_MEMBERSHIP = "membership"
     /** ★ 2026-12-14 강사 예약금 정산(앱 화면 — NativeRoutes). */
     const val DEPOSIT_SETTLEMENTS_PATH = "/my/depositSettlements"
     const val B_LESSON_HUB = "lessonQuoteHub"
@@ -224,7 +230,6 @@ object MyMenuBuilder {
         fun i(t: Int, icon: String, path: String? = null, bridge: String? = null) = MyMenuItem(s(t), icon, path, bridge)
         val profile get() = i(R.string.my_menu_profile_edit, "myinfo", "/profileEdit")
         val common get() = listOf(
-            i(R.string.my_menu_membership, "myinfo", "/membership/MEMBERSHIP", "membership"),
             i(R.string.my_menu_likes, "event", "/likes"),
             i(R.string.my_menu_member_type, "myinfo", bridge = "memberType"),
             i(R.string.my_menu_notice, "notice", "/notice"),
@@ -283,31 +288,4 @@ object MyMenuBuilder {
             )
         }
     }
-}
-
-/** 멤버십 이용 요약 — "스탠다드 이용 중 · 공고 1/3 · 레슨 무제한"(웹 MyHome membershipSummary + benefitUsageShortParts). */
-fun membershipSummary(m: com.muyeon.domain.model.my.MyMembership?, str: (Int) -> String): String? {
-    if (m == null || !m.active) return null
-    val tier = when (m.tier) {
-        "BASIC" -> str(R.string.tier_basic)
-        "STANDARD" -> str(R.string.tier_standard)
-        "PRO" -> str(R.string.tier_pro)
-        else -> str(R.string.tier_default)
-    }
-    val parts = m.benefitUsage.filter { (it.kind == "COUNT" || it.kind == "MONTHLY") && it.limit != null }.take(2).map { b ->
-        val name = when (b.key) {
-            "POSTINGS" -> str(R.string.benefit_postings)
-            "LESSONS" -> str(R.string.benefit_lessons)
-            "AUTO_QUOTE" -> str(R.string.benefit_auto_quote)
-            else -> b.label.orEmpty()
-        }
-        val limit = b.limit ?: 0
-        val used = b.used ?: 0
-        when {
-            limit < 0 -> String.format(str(R.string.benefit_unlimited), name)
-            b.kind == "COUNT" -> "$name $used/$limit"
-            else -> String.format(str(R.string.benefit_left), name, (limit - used).coerceAtLeast(0))
-        }
-    }
-    return (listOf(String.format(str(R.string.membership_using), tier)) + parts).joinToString(" · ")
 }

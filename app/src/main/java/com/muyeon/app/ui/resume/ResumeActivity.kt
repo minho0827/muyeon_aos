@@ -274,7 +274,6 @@ class ResumeActivity : ResultActivity() {
                     chatLimit?.let { e ->
                         RecruitChatLimitDialog(
                             e,
-                            onUpgrade = { chatLimit = null; com.muyeon.app.ui.membership.MembershipActivity.start(this@ResumeActivity) },
                             onDismiss = { chatLimit = null },
                         )
                     }

@@ -286,8 +286,8 @@ fun LessonWizardScreen(
         QuoteDialog(
             "레슨 등록 한도",
             e.dialogMessage,
-            "멤버십 보기",
-            onConfirm = { lessonLimit = null; com.muyeon.app.ui.membership.MembershipActivity.start(context) },
+            "확인",
+            onConfirm = { lessonLimit = null },
             onDismiss = { lessonLimit = null },
         )
     }

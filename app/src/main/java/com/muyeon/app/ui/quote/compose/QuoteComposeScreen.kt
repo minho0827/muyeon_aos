@@ -166,9 +166,8 @@ private fun ComposeForm(
     val costs by PointCosts.state.collectAsState()
     val cost = costs.cost(PointCostTable.QUOTE_SEND)
     var balance by remember { mutableStateOf<Long?>(null) }
-    var pointsOn by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) {
-        (pointsRepo.me() as? ApiResult.Success)?.data?.let { balance = it.balance; pointsOn = it.enabled && it.spend }
+        (pointsRepo.me() as? ApiResult.Success)?.data?.let { balance = it.balance }
     }
 
     val price = rememberSaveable(saver = com.muyeon.app.ui.quote.price.components.QuotePriceFormState.Saver) {
@@ -254,12 +253,12 @@ private fun ComposeForm(
                         quote, onDeclined = { onDone(QuoteComposeOutcome(quote.id, null, quote.guestRequest, declined = true)) },
                     )
                 }
-                // 포인트 안내 줄 — 꺼져 있거나 아직 모르면 자리만(흐리게).
+                // 포인트 안내 줄 — 잔액을 모르면 금액만(★ 12-18 포인트 상시: 늘 보인다).
                 val bal = balance
                 Text(
                     if (bal != null) stringResource(R.string.quote_compose_cost_line, points(cost), points(bal), points((bal - cost).coerceAtLeast(0))) else stringResource(R.string.reqlist_d_cost, points(cost)),
                     style = reqStyle(12f, 600, ReqPalette.Muted),
-                    modifier = Modifier.alpha(if (pointsOn) 1f else 0f).testTag("quoteCompose.cost"),
+                    modifier = Modifier.testTag("quoteCompose.cost"),
                 )
             }
             // 아래 고정 [견적 보내기 · 200P] — 52dp · 둥글기 14 · 전공 색 + 반짝임.
@@ -280,7 +279,7 @@ private fun ComposeForm(
                 ) {
                     Text(
                         if (sending) stringResource(R.string.quote_compose_sending)
-                        else if (pointsOn) stringResource(R.string.quote_compose_send_cost, points(cost)) else stringResource(R.string.quote_compose_send),
+                        else stringResource(R.string.quote_compose_send_cost, points(cost)),
                         style = reqStyle(15f, 800, Color.White, 1f),
                     )
                 }

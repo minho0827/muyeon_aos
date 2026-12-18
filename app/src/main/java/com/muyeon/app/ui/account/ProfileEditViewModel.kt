@@ -64,11 +64,11 @@ class ProfileEditViewModel(
         loadPoints()
     }
 
-    /** ★ 2026-12-08 '포인트' 줄 — enabled 일 때만 잔액, 꺼짐·실패면 줄을 숨긴다. 다시 부르면 앞 요청은 버린다. */
+    /** ★ 2026-12-08 '포인트' 줄 잔액. ★ 12-18 포인트 상시 — 줄은 늘 보이고 실패면 null("-"). 다시 부르면 앞 요청은 버린다. */
     fun loadPoints() {
         pointsJob?.cancel()
         pointsJob = viewModelScope.launch {
-            val balance = points.me().getOrNull()?.takeIf { it.enabled }?.balance
+            val balance = points.me().getOrNull()?.balance
             _state.update { it.copy(pointsBalance = balance) }
         }
     }

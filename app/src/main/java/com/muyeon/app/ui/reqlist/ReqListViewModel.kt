@@ -58,7 +58,6 @@ data class ReqListState(
     val refreshing: Boolean = false,
     /** 내 포인트(모르면 null) — 상세 시트 아래 줄. */
     val balance: Long? = null,
-    val pointsOn: Boolean = true,
 ) {
     val items: List<ReqListItem> get() = (list as? ReqListUiState.Content)?.items.orEmpty()
 }
@@ -115,7 +114,7 @@ class ReqListViewModel(
     fun loadPoints() {
         viewModelScope.launch {
             when (val r = points.me()) {
-                is ApiResult.Success -> _state.update { it.copy(balance = r.data.balance, pointsOn = r.data.enabled && r.data.spend) }
+                is ApiResult.Success -> _state.update { it.copy(balance = r.data.balance) }
                 is ApiResult.Error -> Unit
             }
         }

@@ -11,7 +11,7 @@ import org.json.JSONObject
 /**
  * 학원원장·공연팀이 이번 달 새 강사·무용수에게 먼저 채팅할 수 있는 인원을 다 썼을 때(403 RECRUIT_CHAT_LIMIT).
  *  서버: POST /chat/rooms/direct → { code, message, data: { tier, limit, used } } (서버 공통 에러 모양).
- *  iOS `RecruitChatLimit.swift` 와 같은 문구·버튼([닫기] [멤버십 보기]).
+ *  ★ 2026-12-18 멤버십 제거 — [멤버십 보기] 버튼과 멤버십 안내 문구를 뺐다([닫기]만).
  *  ★ 11-07 채팅방 소켓 send-message ack 도 같은 코드로 거절한다:
  *   { ok:false, code:"RECRUIT_CHAT_LIMIT", message, data:{ tier, limit, used } } → fromAck → 같은 팝업.
  *   이때는 서버 문구(message)를 그대로 보이고, 비어 있으면 기본 문구(웹 recruitChatLimit.js 와 같음).
@@ -29,8 +29,8 @@ class RecruitChatLimitException(
 
     val dialogMessage: String
         get() = displayMessage?.takeIf { it.isNotBlank() } ?: limit?.takeIf { it > 0 }?.let {
-            "무료로는 한 달에 새로운 강사·무용수 ${it}명까지 먼저 채팅할 수 있어요. 더 연락하려면 멤버십에 가입해 주세요."
-        } ?: "멤버십에 가입하면 강사·무용수에게 먼저 채팅할 수 있어요."
+            "새 강사·무용수 먼저 채팅은 한 달 ${it}명까지 가능해요. 다음 달에 다시 이용해 주세요."
+        } ?: "이번 달에는 새 강사·무용수에게 먼저 채팅할 수 없어요."
 
     companion object {
         const val CODE = "RECRUIT_CHAT_LIMIT"
@@ -56,19 +56,17 @@ class RecruitChatLimitException(
     }
 }
 
-/** 채팅 한도 팝업 — 앱 공통 팝업(MuyeonDialog). [멤버십 보기] → onUpgrade. */
+/** 채팅 한도 팝업 — 앱 공통 팝업(MuyeonDialog). ★ 12-18 [확인] 하나(멤버십 화면으로 보내지 않는다). */
 @Composable
 internal fun RecruitChatLimitDialog(
     e: RecruitChatLimitException,
-    onUpgrade: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     MuyeonDialog(
         title = e.dialogTitle,
         message = e.dialogMessage,
         actions = listOf(
-            MuyeonDialogAction("멤버십 보기", MuyeonDialogKind.PRIMARY, onUpgrade),
-            MuyeonDialogAction("닫기", MuyeonDialogKind.CANCEL, onDismiss),
+            MuyeonDialogAction("확인", MuyeonDialogKind.PRIMARY, onDismiss),
         ),
         dismissOnAction = false,
         onDismiss = onDismiss,

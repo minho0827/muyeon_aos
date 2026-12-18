@@ -46,7 +46,6 @@ import com.muyeon.app.ui.common.MuyeonDialogKind
 import com.muyeon.app.ui.common.MuyeonHeaderIcon
 import com.muyeon.app.ui.common.MuyeonList
 import com.muyeon.app.ui.common.MuyeonListHeader
-import com.muyeon.app.ui.membership.MembershipActivity
 import com.muyeon.app.ui.resume.ResumeActivity
 import com.muyeon.app.utils.TokenManager
 import com.muyeon.app.webview.ActiveRole
@@ -131,7 +130,7 @@ class QuoteAutoTemplatesActivity : com.muyeon.app.result.ResultActivity() {
     /** ★ 2026-11-06 막힌 이유의 앱 화면 열기 — 모르는 이름이면 false(웹 경로로 넘긴다). */
     private fun openNative(name: String): Boolean {
         when (name) {
-            "openMembership" -> MembershipActivity.start(this)
+            "openMembership" -> Unit // ★ 12-18 멤버십 제거 — 열지 않는다(목록에서 버튼도 뺀다).
             "openSeekProfile" -> com.muyeon.app.ui.resume.SeekProfileEntry.openForQuote(this, lifecycleScope, gateRepo)
             "openFieldVisibility" -> ResumeActivity.startVisibility(this, "teacher")
             else -> return false

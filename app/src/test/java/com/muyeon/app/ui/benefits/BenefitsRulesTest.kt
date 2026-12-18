@@ -3,7 +3,6 @@ package com.muyeon.app.ui.benefits
 import com.muyeon.domain.common.ApiResult
 import com.muyeon.domain.model.points.BenefitState
 import com.muyeon.domain.model.points.BenefitsInfo
-import com.muyeon.domain.model.points.PointsSummary
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -13,15 +12,14 @@ import org.junit.Test
 
 /** ★ 2026-12-08 혜택 규칙 · 진입점 값(BenefitsAccess). */
 class BenefitsRulesTest {
-    @Test fun style_chip_needs_enabled_earn_and_style_event() {
+    /** ★ 12-18 포인트 상시 — 서버 스위치 없이 스타일 이벤트 줄만 본다. */
+    @Test fun style_chip_needs_style_event() {
         assertNull(BenefitsRules.styleChip(null))
-        assertNull(BenefitsRules.styleChip(BenefitsInfo(false, earn = true, events = listOf(event()))))
-        assertNull(BenefitsRules.styleChip(BenefitsInfo(true, earn = false, events = listOf(event()))))
-        assertNull(BenefitsRules.styleChip(BenefitsInfo(true, earn = true, events = listOf(event(code = "other")))))
-        assertEquals(BenefitsChip(0, 1240), BenefitsRules.styleChip(BenefitsInfo(true, earn = true, balance = 1240, events = listOf(event()))))
+        assertNull(BenefitsRules.styleChip(BenefitsInfo(events = listOf(event(code = "other")))))
+        assertEquals(BenefitsChip(0, 1240), BenefitsRules.styleChip(BenefitsInfo(balance = 1240, events = listOf(event()))))
         assertEquals(
             BenefitsChip(30, 1240),
-            BenefitsRules.styleChip(BenefitsInfo(true, earn = true, balance = 1240, events = listOf(event(state = BenefitState.CLAIM, claimable = 30)))),
+            BenefitsRules.styleChip(BenefitsInfo(balance = 1240, events = listOf(event(state = BenefitState.CLAIM, claimable = 30)))),
         )
     }
 
@@ -31,19 +29,15 @@ class BenefitsRulesTest {
         assertEquals(1f, BenefitsRules.todayRatio(event().copy(todayTotal = 500)), 0f)
     }
 
-    @Test fun earn_on_fetches_me_once_per_account() = runTest {
+    /** ★ 12-18 포인트 상시 — 로그인 회원이면 /points/me 를 묻지 않고(실패해도) 늘 켜짐. */
+    @Test fun earn_on_is_always_on_for_member_without_fetch() = runTest {
         val points = FakePointsRepo(ApiResult.Error(RuntimeException()))
         val tokens = FakeTokens()
         val access = BenefitsAccess(points, FakeBenefitsRepo(), tokens)
-        assertFalse(access.earnOn())
-        assertFalse(access.earnOn())
-        assertEquals(1, points.meCalls)
-        // 다른 계정이면 다시 한 번
+        assertTrue(access.earnOn())
         tokens.id = 8
-        points.summary = ApiResult.Success(PointsSummary(true, earn = true))
         assertTrue(access.earnOn())
-        assertTrue(access.earnOn())
-        assertEquals(2, points.meCalls)
+        assertEquals(0, points.meCalls)
     }
 
     @Test fun logged_out_clears_and_never_calls() = runTest {

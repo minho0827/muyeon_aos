@@ -23,16 +23,16 @@ import com.muyeon.app.ui.theme.Dimensions
 
 /**
  * ★ 2026-12-08 개인정보 수정의 '포인트' 줄 — [포인트] 칸 이름 · 잔액(읽기 칸) · 오른쪽 화살표(ic_web_arrow, 목록 줄과 같은 그림).
- *   회원유형 줄과 같은 모양. [enabled] = false 면 누르지 않는다(화면 이동 중 두 번 누름 막기).
+ *   회원유형 줄과 같은 모양. ★ 12-18 잔액을 못 받으면(null) "-" 로 줄은 그대로 보인다. [enabled] = false 면 누르지 않는다(화면 이동 중 두 번 누름 막기).
  */
 @Composable
-fun PointsBalanceRow(balance: Long, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+fun PointsBalanceRow(balance: Long?, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     FormField(stringResource(R.string.points_title)) {
         Row(
             modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick).testTag("account.points"),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.weight(1f)) { FormReadOnlyBox(stringResource(R.string.points_amount, PointsFormat.number(balance))) }
+            Box(Modifier.weight(1f)) { FormReadOnlyBox(balance?.let { stringResource(R.string.points_amount, PointsFormat.number(it)) } ?: "-") }
             Icon(
                 painterResource(R.drawable.ic_web_arrow), contentDescription = null, tint = AppColors.TextSub,
                 modifier = Modifier.padding(start = Dimensions.spacingS).size(Dimensions.iconS).rotate(-90f),

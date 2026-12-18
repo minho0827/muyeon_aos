@@ -237,11 +237,10 @@ fun ApplicantResumeScreen(
     errorMessage?.let { msg ->
         QuoteDialog("오류", msg, "확인", onConfirm = { errorMessage = null }, onDismiss = { errorMessage = null })
     }
-    // 레슨 한도 팝업(LessonWizardScreen)과 같은 멤버십 화면(MembershipActivity)으로 보낸다.
+    // ★ 12-18 멤버십 제거 — 안내만([확인]).
     chatLimit?.let { e ->
         RecruitChatLimitDialog(
             e,
-            onUpgrade = { chatLimit = null; com.muyeon.app.ui.membership.MembershipActivity.start(context) },
             onDismiss = { chatLimit = null },
         )
     }

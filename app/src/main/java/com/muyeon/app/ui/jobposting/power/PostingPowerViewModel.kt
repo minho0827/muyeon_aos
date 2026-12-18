@@ -71,7 +71,7 @@ class PostingPowerViewModel(
         val t = _state.value.sheet?.target ?: return
         viewModelScope.launch {
             val ui: PointsUiState<Long> = when (val r = points.me()) {
-                is ApiResult.Success -> if (r.data.enabled) PointsUiState.Content(r.data.balance) else PointsUiState.Empty
+                is ApiResult.Success -> PointsUiState.Content(r.data.balance)
                 is ApiResult.Error -> PointsUiState.Error(r.message)
             }
             _state.update { s -> if (s.sheet?.target == t) s.copy(sheet = s.sheet.copy(balance = ui)) else s }

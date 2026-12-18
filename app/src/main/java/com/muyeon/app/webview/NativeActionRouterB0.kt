@@ -70,14 +70,18 @@ object NativeActionRouterB0 {
             }
             // ★ 2026-12-18 AI 레슨 만들기(혜택 미션 /lessons/create/ai) — 내 레슨의 [AI 레슨 만들기]와 같은 AiLessonActivity.
             //   레슨 제공 유형 검사는 일반 개설과 같다(ActiveRole.allowLessonProvider). 프로필 등록 안내는 AiLessonActivity 안(AiProfileGate).
-            //   AI 스위치(GET /lesson-templates enabled)가 꺼져 있거나 못 읽으면 일반 개설 화면.
+            //   ★ 12-18 AI 스위치(GET /lesson-templates enabled)가 꺼져 있으면 일반 개설로 보내지 않는다(iOS 와 같다 —
+            //   그 길은 AI 미션이 아니다) → "AI 레슨 만들기 준비 중" 토스트. 목록을 못 읽으면 다시 시도 안내.
             "openAiLesson" -> loginFirst(activity, "/lessons/create/ai") {
                 if (!ActiveRole.allowLessonProvider(activity)) return true
                 scope(activity).launch {
                     val repo = KoinJavaComponent.get<com.muyeon.app.ui.ailesson.AiLessonRepository>(com.muyeon.app.ui.ailesson.AiLessonRepository::class.java)
-                    if (repo.templates().getOrNull()?.enabled == true) {
-                        activity.launchScreen(com.muyeon.app.ui.ailesson.AiLessonContract().createIntent(activity, Unit))
-                    } else com.muyeon.app.ui.lesson.LessonActivity.startCreate(activity)
+                    val catalog = repo.templates().getOrNull()
+                    when {
+                        catalog?.enabled == true -> activity.launchScreen(com.muyeon.app.ui.ailesson.AiLessonContract().createIntent(activity, Unit))
+                        catalog != null -> Toast.makeText(activity, activity.getString(com.muyeon.app.R.string.ai_lesson_preparing), Toast.LENGTH_SHORT).show()
+                        else -> Toast.makeText(activity, activity.getString(com.muyeon.app.R.string.common_load_failed_network), Toast.LENGTH_SHORT).show()
+                    }
                 }
             }
             "openAccountRecovery" -> com.muyeon.app.ui.auth.LoginActivity.startRecovery(activity, d.optString("type"))

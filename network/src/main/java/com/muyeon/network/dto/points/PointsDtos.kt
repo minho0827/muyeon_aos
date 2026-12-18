@@ -7,30 +7,37 @@ import com.muyeon.domain.model.points.PointsRules
 import com.muyeon.domain.model.points.PointsSummary
 import com.squareup.moshi.JsonClass
 
-/** ★ 2026-12-08 GET /points/me — 꺼져 있으면 enabled·earn·spend 만 온다(나머지 칸은 전부 `?`). */
+/**
+ * ★ 2026-12-08 GET /points/me — 칸은 전부 `?`.
+ *   ★ 2026-12-18 enabled·earn·spend 는 받지 않는다(포인트 상시). 숫자 칸은 [Any] 로 받아 숫자 · 글자 · true/false 어느 모양이 와도
+ *   읽기가 실패하지 않게 한다(debt 가 true/false 로 와서 화면 전체가 비었던 일).
+ */
 @JsonClass(generateAdapter = true)
 data class PointsMeDto(
-    val enabled: Boolean? = null,
-    val earn: Boolean? = null,
-    val spend: Boolean? = null,
-    val balance: Long? = null,
-    val totalEarned: Long? = null,
-    val totalSpent: Long? = null,
-    val totalExpired: Long? = null,
-    val debt: Long? = null,
-    val expiringSoon: PointsExpiringDto? = null,
+    val balance: Any? = null,
+    val totalEarned: Any? = null,
+    val totalSpent: Any? = null,
+    val totalExpired: Any? = null,
+    val debt: Any? = null,
+    val expiringSoon: Any? = null,
 ) {
     fun toDomain(): PointsSummary = PointsSummary(
-        enabled = enabled == true,
-        earn = earn == true,
-        spend = spend == true,
-        balance = balance ?: 0,
-        totalEarned = totalEarned ?: 0,
-        totalSpent = totalSpent ?: 0,
-        totalExpired = totalExpired ?: 0,
-        debt = (debt ?: 0).coerceAtLeast(0),
-        expiringSoon = expiringSoon?.toDomain(),
+        balance = looseLong(balance),
+        totalEarned = looseLong(totalEarned),
+        totalSpent = looseLong(totalSpent),
+        totalExpired = looseLong(totalExpired),
+        debt = looseLong(debt).coerceAtLeast(0),
+        expiringSoon = (expiringSoon as? Map<*, *>)?.let { m ->
+            PointsExpiringDto(amount = looseLong(m["amount"]).takeIf { m["amount"] != null }, date = m["date"] as? String).toDomain()
+        },
     )
+}
+
+/** 숫자 · 숫자 글자 → Long. true/false · 그 밖은 0(★ 12-18 debt true/false 로 /points/me 읽기 실패 막기). */
+internal fun looseLong(v: Any?): Long = when (v) {
+    is Number -> v.toLong()
+    is String -> v.trim().toDoubleOrNull()?.toLong() ?: 0L
+    else -> 0L
 }
 
 @JsonClass(generateAdapter = true)
@@ -46,12 +53,10 @@ data class PointsExpiringDto(val amount: Long? = null, val date: String? = null)
 /** GET /points/history. */
 @JsonClass(generateAdapter = true)
 data class PointsHistoryDto(
-    val enabled: Boolean? = null,
     val items: List<PointEntryDto>? = null,
     val nextCursor: Long? = null,
 ) {
     fun toDomain(): PointsHistoryPage = PointsHistoryPage(
-        enabled = enabled == true,
         items = items.orEmpty().mapNotNull { it.toDomain() },
         nextCursor = nextCursor?.toString(),
     )
@@ -77,18 +82,12 @@ data class PointEntryDto(
 /** GET /points/rules. */
 @JsonClass(generateAdapter = true)
 data class PointsRulesDto(
-    val enabled: Boolean? = null,
-    val earn: Boolean? = null,
-    val spend: Boolean? = null,
     val expiryYears: Int? = null,
     val minBalance: Long? = null,
     val unit: Long? = null,
     val maxRate: Double? = null,
 ) {
     fun toDomain(): PointsRules = PointsRules(
-        enabled = enabled == true,
-        earn = earn == true,
-        spend = spend == true,
         expiryYears = expiryYears ?: 1,
         minBalance = minBalance ?: 1000,
         unit = unit ?: 100,

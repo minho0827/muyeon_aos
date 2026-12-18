@@ -45,7 +45,7 @@ fun CastingEditFlow(
     if (o != null) {
         CastingCreateScreen(
             api = api, onClose = onClose, onCreated = { onSaved() },
-            onOpenMembership = {}, edit = CastingEdit(castingId, o),
+            edit = CastingEdit(castingId, o),
         )
     } else {
         Column(Modifier.fillMaxSize().background(Color.White)) {

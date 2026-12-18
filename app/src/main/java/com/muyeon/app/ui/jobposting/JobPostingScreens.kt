@@ -775,7 +775,6 @@ class JobPostingActivity : com.muyeon.app.result.ResultActivity() {
                     nav.navigate("list") { popUpTo(nav.graph.id) { inclusive = true } }
                 }
             }
-            fun openMembership() = com.muyeon.app.ui.membership.MembershipActivity.start(this@JobPostingActivity)
 
             // 목록 → 상세로 넘길 카드(preview·지원/조회 수). 상세는 이걸로 먼저 그리고 서버로 갱신한다.
             val postingCache = remember { HashMap<String, MyPosting>() }
@@ -845,7 +844,6 @@ class JobPostingActivity : com.muyeon.app.result.ResultActivity() {
                         onBack = { back() },
                         onEdit = { k, i -> openEdit(k, i) },
                         onApplicants = { k, i -> openApplicants(k, i) },
-                        onOpenMembership = { openMembership() },
                         onChanged = { changed() },
                     )
                 }
@@ -870,7 +868,6 @@ class JobPostingActivity : com.muyeon.app.result.ResultActivity() {
                         api = castingApi,
                         onClose = { back() },
                         onCreated = { changed(); back() },
-                        onOpenMembership = { openMembership() },
                         onOpenMyPostings = { back() },
                     )
                 }
@@ -878,7 +875,6 @@ class JobPostingActivity : com.muyeon.app.result.ResultActivity() {
                     JobPostingWizardScreen(
                         api, id.takeIf { it > 0 }, onClose = { back() }, onSaved = { back() },
                         prefillId = prefillId,
-                        onOpenMembership = { openMembership() },
                         onOpenMyPostings = { openMyPostings() },
                     )
                 }
@@ -886,7 +882,6 @@ class JobPostingActivity : com.muyeon.app.result.ResultActivity() {
                     val jid = e.arguments?.getString("id")?.toIntOrNull()?.takeIf { it > 0 }
                     JobPostingWizardScreen(
                         api, jid, onClose = { back() }, onSaved = { back() },
-                        onOpenMembership = { openMembership() },
                         onOpenMyPostings = { openMyPostings() },
                     )
                 }

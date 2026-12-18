@@ -149,6 +149,11 @@
     <string name="benefits_sns_title">%1$s</string>
     <string name="benefits_sns_step1">공식 계정 팔로우 · 구독</string>
     <string name="benefits_sns_step2">팔로우한 화면 캡처</string>
+    <!-- ★ 12-18 리포스트 미션(sns_instagram_repost · sns_threads_repost) -->
+    <string name="benefits_sns_step1_repost">공식 계정 게시물 리포스트</string>
+    <string name="benefits_sns_step2_repost">리포스트한 화면 캡처</string>
+    <string name="benefits_sns_open_repost">리포스트하러 가기</string>
+    <string name="benefits_sns_preview_hint_repost">리포스트 표시가 보이는 화면인지 확인</string>
     <string name="benefits_sns_step3">캡처 사진 올리기 · 24시간 안 확인</string>
     <string name="benefits_sns_open">팔로우하러 가기</string>
     <string name="benefits_sns_upload">캡처 사진 올리기</string>

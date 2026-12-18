@@ -16,7 +16,7 @@ import com.muyeon.app.ui.common.MuyeonDialogKind
  *  서버: POST /quotes → { code, message, data: { tier, limit, used, paths: { JOB, SUB } } }.
  *  채팅 한도 팝업(RecruitChatLimitDialog)과 같은 앱 공통 팝업 — 본문은 서버 문구 그대로(비면 기본 문구).
  *  iOS `LessonRequestLimitAlert`(QuoteWizard) 와 같은 버튼.
- *  ★ 2026-11-23 멤버십 가입을 첫 버튼으로(사용자 결정): [멤버십 가입하기] [채용 공고 올리기] [대타공고 올리기] [닫기].
+ *  ★ 2026-12-18 멤버십 제거 — [멤버십 가입하기]를 뺐다: [채용 공고 올리기] [대타공고 올리기] [닫기].
  */
 const val LESSON_REQUEST_LIMIT_CODE = "LESSON_REQUEST_LIMIT"
 /** ★ 2026-11-08 같은 강사와 이미 대화 중(서버 409 QUOTE_CHAT_EXISTS { roomId }) — 위저드를 닫고 그 채팅방을 연다. */
@@ -48,25 +48,22 @@ internal fun LessonRequestLimitDialog(
     message: String?,
     onJob: () -> Unit,
     onSub: () -> Unit,
-    onMembership: () -> Unit,
     onDismiss: () -> Unit,
     // ★ 2026-11-27 일반 회원(서버 audience GENERAL)은 공고 길이 없다 — 채용·대타 공고 버튼을 뺀다.
     showPostings: Boolean = true,
 ) {
-    // ★ 11-27 연타 방지 — 첫 탭만 받는다(멤버십 화면이 두 번 열리던 길). 다이얼로그가 닫히면 상태도 같이 사라진다.
+    // ★ 11-27 연타 방지 — 첫 탭만 받는다(화면이 두 번 열리던 길). 다이얼로그가 닫히면 상태도 같이 사라진다.
     var handled by remember { mutableStateOf(false) }
     val once: (() -> Unit) -> () -> Unit = { action -> { if (!handled) { handled = true; action() } } }
     val onJob = once(onJob)
     val onSub = once(onSub)
-    val onMembership = once(onMembership)
     val onDismiss = once(onDismiss)
     MuyeonDialog(
         title = stringResource(R.string.lrq_limit_title),
         message = message?.takeIf { it.isNotBlank() } ?: stringResource(R.string.lrq_limit_message_default),
         actions = buildList {
-            add(MuyeonDialogAction(stringResource(R.string.lrq_action_membership), MuyeonDialogKind.PRIMARY, onMembership))
             if (showPostings) {
-                add(MuyeonDialogAction(stringResource(R.string.lrq_action_job), MuyeonDialogKind.CANCEL, onJob))
+                add(MuyeonDialogAction(stringResource(R.string.lrq_action_job), MuyeonDialogKind.PRIMARY, onJob))
                 add(MuyeonDialogAction(stringResource(R.string.lrq_action_sub), MuyeonDialogKind.CANCEL, onSub))
             }
             add(MuyeonDialogAction(stringResource(R.string.lrq_action_close), MuyeonDialogKind.CANCEL, onDismiss))

@@ -57,7 +57,6 @@ class BenefitsRepositoryImplTest {
 
     @Test fun missions_parse_with_unknown_values() = runTest {
         val dto = BenefitsDto(
-            enabled = true,
             missions = listOf(
                 com.muyeon.network.dto.points.BenefitMissionDto(code = "comment", group = "activity", state = "claim", claimable = 100, progress = com.muyeon.network.dto.points.MissionProgressDto(1, 5),
                     go = com.muyeon.network.dto.points.MissionGoDto("StyleFeed", mapOf("x" to 1.0), "/style")),
@@ -100,7 +99,6 @@ class BenefitsRepositoryImplTest {
 
     @Test fun unknown_state_is_progress_and_unavailable_without_reason_is_excluded() = runTest {
         val dto = BenefitsDto(
-            enabled = true,
             events = listOf(
                 BenefitEventDto(code = "a", state = "weird"),
                 BenefitEventDto(code = "b", state = "unavailable"),

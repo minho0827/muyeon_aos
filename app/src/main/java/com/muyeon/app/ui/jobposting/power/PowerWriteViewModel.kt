@@ -106,7 +106,7 @@ class PowerWriteViewModel(
     fun loadBalance() {
         viewModelScope.launch {
             val ui: PointsUiState<Long> = when (val r = points.me()) {
-                is ApiResult.Success -> if (r.data.enabled) PointsUiState.Content(r.data.balance) else PointsUiState.Empty
+                is ApiResult.Success -> PointsUiState.Content(r.data.balance)
                 is ApiResult.Error -> PointsUiState.Error(r.message)
             }
             _state.update { it.copy(balance = ui) }

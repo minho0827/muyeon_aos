@@ -342,7 +342,7 @@ fun ReqListScreen(viewModel: ReqListViewModel, onBack: () -> Unit, openId: Long?
         ReqOverlay(detail != null, onDismiss = { detailId = null }, dim = .45f, durationMs = 320) {
             shownDetail?.let { d ->
                 ReqDetailSheet(
-                    item = d, now = now, balance = s.balance, cost = cost, pointsOn = s.pointsOn, busy = gate.checking,
+                    item = d, now = now, balance = s.balance, cost = cost, busy = gate.checking,
                     onClose = { detailId = null },
                     onAction = { a ->
                         when (a) {

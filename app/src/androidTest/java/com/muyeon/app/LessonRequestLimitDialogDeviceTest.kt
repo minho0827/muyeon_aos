@@ -28,7 +28,7 @@ import org.junit.runner.RunWith
 
 /**
  * ★ 2026-11-27 레슨 요청 한도 팝업 실기기 점검 — 서버를 부르지 않는다.
- *  일반 회원(showPostings=false)은 [멤버십 가입하기][닫기]만, 원장·공연팀은 공고 버튼 둘까지 네 개.
+ *  일반 회원(showPostings=false)은 [닫기]만, 원장·공연팀은 공고 버튼 둘까지 세 개(★ 12-18 멤버십 버튼 뺌).
  *  콜백은 QuoteWizardActivity 처럼 누르면 팝업 상태를 지운다(open=false).
  */
 @RunWith(AndroidJUnit4::class)
@@ -42,7 +42,6 @@ class LessonRequestLimitDialogDeviceTest {
     private val taps = mutableListOf<String>()
     private var open by mutableStateOf(true)
 
-    private val membership get() = ctx.getString(R.string.lrq_action_membership)
     private val job get() = ctx.getString(R.string.lrq_action_job)
     private val sub get() = ctx.getString(R.string.lrq_action_sub)
     private val close get() = ctx.getString(R.string.lrq_action_close)
@@ -61,7 +60,6 @@ class LessonRequestLimitDialogDeviceTest {
                         message = null,
                         onJob = { taps += "job"; open = false },
                         onSub = { taps += "sub"; open = false },
-                        onMembership = { taps += "membership"; open = false },
                         onDismiss = { taps += "dismiss"; open = false },
                         showPostings = showPostings,
                     )
@@ -75,18 +73,18 @@ class LessonRequestLimitDialogDeviceTest {
     @After fun finish() { host?.let { a -> instr.runOnMainSync { a.finish() } } }
 
     @Test
-    fun generalShowsOnlyMembershipAndClose() {
+    fun generalShowsOnlyClose() {
         show(showPostings = false)
-        assertNotNull(device.wait(Until.findObject(By.text(membership)), timeout))
+        assertFalse("멤버십 버튼이 남음", device.hasObject(By.text("멤버십 가입하기")))
         assertNotNull(device.wait(Until.findObject(By.text(close)), timeout))
         assertFalse("일반 회원인데 채용 공고 버튼", device.hasObject(By.text(job)))
         assertFalse("일반 회원인데 대타공고 버튼", device.hasObject(By.text(sub)))
     }
 
     @Test
-    fun postingsShowAllFour() {
+    fun postingsShowAllThree() {
         show(showPostings = true)
-        for (t in listOf(membership, job, sub, close)) {
+        for (t in listOf(job, sub, close)) {
             assertNotNull("$t 없음", device.wait(Until.findObject(By.text(t)), timeout))
         }
     }
@@ -95,21 +93,21 @@ class LessonRequestLimitDialogDeviceTest {
     fun closeCallsDismissOnce() {
         show(showPostings = false)
         device.wait(Until.findObject(By.text(close)), timeout).click()
-        assertTrue("닫기로 안 닫힘", device.wait(Until.gone(By.text(membership)), timeout))
+        assertTrue("닫기로 안 닫힘", device.wait(Until.gone(By.text(close)), timeout))
         instr.waitForIdleSync()
         assertEquals(listOf("dismiss"), taps)
     }
 
-    /** 같은 자리를 연달아 두 번(기다림 없이) — 팝업이 막아 주면 멤버십 한 번만. */
+    /** 같은 자리를 연달아 두 번(기다림 없이) — 팝업이 막아 주면 채용 공고 한 번만. */
     @Test
-    fun rapidDoubleTapMembershipFiresOnce() {
-        show(showPostings = false)
-        val c = device.wait(Until.findObject(By.text(membership)), timeout).visibleCenter
+    fun rapidDoubleTapJobFiresOnce() {
+        show(showPostings = true)
+        val c = device.wait(Until.findObject(By.text(job)), timeout).visibleCenter
         device.click(c.x, c.y)
         device.click(c.x, c.y)
-        assertTrue(device.wait(Until.gone(By.text(membership)), timeout))
+        assertTrue(device.wait(Until.gone(By.text(job)), timeout))
         instr.waitForIdleSync()
         Thread.sleep(500)
-        assertEquals(listOf("membership"), taps)
+        assertEquals(listOf("job"), taps)
     }
 }

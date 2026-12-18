@@ -61,9 +61,9 @@ import com.muyeon.domain.model.reqlist.ReqListItem
 enum class ReqDetailAction { SEND, VIEW_SENT, CHARGE }
 
 /** 아래 줄 상태 — 보냄 · 모자람 · 보낼 수 있음. */
-fun reqDetailAction(item: ReqListItem, balance: Long?, cost: Long, pointsOn: Boolean): ReqDetailAction = when {
+fun reqDetailAction(item: ReqListItem, balance: Long?, cost: Long): ReqDetailAction = when {
     item.mySent -> ReqDetailAction.VIEW_SENT
-    pointsOn && balance != null && balance < cost -> ReqDetailAction.CHARGE
+    balance != null && balance < cost -> ReqDetailAction.CHARGE
     else -> ReqDetailAction.SEND
 }
 
@@ -78,7 +78,6 @@ fun ReqDetailSheet(
     now: Long,
     balance: Long?,
     cost: Long,
-    pointsOn: Boolean,
     busy: Boolean,
     onClose: () -> Unit,
     onAction: (ReqDetailAction) -> Unit,
@@ -114,7 +113,7 @@ fun ReqDetailSheet(
                     Icon(painterResource(R.drawable.ic_req_back), stringResource(R.string.reqlist_back), tint = Color.Unspecified, modifier = Modifier.size(16.dp))
                 }
             }
-            BottomBar(item, pal, balance, cost, pointsOn, busy, onAction)
+            BottomBar(item, pal, balance, cost, busy, onAction)
         }
     }
 }
@@ -208,13 +207,13 @@ private fun Feat(icon: Int, title: String, sub: String?) {
 /** 아래 78dp 고정 줄 — 왼쪽 두 줄(금액 · 포인트) + 오른쪽 150×48 버튼. */
 @Composable
 private fun BottomBar(
-    item: ReqListItem, pal: ReqPalette, balance: Long?, cost: Long, pointsOn: Boolean, busy: Boolean, onAction: (ReqDetailAction) -> Unit,
+    item: ReqListItem, pal: ReqPalette, balance: Long?, cost: Long, busy: Boolean, onAction: (ReqDetailAction) -> Unit,
 ) {
-    val action = reqDetailAction(item, balance, cost, pointsOn)
+    val action = reqDetailAction(item, balance, cost)
     Column(Modifier.fillMaxWidth().background(Color.White).navigationBarsPadding()) {
         HorizontalDivider(color = Color(0xFFEEEEEE), thickness = 1.dp)
         Row(Modifier.fillMaxWidth().height(78.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).alpha(if (action == ReqDetailAction.VIEW_SENT || pointsOn) 1f else 0f).testTag("reqlist.detail.cost")) {
+            Column(Modifier.weight(1f).testTag("reqlist.detail.cost")) {
                 val (title, sub) = when (action) {
                     ReqDetailAction.VIEW_SENT -> stringResource(R.string.reqlist_d_sent_title) to stringResource(R.string.reqlist_d_sent_sub)
                     ReqDetailAction.CHARGE -> stringResource(R.string.reqlist_d_cost, points(cost)) to

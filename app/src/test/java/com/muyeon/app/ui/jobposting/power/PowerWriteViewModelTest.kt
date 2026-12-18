@@ -41,7 +41,7 @@ class PowerWriteViewModelTest {
     }
 
     private class Points(val balance: Long = 1624) : PointsRepository {
-        override suspend fun me(): ApiResult<PointsSummary> = ApiResult.Success(PointsSummary(enabled = true, balance = balance))
+        override suspend fun me(): ApiResult<PointsSummary> = ApiResult.Success(PointsSummary(balance = balance))
         override suspend fun history(type: PointsHistoryType, cursor: String?, limit: Int): ApiResult<PointsHistoryPage> = error("x")
         override suspend fun rules(): ApiResult<PointsRules> = error("x")
     }

@@ -39,7 +39,6 @@ import com.muyeon.app.theme.customFontFamily
 import com.muyeon.app.ui.common.MuyeonColors
 import com.muyeon.app.ui.jobposting.PostingConfirmDialog
 import com.muyeon.app.ui.jobposting.PostingInfoDialog
-import com.muyeon.app.ui.membership.MembershipActivity
 import com.muyeon.app.ui.membership.MembershipApi
 import com.muyeon.app.ui.quote.QuoteNavBar
 import com.muyeon.app.utils.TokenManager
@@ -84,12 +83,10 @@ class StudioActivity : com.muyeon.app.result.ResultActivity() {
             }
             when (gate) {
                 StudioGate.ALLOWED -> StudioNav(route)
-                StudioGate.DENIED -> PostingConfirmDialog(
-                    title = "프로 멤버십 전용",
+                // ★ 12-18 멤버십 제거 — 멤버십 화면으로 보내지 않고 안내만.
+                StudioGate.DENIED -> PostingInfoDialog(
+                    title = "안내",
                     message = STUDIO_PRO_MESSAGE,
-                    confirmText = "멤버십 보기",
-                    dismissText = "다음에",
-                    onConfirm = { MembershipActivity.start(this@StudioActivity); finish() },
                     onDismiss = { finish() },
                 )
                 StudioGate.FAILED -> PostingInfoDialog(
@@ -136,7 +133,7 @@ class StudioActivity : com.muyeon.app.result.ResultActivity() {
 
 private enum class StudioGate { ALLOWED, DENIED, FAILED }
 
-private const val STUDIO_PRO_MESSAGE = "학원 운영 도구(수강생·수강권·매출·시간표)는 프로 멤버십에서 이용할 수 있어요."
+private const val STUDIO_PRO_MESSAGE = "학원 운영 도구(수강생·수강권·매출·시간표)는 지금 이용할 수 없어요."
 
 /** 스튜디오 운영 허브 — iOS HubGridView(items 3종) 대응. */
 @Composable
