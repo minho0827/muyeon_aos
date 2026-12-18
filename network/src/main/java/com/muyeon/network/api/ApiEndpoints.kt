@@ -362,4 +362,9 @@ object ApiEndpoints {
         const val SETTLEMENTS = "$API/me/deposit-settlements"         // GET cursor → { items, nextCursor, summary: { pendingTotal, readyTotal, paidTotal, clawbackTotal, thisRound: { cutoffDate, amount } } }
         const val PAYOUT_ACCOUNT = "$API/me/payout-account"           // GET · PUT { bankCode, bankName, accountNumber, holderName } · 503 PAYOUT_KEY_MISSING
     }
+
+    /** ★ 2026-12-09 무용인 친구 초대 — muyeon-backend invites 모듈. */
+    object Invites {
+        const val ME = "$API/invites/me" // GET(JWT) → { attach, canInvite, code, link, goal, qualified, friends:[...], gift }
+    }
 }

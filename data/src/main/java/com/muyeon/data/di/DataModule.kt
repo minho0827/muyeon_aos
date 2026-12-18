@@ -57,4 +57,6 @@ val dataModule = module {
     single<com.muyeon.domain.repository.BenefitsRepository> { com.muyeon.data.repository.BenefitsRepositoryImpl(get(), get()) }
     // ★ 2026-12-08 스타일탭 오픈 이벤트(좋아요 10개 → 기프티콘)
     single<com.muyeon.domain.repository.GiftEventsRepository> { com.muyeon.data.repository.GiftEventsRepositoryImpl(get(), get()) }
+    // ★ 2026-12-09 친구 초대 팝업(내 초대 현황)
+    single<com.muyeon.domain.repository.InvitesRepository> { com.muyeon.data.repository.InvitesRepositoryImpl(get(), get()) }
 }
