@@ -38,7 +38,8 @@ fun BrandTopBar(modifier: Modifier = Modifier, center: @Composable () -> Unit, a
                 androidx.compose.ui.res.painterResource(R.drawable.logo_dance), stringResource(R.string.home_logo),
                 modifier = Modifier.height(24.dp),
             )
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { center() }
+            // ★ 12-18 가운데 칸과 오른쪽 아이콘 사이 최소 12dp(왼쪽 로고와는 8dp) — 폭 360 화면에서 토글이 P 동전에 붙어 보였다.
+            Box(Modifier.weight(1f).padding(start = 8.dp, end = 12.dp), contentAlignment = Alignment.Center) { center() }
             Row(verticalAlignment = Alignment.CenterVertically, content = actions)
         }
     }

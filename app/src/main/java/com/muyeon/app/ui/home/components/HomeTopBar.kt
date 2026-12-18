@@ -39,10 +39,15 @@ fun HomeTopBar(
     BrandTopBar(
         modifier,
         center = {
-            SegmentToggle(
-                listOf(ChipOption(HomeMode.TEACHERS.name, stringResource(R.string.home_mode_teachers)), ChipOption(HomeMode.LESSONS.name, stringResource(R.string.home_mode_lessons))),
-                mode.name, { onMode(HomeMode.valueOf(it)) },
-            )
+            // ★ 12-18 좁은 화면이면 칸 너비를 남는 폭에 맞춰 줄인다(최대 76dp, 글자 크기는 그대로). 넓은 화면은 예전 그대로.
+            androidx.compose.foundation.layout.BoxWithConstraints(contentAlignment = Alignment.Center) {
+                val seg = ((maxWidth - 6.dp) / 2).coerceIn(56.dp, 76.dp)
+                SegmentToggle(
+                    listOf(ChipOption(HomeMode.TEACHERS.name, stringResource(R.string.home_mode_teachers)), ChipOption(HomeMode.LESSONS.name, stringResource(R.string.home_mode_lessons))),
+                    mode.name, { onMode(HomeMode.valueOf(it)) },
+                    segmentWidth = seg,
+                )
+            }
         },
     ) {
         if (onPoints != null) HomePointsButton(onPoints)
