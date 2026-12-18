@@ -234,4 +234,6 @@
     <string name="points_reason_mission_revoke">적립 회수</string>
     <string name="points_reason_spend_feature">기능 사용</string>
     <string name="points_reason_refund_feature">기능 사용 환불</string>
+    <!-- ★ 2026-12-19 기능 사용 줄은 무엇에 썼는지 보여 준다(이름은 PointShortageState.featureLabel 과 같은 표) -->
+    <string name="points_reason_refund_feature_of">%1$s 환불</string>
 </resources>

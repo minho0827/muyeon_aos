@@ -26,6 +26,8 @@ data class PointEntry(
     val balanceAfter: Long,
     val expiresAtIso: String?,
     val createdAtIso: String,
+    /** ★ 2026-12-19 기능 사용·환불 줄의 기능 키(QUOTE_SEND 등). meta.feature → ref_id 앞부분. 모르면 null. */
+    val feature: String? = null,
 )
 
 /** 내역 한 쪽. */

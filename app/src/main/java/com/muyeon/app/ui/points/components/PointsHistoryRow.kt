@@ -10,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -37,7 +38,9 @@ fun PointsHistoryRow(entry: PointEntry, modifier: Modifier = Modifier) {
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimensions.spacingXXS)) {
                 Text(PointsFormat.rowDate(entry.createdAtIso), style = AppTypography.Caption12, color = AppColors.TextHint)
-                Text(stringResource(PointsLabels.reason(entry.reason)), style = AppTypography.Body15Medium, color = AppColors.TextHead)
+                val ctx = LocalContext.current
+                val reasonText = PointsLabels.reasonText(entry, { ctx.getString(it) }, { id, a -> ctx.getString(id, a) })
+                Text(reasonText, style = AppTypography.Body15Medium, color = AppColors.TextHead)
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Dimensions.spacingXXS)) {
                 Text(

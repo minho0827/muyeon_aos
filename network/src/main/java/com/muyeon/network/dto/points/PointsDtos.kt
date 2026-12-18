@@ -70,13 +70,40 @@ data class PointEntryDto(
     val balanceAfter: Long? = null,
     val expiresAt: String? = null,
     val createdAt: String? = null,
+    // ★ 2026-12-19 무엇에 썼는지 — 모양이 달라도 읽기가 실패하지 않게 [Any] 로 받는다.
+    val refId: Any? = null,
+    val meta: Any? = null,
+    val feature: Any? = null,
 ) {
     /** id·시각이 없는 줄은 버린다. */
     fun toDomain(): PointEntry? {
         val i = id ?: return null
         val at = createdAt?.takeIf { it.isNotBlank() } ?: return null
-        return PointEntry(i, amount ?: 0, reason.orEmpty(), balanceAfter ?: 0, expiresAt?.takeIf { it.isNotBlank() }, at)
+        return PointEntry(
+            i, amount ?: 0, reason.orEmpty(), balanceAfter ?: 0, expiresAt?.takeIf { it.isNotBlank() }, at,
+            feature = pointFeatureKey(feature, meta, refId),
+        )
     }
+}
+
+private val FEATURE_KEY = Regex("^[A-Z][A-Z0-9_]*$")
+private val META_FEATURE = Regex("\"feature\"\\s*:\\s*\"([A-Za-z0-9_]+)\"")
+
+/**
+ * ★ 2026-12-19 기능 키 고르기 — feature 칸 → meta.feature(객체 또는 JSON 글자) → ref_id 의 ':' 앞(QUOTE_SEND:173).
+ *   키 모양(대문자·숫자·_)이 아니면 버린다.
+ */
+internal fun pointFeatureKey(feature: Any?, meta: Any?, refId: Any?): String? {
+    fun clean(v: Any?): String? = (v as? String)?.trim()?.takeIf { FEATURE_KEY.matches(it) }
+    clean(feature)?.let { return it }
+    val fromMeta = when (meta) {
+        is Map<*, *> -> clean(meta["feature"])
+        is String -> META_FEATURE.find(meta)?.groupValues?.get(1)?.let(::clean)
+        else -> null
+    }
+    if (fromMeta != null) return fromMeta
+    val ref = (refId as? String) ?: return null
+    return clean(ref.substringBefore(':', missingDelimiterValue = ""))
 }
 
 /** GET /points/rules. */

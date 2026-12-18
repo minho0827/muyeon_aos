@@ -2,6 +2,8 @@ package com.muyeon.app.ui.points
 
 import androidx.annotation.StringRes
 import com.muyeon.app.R
+import com.muyeon.app.ui.points.shortage.PointShortageState
+import com.muyeon.domain.model.points.PointEntry
 import com.muyeon.domain.model.points.PointsHistoryType
 
 /** ★ 2026-12-08 포인트 문구 고르기 — 서버 값 → strings.xml 키(표에 없는 사유는 '포인트'). */
@@ -55,6 +57,19 @@ object PointsLabels {
         "spend_feature" -> R.string.points_reason_spend_feature
         "refund_feature" -> R.string.points_reason_refund_feature
         else -> if (reason.startsWith("mission_sns_")) R.string.points_reason_sns else R.string.points_reason_unknown
+    }
+
+    /**
+     * ★ 2026-12-19 내역 줄 문구 — spend_feature 는 기능 이름, refund_feature 는 "기능 이름 환불".
+     *   기능 키를 모르면 예전 문구(기능 사용 · 기능 사용 환불) 그대로.
+     */
+    fun reasonText(entry: PointEntry, str: (Int) -> String, fmt: (Int, String) -> String): String {
+        val f = PointShortageState.featureLabel(entry.feature)
+        return when {
+            f != null && entry.reason == "spend_feature" -> str(f)
+            f != null && entry.reason == "refund_feature" -> fmt(R.string.points_reason_refund_feature_of, str(f))
+            else -> str(reason(entry.reason))
+        }
     }
 
     @StringRes
