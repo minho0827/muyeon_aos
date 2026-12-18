@@ -58,7 +58,7 @@ fun PointShortageSheet(shortage: PointShortage, label: String, onCollect: () -> 
             Column(verticalArrangement = Arrangement.spacedBy(Dimensions.spacingXS)) {
                 Text(stringResource(R.string.points_short_title, PointsFormat.number(shortage.shortfall)), style = AppTypography.Title20, color = AppColors.TextHead)
                 Text(
-                    stringResource(R.string.points_short_sub, label, PointsFormat.number(shortage.required), PointsFormat.number(shortage.balance)),
+                    stringResource(R.string.points_short_sub, shortage.breakdown ?: label, PointsFormat.number(shortage.required), PointsFormat.number(shortage.balance)),
                     style = AppTypography.Sub13, color = AppColors.TextSub,
                 )
             }

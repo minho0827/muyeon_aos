@@ -26,7 +26,9 @@ data class PowerBill(val post: Long, val power: Long, val on: Boolean, val balan
     val shortfall: Long get() = (-(after ?: 0)).coerceAtLeast(0)
 
     /** 모자랄 때 앱이 띄우는 '모으기 먼저' 시트 값(빠른 미션은 서버 402 때만). */
-    fun shortage(): PointShortage? = balance?.takeIf { short }?.let { PointShortage("POSTING_POWER", total, it, shortfall, emptyList(), null) }
+    /** [breakdown] = "공고 200P + 파워 공고 300P ·" — 합계임이 보이게(숫자는 서버 값). */
+    fun shortage(breakdown: String? = null): PointShortage? =
+        balance?.takeIf { short }?.let { PointShortage("POSTING_POWER", total, it, shortfall, emptyList(), null, breakdown = breakdown) }
 }
 
 /**

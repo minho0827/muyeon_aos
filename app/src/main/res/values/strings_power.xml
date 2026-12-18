@@ -117,4 +117,5 @@
     <string name="power_active_already">이미 파워 공고 중</string>
     <string name="power_failed">저장 실패 · 잠시 후 다시 시도</string>
     <string name="power_c_only">C 글자 바뀜에서 사용</string>
+    <string name="power_short_breakdown">공고 %1$sP + 파워 공고 %2$sP ·</string>
 </resources>

@@ -75,8 +75,8 @@ fun PowerWriteSection(ui: PowerWriteUi, powerCost: Long, cardText: PowerCardText
             style = pwStyle(11f, FontWeight.SemiBold).copy(textDecoration = TextDecoration.Underline), color = PW_OR_DEEP,
             modifier = Modifier.padding(top = 6.dp).semantics { role = Role.Button }.clickable(onClick = onHelp).padding(vertical = 4.dp).testTag("power.help"),
         )
-        // 켜기 전에도 자리는 그대로(투명) — 켜고 끌 때 아래 칸이 밀리지 않는다.
-        PowerStylePicker(ui.style, cardText, onStyle, Modifier.padding(top = 8.dp).keepPlace(ui.on).testTag("power.picker"))
+        // 켜기 전에도 자리는 그대로 흐리게(0.35 · 누를 수 없음) — 빈 구멍 없이, 켜면 0.2초에 또렷하게.
+        PowerStylePicker(ui.style, cardText, onStyle, Modifier.padding(top = 8.dp).keepPlace(ui.on, hiddenAlpha = 0.35f).testTag("power.picker"))
     }
 }
 

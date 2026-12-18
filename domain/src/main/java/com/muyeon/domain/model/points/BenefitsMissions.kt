@@ -87,6 +87,8 @@ data class PointShortage(
     val quick: List<QuickMission>,
     /** 서버가 준 기능 이름(예: 견적 보내기). 없으면 앱이 [feature] 로 고른다. */
     val label: String? = null,
+    /** ★ 12-18 합계 풀이(예: "공고 200P + 파워 공고 300P ·") — 있으면 시트 둘째 줄에서 기능 이름 대신 쓴다. */
+    val breakdown: String? = null,
 ) {
     /** 빠른 미션 합계(+nP). */
     val quickTotal: Long get() = quick.sumOf { it.amount }

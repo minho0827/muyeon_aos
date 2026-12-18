@@ -126,6 +126,8 @@ fun JobPostingWizardScreen(
     val costs = com.muyeon.app.ui.points.rememberPointCosts()
     val powerBill = powerUi.bill(costs.cost(com.muyeon.app.ui.points.PointCostTable.POSTING), costs.cost(com.muyeon.app.ui.points.PointCostTable.POSTING_POWER))
     val shortage = com.muyeon.app.ui.points.shortage.rememberPointShortage(onEnough = { powerVm?.loadBalance() })
+    // ★ 12-18 부족 시트 둘째 줄 — "공고 200P + 파워 공고 300P · 500P · 보유 350P"(합계임이 보이게).
+    val powerBreakdown = stringResource(R.string.power_short_breakdown, com.muyeon.app.ui.points.PointsFormat.number(powerBill.post), com.muyeon.app.ui.points.PointsFormat.number(powerBill.power))
     LaunchedEffect(powerVm) {
         powerVm?.start()
         powerVm?.events?.collect { e ->
@@ -245,7 +247,8 @@ fun JobPostingWizardScreen(
                     val msg = it.message.orEmpty()
                     when {
                         // ★ 12-18 포인트 부족(402) — 아무것도 안 빠지고 공고도 안 생김. 쓰던 내용 그대로 '모으기 먼저'.
-                        shortage.handle(it) -> powerVm?.loadBalance()
+                        // 서버 402(POINTS_SHORT)도 파워를 켰으면 합계 풀이를 붙인다.
+                        shortage.show(com.muyeon.app.ui.points.shortage.PointShortageState.shortageOf(it)?.let { s -> if (power != null && s.breakdown == null) s.copy(breakdown = powerBreakdown) else s }) -> powerVm?.loadBalance()
                         it is PostingLimitException -> postingLimit = it
                         // 구 서버(message 에 코드만 실어 보내던 시절) 호환 — 종전 무료 회원 안내.
                         msg.contains(PostingLimitException.CODE) ->
@@ -559,7 +562,7 @@ fun JobPostingWizardScreen(
                     },
                     filled = true, enabled = !saving, modifier = Modifier.weight(1f),
                 ) {
-                    if (short) shortage.show(powerBill.shortage())
+                    if (short) shortage.show(powerBill.shortage(powerBreakdown))
                     else if (!deadlineChosen) save(false) // 마감일 빠짐 안내는 save 가 한다.
                     else powerVm?.openConfirm()
                 }

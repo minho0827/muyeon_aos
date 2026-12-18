@@ -21,6 +21,8 @@ class PowerBillTest {
         assertTrue(b.short); assertEquals(150, b.shortfall)
         val s = b.shortage()!!
         assertEquals("POSTING_POWER", s.feature); assertEquals(500, s.required); assertEquals(350, s.balance); assertEquals(150, s.shortfall)
+        assertNull(s.breakdown)
+        assertEquals("공고 200P + 파워 공고 300P ·", b.shortage("공고 200P + 파워 공고 300P ·")!!.breakdown)
     }
 
     @Test fun 보유를_모르면_부족_아님() {
