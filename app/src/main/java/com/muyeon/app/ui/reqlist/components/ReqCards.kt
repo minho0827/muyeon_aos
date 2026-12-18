@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.dp
 import com.muyeon.app.R
 import com.muyeon.app.ui.components.CardTags
 import com.muyeon.app.ui.components.SlotText
-import com.muyeon.app.ui.recruit.components.JobDeadlineBadge
 import com.muyeon.app.ui.recruit.components.JobInfoLine
 import com.muyeon.app.ui.recruit.components.JobNewBadge
 import com.muyeon.app.ui.reqlist.ReqLabels
@@ -74,7 +73,7 @@ private fun tagsOf(item: ReqListItem): List<String> = listOfNotNull(
 
 /**
  * ★ 2026-12-18 오후 "앱 기존 화면과 최대한 비슷하게" — 채용 공고 카드([com.muyeon.app.ui.recruit.components.JobCardView])와 같은 뼈대.
- *   위: 전공 연한 색 + 물결 칸(그리드 79:64 · 큰 카드 2:1) 가운데 "발레 레슨" + 대상, 왼쪽 위 [신규] · 왼쪽 아래 마감 [D-n](채용 배지 그대로).
+ *   위: 전공 연한 색 + 물결 칸(그리드 79:64 · 큰 카드 2:1) 가운데 "발레 레슨" + 대상, 왼쪽 위 [신규]. ★ 12-18 마감 배지는 넣지 않는다(급해 보여서).
  *   아래 흰 칸: 제목 한 줄 · 📍 지역 · ⏰ 요일 시간 · 복숭아 태그 · [숨기기][견적 보내기](같은 높이).
  *   [showHide] false(홈 가로 줄)면 숨기기 없이 버튼이 꽉 찬다. [label] 은 버튼 글을 바꿀 때(홈 '요청 보기' 등).
  */
@@ -112,7 +111,6 @@ fun ReqJobCard(
                 )
             }
             if (ReqCardRules.isNew(item, now)) JobNewBadge(Modifier.align(Alignment.TopStart).padding(10.dp))
-            JobDeadlineBadge(ReqLabels.deadlineInfo(item, now), Modifier.align(Alignment.BottomStart).padding(10.dp))
         }
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             SlotText(ReqLabels.title(item), AppTypography.CardTitle16, AppColors.TextHead)
@@ -132,7 +130,7 @@ fun ReqJobCard(
     }
 }
 
-/** 압축 줄 — 채용 '한 줄 카드'(JobRowCard) 모양: 왼쪽 전공 칸 · 제목 · 대상 · 지역/요일 · 오른쪽 올라온 때 · 마감 · 숨기기. */
+/** 압축 줄 — 채용 '한 줄 카드'(JobRowCard) 모양: 왼쪽 전공 칸 · 제목 · 대상 · 지역/요일 · 오른쪽 올라온 때 · 숨기기(마감 글 없음). */
 @Composable
 fun ReqCompactCard(item: ReqListItem, now: Long, hiddenList: Boolean, actions: ReqCardActions, modifier: Modifier = Modifier) {
     val pal = ReqPalette.of(item.categoryId)
@@ -159,8 +157,6 @@ fun ReqCompactCard(item: ReqListItem, now: Long, hiddenList: Boolean, actions: R
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Dimensions.spacingXXS)) {
             SlotText(ReqLabels.ago(item, now), AppTypography.Caption12, AppColors.TextHint)
-            val dd = ReqLabels.deadlineInfo(item, now)
-            SlotText(ReqLabels.deadline(item, now), AppTypography.Badge12, if (dd?.urgent == true) AppColors.Danger else AppColors.Primary)
             Spacer(Modifier.height(Dimensions.spacingXS))
             if (hiddenList) UnhideButton(item, actions, Modifier.width(84.dp).height(32.dp))
             else HideButton(item, actions, 32.dp, 16.dp)

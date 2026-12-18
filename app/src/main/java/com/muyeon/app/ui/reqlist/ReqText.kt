@@ -60,12 +60,10 @@ object ReqLabels {
     @Composable
     fun start(item: ReqListItem): String = stringResource(if (ReqCardRules.startsSoon(item)) R.string.reqlist_start_asap else R.string.reqlist_start_nego)
 
-    /** ★ 12-18 마감 — 채용 카드 마감 배지와 같은 계산 · 같은 글(D-n · 오늘 마감 · 3일 안 빨강). 카드 · 줄 · 상세 시트 · 홈 모두 이것. */
-    fun deadlineInfo(item: ReqListItem, now: Long): com.muyeon.app.ui.recruit.RecruitLabels.Deadline? =
-        com.muyeon.app.ui.recruit.RecruitLabels.deadlineOf(ReqCardRules.daysLeft(item.expiresAt, now))
-
+    /** ★ 12-18 상세 시트 '마감' 칸 — 날짜만("6/14"). 카드에는 마감 배지(D-n · 오늘 마감)를 넣지 않는다(급해 보여서). */
     @Composable
-    fun deadline(item: ReqListItem, now: Long): String? = deadlineInfo(item, now)?.let { com.muyeon.app.ui.recruit.RecruitLabels.deadlineText(it) }
+    fun deadlineDate(item: ReqListItem): String? =
+        ReqCardRules.endDate(item.expiresAt)?.let { stringResource(R.string.reqlist_deadline_date, it.monthValue, it.dayOfMonth) }
 
     /** 카드 사진 칸 가운데 글 — "발레 레슨" · 학원은 "발레 강사". */
     @Composable

@@ -120,6 +120,7 @@
     <!-- 상세 시트 -->
     <string name="reqlist_d_start">시작</string>
     <string name="reqlist_d_deadline">마감</string>
+    <string name="reqlist_deadline_date">%1$d/%2$d</string>
     <string name="reqlist_d_posted">올라옴</string>
     <string name="reqlist_d_now">바로</string>
     <string name="reqlist_d_nego">협의</string>

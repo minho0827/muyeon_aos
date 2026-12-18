@@ -154,8 +154,8 @@ private fun Body(item: ReqListItem, now: Long, pal: ReqPalette) {
         // 숫자 셋 — 시작 · 마감 · 올라옴.
         Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp)) {
             Stat(stringResource(if (ReqCardRules.startsSoon(item)) R.string.reqlist_d_now else R.string.reqlist_d_nego), stringResource(R.string.reqlist_d_start), first = true)
-            // ★ 12-18 마감 — 카드 배지와 같은 계산 · 같은 글(채용 마감 배지 규칙).
-            Stat(ReqLabels.deadline(item, now) ?: "-", stringResource(R.string.reqlist_d_deadline))
+            // ★ 12-18 마감 — 날짜만("6/14"). D-n · 오늘 마감은 쓰지 않는다.
+            Stat(ReqLabels.deadlineDate(item) ?: "-", stringResource(R.string.reqlist_d_deadline))
             Stat(ReqLabels.ago(item, now) ?: "-", stringResource(R.string.reqlist_d_posted))
         }
         // 남긴 말 — 없으면 학원은 급여 · 고용 형태, 그 밖은 '남긴 말 없음'.

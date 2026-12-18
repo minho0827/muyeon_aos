@@ -32,6 +32,12 @@ class ReqCardRulesTest {
         assertNull(ReqCardRules.daysLeft("not-a-date", noon))
     }
 
+    @Test fun `마감 날짜 — 한국 날짜로`() {
+        assertEquals(java.time.LocalDate.of(2027, 6, 14), ReqCardRules.endDate("2027-06-14T03:00:00Z"))
+        assertEquals(java.time.LocalDate.of(2027, 6, 15), ReqCardRules.endDate("2027-06-14T16:00:00Z"))
+        assertNull(ReqCardRules.endDate(null))
+    }
+
     @Test fun `올라온 지 — 분 · 시간 · 일`() {
         assertEquals(ReqCardRules.Age.Minutes(1), ReqCardRules.age(iso(now - 10_000), now))
         assertEquals(ReqCardRules.Age.Minutes(30), ReqCardRules.age(iso(now - 30 * 60_000), now))

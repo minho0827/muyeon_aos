@@ -31,6 +31,10 @@ object ReqCardRules {
         return java.time.temporal.ChronoUnit.DAYS.between(today, endDay)
     }
 
+    /** ★ 12-18 마감 날짜(한국 날짜) — 상세 시트 '마감' 칸은 날짜만("6/14"). 카드에는 마감 배지를 넣지 않는다(급해 보여서). */
+    fun endDate(expiresAt: String?): java.time.LocalDate? =
+        millis(expiresAt)?.let { Instant.ofEpochMilli(it).atZone(java.time.ZoneId.of("Asia/Seoul")).toLocalDate() }
+
     /** 올라온 지 — 1시간 안 분 · 하루 안 시간 · 그 뒤 일(반올림, 최소 1). */
     fun age(createdAt: String?, now: Long): Age? {
         val at = millis(createdAt) ?: return null
