@@ -85,6 +85,11 @@ import com.muyeon.app.ui.resume.ResumeMode
  *   ★ 12-17 홈 위 바 P 동전:
  *     --es screen home          홈(로그인 흉내) — P 동전 → 혜택. --es benefits off 면 P 없음(GET /points/me enabled=false)
  *
+ *   ★ 12-18 미션 [참여]를 진짜 앱 경로로(NativeRoutes → NativeActionRouter — 앱 화면이 없는 주소만 시험용 빈 화면):
+ *     --ez realOpen false       true = 진짜 경로(예: AI로 레슨 만들기 → AiLessonActivity)
+ *     --es aiTemplates ok       ok | off(AI 꺼짐 → 일반 개설) — AiLessonStub GET /lesson-templates
+ *     --ez profileReady true    false = 프로필 미등록(AI 화면에 '프로필 등록 필요' 팝업)
+ *
  *   요청 기록: adb logcat -s PointsStub
  */
 class PointsDebugActivity : ResultActivity() {
@@ -103,6 +108,18 @@ class PointsDebugActivity : ResultActivity() {
                 ),
             )
             if (!intent.getBooleanExtra("keepDraft", false)) getSharedPreferences("qna_draft", MODE_PRIVATE).edit().clear().commit()
+            if (intent.getBooleanExtra("realOpen", false)) {
+                // 진짜 경로는 로그인 검사를 거친다 — 가짜 토큰(요청은 가짜 서버가 받는다).
+                //  채팅 소켓은 진짜 서버에 붙어 가짜 토큰을 TOKEN_EXPIRED 로 돌려보낸다 — 이 화면이 떠 있는 동안 강제 로그아웃을 막는다(onDestroy 에서 풂).
+                if (com.muyeon.app.utils.TokenManager.getAccessToken(this).isNullOrBlank()) com.muyeon.app.utils.TokenManager.saveTokens(this, FAKE_TOKEN, FAKE_TOKEN)
+                holdForceLogout(true)
+                com.muyeon.app.ui.ailesson.debug.AiLessonStub.reset()
+                com.muyeon.app.ui.ailesson.debug.AiLessonStub.config = com.muyeon.app.ui.ailesson.debug.AiLessonStub.Config(
+                    templates = intent.getStringExtra("aiTemplates") ?: "ok",
+                    profileReady = intent.getBooleanExtra("profileReady", true),
+                )
+                com.muyeon.app.ui.ailesson.PrefsAiLessonDraftStore(this).clear()
+            }
             com.muyeon.app.ui.cover.debug.CoverStub.reset(intent.getBooleanExtra("cover", true), intent.getIntExtra("coverFail", 0))
             com.muyeon.app.ui.blocks.debug.BlocksStub.reset(intent.getBooleanExtra("legacy", false))
             if (!intent.getBooleanExtra("keepDraft", false)) com.muyeon.app.ui.lesson.LessonWizardDraftStore(this).run { clear(null); clear(501) }
@@ -179,6 +196,31 @@ class PointsDebugActivity : ResultActivity() {
         }
     }
 
+    override fun onDestroy() {
+        if (intent.getBooleanExtra("realOpen", false) && isFinishing) {
+            if (com.muyeon.app.utils.TokenManager.getAccessToken(this) == FAKE_TOKEN) com.muyeon.app.utils.TokenManager.clearTokens(this)
+            holdForceLogout(false)
+        }
+        super.onDestroy()
+    }
+
+    private companion object { const val FAKE_TOKEN = "points.stub.token" }
+
+    /** 디버그 전용 — ForceLogout 의 '처리 중' 깃발을 세워 두면 trigger 가 아무것도 안 한다. */
+    private fun holdForceLogout(hold: Boolean) {
+        runCatching {
+            val f = com.muyeon.app.chat.socket.ForceLogout::class.java.getDeclaredField("handled").apply { isAccessible = true }
+            (f.get(null) as java.util.concurrent.atomic.AtomicBoolean).set(hold)
+        }
+    }
+
+    /** ★ 12-18 --ez realOpen true — 앱 셸(MainActivity.openPath)과 같은 경로표로 앱 화면을 연다. 열었으면 true. */
+    private fun openReal(path: String): Boolean {
+        if (!intent.getBooleanExtra("realOpen", false)) return false
+        val t = com.muyeon.app.navigation.NativeRoutes.resolve(path) as? com.muyeon.app.navigation.NativeRoutes.Target.Action ?: return false
+        return com.muyeon.app.webview.NativeActionRouter.open(this, t.action, org.json.JSONObject(t.data))
+    }
+
     /** 혜택 — 앱 셸(AppNavHost)과 같은 쌓기: 미션 [참여] = 위에 화면 한 장, 뒤로 = 혜택(보던 자리). */
     @Composable
     private fun Benefits() {
@@ -194,7 +236,7 @@ class PointsDebugActivity : ResultActivity() {
                     onLessons = { if (top()) nav.navigate("target?path=/lessons") },
                     returned = pointsReturned,
                     onReturnHandled = { entry.savedStateHandle[PointsResult.KEY_REFRESH] = false },
-                    onOpenPath = { p -> if (top()) nav.navigate("target?path=" + android.net.Uri.encode(p)) },
+                    onOpenPath = { p -> if (top() && !openReal(p)) nav.navigate("target?path=" + android.net.Uri.encode(p)) },
                     onOpenExternal = { url -> if (top()) nav.navigate("target?path=" + android.net.Uri.encode(url)) },
                 )
             }
