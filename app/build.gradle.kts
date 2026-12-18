@@ -51,7 +51,7 @@ android {
         applicationId = "com.muyeon.app"
         minSdk = rootProject.extra["minSdkVersion"] as Int
         targetSdk = rootProject.extra["targetSdkVersion"] as Int
-        versionCode = 127
+        versionCode = 128
         versionName = "1.1.87"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
