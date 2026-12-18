@@ -107,7 +107,8 @@ fun BenefitsScreen(
         }
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        uri?.let { viewModel.sendProof(it.toString()) }
+        // ★ 12-18 1안 — 고르면 미리 보기만(올리기는 [확인]). 취소하면 지금 상태 그대로.
+        uri?.let { viewModel.pickProof(it.toString()) }
     }
     val cb by rememberUpdatedState(BenefitsCallbacks(onMyPoints, onLessons, onOpenPath, onOpenExternal))
     // ★ 2026-12-17 [포인트 구매] — 충전하고 돌아오면 조용히 다시 받는다.
@@ -164,11 +165,15 @@ fun BenefitsScreen(
     s.pickupSheet?.let { p -> com.muyeon.app.ui.earnloop.pickup.PickupResultSheet(p, viewModel::closePickup) }
     s.sns?.let { m ->
         val account = MissionTargets.pathOf(m.go)
+        // 시트를 연 뒤 생긴 알림만 시트 안에 다시 띄운다(열 때 남아 있던 알림은 빼고).
+        val openSeq = remember(m.code) { toast?.seq }
         SnsProofSheet(
-            m, s.snsUploading,
+            m, s.snsUploading, s.snsPicked,
             onOpenAccount = account?.let { p -> { viewModel.leftForSns(); if (MissionTargets.isExternal(p)) onOpenExternal(p) else onOpenPath(p) } },
             onPick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            onConfirm = viewModel::confirmProof,
             onDismiss = viewModel::dismissSns,
+            toast = toast?.takeIf { it.seq != openSeq },
         )
     }
     val goal = s.goal

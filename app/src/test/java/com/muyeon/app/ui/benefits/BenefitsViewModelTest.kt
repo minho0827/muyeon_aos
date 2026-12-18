@@ -116,10 +116,35 @@ class BenefitsViewModelTest {
         val sns = mission("sns_instagram", com.muyeon.domain.model.points.MissionState.GO, com.muyeon.domain.model.points.MissionGroup.SNS)
         assertEquals(false, v.go(sns))
         assertEquals("sns_instagram", v.state.value.sns?.code)
-        v.sendProof("content://x")
+        // ★ 12-18 1안 — 고르기만으로는 안 올린다. [확인] 이 올린다.
+        v.pickProof("content://x")
+        advanceUntilIdle()
+        assertEquals(0, repo.proofCalls)
+        assertEquals("content://x", v.state.value.snsPicked)
+        v.confirmProof(); v.confirmProof() // 연타 — 한 번만
         advanceUntilIdle()
         assertEquals(1, repo.proofCalls)
         assertNull(v.state.value.sns)
+        assertNull(v.state.value.snsPicked)
+    }
+
+    @Test fun sns_confirm_failure_stays_on_preview_with_toast() = runTest(dispatcher) {
+        val repo = FakeBenefitsRepo().apply { info = ApiResult.Success(phase2()); proofResult = ApiResult.Error(IllegalStateException("x"), "서버 오류") }
+        val v = vm(repo)
+        val events = collect(v)
+        advanceUntilIdle()
+        val sns = mission("sns_instagram", com.muyeon.domain.model.points.MissionState.GO, com.muyeon.domain.model.points.MissionGroup.SNS)
+            .copy(rejected = true, rejectedNote = "팔로우 표시가 안 보임")
+        assertEquals(false, v.go(sns))
+        v.pickProof("content://y")
+        v.confirmProof()
+        advanceUntilIdle()
+        assertEquals("sns_instagram", v.state.value.sns?.code)
+        assertEquals("content://y", v.state.value.snsPicked)
+        assertEquals(false, v.state.value.snsUploading)
+        assertTrue(events.any { (it as? BenefitsEvent.Toast)?.toast == BenefitsToast.Res(com.muyeon.app.R.string.benefits_sns_send_failed) })
+        v.dismissSns()
+        assertNull(v.state.value.snsPicked)
     }
 
     private fun TestScope.collect(vm: BenefitsViewModel): MutableList<BenefitsEvent> {

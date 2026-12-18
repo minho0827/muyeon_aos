@@ -19,9 +19,16 @@ data class BenefitMission(
     val waitingUntilIso: String?,
     val go: MissionGo?,
     val note: String?,
+    /** ★ 12-18 SNS 인증 반려 — 서버는 state=go 에 rejected=true 를 붙인다(옛 서버는 없음 = false). */
+    val rejected: Boolean = false,
+    /** 반려 까닭(관리자 메모). 없으면 null. */
+    val rejectedNote: String? = null,
 ) {
     /** SNS 인증 미션(스크린샷 올리기) — code 가 sns 묶음. */
     val isSns: Boolean get() = group == MissionGroup.SNS
+
+    /** 반려되어 다시 올려야 하는 줄(참여 상태일 때만). */
+    val isRejected: Boolean get() = rejected && state == MissionState.GO
 }
 
 /** 미션 묶음 — 화면 순서도 이 순서. 모르는 값은 ACTIVITY. */

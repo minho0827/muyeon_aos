@@ -31,6 +31,9 @@ data class BenefitMissionDto(
     val waitingUntil: String? = null,
     val go: MissionGoDto? = null,
     val note: String? = null,
+    /** ★ 12-18 SNS 인증 반려 — true · "true" · 1 모두 받는다(옛 서버는 없음). */
+    val rejected: Any? = null,
+    val rejectedNote: Any? = null,
 ) {
     /** 코드가 없는 줄은 버린다. */
     fun toDomain(): BenefitMission? {
@@ -48,7 +51,16 @@ data class BenefitMissionDto(
             waitingUntilIso = waitingUntil?.takeIf { it.isNotBlank() },
             go = go?.toDomain(),
             note = note?.takeIf { it.isNotBlank() },
+            rejected = lenientBool(rejected),
+            rejectedNote = (rejectedNote as? String)?.trim()?.takeIf { it.isNotBlank() },
         )
+    }
+
+    private fun lenientBool(v: Any?): Boolean = when (v) {
+        is Boolean -> v
+        is Number -> v.toInt() != 0
+        is String -> v.equals("true", ignoreCase = true) || v == "1" || v.equals("y", ignoreCase = true)
+        else -> false
     }
 }
 

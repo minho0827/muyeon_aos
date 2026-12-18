@@ -57,6 +57,8 @@ import com.muyeon.app.ui.resume.ResumeMode
  *     --ez rewardWaiting false 무용수 프로필처럼 7일 뒤 적립(waitingUntil — 동전 없이 '적립 예정')
  *     --el slow 0              GET /benefits 늦게(ms)
  *     --ez keep false          가짜 서버 값을 처음으로 돌리지 않음(같은 프로세스에서 이어서)
+ *     --es sns go              ★ 12-18 sns_instagram 시작: go | waiting(관리자 확인 중) | rejected(반려 · 다시 올리기)
+ *     --ei proofFail 0         SNS 인증 보내기 500 횟수
  *
  *   ★ 2026-12-17 3차 화면:
  *     --es screen postings      내 공고(끌어올리기 · 내일 다시 · 강조 중 · 반려됨) — 카드 [공고 보기]는 시험용 빈 화면으로
@@ -422,5 +424,7 @@ class PointsDebugActivity : ResultActivity() {
         purchase = i.getBooleanExtra("purchase", true),
         showSpend = i.getBooleanExtra("showSpend", true),
         purchaseFail = i.getIntExtra("purchaseFail", 0),
+        sns = i.getStringExtra("sns") ?: "go",
+        proofFail = i.getIntExtra("proofFail", 0),
     )
 }
