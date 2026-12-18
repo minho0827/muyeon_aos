@@ -39,7 +39,6 @@ import com.muyeon.app.theme.customFontFamily
 import com.muyeon.app.ui.common.MuyeonColors
 import com.muyeon.app.ui.jobposting.PostingConfirmDialog
 import com.muyeon.app.ui.jobposting.PostingInfoDialog
-import com.muyeon.app.ui.membership.MembershipApi
 import com.muyeon.app.ui.quote.QuoteNavBar
 import com.muyeon.app.utils.TokenManager
 
@@ -71,31 +70,8 @@ class StudioActivity : com.muyeon.app.result.ResultActivity() {
         val route = intent.getStringExtra(EXTRA_ROUTE) ?: "hub"
 
         setEdgeContent {
-            // 학원 운영 도구는 프로 멤버십 전용(2026-10-07). 서버는 회원·수강권·매출 API 를 막지만
-            //  일정 API 는 레슨 달력과 공용이라 막지 않는다 → 화면 진입 자체를 여기서 막는다.
-            //  iOS StudioProGate 대응. null=확인 중.
-            var gate by remember { mutableStateOf<StudioGate?>(null) }
-            LaunchedEffect(Unit) {
-                gate = MembershipApi(TokenManager.getAccessToken(this@StudioActivity)).myMembership().fold(
-                    onSuccess = { if (it.active && it.tier == "PRO") StudioGate.ALLOWED else StudioGate.DENIED },
-                    onFailure = { StudioGate.FAILED },
-                )
-            }
-            when (gate) {
-                StudioGate.ALLOWED -> StudioNav(route)
-                // ★ 12-18 멤버십 제거 — 멤버십 화면으로 보내지 않고 안내만.
-                StudioGate.DENIED -> PostingInfoDialog(
-                    title = "안내",
-                    message = STUDIO_PRO_MESSAGE,
-                    onDismiss = { finish() },
-                )
-                StudioGate.FAILED -> PostingInfoDialog(
-                    title = "안내",
-                    message = "멤버십 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.",
-                    onDismiss = { finish() },
-                )
-                null -> Box(Modifier.fillMaxSize().background(MuyeonColors.surface))
-            }
+            // ★ 2026-12-18 멤버십 제거 — 학원 운영 도구는 누구나 연다(예전 프로 멤버십 확인 없앰).
+            StudioNav(route)
         }
     }
 
@@ -130,10 +106,6 @@ class StudioActivity : com.muyeon.app.result.ResultActivity() {
         LaunchedEffect(memberId) { if (memberId > 0 && nav.currentBackStackEntry?.destination?.route == "members") nav.navigate("member/$memberId") }
     }
 }
-
-private enum class StudioGate { ALLOWED, DENIED, FAILED }
-
-private const val STUDIO_PRO_MESSAGE = "학원 운영 도구(수강생·수강권·매출·시간표)는 지금 이용할 수 없어요."
 
 /** 스튜디오 운영 허브 — iOS HubGridView(items 3종) 대응. */
 @Composable

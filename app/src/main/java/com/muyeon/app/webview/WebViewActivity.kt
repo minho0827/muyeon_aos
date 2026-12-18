@@ -480,8 +480,6 @@ class WebViewActivity : ComponentActivity(), com.muyeon.app.result.ResultHost {
         webView.addJavascriptInterface(
             appBridge, "AppBridge",
         )
-        // 구글 결제가 서버에 반영됐다(앱 복귀 재전송·Play 콜백) — 웹도 멤버십을 다시 읽게 한다(iOS ResultBus .membership).
-        //  보이는 동안만 듣는다. 멤버십 화면이 위에 있으면 그 화면이 닫힐 때 결과 키(MEMBERSHIP)로 알린다(중복 재조회 방지).
         // ★ 2026-10-30 강제 로그아웃(다른 기기 로그인·계정 정지) — 네이티브 화면이 위에 떠 있어도 받아야 해서
         //  repeatOnLifecycle 없이 본문이 살아 있는 동안 듣는다. 위 화면을 닫고(CLEAR_TOP) 웹에 알리면
         //  웹(common/forceLogout)이 안내 팝업과 함께 로그인 화면으로 보내고 deleteToken 으로 토큰을 지운다.
@@ -490,13 +488,6 @@ class WebViewActivity : ComponentActivity(), com.muyeon.app.result.ResultHost {
         // 앱이 켜져 있고 토큰이 있으면 네이티브 소켓을 늘 붙여 둔다 — 어느 화면이 떠 있어도 force-logout 을 듣는다.
         com.muyeon.app.chat.socket.ChatSocketLifecycleObserver.ensureAttached(this)
         com.muyeon.app.chat.socket.ChatSocketManager.connect(this)
-        lifecycleScope.launch {
-            repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
-                com.muyeon.app.ui.membership.MembershipBilling.changes.collect {
-                    deliverResults(setOf(ResultKeys.MEMBERSHIP), null)
-                }
-            }
-        }
 
         android.util.Log.d("QR_DEBUG", "🟢 WebViewActivity onCreate savedInstanceState=${savedInstanceState != null}, QrPageManager.value=${com.muyeon.app.utils.QrPageManager.getValue()}")
         // QR 식사평가(qrPage)가 있으면 복원하지 말고 홈을 새로 로드해 DefaultLayout 폴링이 처리하도록 함

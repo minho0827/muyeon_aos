@@ -29,7 +29,7 @@ import com.muyeon.app.ui.theme.Dimensions
 
 /** 첫 화면 — 웹 .about-hero(모바일: 48/20/64 · 제목 36 · 버튼 세로 · 사진 420 높이 24 모서리 + 아래 어둡게 + 반투명 카드). */
 @Composable
-fun AboutHero(onBrowse: () -> Unit, onPricing: () -> Unit) {
+fun AboutHero(onBrowse: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().padding(start = Dimensions.gutter, end = Dimensions.gutter, top = 48.dp, bottom = 64.dp),
         verticalArrangement = Arrangement.spacedBy(32.dp),
@@ -40,7 +40,6 @@ fun AboutHero(onBrowse: () -> Unit, onPricing: () -> Unit) {
             Text(stringResource(R.string.about_hero_desc), style = AppTypography.Body15.copy(lineHeight = 24.sp), color = AppColors.TextSub, modifier = Modifier.padding(top = 24.dp))
             Column(Modifier.padding(top = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 MdButton(stringResource(R.string.about_browse), onBrowse, tag = "about.browse")
-                MdButton(stringResource(R.string.about_pricing), onPricing, filled = false, tag = "about.pricing")
             }
         }
         Box(Modifier.fillMaxWidth().height(420.dp).clip(RoundedCornerShape(24.dp)).background(AppColors.SurfaceMuted)) {

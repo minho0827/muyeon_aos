@@ -710,7 +710,6 @@
     <string name="my_menu_my_applications">지원한 공고</string>
     <string name="my_menu_my_reservations_booked">내가 예약한 내역</string>
     <string name="my_menu_reservations">예약 내역</string>
-    <string name="my_menu_membership">멤버십</string>
     <string name="my_menu_likes">찜/관심</string>
     <string name="my_menu_member_type">회원유형 변경 / 수정</string>
     <string name="my_menu_notifications">알림함</string>
@@ -754,16 +753,6 @@
     <string name="pending_role_academy">학원</string>
     <string name="pending_role_team">공연팀</string>
     <string name="pending_role_member">회원</string>
-    <string name="tier_basic">베이직</string>
-    <string name="tier_standard">스탠다드</string>
-    <string name="tier_pro">프로</string>
-    <string name="tier_default">멤버십</string>
-    <string name="membership_using">%1$s 이용 중</string>
-    <string name="benefit_postings">공고</string>
-    <string name="benefit_lessons">레슨</string>
-    <string name="benefit_auto_quote">자동견적</string>
-    <string name="benefit_unlimited">%1$s 무제한</string>
-    <string name="benefit_left">%1$s %2$d회 남음</string>
     <!-- ★ 2026-11-07 홈(웹 Home·TeacherHome·HomeClassic·HomeQuoteRequests·HomeNoticeCommunityFooter·HomeLegalFooter 와 같은 말) -->
     <string name="home_more">더보기</string>
     <string name="home_new">신규</string>

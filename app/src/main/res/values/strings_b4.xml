@@ -19,7 +19,6 @@
     <string name="about_hero_title">춤을 배우는 사람과\n춤으로 일하는 사람을 연결해요</string>
     <string name="about_hero_desc">무용연은 레슨 회원, 강사, 학원과 무용수가 서로를 발견하고 안전하게 소통하는 무용 전문 플랫폼이에요.</string>
     <string name="about_browse">무용연 둘러보기</string>
-    <string name="about_pricing">멤버십 요금 보기</string>
     <string name="about_image_desc">발레 스튜디오에서 수업하는 무용인</string>
     <string name="about_phone_title">나에게 맞는 무용을\n더 가까이에서</string>
     <string name="about_phone_sub">레슨 · 견적 · 채팅 · 예약</string>
@@ -44,8 +43,7 @@
     <string name="about_aud3_desc">캐스팅과 활동 기회, 이력서와 포트폴리오 관리</string>
     <string name="about_pay_eyebrow">PAYMENT INFORMATION</string>
     <string name="about_pay_title">결제 전에 상품과 환불 기준을\n투명하게 확인할 수 있어요</string>
-    <string name="about_pay_desc">레슨 예약금과 멤버십의 금액, 제공 기간, 취소·환불 조건을 결제 전에 안내해요.</string>
-    <string name="about_pay_pricing">멤버십 상품·가격 확인</string>
+    <string name="about_pay_desc">레슨 예약금과 포인트의 금액, 취소·환불 조건을 결제 전에 안내해요.</string>
     <string name="about_pay_refund">취소·환불 정책 확인</string>
     <string name="about_pay_terms">서비스 이용약관 확인</string>
     <string name="about_cta_eyebrow">MUYEON</string>

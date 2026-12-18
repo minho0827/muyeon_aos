@@ -1,8 +1,6 @@
 package com.muyeon.app.auth
 
 import android.content.Context
-import android.os.Handler
-import android.os.Looper
 import com.muyeon.app.chat.socket.ChatSocketLifecycleObserver
 import com.muyeon.app.chat.socket.ChatSocketManager
 import com.muyeon.app.chat.socket.ForceLogout
@@ -23,8 +21,7 @@ import kotlinx.coroutines.flow.asSharedFlow
  *   ③ 강제 로그아웃 다시 받기(ForceLogout.reset)
  *   ④ 네이티브 소켓을 새 토큰으로(ChatSocketLifecycleObserver · ChatSocketManager)
  *   ⑤ 서버 활성유형으로 X-Active-Type 맞춤(ActiveRole.syncFromServer)
- *   ⑥ 로그아웃 상태에서 결제했거나 못 보낸 구글 구매 보내기(MembershipBilling.flushUnfinished)
- *   ⑦ 기기·푸시 토큰을 회원으로 저장(웹 setDeviceInfoSvc — DeviceSync force)
+ *   ⑥ 기기·푸시 토큰을 회원으로 저장(웹 setDeviceInfoSvc — DeviceSync force)
  *      ★ 2026-12-07 login=true → loginYn=Y: 서버가 이 회원의 다른 기기 토큰을 지운다(푸시는 마지막 로그인 기기에만).
  *  그다음(부르는 쪽): 약관 동의 게이트 → 로그인 후 이어서 할 일(LoginResume) 또는 redirect 주소.
  */
@@ -61,6 +58,5 @@ object AuthSession {
         ChatSocketLifecycleObserver.ensureAttached(context)
         ChatSocketManager.connect(context)
         ActiveRole.syncFromServer(context)
-        Handler(Looper.getMainLooper()).post { com.muyeon.app.ui.membership.MembershipBilling.flushUnfinished() }
     }
 }

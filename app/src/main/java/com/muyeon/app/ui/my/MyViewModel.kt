@@ -61,7 +61,7 @@ class MyViewModel(
         viewModelScope.collectAppResults(ResultKeys.NOTIFICATIONS) { refreshBadges() }
         viewModelScope.collectAppResults(ResultKeys.QUOTES) { refreshBadges() }
         viewModelScope.collectAppResults(
-            ResultKeys.LESSONS, ResultKeys.JOB_POSTINGS, ResultKeys.ACADEMY, ResultKeys.RESUME, ResultKeys.MEMBERSHIP, ResultKeys.PROFILE,
+            ResultKeys.LESSONS, ResultKeys.JOB_POSTINGS, ResultKeys.ACADEMY, ResultKeys.RESUME, ResultKeys.PROFILE,
         ) { refresh() }
         // ★ 2026-11-09 계정 바뀜 — 앞 계정 이름·사진·멤버십·배지·메뉴를 버리고(웹 로그아웃·강제 로그아웃도) 새 계정 것으로.
         onAccountChanged { _state.update { MyUiState(activeType = currentType()) }; refresh() }

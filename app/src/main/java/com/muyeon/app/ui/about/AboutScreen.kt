@@ -26,7 +26,7 @@ import com.muyeon.app.ui.theme.AppColors
  * ★ 2026-11-08 (b4) 서비스 소개 — 웹 /about(pages/muyeon/About.js) 그대로: 첫 화면 · 서비스 4가지 · 대상 · 결제 안내 링크 · 둘러보기 · 법적 고지(펼친 채).
  *
  * @param onHome '무용연 둘러보기'·'지금 둘러보기'(웹 /home)
- * @param onOpenPath 멤버십(/pricing)·약관(/policy?doc=) 주소
+ * @param onOpenPath 약관(/policy?doc=) 주소
  */
 @Composable
 fun AboutScreen(onBack: () -> Unit, onHome: () -> Unit, onOpenPath: (String) -> Unit) {
@@ -35,10 +35,10 @@ fun AboutScreen(onBack: () -> Unit, onHome: () -> Unit, onOpenPath: (String) -> 
     Column(Modifier.fillMaxSize().background(AppColors.Surface).navigationBarsPadding()) {
         MainTopBar(title = stringResource(R.string.about_title), primary = false, onBack = onBack)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            AboutHero(onBrowse = onHome, onPricing = { onOpenPath(PRICING) })
+            AboutHero(onBrowse = onHome)
             AboutFeatures()
             AboutAudience()
-            AboutPayment(onOpenPath = onOpenPath, pricingPath = PRICING)
+            AboutPayment(onOpenPath = onOpenPath)
             AboutCta(onBrowse = onHome)
             HomeLegalFooter(
                 onOpenPath = onOpenPath,
@@ -50,4 +50,3 @@ fun AboutScreen(onBack: () -> Unit, onHome: () -> Unit, onOpenPath: (String) -> 
     }
 }
 
-private const val PRICING = "/pricing"

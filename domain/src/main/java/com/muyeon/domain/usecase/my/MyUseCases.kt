@@ -13,11 +13,10 @@ class GetMyPageInfoUseCase(private val repo: MyPageRepository) {
         val name = async { repo.myName() }
         val noti = async { repo.notiUnread() }
         val quote = async { repo.quoteUnread() }
-        val membership = async { repo.membership() }
         val pending = async { if (activeType == ActiveType.GENERAL) repo.pendingPostings() else null }
         val casting = async { repo.castingMaterialAllowed() }
         val support = async { repo.supportChatEligible() }
-        MyPageInfo(name.await(), noti.await(), quote.await(), membership.await(), pending.await()?.takeIf { it.total > 0 }, casting.await(), support.await())
+        MyPageInfo(name.await(), noti.await(), quote.await(), pending.await()?.takeIf { it.total > 0 }, casting.await(), support.await())
     }
 }
 

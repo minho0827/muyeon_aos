@@ -77,7 +77,6 @@ object ApiEndpoints {
         const val ME = "$API/auth/me"                                         // auth.controller.ts
         const val NOTI_UNREAD = "$API/notifications/unread-count"             // notifications.controller.ts → number
         const val QUOTE_UNREAD = "$API/quotes/unread-count"                   // quotes.controller.ts → { count }
-        const val MEMBERSHIP = "$API/monetization/membership/me"              // monetization.controller.ts
         const val PENDING_POSTINGS = "$API/me/pending-postings/summary"       // → { total, roles:[{role,status}] }
         const val CASTING_MATERIAL_ACCESS = "$API/casting-materials/access"   // → { allowed }
         const val SUPPORT_CHAT_ELIGIBILITY = "$API/support-chat/eligibility"  // → { eligible, hasRooms }

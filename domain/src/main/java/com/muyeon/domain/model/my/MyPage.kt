@@ -1,10 +1,5 @@
 package com.muyeon.domain.model.my
 
-/** 멤버십 혜택 사용량 한 줄(monetization membership/me benefitUsage). limit<0 = 무제한. */
-data class BenefitUsage(val key: String?, val label: String?, val kind: String?, val limit: Int?, val used: Int?)
-
-data class MyMembership(val active: Boolean, val tier: String?, val benefitUsage: List<BenefitUsage>)
-
 /** 인증 전이라 비공개인 내 공고(일반 회원) — `GET /me/pending-postings/summary`. */
 data class PendingPostings(val total: Int, val roles: List<PendingRole>) {
     /** 모든 유형이 심사 중(PENDING) — '인증 확인 중' 안내. */
@@ -18,7 +13,6 @@ data class MyPageInfo(
     val name: String?,
     val notiUnread: Int,
     val quoteUnread: Int,
-    val membership: MyMembership?,
     val pending: PendingPostings?,
     val castingMaterialAllowed: Boolean,
     val supportChatEligible: Boolean,

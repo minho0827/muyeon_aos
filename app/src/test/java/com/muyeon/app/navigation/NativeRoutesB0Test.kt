@@ -57,7 +57,11 @@ class NativeRoutesB0Test {
         assertEquals(a("openMemberType", "redirect" to "/memberSwitch"), r("/memberSwitch"))
         assertEquals(a("openAccountRecovery", "type" to "id"), r("/accountRecovery"))
         assertEquals(a("openAccountRecovery", "type" to "pw"), r("/accountRecovery?type=pw"))
-        assertEquals(a("openMembership"), r("/pricing"))
+        // ★ 12-18 멤버십 제거 — 예전 멤버십 주소는 모두 혜택 화면.
+        assertEquals(Target.Route(Screen.Benefits.route, auth = true), r("/pricing"))
+        assertEquals(Target.Route(Screen.Benefits.route, auth = true), r("/myMembership"))
+        assertEquals(Target.Route(Screen.Benefits.route, auth = true), r("/myMembership/performance"))
+        assertEquals(Target.Route(Screen.Benefits.route, auth = true), r("/membership/pro"))
         assertEquals(a("openQuoteBrowse"), r("/availableQuotes"))
         assertEquals(Target.Tab(MainTab.HOME), r("/home?roleApproved=TEACHER"))
         // ★ 11-18 받은 요청 알림 → 강사 화면(isPro). 고객 대시보드로 가면 안 된다.

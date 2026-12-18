@@ -35,8 +35,8 @@ interface PointBilling {
 }
 
 /**
- * 구글 Play — MembershipBilling(구독)과 같은 방식, 연결 · 상품 · 구매 콜백만 일회성 상품용으로 따로 둔다
- *  (구독 창구가 포인트 구매를 멤버십 서버로 보내지 않게 MembershipBilling 은 멤버십 상품만 본다).
+ * 구글 Play 포인트 구매 — 일회성(소비형) 상품만 다룬다.
+ *  ★ 2026-12-18 멤버십(구독) 결제 코드를 지웠다 — 앱의 구글 결제는 이 창구 하나뿐.
  */
 class GooglePointBilling(private val app: Application) : PointBilling, PurchasesUpdatedListener {
     private val client: BillingClient = BillingClient.newBuilder(app)

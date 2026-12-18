@@ -936,7 +936,6 @@ internal fun DetailImages(
     // 상세 페이지 이미지(detailImages) 칸도 같은 모양으로 쓴다.
     title: String = "상세 이미지",
     hint: String = "공고 상세에서 좌우로 넘겨보는 이미지예요.",
-    membershipBadge: Boolean = false,
     // ★ 2026-11-08 묶음 2 — 학원 사진(8장)·캐스팅 자료(20장)도 같은 칸을 쓴다.
     max: Int = IMAGES_MAX,
 ) {
@@ -948,7 +947,6 @@ internal fun DetailImages(
                 fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp,
                 lineHeight = 18.sp, color = MuyeonColors.textHead,
             )
-            if (membershipBadge) MembershipBadge()
             Text(
                 "${images.size}/$max",
                 fontFamily = customFontFamily, fontWeight = FontWeight.Medium, fontSize = 12.sp,
@@ -1001,16 +999,6 @@ internal fun DetailImages(
             lineHeight = 15.sp, color = MuyeonColors.chevron,
         )
     }
-}
-
-@Composable
-private fun MembershipBadge() {
-    Text(
-        "멤버십",
-        fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 10.sp, lineHeight = 12.sp,
-        color = Color.White,
-        modifier = Modifier.clip(CircleShape).background(MuyeonColors.primary).padding(horizontal = 6.dp, vertical = 2.dp),
-    )
 }
 
 

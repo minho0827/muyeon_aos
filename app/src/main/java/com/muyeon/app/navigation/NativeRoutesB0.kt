@@ -51,7 +51,8 @@ internal object NativeRoutesB0 {
             "/accountRecovery" -> return action("openAccountRecovery", "type" to if (query["type"] == "pw") "pw" else "id")
             // 강사 프로필 보완 푸시·알림톡(?seek 없음) — 구직 프로필과 같은 규칙: 이력서가 있으면 관리, 없으면 등록.
             "/profileManage" -> return action("openSeekProfile")
-            "/pricing" -> return action("openMembership")
+            // ★ 2026-12-18 멤버십 제거 — 예전 요금제 주소는 혜택 화면으로.
+            "/pricing" -> return NativeRoutes.Target.Route(Screen.Benefits.route, auth = true)
             // iOS 와 같다 — 서버 푸시가 보내는 견적 둘러보기 주소.
             "/availableQuotes" -> return action("openQuoteBrowse")
             // 역할 승인 푸시 — 홈 탭(iOS 와 같다).

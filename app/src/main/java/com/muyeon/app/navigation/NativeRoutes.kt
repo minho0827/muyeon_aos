@@ -75,8 +75,8 @@ object NativeRoutes {
             // ★ 2026-11-08 앱 화면(NativeActionRouter 표)이 이미 있는데 웹으로 가던 주소 — 전체 메뉴·링크·푸시.
             "/notifications" -> return Target.Action("openNotifications")
             "/notificationSettings" -> return Target.Action("openNotificationSettings")
-            "/myMembership" -> return Target.Action("openMembership")
-            "/myMembership/performance" -> return Target.Action("openMembershipPerformance")
+            // ★ 2026-12-18 멤버십 제거(포인트로 대체) — 예전 멤버십 주소·푸시·링크는 혜택 화면으로.
+            "/myMembership", "/myMembership/performance", "/pricing" -> return Target.Route(Screen.Benefits.route, auth = true)
             "/my/academyTeachers" -> return Target.Action("openAcademyTeachers")
             "/my/academyInvites" -> return Target.Action("openAcademyInvites")
             "/mySpaces" -> return Target.Action("openMySpaces")
@@ -184,7 +184,7 @@ object NativeRoutes {
         DANCER.find(p)?.let { return Target.Route(Screen.DancerDetail.build(it.groupValues[1].toLong())) }
         // 캐스팅 공고 상세 — 앱 캐스팅·무대 화면(지원 내역·찜에서 연다).
         CASTING.find(p)?.let { return Target.Action("openCastingStage", mapOf("castingId" to it.groupValues[1])) }
-        MEMBERSHIP.find(p)?.let { return Target.Action("openMembership") }
+        MEMBERSHIP.find(p)?.let { return Target.Route(Screen.Benefits.route, auth = true) }
         COMMUNITY_ROOM.find(p)?.let { return Target.Action("openCommunityRoom", mapOf("roomId" to it.groupValues[1])) }
         CHAT_ROOM.find(p)?.let { return Target.Action("openChatRoom", mapOf("roomId" to it.groupValues[1])) }
         TRANSFER.find(p)?.let { return Target.Action("openStudioTransferDetail", mapOf("id" to it.groupValues[1])) }

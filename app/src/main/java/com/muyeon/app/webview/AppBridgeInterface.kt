@@ -316,14 +316,9 @@ object NativeActionRouter {
                 com.muyeon.app.utils.PushPrimer.markAsked(activity)
                 com.muyeon.app.ui.onboarding.OnboardingActivity.startNotificationConsent(activity)
             }
-            // 멤버십은 계정에 하나 — featureType·memberType 은 받기만 하고 쓰지 않는다.
-            "openMembership" -> com.muyeon.app.ui.membership.MembershipActivity.start(activity)
-            // 멤버십 성과 — 네이티브 이식 완료(iOS MembershipPerformanceView).
-            //  memberType 이 비면 저장된 활동유형을 쓴다(iOS RoleGate.activeType 폴백과 동일).
-            "openMembershipPerformance" ->
-                com.muyeon.app.ui.membership.MembershipPerformanceActivity.start(
-                    activity, d.optString("memberType"),
-                )
+            // ★ 2026-12-18 멤버십 제거(포인트로 대체) — 예전 웹·서버가 멤버십을 열라고 하면 혜택 화면으로.
+            "openMembership", "openMembershipPerformance" ->
+                com.muyeon.app.ui.main.MainActivity.openPath(activity, "/benefits")
             // 공간 상세 — 네이티브 이식 완료(iOS SpaceDetailView).
             "openSpaceDetail" -> {
                 val sid = d.optString("spaceId").toIntOrNull() ?: return true

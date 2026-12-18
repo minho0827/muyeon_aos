@@ -19,9 +19,9 @@ import com.muyeon.app.ui.theme.Dimensions
 
 /** 결제 안내 — 웹 .about-payment(머리 + 설명 + 링크 3줄 '… →'). */
 @Composable
-fun AboutPayment(onOpenPath: (String) -> Unit, pricingPath: String) {
+fun AboutPayment(onOpenPath: (String) -> Unit) {
     val links = listOf(
-        pricingPath to R.string.about_pay_pricing, "/policy?doc=refund" to R.string.about_pay_refund, "/policy?doc=terms" to R.string.about_pay_terms,
+        "/policy?doc=refund" to R.string.about_pay_refund, "/policy?doc=terms" to R.string.about_pay_terms,
     )
     Column(Modifier.fillMaxWidth().padding(horizontal = Dimensions.gutter, vertical = 72.dp)) {
         AboutSectionHead(stringResource(R.string.about_pay_eyebrow), stringResource(R.string.about_pay_title), stringResource(R.string.about_pay_desc))

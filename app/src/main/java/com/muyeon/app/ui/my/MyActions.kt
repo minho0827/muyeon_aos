@@ -30,7 +30,6 @@ object MyActions {
         "academyInvites" -> Native("openAcademyInvites")
         "notifications" -> Native("openNotifications")
         "notificationSettings" -> Native("openNotificationSettings")
-        "membership" -> Native("openMembership", mapOf("featureType" to "MEMBERSHIP", "memberType" to activeType))
         else -> null
     }
 

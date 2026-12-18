@@ -1,6 +1,5 @@
 package com.muyeon.domain.repository
 
-import com.muyeon.domain.model.my.MyMembership
 import com.muyeon.domain.model.my.PendingPostings
 
 /** 회원 MY 부가 정보 — 웹 MyHome 이 부르는 것과 같은 API. 실패는 null/0(화면을 막지 않는다). */
@@ -8,7 +7,6 @@ interface MyPageRepository {
     suspend fun myName(): String?
     suspend fun notiUnread(): Int
     suspend fun quoteUnread(): Int
-    suspend fun membership(): MyMembership?
     suspend fun pendingPostings(): PendingPostings?
     suspend fun castingMaterialAllowed(): Boolean
     suspend fun supportChatEligible(): Boolean

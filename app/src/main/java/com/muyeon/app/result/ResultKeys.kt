@@ -38,7 +38,6 @@ object ResultKeys {
     const val NOTIFICATION_PREFS = "NOTIFICATION_PREFS"
     const val STUDIO_MEMBERS = "STUDIO_MEMBERS"
     const val REVIEWS = "REVIEWS"
-    const val MEMBERSHIP = "MEMBERSHIP"
     /**
      * ★ 2026-11-03 비로그인 안내에서 [로그인]을 눌렀다 — 재조회 키가 아니라 '이동 요청'.
      *  네이티브 부모는 받으면 자기도 이 키를 들고 닫히고(버블링), 웹뷰(WebViewActivity)가 받으면 /login 으로 이동한다.
@@ -62,7 +61,7 @@ object ResultKeys {
     val ALL: Set<String> = setOf(
         QUOTES, QUOTE_PREFS, AUTO_QUOTE, CHAT_ROOMS, CHAT_ROOM, LESSONS, LESSON_SCHEDULE,
         RESERVATIONS, RESUME, PROFILE, JOB_POSTINGS, ACADEMY, SPACE, NOTIFICATIONS,
-        NOTIFICATION_PREFS, STUDIO_MEMBERS, REVIEWS, MEMBERSHIP, LOGIN_REQUIRED,
+        NOTIFICATION_PREFS, STUDIO_MEMBERS, REVIEWS, LOGIN_REQUIRED,
     )
 }
 
