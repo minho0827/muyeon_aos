@@ -3,7 +3,8 @@ package com.muyeon.app.ui.points.shortage
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -61,15 +62,26 @@ fun PointShortageSheet(shortage: PointShortage, label: String, onCollect: () -> 
                     style = AppTypography.Sub13, color = AppColors.TextSub,
                 )
             }
-            // ★ 12-17 A안(S1) — 미션 목록은 혜택 화면에만. 모자란 금액 + [포인트 모으기] + (구매 스위치 켜짐이면) 글자 버튼 [포인트 구매].
+            // ★ 12-17 A안(S1) — 미션 목록은 혜택 화면에만. 모자란 금액 + [포인트 모으기] + (구매 스위치 켜짐이면) [포인트 구매].
             SheetButton(SheetAction(stringResource(R.string.points_short_collect), primary = true, onClick = onCollect), Modifier.fillMaxWidth().testTag("points.shortCollect"))
-            // ★ 12-17 A안(S1) 글자 버튼 [포인트 구매] — 구매 스위치가 켜져 있을 때만.
+            // ★ 12-18 3안 — 글자 버튼 → [포인트 모으기]와 같은 높이 테두리 버튼 '포인트 구매 · 최대 20% 더'(구매 스위치 켜짐일 때만).
             onBuy?.let { buy ->
-                Text(
-                    stringResource(R.string.purchase_entry), style = AppTypography.Body14SemiBold, color = com.muyeon.app.ui.common.MuyeonTone.OR800,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().clickable(onClick = buy).padding(vertical = Dimensions.spacingS).testTag("points.shortBuy"),
+                val offer = com.muyeon.app.ui.points.purchase.rememberPurchaseOffer()
+                val text = com.muyeon.app.ui.points.purchase.PurchaseOffer.sheetLabel(
+                    offer, stringResource(R.string.purchase_sheet_buy), stringResource(R.string.purchase_entry),
                 )
+                androidx.compose.material3.OutlinedButton(
+                    onClick = buy, shape = androidx.compose.foundation.shape.RoundedCornerShape(Dimensions.spacingS),
+                    border = androidx.compose.foundation.BorderStroke(1.5.dp, com.muyeon.app.ui.common.MuyeonTone.OR500),
+                    colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(containerColor = AppColors.Surface),
+                    modifier = Modifier.fillMaxWidth().height(48.dp).testTag("points.shortBuy"),
+                ) {
+                    Text(
+                        text, style = AppTypography.CardTitle16.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
+                        color = com.muyeon.app.ui.common.MuyeonTone.OR700, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }

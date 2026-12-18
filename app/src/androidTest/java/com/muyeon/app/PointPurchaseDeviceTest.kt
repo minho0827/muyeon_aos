@@ -32,6 +32,25 @@ class PointPurchaseDeviceTest {
     private val device = UiDevice.getInstance(instr)
     private val timeout = 10_000L
 
+    // ★ 12-18 구매 버튼 · 미완료 재전송은 로그인일 때만 — 로그아웃된 기기에서도 돌게 가짜 토큰(끝나면 지움, 요청은 가짜 서버가 받는다).
+    private val fakeToken = "points.stub.token"
+    private var putToken = false
+    private fun holdForceLogout(hold: Boolean) = runCatching {
+        // 가짜 토큰을 진짜 서버(채팅 소켓)가 만료로 돌려보내도 로그아웃하지 않게(디버그 화면 realOpen 과 같은 방법).
+        val f = com.muyeon.app.chat.socket.ForceLogout::class.java.getDeclaredField("handled").apply { isAccessible = true }
+        (f.get(null) as java.util.concurrent.atomic.AtomicBoolean).set(hold)
+    }
+    @org.junit.Before fun login() {
+        holdForceLogout(true)
+        if (com.muyeon.app.utils.TokenManager.getAccessToken(ctx).isNullOrBlank()) {
+            com.muyeon.app.utils.TokenManager.saveTokens(ctx, fakeToken, fakeToken); putToken = true
+        }
+    }
+    @org.junit.After fun logout() {
+        holdForceLogout(false)
+        if (putToken && com.muyeon.app.utils.TokenManager.getAccessToken(ctx) == fakeToken) com.muyeon.app.utils.TokenManager.clearTokens(ctx)
+    }
+
     private fun res(tag: String) = By.res(tag)
     private fun has(part: String) = By.text(Pattern.compile(".*" + Pattern.quote(part) + ".*", Pattern.DOTALL))
     private fun fresh() { instr.uiAutomation.serviceInfo = instr.uiAutomation.serviceInfo }
@@ -230,6 +249,37 @@ class PointPurchaseDeviceTest {
         find(res("points.shortSheet"))
         find(res("points.shortCollect"))
         assertNull(maybe(res("points.shortBuy"), 1_000))
+    }
+
+    // ───────────────────────── ★ 12-18 3안 구매 띠 · 시트 테두리 버튼 ─────────────────────────
+
+    @Test fun 띠3안_혜택_포인트화면_시트버튼_최대20퍼센트() {
+        val out = java.io.File(ctx.getExternalFilesDir(null), "buy3"); out.mkdirs()
+        fun shot3(n: String) { device.takeScreenshot(java.io.File(out, "$n.png")) }
+        open("screen" to "benefits", "balance" to 1_200L)
+        find(res("points.buy"))
+        waitText("points.buySub", "최대 20% 더 · 1,000원부터")
+        assertEquals("포인트 충전", textOf("points.buyTitle"))
+        find(By.text("구매"))
+        shot3("01_benefits")
+        tap(res("points.buy"))
+        find(res("purchase.product.P1000"))
+        open("screen" to "points", "balance" to 1_200L)
+        waitText("points.buySub", "최대 20% 더 · 1,000원부터")
+        shot3("02_points")
+        open("screen" to "quote", "balance" to 50L)
+        find(By.text("발레 제안 보내기"))
+        writeQuote("띠 3안 시험")
+        send()
+        find(res("points.shortSheet"))
+        find(has("포인트 구매 · 최대 20% 더"))
+        Thread.sleep(800) // 시트 올라오는 움직임 끝
+        shot3("03_sheet")
+        val c = find(res("points.shortCollect")).visibleBounds; val b = find(res("points.shortBuy")).visibleBounds
+        // 높이는 둘 다 48dp 고정(코드) — 시트 아래 끝이 화면 안쪽 영역에 잘려 보이는 높이는 다를 수 있어 너비 · 위아래 순서만 본다.
+        assertEquals(c.width(), b.width()); assertTrue(b.top > c.bottom)
+        tap(res("points.shortBuy"))
+        find(res("purchase.product.P1000"))
     }
 
     private fun writeQuote(msg: String) {

@@ -138,6 +138,8 @@ class PointsDebugActivity : ResultActivity() {
                     single { com.muyeon.app.ui.points.purchase.PointPurchaseSync(get(), get()) }
                 },
             )
+            // ★ 12-18 구매 스위치는 1분 동안 다시 안 묻는다 — 시험마다 가짜 서버 값으로 바로 다시 받는다(앞 시험의 꺼짐이 남지 않게).
+            org.koin.core.context.GlobalContext.get().get<com.muyeon.app.ui.points.purchase.PointPurchaseSync>().refreshVisible(force = true)
             if (intent.getBooleanExtra("resend", false)) org.koin.core.context.GlobalContext.get().get<com.muyeon.app.ui.points.purchase.PointPurchaseSync>().flushUnfinished()
         }
         val screen = intent.getStringExtra("screen") ?: "benefits"

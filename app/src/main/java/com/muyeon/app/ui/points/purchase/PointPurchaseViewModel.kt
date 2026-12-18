@@ -79,7 +79,7 @@ class PointPurchaseViewModel(
             val bal = repo.balance().getOrNull()
             loading = false
             c.onSuccess { cat ->
-                sync.setVisible(cat.enabled)
+                sync.setCatalog(cat)
                 _state.update { s ->
                     val keep = s.selected?.takeIf { id -> cat.products.any { it.productId == id } }
                     s.copy(ui = if (!cat.enabled) PointsUiState.Empty else PointsUiState.Content(PurchaseContent(cat, bal)), selected = keep)
