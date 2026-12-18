@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -32,6 +33,8 @@ fun JobListContent(s: HireUiState, page: JobPage, grid: LazyGridState, onOpen: (
     val side = if (s.layout == JobListLayout.ROW) Dimensions.spacingM else Dimensions.spacingL
     // ★ 12-18 파워 줄이 늦게 오면 목록은 첫 공고 카드에 붙어 있어 줄이 화면 위로 숨는다 — 맨 위를 보던 중이면 줄이 보이게 맨 위로.
     val hasPower = s.power.isNotEmpty()
+    // 목록이 줄 없이 먼저 그려졌는지 — 그 뒤에 온 줄만 페이드.
+    val lateRail = androidx.compose.runtime.remember { !hasPower }
     androidx.compose.runtime.LaunchedEffect(hasPower) {
         if (hasPower && grid.firstVisibleItemIndex <= 1 && grid.firstVisibleItemScrollOffset == 0) grid.scrollToItem(0)
     }
@@ -42,7 +45,10 @@ fun JobListContent(s: HireUiState, page: JobPage, grid: LazyGridState, onOpen: (
     ) {
         // ★ 2026-12-18 맨 위 "파워 공고" 가로 줄 — 0개면 칸 자체를 넣지 않는다(맨 위 판정이 어긋나지 않게).
         if (s.power.isNotEmpty()) item(key = "power", span = { GridItemSpan(maxLineSpan) }, contentType = "power") {
-            com.muyeon.app.ui.jobposting.power.PowerRail(s.power, onOpen, contentPadding = PaddingValues(0.dp))
+            // 늦게 온 줄(목록이 먼저 그려진 뒤)은 0.2초 페이드로 나타난다.
+            val fade = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(if (grid.layoutInfo.totalItemsCount > 0 && lateRail) 0f else 1f) }
+            androidx.compose.runtime.LaunchedEffect(Unit) { fade.animateTo(1f, androidx.compose.animation.core.tween(200)) }
+            com.muyeon.app.ui.jobposting.power.PowerRail(s.power, onOpen, modifier = Modifier.graphicsLayer { alpha = fade.value }, contentPadding = PaddingValues(0.dp))
         }
         items(l.items, key = { it.id }) { j ->
             val status = when (j.id) { in s.applied -> applied; in s.viewed -> viewed; else -> null }

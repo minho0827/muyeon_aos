@@ -46,6 +46,8 @@ data class HireUiState(
     val liked: Set<Long> = emptySet(),
     /** ★ 2026-12-18 맨 위 "파워 공고" 가로 줄(0개 · 스위치 꺼짐이면 줄 없음). */
     val power: List<JobCard> = emptyList(),
+    /** ★ 12-18 파워 줄 첫 응답이 왔는지(실패 · 꺼짐 포함). 첫 화면은 이걸 기다렸다가(최대 1초) 목록과 한 번에 그린다. */
+    val powerReady: Boolean = false,
 ) {
     /** 화면 순서의 카테고리 코드 — 맨 앞 null 이 '전체'. */
     val codes: List<String?> get() = listOf<String?>(null) + categories.map { it.code }

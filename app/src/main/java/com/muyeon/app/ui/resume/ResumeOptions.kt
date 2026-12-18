@@ -73,7 +73,19 @@ object ResumeOptions {
         "저녁" to listOf("evening", "night"),
     )
 
-    fun fieldLabel(v: String) = teachingFields.firstOrNull { it.first == v }?.second ?: legacyFieldLabels[v] ?: v
+    fun fieldLabel(v: String) = teachingFields.firstOrNull { it.first == v }?.second ?: legacyFieldLabels[v] ?: composedFieldLabel(v) ?: v
+
+    /**
+     * ★ 12-18 목록에 없는 묶음 코드(예: AI 자동 입력이 만든 ADULT_HOBBY) — 영문 코드를 그대로 보이지 않게 조각으로 읽는다.
+     *   ADULT_HOBBY → "성인 취미반". 조각 하나라도 모르면 null(원래 값). 대문자 · 밑줄 코드만.
+     */
+    internal fun composedFieldLabel(v: String): String? {
+        if (!Regex("[A-Z]+(_[A-Z]+)+").matches(v)) return null
+        val parts = v.split('_').map { p ->
+            classTargets.firstOrNull { it.first == p }?.second ?: teachingFields.firstOrNull { it.first == p }?.second ?: return null
+        }
+        return parts.joinToString(" ")
+    }
     fun targetLabel(v: String) = classTargets.firstOrNull { it.first == v }?.second ?: v
     fun careerLabel(v: String?) = careerLevels.firstOrNull { it.first == v }?.second ?: (v ?: "")
     fun salaryLabel(v: String?) = salaryRanges.firstOrNull { it.first == v }?.second ?: (v ?: "")

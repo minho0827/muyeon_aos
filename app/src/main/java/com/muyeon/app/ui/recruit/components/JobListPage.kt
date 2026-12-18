@@ -6,6 +6,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import com.muyeon.app.ui.main.MainTab
@@ -23,12 +25,18 @@ fun JobListPage(s: HireUiState, code: String?, isCurrent: Boolean, vm: HireViewM
     LaunchedEffect(code, s.epoch) { vm.ensureLoaded(code) }
     if (isCurrent) TabReselectEffect(MainTab.JOBS) { grid.animateScrollToItem(0) }
 
+    // ★ 12-18 첫 화면 — 목록과 파워 줄을 같이 받은 뒤 한 번에 그린다(줄 때문에 목록이 밀리지 않게). 파워가 1초 넘게 늦으면 목록 먼저.
+    var waited by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(POWER_WAIT_MS); waited = true }
+    val holdForPower = !s.powerReady && !waited
     PullToRefreshBox(page.refreshing, onRefresh = { vm.refresh(code) }, modifier = Modifier.fillMaxSize()) {
         when (val view = page.view) {
             JobListView.Loading -> JobListLoading()
             JobListView.Empty -> JobListEmpty(s.hasCondition(code), onReset = vm::resetConditions)
             is JobListView.Error -> JobListError(view.message, onRetry = { vm.retry(code) })
-            JobListView.Content -> JobListContent(s, page, grid, onOpen, vm::toggleLike, onLoadMore = { vm.loadMore(code) })
+            JobListView.Content -> if (holdForPower) JobListLoading() else JobListContent(s, page, grid, onOpen, vm::toggleLike, onLoadMore = { vm.loadMore(code) })
         }
     }
 }
+
+private const val POWER_WAIT_MS = 1_000L

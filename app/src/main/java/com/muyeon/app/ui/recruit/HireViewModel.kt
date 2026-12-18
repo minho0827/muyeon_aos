@@ -160,7 +160,7 @@ class HireViewModel(
         if (!force && (powerJob?.isActive == true || now - powerAt < POWER_MIN_GAP_MS)) return
         powerAt = now
         powerJob?.cancel()
-        powerJob = viewModelScope.launch { val p = jobs.power(); _state.update { it.copy(power = p) } }
+        powerJob = viewModelScope.launch { val p = jobs.power(); _state.update { it.copy(power = p, powerReady = true) } }
     }
 
     fun retry(code: String?) {
