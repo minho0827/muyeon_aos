@@ -11,7 +11,7 @@ object MissionTargets {
     private val NATIVE = mapOf(
         "StyleFeed" to "/style",
         "StyleCompose" to "/style/write?sheet=1",
-        "LessonTemplates" to "/lessons/create",
+        "LessonTemplates" to "/lessons/create/ai", // ★ 12-18 AI 레슨 화면(꺼짐이면 일반 개설) — 예전엔 일반 개설로 바로 갔다.
         "MyLessons" to "/myLessons",
         "MyLessonsDone" to "/myQuotes",
         "InviteFriends" to "/events/friend-invite",
