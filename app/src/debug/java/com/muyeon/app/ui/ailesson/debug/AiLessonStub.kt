@@ -121,6 +121,10 @@ object AiLessonStub {
             .toString()
     }
 
+    /** ★ 12-18 다른 가짜 서버(PointsStub — 혜택 미션 [AI로 레슨 만들기])가 /lesson-templates 만 이쪽으로 넘긴다. */
+    fun routeLessonTemplates(method: String, path: String, sent: String): Pair<Int, String>? =
+        if (path.startsWith("/lesson-templates")) synchronized(this) { route(method, path, sent) } else null
+
     private fun route(method: String, path: String, sent: String): Pair<Int, String> = when {
         method == "GET" && path == "/lesson-templates" -> {
             templateCalls++
