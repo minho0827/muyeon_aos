@@ -1,7 +1,6 @@
 package com.muyeon.domain.model.reqlist
 
 import java.time.Instant
-import kotlin.math.ceil
 
 /**
  * ★ 2026-12-18 요청 카드 · 상세 시트의 계산 — 글자는 화면(strings.xml)이 붙이고 여기서는 값만 낸다(시안 req-list-mock 의 dd · ago · NEW 규칙).
@@ -12,12 +11,6 @@ object ReqCardRules {
     /** 올라온 지 이 시간 안이고 아직 안 보냈으면 NEW. */
     const val NEW_HOURS = 3
 
-    sealed interface Deadline {
-        /** 오늘(남은 날 1일 이하). */
-        data object Today : Deadline
-        data class Days(val n: Int) : Deadline
-    }
-
     sealed interface Age {
         data class Minutes(val n: Int) : Age
         data class Hours(val n: Int) : Age
@@ -26,11 +19,16 @@ object ReqCardRules {
 
     fun millis(iso: String?): Long? = iso?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
 
-    /** 마감 — 남은 날(올림) 1일 이하 = 오늘. 날짜를 모르면 null. */
-    fun deadline(expiresAt: String?, now: Long): Deadline? {
+    /**
+     * ★ 12-18 마감까지 남은 날 — 채용 카드 마감 배지와 같은 규칙(한국 날짜끼리 뺀 날 수). 0 = 오늘 마감 · 음수 = 지남 · 모르면 null.
+     *   마감(expiresAt)은 UTC 순간이라 한국 날짜로 바꿔서 센다(UTC 15시 넘으면 한국은 다음 날).
+     */
+    fun daysLeft(expiresAt: String?, now: Long): Long? {
         val end = millis(expiresAt) ?: return null
-        val left = ceil((end - now).toDouble() / DAY).toInt()
-        return if (left <= 1) Deadline.Today else Deadline.Days(left)
+        val kst = java.time.ZoneId.of("Asia/Seoul")
+        val endDay = Instant.ofEpochMilli(end).atZone(kst).toLocalDate()
+        val today = Instant.ofEpochMilli(now).atZone(kst).toLocalDate()
+        return java.time.temporal.ChronoUnit.DAYS.between(today, endDay)
     }
 
     /** 올라온 지 — 1시간 안 분 · 하루 안 시간 · 그 뒤 일(반올림, 최소 1). */

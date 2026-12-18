@@ -20,6 +20,11 @@ data class QuoteFeedItem(
     val canRespond: Boolean,
     /** 비회원이 올린 요청(목록 화면 '비회원 요청' 배지 — 웹 AvailableQuotes). */
     val guestRequest: Boolean,
+    /**
+     * ★ 2026-12-18 새 카드 칸(서버 req-list-api 2절 — 홈에도 목록과 같은 이름으로 준다). 예전 서버라 칸이 없으면 null(예전 카드).
+     *   홈 '레슨을 찾는 회원' 카드는 이것으로 새 목록 카드와 같은 모양을 그린다.
+     */
+    val card: com.muyeon.domain.model.reqlist.ReqListItem? = null,
 )
 
 /**

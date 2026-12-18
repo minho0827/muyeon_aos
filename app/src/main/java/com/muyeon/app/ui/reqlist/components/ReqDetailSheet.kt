@@ -92,14 +92,14 @@ fun ReqDetailSheet(
         val h by animateDpAsState(if (full) parentH - 30.dp else parentH * .72f, tween(300, easing = ReqSheetEasing), label = "detailH")
         Column(
             Modifier.fillMaxWidth().height(h)
-                .shadow(12.dp, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
-                .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                .shadow(12.dp, SheetShape)
+                .clip(SheetShape)
                 .background(Color.White)
                 .clickable(remember { MutableInteractionSource() }, indication = null) { }
                 .testTag("reqlist.detail"),
         ) {
             Box(Modifier.fillMaxWidth().height(22.dp).clickable(remember { MutableInteractionSource() }, indication = null) { full = !full }, contentAlignment = Alignment.Center) {
-                Box(Modifier.size(38.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFFDDD6D0)))
+                Box(Modifier.size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(com.muyeon.app.ui.theme.AppColors.ChipBorder))
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = 24.dp)) {
@@ -154,12 +154,8 @@ private fun Body(item: ReqListItem, now: Long, pal: ReqPalette) {
         // 숫자 셋 — 시작 · 마감 · 올라옴.
         Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp)) {
             Stat(stringResource(if (ReqCardRules.startsSoon(item)) R.string.reqlist_d_now else R.string.reqlist_d_nego), stringResource(R.string.reqlist_d_start), first = true)
-            val dd = when (val d = ReqCardRules.deadline(item.expiresAt, now)) {
-                ReqCardRules.Deadline.Today -> stringResource(R.string.reqlist_d_today)
-                is ReqCardRules.Deadline.Days -> stringResource(R.string.reqlist_d_dday, d.n)
-                null -> "-"
-            }
-            Stat(dd, stringResource(R.string.reqlist_d_deadline))
+            // ★ 12-18 마감 — 카드 배지와 같은 계산 · 같은 글(채용 마감 배지 규칙).
+            Stat(ReqLabels.deadline(item, now) ?: "-", stringResource(R.string.reqlist_d_deadline))
             Stat(ReqLabels.ago(item, now) ?: "-", stringResource(R.string.reqlist_d_posted))
         }
         // 남긴 말 — 없으면 학원은 급여 · 고용 형태, 그 밖은 '남긴 말 없음'.

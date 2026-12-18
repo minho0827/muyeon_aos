@@ -57,8 +57,9 @@ fun ChipRow(
     }
 }
 
+/** 칩 한 개(고르면 검정 바탕 흰 글자 · 아니면 흰 바탕 회색 테두리). ★ 12-18 레슨을 찾는 회원 탭 · 빠른 칩도 이 칩. */
 @Composable
-private fun Chip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun Chip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier
             .height(Dimensions.chipHeight)

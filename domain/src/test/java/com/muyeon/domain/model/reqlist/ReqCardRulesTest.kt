@@ -22,14 +22,14 @@ class ReqCardRulesTest {
         guestRequest = guest, memo = null, targetTeacherId = null, placeOwner = null, requesterType = null, region = null,
     )
 
-    @Test fun `마감 — 남은 날 1일 이하면 오늘 · 그 위는 올림 D-n · 모르면 null`() {
-        assertEquals(ReqCardRules.Deadline.Today, ReqCardRules.deadline(iso(now + 5 * h), now))
-        assertEquals(ReqCardRules.Deadline.Today, ReqCardRules.deadline(iso(now + d), now))
-        assertEquals(ReqCardRules.Deadline.Days(2), ReqCardRules.deadline(iso(now + d + h), now))
-        assertEquals(ReqCardRules.Deadline.Days(7), ReqCardRules.deadline(iso(now + 7 * d), now))
-        assertEquals(ReqCardRules.Deadline.Today, ReqCardRules.deadline(iso(now - h), now))
-        assertNull(ReqCardRules.deadline(null, now))
-        assertNull(ReqCardRules.deadline("not-a-date", now))
+    @Test fun `마감 — 채용 카드와 같은 규칙 · 한국 날짜끼리 뺀 날 · 0 오늘 · 지나면 음수 · 모르면 null`() {
+        val noon = Instant.parse("2026-12-18T03:00:00Z").toEpochMilli() // 한국 12-18 12시
+        assertEquals(6L, ReqCardRules.daysLeft("2026-12-24T03:00:00Z", noon))
+        assertEquals(0L, ReqCardRules.daysLeft("2026-12-18T14:00:00Z", noon)) // 한국 12-18 23시
+        assertEquals(1L, ReqCardRules.daysLeft("2026-12-18T16:00:00Z", noon)) // 한국 12-19 새벽
+        assertEquals(-1L, ReqCardRules.daysLeft("2026-12-17T03:00:00Z", noon))
+        assertNull(ReqCardRules.daysLeft(null, noon))
+        assertNull(ReqCardRules.daysLeft("not-a-date", noon))
     }
 
     @Test fun `올라온 지 — 분 · 시간 · 일`() {

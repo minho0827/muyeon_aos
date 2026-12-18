@@ -146,6 +146,14 @@
     <string name="quote_compose_closed_sub">요청 상세에서 상태 확인</string>
     <string name="quote_compose_failed">견적을 보내지 못했습니다. 잠시 후 다시 시도</string>
 
+    <!-- ★ 12-18 오후 채용 화면 모양 맞추기 -->
+    <string name="reqlist_thumb_teacher">%1$s 강사</string>
+    <string name="reqlist_who_any">대상 협의</string>
+    <string name="reqlist_region_any">지역 미지정</string>
+    <string name="reqlist_home_mine">내 요청 보기</string>
+    <string name="reqlist_home_view">요청 보기</string>
+    <string name="reqlist_pay_nego">급여 협의</string>
+
     <!-- 스타일 글 포인트 -->
     <string name="points_reward_style_post">스타일 글 등록</string>
 </resources>

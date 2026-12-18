@@ -153,9 +153,12 @@ sealed class Screen(val route: String) {
             "lessonList?title=${android.net.Uri.encode(title.orEmpty())}&type=${android.net.Uri.encode(type.orEmpty())}&genre=${android.net.Uri.encode(genre.orEmpty())}"
     }
     /** ★ 2026-11-08 홈 [레슨] '레슨을 찾는 회원들' 전체보기(앱 주소 /quoteFeed — 웹에는 없다). ★ 2026-11-09 category = 처음 고른 장르 칩. */
-    data object QuoteFeed : Screen("quoteFeed?category={category}") {
+    data object QuoteFeed : Screen("quoteFeed?category={category}&open={open}") {
         const val ARG_CATEGORY = "category"
-        fun build(category: String?) = "quoteFeed?category=${android.net.Uri.encode(category.orEmpty())}"
+        /** ★ 12-18 홈 카드에서 왔을 때 바로 상세 시트를 열 요청 번호(강사 · 학원 새 목록). */
+        const val ARG_OPEN = "open"
+        fun build(category: String?, open: String? = null) =
+            "quoteFeed?category=${android.net.Uri.encode(category.orEmpty())}&open=${android.net.Uri.encode(open.orEmpty())}"
     }
 
     // ★ 2026-11-08 (b4) 약관·서비스 소개·관심 지역·관심 조건 알림

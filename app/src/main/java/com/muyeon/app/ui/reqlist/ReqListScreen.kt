@@ -77,7 +77,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.muyeon.app.R
 import com.muyeon.app.result.launchScreen
 import com.muyeon.app.ui.components.CursorLoadMoreEffect
+import com.muyeon.app.ui.components.Chip
 import com.muyeon.app.ui.components.EmptyView
+import com.muyeon.app.ui.components.FilterIconButton
+import com.muyeon.app.ui.components.MainTopBar
+import com.muyeon.app.ui.components.SheetAction
+import com.muyeon.app.ui.components.SheetButton
+import com.muyeon.app.ui.components.ViewModeButton
+import com.muyeon.app.ui.theme.AppColors
+import com.muyeon.app.ui.theme.AppTypography
+import com.muyeon.app.ui.theme.Dimensions
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.layout.navigationBarsPadding
 import com.muyeon.app.ui.components.MuyeonToastData
 import com.muyeon.app.ui.components.MuyeonToastHost
 import com.muyeon.app.ui.points.PointCostTable
@@ -95,10 +106,9 @@ import com.muyeon.app.ui.reqlist.components.ReqCompactCard
 import com.muyeon.app.ui.reqlist.components.ReqDetailAction
 import com.muyeon.app.ui.reqlist.components.ReqDetailSheet
 import com.muyeon.app.ui.reqlist.components.ReqFilterSheet
-import com.muyeon.app.ui.reqlist.components.ReqGridCard
+import com.muyeon.app.ui.reqlist.components.ReqJobCard
 import com.muyeon.app.ui.reqlist.components.ReqGu
 import com.muyeon.app.ui.reqlist.components.ReqHideSheet
-import com.muyeon.app.ui.reqlist.components.ReqLargeCard
 import com.muyeon.app.ui.reqlist.components.ReqOverlay
 import com.muyeon.domain.common.ApiResult
 import com.muyeon.domain.model.points.PointShortage
@@ -114,8 +124,6 @@ import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
 private val Ease = CubicBezierEasing(.2f, .8f, .2f, 1f)
-private val Orange = Color(0xFFF58232)
-private val OrangeDeep = Color(0xFFC2540F)
 
 /**
  * ★ 2026-12-18 레슨을 찾는 회원(강사가 보는 요청 목록) 새 화면 — 시안 muyeon-backend docs/plans/req-list-mock.html 그대로.
@@ -124,7 +132,7 @@ private val OrangeDeep = Color(0xFFC2540F)
  *   카드 · 카드의 [견적 보내기]는 같은 상세 시트 하나를 연다. 시트의 [견적 보내기] → 견적 작성 전체 화면(결과를 돌려받음).
  */
 @Composable
-fun ReqListScreen(viewModel: ReqListViewModel, onBack: () -> Unit) {
+fun ReqListScreen(viewModel: ReqListViewModel, onBack: () -> Unit, openId: Long? = null) {
     val s by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -144,7 +152,22 @@ fun ReqListScreen(viewModel: ReqListViewModel, onBack: () -> Unit) {
     var filterOpen by rememberSaveable { mutableStateOf(false) }
     var draft by remember { mutableStateOf(ReqListFilter()) }
     var draftCount by remember { mutableStateOf<Int?>(null) }
-    val detail = s.items.firstOrNull { it.id == detailId }
+    // ★ 12-18 홈 '레슨을 찾는 회원' 카드에서 왔으면 첫 쪽을 받은 뒤 그 요청 상세 시트를 한 번 연다.
+    //   목록에 없으면(다른 탭 · 필터) 홈 카드 칸으로 시트를 열고, 그것도 없으면 예전 요청 화면.
+    var extraDetail by remember { mutableStateOf<ReqListItem?>(null) }
+    var opened by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(openId, s.list) {
+        if (openId == null || opened || s.list is ReqListUiState.Loading) return@LaunchedEffect
+        opened = true
+        val found = s.items.firstOrNull { it.id == openId }
+        val pending = ReqListOpen.take(openId)
+        when {
+            found != null -> detailId = found.id
+            pending != null -> { extraDetail = pending; detailId = pending.id }
+            else -> context.launchScreen(QuoteBrowseActivity.requestIntent(context, openId.toInt()))
+        }
+    }
+    val detail = s.items.firstOrNull { it.id == detailId } ?: extraDetail?.takeIf { it.id == detailId }
     val hideItem = s.items.firstOrNull { it.id == hideId }
     LaunchedEffect(detailId, detail) { if (detailId != null && detail == null && s.list !is ReqListUiState.Loading) detailId = null }
 
@@ -218,6 +241,7 @@ fun ReqListScreen(viewModel: ReqListViewModel, onBack: () -> Unit) {
     CursorLoadMoreEffect(grid, canLoad = s.hasMore && !s.loadingMore) { viewModel.loadMore() }
 
     var headerH by remember { mutableFloatStateOf(0f) }
+    var tabRowH by remember { mutableFloatStateOf(0f) }
     val actions = remember {
         ReqCardActions(
             onOpen = { detailId = it.id },
@@ -230,120 +254,120 @@ fun ReqListScreen(viewModel: ReqListViewModel, onBack: () -> Unit) {
         )
     }
 
-    Column(Modifier.fillMaxSize().background(Color.White)) {
-        Box(Modifier.statusBarsPadding().fillMaxWidth().weight(1f).background(ReqPalette.PageBg)) {
-            // 목록 — 위 머리 높이만큼 비우고 시작(머리 아래 8 띄움).
-            val topPad = with(density) { headerH.toDp() } + 8.dp
-            Box(Modifier.fillMaxSize().nestedScroll(nested)) {
-                when (val l = s.list) {
-                    ReqListUiState.Loading -> Box(Modifier.fillMaxSize().padding(top = topPad), contentAlignment = Alignment.TopCenter) {
-                        CircularProgressIndicator(color = Orange, strokeWidth = 2.dp, modifier = Modifier.padding(top = 60.dp).size(28.dp))
-                    }
-                    is ReqListUiState.Error -> EmptyView(
-                        title = l.message ?: stringResource(R.string.common_list_failed),
-                        modifier = Modifier.fillMaxSize().padding(top = topPad),
-                        buttonText = stringResource(R.string.common_retry), onButton = { viewModel.refresh() },
-                    )
-                    else -> {
-                        val items = (l as? ReqListUiState.Content)?.items.orEmpty()
-                        val cols = if (s.view == ReqViewMode.GRID) 2 else 1
-                        LazyVerticalGrid(
-                            GridCells.Fixed(cols), Modifier.fillMaxSize().testTag("reqlist.list"), grid,
-                            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = topPad, bottom = 20.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(if (s.view == ReqViewMode.GRID) 8.dp else if (s.view == ReqViewMode.COMPACT) 8.dp else 12.dp),
-                        ) {
-                            if (s.hiddenOnly) item(key = "hhead", span = { GridItemSpan(maxLineSpan) }) {
-                                Column(Modifier.padding(start = 2.dp, end = 2.dp, top = 4.dp, bottom = 2.dp)) {
-                                    Text(stringResource(R.string.reqlist_hidden_head, s.total), style = reqStyle(14f, 800, Color(0xFF3A2A22)))
-                                    Text(stringResource(R.string.reqlist_hidden_head_sub), style = reqStyle(11.5f, 600, ReqPalette.Muted), modifier = Modifier.padding(top = 2.dp))
+    Box(Modifier.fillMaxSize().background(AppColors.Surface)) {
+        Column(Modifier.fillMaxSize()) {
+            // ★ 12-18 오후 앱 채용 화면과 같은 위 바(주황 · 제목 왼쪽 · 뒤로).
+            MainTopBar(stringResource(R.string.reqlist_title), onBack = onBack, modifier = Modifier.testTag("reqlist.topbar"))
+            Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
+                // 목록 — 위 머리 높이만큼 비우고 시작.
+                val topPad = with(density) { headerH.toDp() }
+                Box(Modifier.fillMaxSize().nestedScroll(nested)) {
+                    when (val l = s.list) {
+                        ReqListUiState.Loading -> Box(Modifier.fillMaxSize().padding(top = topPad), contentAlignment = Alignment.TopCenter) {
+                            CircularProgressIndicator(color = AppColors.Primary, strokeWidth = 2.dp, modifier = Modifier.padding(top = 60.dp).size(28.dp))
+                        }
+                        is ReqListUiState.Error -> EmptyView(
+                            title = l.message ?: stringResource(R.string.common_list_failed),
+                            modifier = Modifier.fillMaxSize().padding(top = topPad),
+                            buttonText = stringResource(R.string.common_retry), onButton = { viewModel.refresh() },
+                        )
+                        else -> {
+                            val items = (l as? ReqListUiState.Content)?.items.orEmpty()
+                            val cols = if (s.view == ReqViewMode.GRID) 2 else 1
+                            val side = if (s.view == ReqViewMode.COMPACT) Dimensions.spacingM else Dimensions.spacingL
+                            LazyVerticalGrid(
+                                GridCells.Fixed(cols), Modifier.fillMaxSize().testTag("reqlist.list"), grid,
+                                contentPadding = PaddingValues(start = side, end = side, top = topPad + Dimensions.spacingXS, bottom = 20.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(Dimensions.spacingM),
+                            ) {
+                                if (s.hiddenOnly) item(key = "hhead", span = { GridItemSpan(maxLineSpan) }) {
+                                    Column(Modifier.padding(start = 2.dp, end = 2.dp, top = 4.dp, bottom = 2.dp)) {
+                                        Text(stringResource(R.string.reqlist_hidden_head, s.total), style = AppTypography.Section16, color = AppColors.TextHead)
+                                        Text(stringResource(R.string.reqlist_hidden_head_sub), style = AppTypography.Sub13, color = AppColors.TextSub, modifier = Modifier.padding(top = 2.dp))
+                                    }
                                 }
-                            }
-                            if (items.isEmpty()) item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                                EmptyBlock(s.hiddenOnly) { viewModel.applyFilter(ReqListFilter()) }
-                            }
-                            items(items, key = { it.id }) { item ->
-                                val m = Modifier.animateItem()
-                                when (s.view) {
-                                    ReqViewMode.GRID -> ReqGridCard(item, now, s.hiddenOnly, actions, m)
-                                    ReqViewMode.COMPACT -> ReqCompactCard(item, now, s.hiddenOnly, actions, m)
-                                    ReqViewMode.LARGE -> ReqLargeCard(item, now, s.hiddenOnly, actions, m)
+                                if (items.isEmpty()) item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+                                    EmptyBlock(s.hiddenOnly) { viewModel.applyFilter(ReqListFilter()) }
                                 }
-                            }
-                            if (s.loadingMore) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
-                                Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
-                                    CircularProgressIndicator(color = Orange, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
+                                items(items, key = { it.id }) { item ->
+                                    val m = Modifier.animateItem()
+                                    when (s.view) {
+                                        ReqViewMode.GRID -> ReqJobCard(item, now, big = false, hiddenList = s.hiddenOnly, actions = actions, modifier = m)
+                                        ReqViewMode.COMPACT -> ReqCompactCard(item, now, s.hiddenOnly, actions, m)
+                                        ReqViewMode.LARGE -> ReqJobCard(item, now, big = true, hiddenList = s.hiddenOnly, actions = actions, modifier = m)
+                                    }
                                 }
-                            }
-                            item(key = "foot", span = { GridItemSpan(maxLineSpan) }) {
-                                HiddenFoot(s.hiddenOnly, s.hiddenCount ?: 0) { viewModel.showHidden(!s.hiddenOnly) }
+                                if (s.loadingMore) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
+                                    Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
+                                        CircularProgressIndicator(color = AppColors.Primary, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
+                                    }
+                                }
+                                item(key = "foot", span = { GridItemSpan(maxLineSpan) }) {
+                                    HiddenFoot(s.hiddenOnly, s.hiddenCount ?: 0) { viewModel.showHidden(!s.hiddenOnly) }
+                                }
                             }
                         }
                     }
                 }
+
+                // 위 머리 — 접히면 탭 줄만 위 바 밑으로 숨는다(칩 · 보기 줄은 따라 올라와 남는다).
+                Header(
+                    s = s, progress = progress, collapsed = collapsed,
+                    onTab = viewModel::selectTab, onSort = viewModel::selectSort, onView = viewModel::selectView,
+                    onFilter = { draft = s.filter; filterOpen = true },
+                    onQuick = viewModel::applyFilter,
+                    onTabRowHeight = { tabRowH = it },
+                    modifier = Modifier.onSizeChanged { if (progress == 0f) headerH = it.height.toFloat() }
+                        .graphicsLayer { translationY = -tabRowH * progress },
+                )
+                MuyeonToastHost(toast, Modifier.align(Alignment.TopCenter).padding(top = 8.dp), bottomPadding = 0.dp)
             }
+        }
+        MuyeonToastHost(undo, Modifier.align(Alignment.BottomCenter).navigationBarsPadding(), bottomPadding = 18.dp)
 
-            // 위 머리(접히면 48 올라감).
-            Header(
-                s = s, progress = progress, collapsed = collapsed,
-                onTab = viewModel::selectTab, onSort = viewModel::selectSort, onView = viewModel::selectView,
-                onFilter = { draft = s.filter; filterOpen = true },
-                onQuick = viewModel::applyFilter,
-                modifier = Modifier.onSizeChanged { if (progress == 0f) headerH = it.height.toFloat() }
-                    .graphicsLayer { translationY = -48.dp.toPx() * progress },
+        // 필터 시트.
+        ReqOverlay(filterOpen, onDismiss = { filterOpen = false }) {
+            ReqFilterSheet(
+                draft = draft, onDraft = { draft = it }, count = draftCount, sidoCounts = s.sidoCounts, mySido = s.mySido,
+                guOf = { gus[it].orEmpty() },
+                onReset = { draft = ReqListFilter() },
+                onApply = { filterOpen = false; viewModel.applyFilter(draft) },
+                onClose = { filterOpen = false },
             )
-            // [뒤로] — 늘 그 자리.
-            Box(
-                Modifier.padding(start = 6.dp).size(48.dp).clip(RoundedCornerShape(24.dp)).clickable(onClick = onBack).testTag("reqlist.back"),
-                contentAlignment = Alignment.Center,
-            ) { Icon(painterResource(R.drawable.ic_req_back), stringResource(R.string.reqlist_back), tint = Color.Unspecified, modifier = Modifier.size(20.dp)) }
-
-            MuyeonToastHost(toast, Modifier.align(Alignment.TopCenter).padding(top = 56.dp), bottomPadding = 0.dp)
-            MuyeonToastHost(undo, Modifier.align(Alignment.BottomCenter), bottomPadding = 18.dp)
-
-            // 필터 시트.
-            ReqOverlay(filterOpen, onDismiss = { filterOpen = false }) {
-                ReqFilterSheet(
-                    draft = draft, onDraft = { draft = it }, count = draftCount, sidoCounts = s.sidoCounts, mySido = s.mySido,
-                    guOf = { gus[it].orEmpty() },
-                    onReset = { draft = ReqListFilter() },
-                    onApply = { filterOpen = false; viewModel.applyFilter(draft) },
-                    onClose = { filterOpen = false },
+        }
+        // 상세 시트(H안).
+        var shownDetail by remember { mutableStateOf<ReqListItem?>(null) }
+        if (detail != null) shownDetail = detail
+        ReqOverlay(detail != null, onDismiss = { detailId = null }, dim = .45f, durationMs = 320) {
+            shownDetail?.let { d ->
+                ReqDetailSheet(
+                    item = d, now = now, balance = s.balance, cost = cost, pointsOn = s.pointsOn, busy = gate.checking,
+                    onClose = { detailId = null },
+                    onAction = { a ->
+                        when (a) {
+                            ReqDetailAction.SEND -> scope.launch { gate.request(d.toQuoteFull()) }
+                            ReqDetailAction.VIEW_SENT -> context.launchScreen(QuoteBrowseActivity.requestIntent(context, d.id.toInt()))
+                            ReqDetailAction.CHARGE -> {
+                                val bal = s.balance ?: 0
+                                shortage.show(PointShortage(PointCostTable.QUOTE_SEND, cost, bal, (cost - bal).coerceAtLeast(0), emptyList()))
+                                shortage.buy(chargeLabel)
+                            }
+                        }
+                    },
                 )
             }
-            // 상세 시트(H안).
-            var shownDetail by remember { mutableStateOf<ReqListItem?>(null) }
-            if (detail != null) shownDetail = detail
-            ReqOverlay(detail != null, onDismiss = { detailId = null }, dim = .45f, durationMs = 320) {
-                shownDetail?.let { d ->
-                    ReqDetailSheet(
-                        item = d, now = now, balance = s.balance, cost = cost, pointsOn = s.pointsOn, busy = gate.checking,
-                        onClose = { detailId = null },
-                        onAction = { a ->
-                            when (a) {
-                                ReqDetailAction.SEND -> scope.launch { gate.request(d.toQuoteFull()) }
-                                ReqDetailAction.VIEW_SENT -> context.launchScreen(QuoteBrowseActivity.requestIntent(context, d.id.toInt()))
-                                ReqDetailAction.CHARGE -> {
-                                    val bal = s.balance ?: 0
-                                    shortage.show(PointShortage(PointCostTable.QUOTE_SEND, cost, bal, (cost - bal).coerceAtLeast(0), emptyList()))
-                                    shortage.buy(chargeLabel)
-                                }
-                            }
-                        },
-                    )
-                }
-            }
-            // 숨기기 시트.
-            var shownHide by remember { mutableStateOf<ReqListItem?>(null) }
-            if (hideItem != null) shownHide = hideItem
-            ReqOverlay(hideItem != null, onDismiss = { hideId = null }, dim = .4f, durationMs = 280) {
-                shownHide?.let { h ->
-                    ReqHideSheet(
-                        h, viewModel.canHideRequester(h),
-                        onPick = { mode -> hideId = null; viewModel.hide(h, mode) },
-                        onCancel = { hideId = null },
-                    )
-                }
+        }
+        // 숨기기 시트.
+        var shownHide by remember { mutableStateOf<ReqListItem?>(null) }
+        if (hideItem != null) shownHide = hideItem
+        ReqOverlay(hideItem != null, onDismiss = { hideId = null }, dim = .4f, durationMs = 280) {
+            shownHide?.let { h ->
+                ReqHideSheet(
+                    h, viewModel.canHideRequester(h),
+                    onPick = { mode -> hideId = null; viewModel.hide(h, mode) },
+                    onCancel = { hideId = null },
+                )
             }
         }
     }
@@ -360,6 +384,7 @@ fun ReqListScreen(viewModel: ReqListViewModel, onBack: () -> Unit) {
             if (out != null) {
                 // 보냄 — 상세 시트를 닫고, 그 카드만 '보낸 견적'으로 · "견적을 보냈습니다".
                 detailId = null
+                if (extraDetail?.id == out.quoteId.toLong()) extraDetail = extraDetail?.copy(mySent = !out.declined)
                 viewModel.onSent(out.quoteId.toLong(), out.declined)
             }
         }
@@ -384,61 +409,32 @@ private fun Header(
     onView: (ReqViewMode) -> Unit,
     onFilter: () -> Unit,
     onQuick: (ReqListFilter) -> Unit,
+    onTabRowHeight: (Float) -> Unit,
     modifier: Modifier,
 ) {
-    val density = LocalDensity.current
-    Column(modifier.fillMaxWidth().background(ReqPalette.PageBg).testTag("reqlist.header")) {
-        Box(Modifier.fillMaxWidth().height(48.dp).background(Color.White), contentAlignment = Alignment.Center) {
-            Text(
-                stringResource(R.string.reqlist_title), style = reqStyle(15f, 700, Color(0xFF101116), 1f),
-                modifier = Modifier.graphicsLayer { alpha = 1f - progress; translationY = -10.dp.toPx() * progress },
-            )
-        }
-        // 탭 — 접히면 고른 탭 글자가 [뒤로] 옆(왼쪽 52)으로 옮겨 가고 15 크기, 다른 탭은 사라진다.
-        Row(Modifier.fillMaxWidth().height(48.dp).background(Color.White).drawBehind {
-            drawLine(Color(0xFFEEEEEE), Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1.dp.toPx())
-        }) {
+    Column(modifier.fillMaxWidth().background(AppColors.Surface).testTag("reqlist.header")) {
+        // 탭 — 채용 [구인 · 대타공고 · 공간] 칩과 같은 칩(고르면 검정). 접히면 흐려지며 위 바 밑으로.
+        Row(
+            Modifier.fillMaxWidth().onSizeChanged { onTabRowHeight(it.height.toFloat()) }
+                .graphicsLayer { alpha = 1f - progress }
+                .padding(start = Dimensions.spacingL, end = Dimensions.spacingL, top = Dimensions.spacingM),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             ReqRequesterType.entries.forEach { t ->
-                val on = t == s.tab
-                var labelX by remember { mutableFloatStateOf(0f) }
-                val targetX = with(density) { 52.dp.toPx() }
-                Box(
-                    Modifier.weight(1f).fillMaxSize()
-                        .graphicsLayer { alpha = if (on) 1f else 1f - progress }
-                        .clickable(enabled = !collapsed) { onTab(t) }
-                        .drawBehind {
-                            if (on) drawRect(Color(0xFF101116).copy(alpha = 1f - progress), Offset(0f, size.height - 2.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 2.dp.toPx()))
-                        }
-                        .testTag("reqlist.tab.${t.code}"),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        stringResource(if (t == ReqRequesterType.GENERAL) R.string.reqlist_tab_general else R.string.reqlist_tab_academy),
-                        style = reqStyle(13f, if (on) 800 else 600, if (on) Color(0xFF101116) else Color(0xFF8E8E8E), 1f),
-                        modifier = Modifier
-                            .onGloballyPositioned { if (progress == 0f) labelX = it.positionInRoot().x }
-                            .graphicsLayer {
-                                if (on) {
-                                    transformOrigin = TransformOrigin(0f, .5f)
-                                    translationX = (targetX - labelX) * progress
-                                    val sc = 1f + (15f / 13f - 1f) * progress
-                                    scaleX = sc; scaleY = sc
-                                }
-                            },
-                    )
-                }
+                Chip(
+                    stringResource(if (t == ReqRequesterType.GENERAL) R.string.reqlist_tab_general else R.string.reqlist_tab_academy),
+                    selected = t == s.tab, onClick = { if (!collapsed) onTab(t) }, modifier = Modifier.testTag("reqlist.tab.${t.code}"),
+                )
             }
         }
-        // 빠른 칩.
+        // 빠른 칩 — 같은 칩 모양. 쓸 수 없는 칩(내 지역 모름 등)은 자리를 지키고 흐리게.
         val f = s.filter
         val myCat = s.myCategoryIds.firstOrNull()
         Row(
-            Modifier.fillMaxWidth().background(Color.White).drawBehind {
-                drawLine(Color(0xFFF0F0F0), Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1.dp.toPx())
-            }.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                .padding(start = Dimensions.spacingL, end = Dimensions.spacingL, top = Dimensions.spacingS),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            FilterChipButton(f.count, onFilter)
             QuickChip(stringResource(R.string.reqlist_quick_region), s.mySido != null && s.mySido in f.regionCodes, enabled = s.mySido != null, tag = "reqlist.q.region") {
                 s.mySido?.let { onQuick(f.toggleSido(it)) }
             }
@@ -451,92 +447,71 @@ private fun Header(
             }
             QuickChip(stringResource(R.string.reqlist_quick_not_sent), f.notSent, tag = "reqlist.q.notSent") { onQuick(f.copy(notSent = !f.notSent)) }
         }
-        // 요청 n건 · 정렬 · 보기.
-        Row(Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        // 보기 3개(채용 보기 버튼) · 요청 n건 · 정렬 · 필터 아이콘(적용 중이면 주황 점).
+        Row(
+            Modifier.fillMaxWidth().padding(start = Dimensions.spacingL, end = Dimensions.spacingS, top = Dimensions.spacingS, bottom = Dimensions.spacingXS),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf(
+                    Triple(ReqViewMode.GRID, R.drawable.ic_web_square, R.string.reqlist_view_grid),
+                    Triple(ReqViewMode.COMPACT, R.drawable.ic_req_view_list, R.string.reqlist_view_list),
+                    Triple(ReqViewMode.LARGE, R.drawable.ic_req_view_card, R.string.reqlist_view_card),
+                ).forEach { (mode, icon, cd) ->
+                    ViewModeButton(
+                        icon, stringResource(cd), mode == s.view, Modifier.testTag("reqlist.view.${mode.key}"),
+                        iconSize = if (mode == ReqViewMode.GRID) 32.dp else 18.dp,
+                    ) { onView(mode) }
+                }
+            }
+            Spacer(Modifier.weight(1f))
             Text(
                 buildAnnotatedString {
                     append(stringResource(R.string.reqlist_count_prefix)); append(" ")
-                    withStyle(SpanStyle(color = Color(0xFF101116), fontWeight = FontWeight(800))) { append(s.total.toString()) }
+                    withStyle(SpanStyle(color = AppColors.TextHead, fontWeight = FontWeight.Bold)) { append(s.total.toString()) }
                     append(stringResource(R.string.reqlist_count_suffix))
                 },
-                style = reqStyle(12f, 600, Color(0xFF6E5E55), 1f),
-                modifier = Modifier.weight(1f).alpha(if (s.list is ReqListUiState.Loading) 0f else 1f).testTag("reqlist.count"),
+                style = AppTypography.Sub13, color = AppColors.TextSub,
+                modifier = Modifier.alpha(if (s.list is ReqListUiState.Loading) 0f else 1f).testTag("reqlist.count"),
             )
+            Spacer(Modifier.size(Dimensions.spacingM))
             SortButton(s.sort, onSort)
-            Spacer(Modifier.size(6.dp))
-            ViewToggle(s.view, onView)
+            FilterIconButton(s.filter.count > 0, stringResource(R.string.reqlist_filter), onFilter, Modifier.testTag("reqlist.q.filter"))
         }
     }
 }
 
 @Composable
-private fun FilterChipButton(n: Int, onClick: () -> Unit) {
-    Row(
-        Modifier.height(32.dp).clip(RoundedCornerShape(16.dp)).border(1.dp, Color(0xFF101116), RoundedCornerShape(16.dp)).background(Color.White)
-            .clickable(onClick = onClick).padding(horizontal = 11.dp).testTag("reqlist.q.filter"),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Icon(painterResource(R.drawable.ic_req_filter), null, tint = Color.Unspecified, modifier = Modifier.size(14.dp))
-        Text(stringResource(R.string.reqlist_filter), style = reqStyle(12f, 600, Color(0xFF101116), 1f))
-        Box(
-            Modifier.alpha(if (n > 0) 1f else 0f).widthIn(min = 16.dp).height(16.dp).clip(RoundedCornerShape(8.dp)).background(Orange).padding(horizontal = 4.dp),
-            contentAlignment = Alignment.Center,
-        ) { Text(n.toString(), style = reqStyle(10f, 700, Color.White, 1f)) }
-    }
-}
-
-@Composable
 private fun QuickChip(text: String, on: Boolean, enabled: Boolean = true, tag: String, onClick: () -> Unit) {
-    Box(
-        Modifier.height(32.dp).alpha(if (enabled) 1f else .35f).clip(RoundedCornerShape(16.dp))
-            .border(1.dp, if (on) Orange else Color(0xFFE3E3E3), RoundedCornerShape(16.dp))
-            .background(if (on) Color(0xFFFFF6EF) else Color.White)
-            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 11.dp).testTag(tag),
-        contentAlignment = Alignment.Center,
-    ) { Text(text, style = reqStyle(12f, 600, if (on) OrangeDeep else Color(0xFF4A4A4A), 1f), maxLines = 1) }
+    Chip(text, on, onClick = { if (enabled) onClick() }, modifier = Modifier.alpha(if (enabled) 1f else .35f).testTag(tag))
 }
 
 @Composable
 private fun SortButton(sort: ReqSort, onSort: (ReqSort) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        Text(
-            stringResource(if (sort == ReqSort.NEW) R.string.reqlist_sort_new else R.string.reqlist_sort_deadline) + " ▾",
-            style = reqStyle(12f, 600, Color(0xFF4A4A4A), 1f),
-            modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { open = true }.padding(horizontal = 2.dp, vertical = 6.dp).testTag("reqlist.sort"),
-        )
-        DropdownMenu(open, onDismissRequest = { open = false }, containerColor = Color.White, shape = RoundedCornerShape(12.dp)) {
+        Row(
+            Modifier.clip(RoundedCornerShape(6.dp)).clickable { open = true }.padding(horizontal = 4.dp, vertical = 6.dp).testTag("reqlist.sort"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(if (sort == ReqSort.NEW) R.string.reqlist_sort_new else R.string.reqlist_sort_deadline),
+                style = AppTypography.Sub13SemiBold, color = AppColors.TextHead,
+            )
+            Icon(painterResource(R.drawable.ic_web_arrow), null, tint = AppColors.TextSub, modifier = Modifier.padding(start = 2.dp).size(Dimensions.iconXS))
+        }
+        DropdownMenu(open, onDismissRequest = { open = false }, containerColor = AppColors.Surface, shape = RoundedCornerShape(12.dp)) {
             listOf(ReqSort.NEW to R.string.reqlist_sort_new, ReqSort.DEADLINE to R.string.reqlist_sort_deadline).forEach { (k, label) ->
                 DropdownMenuItem(
-                    text = { Text(stringResource(label), style = reqStyle(13f, 600, if (k == sort) OrangeDeep else Color(0xFF101116))) },
+                    text = {
+                        Text(
+                            stringResource(label), style = if (k == sort) AppTypography.Body14SemiBold else AppTypography.Body14,
+                            color = AppColors.TextHead,
+                        )
+                    },
                     onClick = { open = false; onSort(k) },
-                    modifier = Modifier.background(if (k == sort) Color(0xFFFFF6EF) else Color.White).testTag("reqlist.sort.${k.code}"),
+                    modifier = Modifier.background(if (k == sort) AppColors.SurfaceMuted else AppColors.Surface).testTag("reqlist.sort.${k.code}"),
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ViewToggle(view: ReqViewMode, onView: (ReqViewMode) -> Unit) {
-    Row(
-        Modifier.clip(RoundedCornerShape(9.dp)).background(Color(0xFFEFE9E4)).padding(2.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        listOf(
-            Triple(ReqViewMode.GRID, R.drawable.ic_req_view_grid, R.string.reqlist_view_grid),
-            Triple(ReqViewMode.COMPACT, R.drawable.ic_req_view_list, R.string.reqlist_view_list),
-            Triple(ReqViewMode.LARGE, R.drawable.ic_req_view_card, R.string.reqlist_view_card),
-        ).forEach { (mode, icon, cd) ->
-            val on = mode == view
-            Box(
-                Modifier.size(28.dp, 26.dp)
-                    .then(if (on) Modifier.shadow(1.dp, RoundedCornerShape(7.dp)) else Modifier)
-                    .clip(RoundedCornerShape(7.dp)).background(if (on) Color.White else Color.Transparent)
-                    .clickable { onView(mode) }.testTag("reqlist.view.${mode.key}"),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(painterResource(icon), stringResource(cd), tint = if (on) Color(0xFF221A15) else Color(0xFFA89A90), modifier = Modifier.size(16.dp))
             }
         }
     }
@@ -545,14 +520,13 @@ private fun ViewToggle(view: ReqViewMode, onView: (ReqViewMode) -> Unit) {
 @Composable
 private fun EmptyBlock(hiddenOnly: Boolean, onReset: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 50.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(stringResource(if (hiddenOnly) R.string.reqlist_hidden_empty else R.string.reqlist_empty), style = reqStyle(13f, 600, Color(0xFF8E8E8E), 1.6f))
+        Text(stringResource(if (hiddenOnly) R.string.reqlist_hidden_empty else R.string.reqlist_empty), style = AppTypography.Body14, color = AppColors.TextSub)
         if (!hiddenOnly) {
-            Text(stringResource(R.string.reqlist_empty_sub), style = reqStyle(13f, 600, Color(0xFF8E8E8E), 1.6f))
-            Box(
-                Modifier.padding(top = 10.dp).height(36.dp).clip(RoundedCornerShape(9.dp)).border(1.dp, Orange, RoundedCornerShape(9.dp))
-                    .background(Color.White).clickable(onClick = onReset).padding(horizontal = 14.dp).testTag("reqlist.reset"),
-                contentAlignment = Alignment.Center,
-            ) { Text(stringResource(R.string.reqlist_reset_filter), style = reqStyle(12f, 700, OrangeDeep, 1f)) }
+            Text(stringResource(R.string.reqlist_empty_sub), style = AppTypography.Body14, color = AppColors.TextSub)
+            SheetButton(
+                SheetAction(stringResource(R.string.reqlist_reset_filter), false, onReset),
+                Modifier.padding(top = Dimensions.spacingM).testTag("reqlist.reset"),
+            )
         }
     }
 }
@@ -563,14 +537,14 @@ private fun HiddenFoot(hiddenOnly: Boolean, count: Int, onToggle: () -> Unit) = 
     Box(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 22.dp), contentAlignment = Alignment.Center) {
         if (hiddenOnly) {
             Text(
-                "‹ " + stringResource(R.string.reqlist_hidden_back), style = reqStyle(12f, 800, OrangeDeep).copy(textDecoration = TextDecoration.Underline),
+                "‹ " + stringResource(R.string.reqlist_hidden_back), style = AppTypography.Sub13SemiBold.copy(textDecoration = TextDecoration.Underline), color = AppColors.Primary,
                 modifier = Modifier.clickable(onClick = onToggle).padding(6.dp).testTag("reqlist.hidden.back"),
             )
         } else {
             Row(Modifier.alpha(if (count > 0) 1f else 0f), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.reqlist_hidden_foot, count), style = reqStyle(12f, 600, ReqPalette.Muted))
+                Text(stringResource(R.string.reqlist_hidden_foot, count), style = AppTypography.Sub13, color = AppColors.TextSub)
                 Text(
-                    stringResource(R.string.reqlist_hidden_view), style = reqStyle(12f, 800, OrangeDeep).copy(textDecoration = TextDecoration.Underline),
+                    stringResource(R.string.reqlist_hidden_view), style = AppTypography.Sub13SemiBold.copy(textDecoration = TextDecoration.Underline), color = AppColors.Primary,
                     modifier = Modifier.clickable(enabled = count > 0, onClick = onToggle).padding(start = 4.dp, top = 6.dp, bottom = 6.dp, end = 6.dp).testTag("reqlist.hidden.view"),
                 )
             }

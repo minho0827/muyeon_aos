@@ -29,10 +29,7 @@ fun LessonBoardHead(grid: Boolean, filterOn: Boolean, onGrid: (Boolean) -> Unit,
     Row(modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         com.muyeon.app.ui.components.ViewModeToggle(grid, onGrid)
         Spacer(Modifier.weight(1f))
-        Box(Modifier.size(40.dp).clickable(onClick = onFilter), contentAlignment = Alignment.Center) {
-            Icon(painterResource(R.drawable.ic_web_filter), contentDescription = stringResource(R.string.lesson_filter), tint = AppColors.TextSub, modifier = Modifier.size(24.dp))
-            if (filterOn) Box(Modifier.align(Alignment.TopEnd).padding(5.dp).size(7.dp).background(AppColors.Primary, CircleShape))
-        }
+        com.muyeon.app.ui.components.FilterIconButton(filterOn, stringResource(R.string.lesson_filter), onFilter)
     }
 }
 

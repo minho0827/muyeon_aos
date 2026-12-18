@@ -48,4 +48,23 @@ class QuoteFeedDtoTest {
         assertFalse(end.hasMore)
         assertEquals(null, end.next)
     }
+
+    @Test fun `홈 — 새 카드 칸이 있으면 목록 카드(card) · 없으면 null`() {
+        val type = Types.newParameterizedType(List::class.java, QuoteFeedItemDto::class.java)
+        val json = """[
+            {"id":9,"categoryId":"ballet","region":"서울 마포구","answers":[{"questionId":"days","optionIds":["sat"]},{"questionId":"detail","text":"주말 원해요"}],
+             "createdAt":"2026-12-18T01:00:00.000Z","isMine":false,"canRespond":true,
+             "cardTitle":"주 1회 · 오후 · 개인 레슨","targetSummary":"성인 · 30대","regionLabel":"서울 마포구","when":"asap","days":["sat"],
+             "dayLabels":["토"],"timeLabels":["오후"],"formatLabels":["개인 레슨"],"requesterKind":"GENERAL","mySent":true,"expiresAt":"2026-12-24T03:00:00Z"},
+            {"id":10,"categoryId":"korean"}]"""
+        val items = moshi.adapter<List<QuoteFeedItemDto>>(type).fromJson(json)!!.mapNotNull { it.toDomain() }
+        val c = items[0].card!!
+        assertEquals("주 1회 · 오후 · 개인 레슨", c.cardTitle)
+        assertEquals("asap", c.whenCode)
+        assertEquals(listOf("sat"), c.dayCodes)
+        assertEquals("주말 원해요", c.memo)
+        assertTrue(c.mySent)
+        assertEquals("2026-12-24T03:00:00Z", c.expiresAt)
+        assertEquals(null, items[1].card)
+    }
 }

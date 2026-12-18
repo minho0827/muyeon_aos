@@ -60,12 +60,17 @@ object ReqLabels {
     @Composable
     fun start(item: ReqListItem): String = stringResource(if (ReqCardRules.startsSoon(item)) R.string.reqlist_start_asap else R.string.reqlist_start_nego)
 
+    /** ★ 12-18 마감 — 채용 카드 마감 배지와 같은 계산 · 같은 글(D-n · 오늘 마감 · 3일 안 빨강). 카드 · 줄 · 상세 시트 · 홈 모두 이것. */
+    fun deadlineInfo(item: ReqListItem, now: Long): com.muyeon.app.ui.recruit.RecruitLabels.Deadline? =
+        com.muyeon.app.ui.recruit.RecruitLabels.deadlineOf(ReqCardRules.daysLeft(item.expiresAt, now))
+
     @Composable
-    fun deadline(item: ReqListItem, now: Long): String? = when (val d = ReqCardRules.deadline(item.expiresAt, now)) {
-        ReqCardRules.Deadline.Today -> stringResource(R.string.reqlist_deadline_today)
-        is ReqCardRules.Deadline.Days -> stringResource(R.string.reqlist_deadline_d, d.n)
-        null -> null
-    }
+    fun deadline(item: ReqListItem, now: Long): String? = deadlineInfo(item, now)?.let { com.muyeon.app.ui.recruit.RecruitLabels.deadlineText(it) }
+
+    /** 카드 사진 칸 가운데 글 — "발레 레슨" · 학원은 "발레 강사". */
+    @Composable
+    fun thumbTitle(item: ReqListItem): String =
+        stringResource(if (item.isAcademy) R.string.reqlist_thumb_teacher else R.string.reqlist_d_lesson, category(item))
 
     @Composable
     fun ago(item: ReqListItem, now: Long): String? = when (val a = ReqCardRules.age(item.createdAt, now)) {

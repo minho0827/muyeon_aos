@@ -122,20 +122,12 @@ fun QuoteComposeScreen(request: QuoteComposeRequest, onClose: () -> Unit, onDone
     val pal = ReqPalette.of(request.categoryId ?: (ui as? QuoteComposeUiState.Content)?.quote?.categoryId)
     val cat = QuoteUi.categoryLabel(request.categoryId ?: (ui as? QuoteComposeUiState.Content)?.quote?.categoryId)
 
-    Column(Modifier.fillMaxSize().background(Color.White).statusBarsPadding().navigationBarsPadding().imePadding()) {
-        // 위 줄 52dp — [뒤로] · 제목 · 오른쪽 빈칸(가운데 맞춤).
-        Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onClose).testTag("quoteCompose.back"), contentAlignment = Alignment.Center) {
-                Icon(painterResource(R.drawable.ic_req_back), stringResource(R.string.reqlist_back), tint = Color.Unspecified, modifier = Modifier.size(18.dp))
-            }
-            Text(
-                if (cat.isNotBlank()) stringResource(R.string.quote_compose_title, cat) else stringResource(R.string.quote_compose_title_plain),
-                style = reqStyle(15f, 800, ReqPalette.Ink), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Spacer(Modifier.width(40.dp))
-        }
-        HorizontalDivider(color = Color(0xFFF0ECE8), thickness = 1.dp)
+    Column(Modifier.fillMaxSize().background(Color.White).navigationBarsPadding().imePadding()) {
+        // ★ 12-18 오후 앱 위 바(MainTopBar 주황 · 제목 왼쪽 · 뒤로) — 레슨을 찾는 회원 목록과 같은 위 바.
+        com.muyeon.app.ui.components.MainTopBar(
+            if (cat.isNotBlank()) stringResource(R.string.quote_compose_title, cat) else stringResource(R.string.quote_compose_title_plain),
+            onBack = onClose, modifier = Modifier.testTag("quoteCompose.topbar"),
+        )
         when (val s = ui) {
             QuoteComposeUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = pal.acc, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))

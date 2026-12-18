@@ -71,10 +71,23 @@ object RecruitLabels {
         if (v.isEmpty()) return null
         if (v == "-") return Deadline(R.string.recruit_deadline_always, -1, false)
         val date = runCatching { LocalDate.parse(v.take(10)) }.getOrNull() ?: return null
-        val days = ChronoUnit.DAYS.between(LocalDate.now(ZoneId.of("Asia/Seoul")), date)
-        if (days < 0) return null
+        return deadlineOf(ChronoUnit.DAYS.between(LocalDate.now(KST), date))
+    }
+
+    /**
+     * ★ 12-18 남은 날(한국 날짜 기준) → 마감 표시. 채용 카드와 레슨을 찾는 회원(카드 · 줄 · 상세 시트 · 홈)이 같은 규칙 하나를 쓴다.
+     *   지났거나 모르면 null.
+     */
+    fun deadlineOf(days: Long?): Deadline? {
+        if (days == null || days < 0) return null
         return Deadline(if (days == 0L) R.string.recruit_deadline_today else R.string.recruit_deadline_d, days, days <= 3)
     }
+
+    @androidx.compose.runtime.Composable
+    fun deadlineText(d: Deadline): String =
+        if (d.days > 0) androidx.compose.ui.res.stringResource(d.res, d.days) else androidx.compose.ui.res.stringResource(d.res)
+
+    private val KST: ZoneId = ZoneId.of("Asia/Seoul")
 
     /** 날짜 '-' = 미정(웹 tbd). */
     fun tbd(v: String?): String? = v?.let { if (it == "-") null else it }

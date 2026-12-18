@@ -78,7 +78,16 @@ internal fun HomeLessonPage(
                 QuoteFeedSection(
                     quotes,
                     sentOf = { q -> state.quoteFeedPro && !q.isMine && !q.canRespond },
-                    onOpen = { q -> actions.openPath(QuoteFeedLabels.path(q, state.quoteFeedPro && !q.isMine && !q.canRespond)) },
+                    pro = state.quoteFeedPro,
+                    onOpen = { q ->
+                        val sent = state.quoteFeedPro && !q.isMine && !q.canRespond
+                        val card = q.card
+                        // ★ 2026-12-18 강사 · 학원 + 남의 요청 → 새 목록으로 가서 그 요청 상세 시트를 바로 연다(웹 ?open= 과 같다).
+                        if (state.quoteFeedPro && !q.isMine && card != null) {
+                            com.muyeon.app.ui.reqlist.ReqListOpen.put(card.copy(mySent = card.mySent || sent))
+                            actions.openPath("/quoteFeed?open=${q.id}")
+                        } else actions.openPath(QuoteFeedLabels.path(q, sent))
+                    },
                     onAll = { actions.openPath(if (category != null) "/quoteFeed?category=$category" else "/quoteFeed") },
                 )
             }

@@ -7,16 +7,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -26,24 +23,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.muyeon.app.R
+import com.muyeon.app.ui.components.CardTags
+import com.muyeon.app.ui.components.SlotText
+import com.muyeon.app.ui.recruit.components.JobDeadlineBadge
+import com.muyeon.app.ui.recruit.components.JobInfoLine
+import com.muyeon.app.ui.recruit.components.JobNewBadge
 import com.muyeon.app.ui.reqlist.ReqLabels
 import com.muyeon.app.ui.reqlist.ReqPalette
 import com.muyeon.app.ui.reqlist.drawReqWave
-import com.muyeon.app.ui.reqlist.reqStyle
+import com.muyeon.app.ui.theme.AppColors
+import com.muyeon.app.ui.theme.AppTypography
+import com.muyeon.app.ui.theme.Dimensions
 import com.muyeon.domain.model.reqlist.ReqCardRules
 import com.muyeon.domain.model.reqlist.ReqListItem
 
@@ -55,278 +53,164 @@ class ReqCardActions(
     val onUnhide: (ReqListItem) -> Unit,
 )
 
-private val CardShadow = Color(0xFF3A2A22)
-private val HideBorder = Color(0xFFEFE6DF)
-private val GoBorder = Color(0xFFE2D8D0)
-private val GoSentBg = Color(0xFFF6F2EF)
-private val CellLabel = Color(0xFF9C8E84)
-private val CellValue = Color(0xFF101116)
-private val RowInk = Color(0xFF3A2A22)
-private val Orange = Color(0xFFF58232)
-private val OrangeDeep = Color(0xFFC2540F)
-
-/** 전공 색 바탕(135도) + 아래 물결. */
+/** 전공 색 바탕(135도) + 아래 물결 — 채용 카드의 '사진 없을 때 그림' 자리. */
 private fun Modifier.reqCover(pal: ReqPalette): Modifier = drawBehind {
     drawRect(pal.brush(size))
     drawReqWave(pal.acc)
 }
 
-/** 오늘 마감 / NEW — 둘 다 아니면 자리만 두고 안 보이게(카드 높이가 같게). */
-@Composable
-private fun badgeText(item: ReqListItem, now: Long): String? = when {
-    ReqCardRules.deadline(item.expiresAt, now) == ReqCardRules.Deadline.Today -> stringResource(R.string.reqlist_deadline_today)
-    ReqCardRules.isNew(item, now) -> stringResource(R.string.reqlist_new)
-    else -> null
-}
+/** 같은 줄 버튼 높이(숨기기 정사각 · [견적 보내기]) — 고정. */
+private val ButtonH = 36.dp
+private val CardShape = RoundedCornerShape(Dimensions.cardRadius)
 
-/** 2열 그리드 카드(기본 · 시안 rl-c4). */
+/** 카드 태그 — 채용 카드 규칙: 상태 1개(보냄) + 전공 · 형태(학원은 급여) · 시작. */
 @Composable
-fun ReqGridCard(item: ReqListItem, now: Long, hiddenList: Boolean, actions: ReqCardActions, modifier: Modifier = Modifier) {
+private fun tagsOf(item: ReqListItem): List<String> = listOfNotNull(
+    if (item.mySent) stringResource(R.string.reqlist_sent_tag) else null,
+    ReqLabels.category(item),
+    if (item.isAcademy) item.payLabel ?: stringResource(R.string.reqlist_pay_nego) else item.formatLabels.firstOrNull(),
+    item.whenLabel?.takeIf { !ReqCardRules.startsSoon(item) } ?: ReqLabels.start(item),
+)
+
+/**
+ * ★ 2026-12-18 오후 "앱 기존 화면과 최대한 비슷하게" — 채용 공고 카드([com.muyeon.app.ui.recruit.components.JobCardView])와 같은 뼈대.
+ *   위: 전공 연한 색 + 물결 칸(그리드 79:64 · 큰 카드 2:1) 가운데 "발레 레슨" + 대상, 왼쪽 위 [신규] · 왼쪽 아래 마감 [D-n](채용 배지 그대로).
+ *   아래 흰 칸: 제목 한 줄 · 📍 지역 · ⏰ 요일 시간 · 복숭아 태그 · [숨기기][견적 보내기](같은 높이).
+ *   [showHide] false(홈 가로 줄)면 숨기기 없이 버튼이 꽉 찬다. [label] 은 버튼 글을 바꿀 때(홈 '요청 보기' 등).
+ */
+@Composable
+fun ReqJobCard(
+    item: ReqListItem,
+    now: Long,
+    big: Boolean,
+    hiddenList: Boolean,
+    actions: ReqCardActions,
+    modifier: Modifier = Modifier,
+    showHide: Boolean = true,
+    label: String? = null,
+) {
     val pal = ReqPalette.of(item.categoryId)
-    val badge = badgeText(item, now)
     Column(
         modifier
+            .fillMaxWidth()
             .alpha(if (hiddenList) .55f else 1f)
-            .shadow(3.dp, RoundedCornerShape(14.dp), ambientColor = CardShadow, spotColor = CardShadow.copy(alpha = .5f))
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color.White)
+            .clip(CardShape)
+            .border(1.dp, AppColors.Divider, CardShape)
+            .background(AppColors.Surface)
             .clickable(enabled = !hiddenList) { actions.onOpen(item) }
             .testTag("reqlist.card.${item.id}"),
     ) {
-        Column(Modifier.fillMaxWidth().height(112.dp).reqCover(pal).padding(horizontal = 10.dp, vertical = 9.dp)) {
-            Row(Modifier.fillMaxWidth().height(20.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.fillMaxWidth().aspectRatio(if (big) 2f else 79f / 64f).reqCover(pal)) {
+            Column(Modifier.align(Alignment.Center).padding(horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    ReqLabels.category(item), style = reqStyle(10f, 800, pal.acc, 1f), maxLines = 1,
-                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = .9f)).padding(horizontal = 7.dp, vertical = 4.dp),
+                    ReqLabels.thumbTitle(item), style = if (big) AppTypography.Title22 else AppTypography.Title18, color = pal.acc,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
                 )
-                Spacer(Modifier.weight(1f))
                 Text(
-                    badge ?: stringResource(R.string.reqlist_new), style = reqStyle(9.5f, 800, OrangeDeep, 1f), maxLines = 1,
-                    modifier = Modifier.alpha(if (badge != null) 1f else 0f).clip(RoundedCornerShape(9.dp)).background(Color.White).padding(horizontal = 6.dp, vertical = 4.dp),
+                    ReqLabels.who(item) ?: stringResource(R.string.reqlist_who_any), style = AppTypography.Sub13, color = ReqPalette.Sub,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp),
                 )
             }
-            Spacer(Modifier.weight(1f))
-            Text(ReqLabels.who(item) ?: ReqLabels.category(item), style = reqStyle(10.5f, 700, ReqPalette.Sub), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                ReqLabels.title(item), style = reqStyle(13.5f, 800, ReqPalette.Ink, 1.28f, -.3f), maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 2.dp),
-            )
+            if (ReqCardRules.isNew(item, now)) JobNewBadge(Modifier.align(Alignment.TopStart).padding(10.dp))
+            JobDeadlineBadge(ReqLabels.deadlineInfo(item, now), Modifier.align(Alignment.BottomStart).padding(10.dp))
         }
-        Column(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 9.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            IconLine(R.drawable.ic_req_pin, item.regionLabel ?: "")
-            IconLine(R.drawable.ic_req_cal, ReqLabels.days(item) ?: ReqLabels.start(item))
-            DeadlineLine(item, now, 10.5f)
-            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            SlotText(ReqLabels.title(item), AppTypography.CardTitle16, AppColors.TextHead)
+            val region = item.regionLabel ?: stringResource(R.string.reqlist_region_any)
+            JobInfoLine("📍 " + if (big) "$region · ${ReqLabels.method(item)}" else region)
+            JobInfoLine(ReqLabels.days(item)?.let { "⏰ $it" })
+            CardTags(tagsOf(item), Modifier.padding(top = 4.dp))
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (hiddenList) {
-                    UnhideButton(item, actions, Modifier.weight(1f).height(32.dp))
+                    UnhideButton(item, actions, Modifier.weight(1f).height(ButtonH))
                 } else {
-                    HideButton(item, actions, 32.dp)
-                    GoButton(item, actions, short = true, modifier = Modifier.weight(1f).height(32.dp), fontSize = 11.5f)
+                    if (showHide) HideButton(item, actions, ButtonH)
+                    GoButton(item, actions, label, Modifier.weight(1f).height(ButtonH))
                 }
             }
         }
     }
 }
 
-/** 압축 줄(시안 rl-c2) — 왼쪽 전공 칸 56 · 가운데 세 줄 · 오른쪽 시간 · 마감 · 숨기기. */
+/** 압축 줄 — 채용 '한 줄 카드'(JobRowCard) 모양: 왼쪽 전공 칸 · 제목 · 대상 · 지역/요일 · 오른쪽 올라온 때 · 마감 · 숨기기. */
 @Composable
 fun ReqCompactCard(item: ReqListItem, now: Long, hiddenList: Boolean, actions: ReqCardActions, modifier: Modifier = Modifier) {
     val pal = ReqPalette.of(item.categoryId)
     Row(
         modifier
+            .fillMaxWidth()
             .alpha(if (hiddenList) .55f else 1f)
-            .shadow(2.dp, RoundedCornerShape(14.dp), ambientColor = CardShadow, spotColor = CardShadow.copy(alpha = .4f))
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color.White)
+            .clip(CardShape)
+            .border(1.dp, AppColors.Divider, CardShape)
+            .background(AppColors.Surface)
             .clickable(enabled = !hiddenList) { actions.onOpen(item) }
-            .padding(10.dp)
+            .padding(Dimensions.spacingM)
             .testTag("reqlist.card.${item.id}"),
-        horizontalArrangement = Arrangement.spacedBy(11.dp),
+        horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingM),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).reqCover(pal), contentAlignment = Alignment.Center) {
-            Text(ReqLabels.category(item), style = reqStyle(13f, 900, pal.acc, 1.1f, -.4f), textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.padding(4.dp))
+        Box(Modifier.size(64.dp).clip(RoundedCornerShape(Dimensions.imageRadius)).reqCover(pal), contentAlignment = Alignment.Center) {
+            Text(ReqLabels.category(item), style = AppTypography.Sub13SemiBold, color = pal.acc, textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.padding(4.dp))
         }
-        Column(Modifier.weight(1f)) {
-            Text(ReqLabels.title(item), style = reqStyle(13.5f, 800, CellValue, 1.35f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                listOfNotNull(ReqLabels.category(item), ReqLabels.who(item)).joinToString(" · "),
-                style = reqStyle(11.5f, 500, Color(0xFF6E5E55), 1.4f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp),
-            )
-            Text(
-                listOfNotNull(item.regionLabel, ReqLabels.days(item)).joinToString(" · "),
-                style = reqStyle(11.5f, 500, Color(0xFF6E5E55), 1.4f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp),
-            )
-            Row(Modifier.padding(top = 5.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                val tag = if (item.isAcademy) item.payLabel else ReqLabels.formats(item)
-                tag?.let { Tag(it) }
-                Tag(stringResource(R.string.reqlist_sent_tag), Modifier.alpha(if (item.mySent) 1f else 0f))
-            }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimensions.spacingXXS)) {
+            Text(ReqLabels.title(item), style = AppTypography.Body14SemiBold, color = AppColors.TextHead, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            SlotText(ReqLabels.who(item), AppTypography.Sub13, AppColors.TextSub)
+            SlotText(listOfNotNull(item.regionLabel, ReqLabels.days(item)).joinToString(" · "), AppTypography.Sub13, AppColors.TextSub)
         }
-        Column(horizontalAlignment = Alignment.End) {
-            Text(ReqLabels.ago(item, now) ?: "", style = reqStyle(10.5f, 600, Color(0xFF8E8E8E), 1.5f), maxLines = 1)
-            Text(ReqLabels.deadline(item, now) ?: "", style = reqStyle(11f, 800, OrangeDeep, 1.5f), maxLines = 1)
-            Spacer(Modifier.height(6.dp))
-            if (hiddenList) UnhideButton(item, actions, Modifier.width(72.dp).height(28.dp), 11f)
-            else HideButton(item, actions, 28.dp, 15.dp)
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Dimensions.spacingXXS)) {
+            SlotText(ReqLabels.ago(item, now), AppTypography.Caption12, AppColors.TextHint)
+            val dd = ReqLabels.deadlineInfo(item, now)
+            SlotText(ReqLabels.deadline(item, now), AppTypography.Badge12, if (dd?.urgent == true) AppColors.Danger else AppColors.Primary)
+            Spacer(Modifier.height(Dimensions.spacingXS))
+            if (hiddenList) UnhideButton(item, actions, Modifier.width(84.dp).height(32.dp))
+            else HideButton(item, actions, 32.dp, 16.dp)
         }
     }
 }
 
-/** 큰 카드(시안 rl-c1) — 위 색 칸 · 세 칸 · 아래 [숨기기][견적 보내기]. */
-@Composable
-fun ReqLargeCard(item: ReqListItem, now: Long, hiddenList: Boolean, actions: ReqCardActions, modifier: Modifier = Modifier) {
-    val pal = ReqPalette.of(item.categoryId)
-    val badge = badgeText(item, now)
-    val today = ReqCardRules.deadline(item.expiresAt, now) == ReqCardRules.Deadline.Today
-    Column(
-        modifier
-            .alpha(if (hiddenList) .55f else 1f)
-            .shadow(5.dp, RoundedCornerShape(18.dp), ambientColor = CardShadow, spotColor = CardShadow.copy(alpha = .5f))
-            .clip(RoundedCornerShape(18.dp))
-            .background(Color.White)
-            .clickable(enabled = !hiddenList) { actions.onOpen(item) }
-            .testTag("reqlist.card.${item.id}"),
-    ) {
-        Box(Modifier.fillMaxWidth().heightIn(min = 118.dp).reqCover(pal)) {
-            Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp)) {
-                Text(
-                    listOfNotNull(ReqLabels.category(item), ReqLabels.ago(item, now)).joinToString(" · "),
-                    style = reqStyle(10.5f, 800, pal.acc, 1f), maxLines = 1,
-                    modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = .92f)).padding(horizontal = 8.dp, vertical = 5.dp),
-                )
-                Spacer(Modifier.height(12.dp))
-                Text(ReqLabels.who(item) ?: "", style = reqStyle(11.5f, 700, ReqPalette.Sub), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    ReqLabels.title(item), style = reqStyle(17f, 800, ReqPalette.Ink, 1.3f, -.4f), maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
-            Row(
-                Modifier.align(Alignment.TopEnd).padding(12.dp).alpha(if (badge != null) 1f else 0f)
-                    .shadow(2.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp))
-                    .background(if (today) RowInk else Color.White).padding(horizontal = 8.dp, vertical = 5.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                val c = if (today) Color(0xFFFFD3A8) else OrangeDeep
-                Box(Modifier.size(6.dp).clip(CircleShape).background(c))
-                Text(badge ?: stringResource(R.string.reqlist_new), style = reqStyle(10.5f, 800, c, 1f))
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 12.dp, bottom = 4.dp)) {
-            Cell(R.drawable.ic_req_pin, ReqLabels.method(item), item.regionLabel ?: "", first = true)
-            Cell(R.drawable.ic_req_cal, stringResource(R.string.reqlist_cell_days), ReqLabels.days(item) ?: ReqLabels.start(item))
-            if (item.isAcademy) Cell(R.drawable.ic_req_won, stringResource(R.string.reqlist_cell_pay), item.payLabel ?: "")
-            else Cell(R.drawable.ic_req_people, stringResource(R.string.reqlist_cell_format), ReqLabels.formats(item) ?: "")
-        }
-        Row(
-            Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                listOfNotNull(ReqLabels.start(item), ReqLabels.deadline(item, now)).joinToString(" · "),
-                style = reqStyle(11.5f, 600, Color(0xFF6E5E55)), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (hiddenList) UnhideButton(item, actions, Modifier.width(96.dp).height(34.dp))
-                else {
-                    HideButton(item, actions, 34.dp)
-                    GoButton(item, actions, short = false, modifier = Modifier.width(96.dp).height(34.dp), fontSize = 12f)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun RowScope.Cell(icon: Int, label: String, value: String, first: Boolean = false) {
-    Column(
-        Modifier.weight(1f)
-            .drawBehind { if (!first) drawLine(Color(0xFFF1ECE8), androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(0f, size.height), 1.dp.toPx()) }
-            .padding(horizontal = 6.dp),
-    ) {
-        Icon(painterResource(icon), null, tint = Color.Unspecified, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.height(5.dp))
-        Text(label, style = reqStyle(10f, 600, CellLabel, 1.2f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(value, style = reqStyle(12f, 700, CellValue, 1.35f), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
-    }
-}
-
-@Composable
-private fun IconLine(icon: Int, text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Icon(painterResource(icon), null, tint = Color.Unspecified, modifier = Modifier.size(13.dp))
-        Text(text, style = reqStyle(11f, 600, RowInk, 1.3f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-/** "바로 시작 · 마감 D-n"(마감만 진한 주황). */
-@Composable
-private fun DeadlineLine(item: ReqListItem, now: Long, size: Float) {
-    val start = ReqLabels.start(item)
-    val dd = ReqLabels.deadline(item, now)
-    Text(
-        buildAnnotatedString {
-            append(start)
-            if (dd != null) {
-                append(" · ")
-                withStyle(SpanStyle(color = OrangeDeep, fontWeight = FontWeight(800))) { append(dd) }
-            }
-        },
-        style = reqStyle(size, 600, ReqPalette.Muted, 1.3f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-    )
-}
-
-@Composable
-private fun Tag(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text, style = reqStyle(10f, 600, Color(0xFF6E5E55), 1f), maxLines = 1,
-        modifier = modifier.clip(RoundedCornerShape(5.dp)).background(Color(0xFFF6F4F2)).padding(horizontal = 6.dp, vertical = 4.dp),
-    )
-}
-
-/** 눈 가림 버튼 — 정사각(같은 줄 버튼과 같은 높이). */
+/** 눈 가림 버튼 — 정사각(같은 줄 버튼과 같은 높이) · 채용 화면 외곽선 버튼 색. */
 @Composable
 private fun HideButton(item: ReqListItem, actions: ReqCardActions, size: Dp, icon: Dp = 18.dp) {
+    val shape = RoundedCornerShape(10.dp)
     Box(
-        Modifier.size(size).clip(RoundedCornerShape(if (size < 30.dp) 8.dp else 10.dp))
-            .border(1.dp, HideBorder, RoundedCornerShape(if (size < 30.dp) 8.dp else 10.dp))
-            .background(Color.White)
+        Modifier.size(size).clip(shape).border(1.dp, AppColors.ButtonOutline, shape).background(AppColors.Surface)
             .clickable { actions.onHide(item) }
             .testTag("reqlist.hide.${item.id}"),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(painterResource(R.drawable.ic_req_eye_off), stringResource(R.string.reqlist_hide_cd), tint = Color.Unspecified, modifier = Modifier.size(icon))
+        Icon(painterResource(R.drawable.ic_req_eye_off), stringResource(R.string.reqlist_hide_cd), tint = AppColors.TextSub, modifier = Modifier.size(icon))
     }
 }
 
-/** [견적 보내기] / [보낸 견적] — 흰 버튼(시안 마지막 결정). */
+/** [견적 보내기] / [보낸 견적] — 흰 외곽선 버튼(보냄은 회색 바탕). */
 @Composable
-private fun GoButton(item: ReqListItem, actions: ReqCardActions, short: Boolean, modifier: Modifier, fontSize: Float) {
+private fun GoButton(item: ReqListItem, actions: ReqCardActions, label: String?, modifier: Modifier) {
     val sent = item.mySent
+    val shape = RoundedCornerShape(10.dp)
     Box(
-        modifier.clip(RoundedCornerShape(10.dp))
-            .border(1.dp, GoBorder, RoundedCornerShape(10.dp))
-            .background(if (sent) GoSentBg else Color.White)
+        modifier.clip(shape)
+            .border(1.dp, if (sent) AppColors.ChipBorder else AppColors.ButtonOutline, shape)
+            .background(if (sent) AppColors.SurfaceMuted else AppColors.Surface)
             .clickable { actions.onSend(item) }
             .testTag("reqlist.go.${item.id}"),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            stringResource(if (!sent) R.string.reqlist_send else if (short) R.string.reqlist_sent_short else R.string.reqlist_sent_view),
-            style = reqStyle(fontSize, 800, if (sent) ReqPalette.Sub else ReqPalette.Ink, 1f), maxLines = 1,
+            label ?: stringResource(if (sent) R.string.reqlist_sent_short else R.string.reqlist_send),
+            style = AppTypography.Body14SemiBold, color = if (sent) AppColors.TextBody else AppColors.TextHead, maxLines = 1,
         )
     }
 }
 
 @Composable
-private fun UnhideButton(item: ReqListItem, actions: ReqCardActions, modifier: Modifier, fontSize: Float = 12f) {
+private fun UnhideButton(item: ReqListItem, actions: ReqCardActions, modifier: Modifier) {
+    val shape = RoundedCornerShape(10.dp)
     Box(
-        modifier.clip(RoundedCornerShape(10.dp)).border(1.5.dp, Orange, RoundedCornerShape(10.dp)).background(Color.White)
+        modifier.clip(shape).border(1.dp, AppColors.Primary, shape).background(AppColors.Surface)
             .clickable { actions.onUnhide(item) }
             .testTag("reqlist.unhide.${item.id}"),
         contentAlignment = Alignment.Center,
     ) {
-        Text(stringResource(R.string.reqlist_unhide), style = reqStyle(fontSize, 800, OrangeDeep, 1f), maxLines = 1)
+        Text(stringResource(R.string.reqlist_unhide), style = AppTypography.Sub13SemiBold, color = AppColors.Primary, maxLines = 1)
     }
 }

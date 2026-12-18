@@ -508,15 +508,20 @@ fun AppNavHost(
         // ★ 2026-11-08 홈 [레슨] '레슨을 찾는 회원들' 전체보기 — 누르면 견적 응답(/availableQuotes/:id) · 내 요청은 받은 견적.
         composable(
             Screen.QuoteFeed.route,
-            arguments = listOf(navArgument(Screen.QuoteFeed.ARG_CATEGORY) { type = NavType.StringType; nullable = true; defaultValue = null }),
+            arguments = listOf(
+                navArgument(Screen.QuoteFeed.ARG_CATEGORY) { type = NavType.StringType; nullable = true; defaultValue = null },
+                navArgument(Screen.QuoteFeed.ARG_OPEN) { type = NavType.StringType; nullable = true; defaultValue = null },
+            ),
         ) { e ->
             val category = e.arguments?.getString(Screen.QuoteFeed.ARG_CATEGORY)?.takeIf { it.isNotBlank() }
+            val openId = e.arguments?.getString(Screen.QuoteFeed.ARG_OPEN)?.toLongOrNull()
             // ★ 2026-12-18 강사 · 학원(레슨 제공 중)은 새 목록(필터 · 숨기기 · 상세 시트 · 견적 작성 전체 화면).
             val feedRule: com.muyeon.domain.usecase.quotefeed.QuoteFeedUseCase = org.koin.compose.koinInject()
             if (feedRule.canBrowseAll) {
                 com.muyeon.app.ui.reqlist.ReqListScreen(
                     viewModel = org.koin.androidx.compose.koinViewModel(),
                     onBack = { navController.popBackStack() },
+                    openId = openId,
                 )
             } else com.muyeon.app.ui.quotefeed.QuoteFeedScreen(
                 viewModel = org.koin.androidx.compose.koinViewModel(parameters = { org.koin.core.parameter.parametersOf(category) }),

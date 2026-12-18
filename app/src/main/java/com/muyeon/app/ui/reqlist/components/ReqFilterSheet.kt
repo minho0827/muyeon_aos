@@ -39,16 +39,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.muyeon.app.R
 import com.muyeon.app.ui.quote.QuoteUi
-import com.muyeon.app.ui.reqlist.reqStyle
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
+import com.muyeon.app.ui.components.SheetAction
+import com.muyeon.app.ui.components.SheetButton
+import com.muyeon.app.ui.theme.AppColors
+import com.muyeon.app.ui.theme.AppTypography
+import com.muyeon.app.ui.theme.Dimensions
 import com.muyeon.domain.model.reqlist.ReqListFilter
 import com.muyeon.domain.model.reqlist.ReqListFilter.Companion.toggle
 
-private val Orange = Color(0xFFF58232)
-private val OrangeDeep = Color(0xFFC2540F)
-private val OrangeSoft = Color(0xFFFFF6EF)
-private val Line = Color(0xFFE3E3E3)
-private val Gray = Color(0xFF4A4A4A)
-private val Hint = Color(0xFF8E8E8E)
+/** 앱 하단 시트 모서리. */
+internal val SheetShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
 
 /** 시·도 17 — 표준 행정구역 앞 2자리. */
 val REQ_SIDO: List<Pair<String, String>> = listOf(
@@ -83,18 +85,19 @@ fun ReqFilterSheet(
         val maxH = maxHeight * .86f
         Column(
             Modifier.fillMaxWidth().heightIn(max = maxH)
-                .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)).background(Color.White)
+                .clip(SheetShape).background(AppColors.Surface)
                 .clickable(remember { MutableInteractionSource() }, indication = null) { }
                 .testTag("reqlist.filterSheet"),
         ) {
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.reqlist_filter), style = reqStyle(16f, 800, Color(0xFF101116)), modifier = Modifier.weight(1f))
-                Text(
-                    stringResource(R.string.reqlist_close), style = reqStyle(12f, 600, Hint),
-                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onClose).padding(6.dp),
+            // 앱 시트 머리(ActionSheet) — 제목 + 닫기 X.
+            Row(Modifier.fillMaxWidth().padding(start = Dimensions.gutter, end = Dimensions.gutter, top = Dimensions.gutter, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.reqlist_filter), style = AppTypography.Title18, color = AppColors.TextHead, modifier = Modifier.weight(1f))
+                Icon(
+                    painterResource(R.drawable.ic_web_close), stringResource(R.string.reqlist_close), tint = AppColors.TextHead,
+                    modifier = Modifier.size(Dimensions.iconL).clickable(onClick = onClose).testTag("reqlist.f.close"),
                 )
             }
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 10.dp)) {
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = Dimensions.gutter, end = Dimensions.gutter, bottom = 10.dp)) {
                 RegionGroup(draft, onDraft, sidoCounts, mySido, guOf)
                 Group(stringResource(R.string.reqlist_f_genre)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -104,7 +107,7 @@ fun ReqFilterSheet(
                 Group(stringResource(R.string.reqlist_f_days)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         DAYS.forEach { (code, label) ->
-                            Chip(stringResource(label), code in draft.days, Modifier.weight(1f).height(36.dp), round = 18) { onDraft(draft.copy(days = toggle(draft.days, code))) }
+                            Chip(stringResource(label), code in draft.days, Modifier.weight(1f).height(36.dp)) { onDraft(draft.copy(days = toggle(draft.days, code))) }
                         }
                     }
                 }
@@ -119,26 +122,17 @@ fun ReqFilterSheet(
                     Toggle(stringResource(R.string.reqlist_f_not_sent), draft.notSent, "reqlist.f.notSent") { onDraft(draft.copy(notSent = !draft.notSent)) }
                 }
             }
-            HorizontalDivider(color = Color(0xFFEEEEEE), thickness = 1.dp)
+            HorizontalDivider(color = AppColors.Divider, thickness = 1.dp)
+            // 앱 시트 버튼(SheetButton) — [초기화] [n건 보기] 같은 크기.
             Row(
-                Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 14.dp),
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(start = Dimensions.gutter, end = Dimensions.gutter, top = 10.dp, bottom = 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Box(
-                    Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(11.dp)).border(1.dp, Line, RoundedCornerShape(11.dp)).background(Color.White)
-                        .clickable(onClick = onReset).testTag("reqlist.f.reset"),
-                    contentAlignment = Alignment.Center,
-                ) { Text(stringResource(R.string.reqlist_f_reset), style = reqStyle(14f, 700, Gray, 1f)) }
-                Box(
-                    Modifier.weight(2f).height(44.dp).clip(RoundedCornerShape(11.dp)).background(Orange)
-                        .clickable(onClick = onApply).testTag("reqlist.f.apply"),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        count?.let { stringResource(R.string.reqlist_f_apply, it.toString()) } ?: stringResource(R.string.reqlist_f_apply_wait),
-                        style = reqStyle(14f, 700, Color.White, 1f),
-                    )
-                }
+                SheetButton(SheetAction(stringResource(R.string.reqlist_f_reset), false, onReset), Modifier.weight(1f).testTag("reqlist.f.reset"))
+                SheetButton(
+                    SheetAction(count?.let { stringResource(R.string.reqlist_f_apply, it.toString()) } ?: stringResource(R.string.reqlist_f_apply_wait), true, onApply),
+                    Modifier.weight(1f).testTag("reqlist.f.apply"),
+                )
             }
         }
     }
@@ -173,32 +167,33 @@ private fun ChipFlow(options: List<Pair<String, Int>>, picked: Set<String>, onTo
 private fun Group(title: String, sub: String? = null, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, style = reqStyle(13f, 800, Color(0xFF101116)), modifier = Modifier.weight(1f))
-            if (sub != null) Text(sub, style = reqStyle(11f, 600, Hint), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = AppTypography.Section16, color = AppColors.TextHead, modifier = Modifier.weight(1f))
+            if (sub != null) Text(sub, style = AppTypography.Caption12, color = AppColors.TextHint, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         content()
     }
-    HorizontalDivider(color = Color(0xFFF3F3F3), thickness = 1.dp)
+    HorizontalDivider(color = AppColors.Divider, thickness = 1.dp)
 }
 
+/** 칩 — 채용 필터 시트(RecruitFilterSheet)와 같은 모양: 알약 · 고르면 검정 바탕 흰 글자 · 아니면 회색 테두리. */
 @Composable
-private fun Chip(text: String, on: Boolean, modifier: Modifier = Modifier.height(32.dp), round: Int = 9, dim: Boolean = false, tag: String? = null, onClick: () -> Unit) {
+private fun Chip(text: String, on: Boolean, modifier: Modifier = Modifier.height(36.dp), dim: Boolean = false, tag: String? = null, onClick: () -> Unit) {
     Box(
-        modifier.alpha(if (dim) .45f else 1f).clip(RoundedCornerShape(round.dp))
-            .border(if (on) 2.dp else 1.dp, if (on) Orange else Line, RoundedCornerShape(round.dp))
-            .background(if (on) OrangeSoft else Color.White)
+        modifier.alpha(if (dim) .35f else 1f).clip(RoundedCornerShape(50))
+            .background(if (on) AppColors.ChipSelectedBg else AppColors.Surface)
+            .border(1.dp, if (on) AppColors.ChipSelectedBg else AppColors.ChipBorder, RoundedCornerShape(50))
             .clickable(onClick = onClick)
             .then(if (tag != null) Modifier.testTag(tag) else Modifier)
-            .padding(horizontal = 11.dp),
+            .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(text, style = reqStyle(12f, 600, if (on) OrangeDeep else Gray, 1f), maxLines = 1) }
+    ) { Text(text, style = AppTypography.Chip14, color = if (on) AppColors.TextOnPrimary else AppColors.ChipText, maxLines = 1) }
 }
 
 @Composable
 private fun Toggle(text: String, on: Boolean, tag: String, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, style = reqStyle(12.5f, 600, Color(0xFF101116)), modifier = Modifier.weight(1f))
-        Box(Modifier.size(42.dp, 24.dp).clip(RoundedCornerShape(12.dp)).background(if (on) Orange else Color(0xFFDDDDDD))) {
+        Text(text, style = AppTypography.Body14, color = AppColors.TextHead, modifier = Modifier.weight(1f))
+        Box(Modifier.size(42.dp, 24.dp).clip(RoundedCornerShape(12.dp)).background(if (on) AppColors.Primary else AppColors.ChipBorder)) {
             Box(Modifier.offset(x = if (on) 21.dp else 3.dp, y = 3.dp).size(18.dp).clip(RoundedCornerShape(9.dp)).background(Color.White))
         }
     }
@@ -222,17 +217,17 @@ private fun RegionGroup(draft: ReqListFilter, onDraft: (ReqListFilter) -> Unit, 
                         val n = sidoCounts[code] ?: 0
                         Box(Modifier.weight(1f).height(38.dp)) {
                             Box(
-                                Modifier.fillMaxWidth().height(38.dp).clip(RoundedCornerShape(10.dp))
-                                    .border(if (code == focus) 2.dp else 1.dp, if (code == focus || on) Orange else Color(0xFFEFE6DF), RoundedCornerShape(10.dp))
-                                    .background(if (on) Orange else if (part) Color(0xFFFFF1E6) else Color.White)
+                                Modifier.fillMaxWidth().height(38.dp).clip(RoundedCornerShape(8.dp))
+                                    .border(if (code == focus) 2.dp else 1.dp, if (code == focus || on || part) AppColors.ChipSelectedBg else AppColors.ChipBorder, RoundedCornerShape(8.dp))
+                                    .background(if (on) AppColors.ChipSelectedBg else if (part) AppColors.SurfaceMuted else AppColors.Surface)
                                     .clickable { focus = code }
                                     .testTag("reqlist.f.sido.$code"),
                                 contentAlignment = Alignment.Center,
-                            ) { Text(name, style = reqStyle(12f, 700, if (on) Color.White else if (part) OrangeDeep else Color(0xFF3A2A22), 1f)) }
+                            ) { Text(name, style = AppTypography.Sub13SemiBold, color = if (on) AppColors.TextOnPrimary else AppColors.TextBody) }
                             Text(
-                                (if (n > 99) "99+" else n.toString()), style = reqStyle(9.5f, 800, Color(0xFFFFD3A8), 1f),
+                                (if (n > 99) "99+" else n.toString()), style = AppTypography.Tiny10, color = AppColors.TextOnPrimary,
                                 modifier = Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-6).dp).alpha(if (n > 0) 1f else 0f)
-                                    .clip(RoundedCornerShape(8.dp)).background(Color(0xFF3A2A22)).padding(horizontal = 4.dp, vertical = 3.dp),
+                                    .clip(RoundedCornerShape(8.dp)).background(AppColors.Primary).padding(horizontal = 5.dp, vertical = 2.dp),
                             )
                         }
                     }
@@ -241,9 +236,9 @@ private fun RegionGroup(draft: ReqListFilter, onDraft: (ReqListFilter) -> Unit, 
             }
             val focusName = names[focus] ?: ""
             val allOn = focus in draft.regionCodes
-            Column(Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFFBF7F4)).padding(10.dp)) {
+            Column(Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(AppColors.SurfaceMuted).padding(12.dp)) {
                 Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(focusName, style = reqStyle(13f, 800, Color(0xFF101116)), modifier = Modifier.weight(1f))
+                    Text(focusName, style = AppTypography.Body14SemiBold, color = AppColors.TextHead, modifier = Modifier.weight(1f))
                     Chip(stringResource(R.string.reqlist_f_sido_all, focusName), allOn, tag = "reqlist.f.sidoAll") { onDraft(draft.toggleSido(focus)) }
                 }
                 val gus = guOf(focus)

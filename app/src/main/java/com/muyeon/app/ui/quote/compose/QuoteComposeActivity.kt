@@ -28,7 +28,7 @@ class QuoteComposeActivity : ResultActivity() {
             allowDecline = intent.getBooleanExtra(EXTRA_DECLINE, true),
         )
         if (req.quoteId <= 0) { finish(); return }
-        setEdgeContent {
+        setEdgeContent(statusBar = com.muyeon.app.ui.theme.AppColors.Primary) {
             QuoteComposeScreen(
                 request = req,
                 onClose = { finish() },

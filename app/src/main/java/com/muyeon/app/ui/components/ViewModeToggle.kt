@@ -21,15 +21,16 @@ import com.muyeon.app.ui.theme.AppColors
 @Composable
 fun ViewModeToggle(grid: Boolean, onGrid: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Item(R.drawable.ic_web_square, stringResource(R.string.lesson_view_grid), grid) { onGrid(true) }
-        Item(R.drawable.ic_web_menu, stringResource(R.string.lesson_view_list), !grid) { onGrid(false) }
+        ViewModeButton(R.drawable.ic_web_square, stringResource(R.string.lesson_view_grid), grid) { onGrid(true) }
+        ViewModeButton(R.drawable.ic_web_menu, stringResource(R.string.lesson_view_list), !grid) { onGrid(false) }
     }
 }
 
+/** 보기 버튼 한 칸(32 · 고르면 회색 바탕). ★ 12-18 레슨을 찾는 회원의 보기 3개도 이 칸을 쓴다([iconSize] 로 작은 아이콘). */
 @Composable
-private fun Item(iconRes: Int, desc: String, selected: Boolean, onClick: () -> Unit) {
+fun ViewModeButton(iconRes: Int, desc: String, selected: Boolean, modifier: Modifier = Modifier, iconSize: androidx.compose.ui.unit.Dp = 32.dp, onClick: () -> Unit) {
     Box(
-        Modifier.size(32.dp).background(if (selected) AppColors.Divider else AppColors.Surface, RoundedCornerShape(8.dp)).clickable(onClick = onClick),
+        modifier.size(32.dp).background(if (selected) AppColors.Divider else AppColors.Surface, RoundedCornerShape(8.dp)).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(painterResource(iconRes), contentDescription = desc, tint = AppColors.TextHead, modifier = Modifier.size(32.dp)) }
+    ) { Icon(painterResource(iconRes), contentDescription = desc, tint = AppColors.TextHead, modifier = Modifier.size(iconSize)) }
 }

@@ -68,7 +68,7 @@ class QuoteBrowseActivity : ResultActivity() {
         if (!ActiveRole.allowLessonProvider(this)) { finish(); return }
         // ★ 2026-12-18 레슨을 찾는 회원 새 목록(필터 · 숨기기 · 상세 시트 · 견적 작성 전체 화면). 예전 모아보기(QuoteBrowseScreen)는
         //   개인 레슨 관리의 '수강생 찾기' 탭에만 남는다.
-        setEdgeContent(background = androidx.compose.ui.graphics.Color.White) {
+        setEdgeContent(background = androidx.compose.ui.graphics.Color.White, statusBar = com.muyeon.app.ui.theme.AppColors.Primary) {
             com.muyeon.app.ui.reqlist.ReqListScreen(
                 viewModel = org.koin.androidx.compose.koinViewModel(),
                 onBack = { finish() },

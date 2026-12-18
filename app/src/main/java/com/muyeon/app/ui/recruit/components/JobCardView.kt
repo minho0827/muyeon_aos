@@ -57,11 +57,8 @@ fun JobCardView(card: JobCard, grid: Boolean, status: String?, liked: Boolean, o
             } else {
                 RemoteImage(card.image, frame, fallbackRes = fallback, thumbnail = true)
             }
-            if (HomeLabels.isRecent(card.createdAt)) Badge(stringResource(R.string.home_new), NEW_BG, Modifier.align(Alignment.TopStart).padding(10.dp))
-            RecruitLabels.deadline(card.deadline)?.let { d ->
-                Badge(if (d.days > 0) stringResource(d.res, d.days) else stringResource(d.res), if (d.urgent) URGENT_BG else DIM_BG,
-                    Modifier.align(Alignment.BottomStart).padding(10.dp))
-            }
+            if (HomeLabels.isRecent(card.createdAt)) JobNewBadge(Modifier.align(Alignment.TopStart).padding(10.dp))
+            JobDeadlineBadge(RecruitLabels.deadline(card.deadline), Modifier.align(Alignment.BottomStart).padding(10.dp))
             HeartButton(liked, onLike, size = 20.dp,
                 modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).shadow(4.dp, CircleShape).background(AppColors.OverlayWhite, CircleShape))
         }
@@ -80,13 +77,4 @@ fun JobCardView(card: JobCard, grid: Boolean, status: String?, liked: Boolean, o
 }
 
 @Composable
-private fun Line(text: String?) = SlotText(text, AppTypography.Sub13, AppColors.TextSub)
-
-@Composable
-private fun Badge(text: String, bg: Color, modifier: Modifier) =
-    Text(text, style = AppTypography.Caption12, color = Color.White, modifier = modifier.background(bg, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp))
-
-// 웹 JobBoard NewBadge · DeadlineBadge 색.
-private val NEW_BG = Color(0xE6F58232)
-private val URGENT_BG = Color(0xEBE2362D)
-private val DIM_BG = Color.Black.copy(alpha = 0.55f)
+private fun Line(text: String?) = JobInfoLine(text)
