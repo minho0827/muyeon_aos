@@ -179,7 +179,7 @@ private fun Body(item: ReqListItem, now: Long, pal: ReqPalette) {
             else {
                 // 서버 형태 글은 이미 '개인 레슨'처럼 '레슨'으로 끝난다 — 두 번 붙이지 않는다(iOS 는 '개인 레슨 레슨'으로 나옴, 보고함).
                 val f = ReqLabels.formats(item)
-                Feat(R.drawable.ic_req_people, f?.let { if (it.endsWith("레슨")) it else stringResource(R.string.reqlist_d_lesson, it) } ?: stringResource(R.string.reqlist_d_memo_none), ReqLabels.who(item))
+                Feat(R.drawable.ic_req_people, f?.let { ReqLabels.withLesson(it) { b -> stringResource(R.string.reqlist_d_lesson, b) } } ?: stringResource(R.string.reqlist_d_memo_none), ReqLabels.who(item))
             }
         }
     }

@@ -192,8 +192,8 @@ class MainActivity : ComponentActivity(), ResultHost {
         super.onStart()
         // 앱을 켰다·앞으로 돌아왔다 — 공연 칸 새 글 점.
         viewModel.onForeground()
-        // ★ 2026-12-09 친구 초대 이벤트 팝업 — 조건이 맞으면 하루 한 번.
-        invitePopup.check()
+        // ★ 2026-12-18 친구 초대 팝업은 앱을 켜거나 돌아올 때 저절로 띄우지 않는다(사용자 요청 — 앱 시작하자마자 뜨면 불편).
+        //   팝업 코드(InvitePopupObserver·InvitePopupHost)는 남겨 둠 — 나중에 혜택 화면에서 사용자가 뭔가 했을 때 check() 로 띄울 수 있다.
     }
 
     override fun onPause() {

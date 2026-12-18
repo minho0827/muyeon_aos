@@ -37,7 +37,11 @@ object ReqLabels {
         else item.targetSummary
 
     @Composable
-    fun title(item: ReqListItem): String = item.cardTitle ?: stringResource(R.string.reqlist_d_lesson, category(item))
+    fun title(item: ReqListItem): String = item.cardTitle ?: category(item).let { c -> withLesson(c) { stringResource(R.string.reqlist_d_lesson, it) } }
+
+    /** ★ 12-18 '레슨'으로 이미 끝나는 글엔 '레슨'을 또 붙이지 않는다('개인 레슨 레슨' 막기). [addLesson] 은 "%s 레슨" 글 만들기. */
+    inline fun withLesson(base: String, addLesson: (String) -> String): String =
+        if (base.trimEnd().endsWith("레슨")) base.trimEnd() else addLesson(base)
 
     /** 요일 · 시간 — 7일이면 '매일' · 월~금이면 '평일' · 둘 다 없으면 '요일 협의'(iOS ReqText.dayTime 과 같다). */
     @Composable
