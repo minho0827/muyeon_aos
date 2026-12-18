@@ -19,7 +19,7 @@ import java.util.regex.Pattern
 
 /**
  * ★ 2026-12-16 포인트 2차 — 운영 서버 없이(디버그 PointsDebugActivity + 가짜 서버 PointsStub) 진짜 화면으로.
- *   혜택 4상태 · 출석/뽑기/받기 움직임 끝 상태 · 미션 [참여] → 뒤로 = 같은 스크롤 · SNS 인증 → 확인 중 ·
+ *   혜택 4상태 · 출석/뽑기/받기 움직임 끝 상태 · 미션 [참여] → 뒤로 = 같은 스크롤 ·
  *   포인트 부족 시트 → 모으기 → 목표 채움 → 이어 가기 팝업 → 쓰던 견적 그대로 · 프로필 저장 +500P · 연타 · 화면마다 시스템 뒤로.
  *   캡처: /sdcard/Android/data/com.muyeon.app/files/p2_*.png
  */
@@ -224,43 +224,7 @@ class PointsPhase2DeviceTest {
         find(res("benefits.content"))
     }
 
-    // ───────────────────────── SNS 인증 ─────────────────────────
-
-    @Test fun SNS인증_사진올리면_확인중() {
-        open()
-        scrollTo(res("benefits.go.sns_instagram"))
-        tap(res("benefits.go.sns_instagram"))
-        find(res("benefits.snsSheet")); shot("14_sns_sheet")
-        // 시트 시스템 뒤로 → 닫힘(목록 그대로).
-        back()
-        gone(res("benefits.snsSheet"))
-        tap(res("benefits.go.sns_instagram"))
-        find(res("benefits.snsSheet"))
-        tap(res("benefits.snsUpload"))
-        // 사진 고르기(시스템 사진 선택기) — 첫 사진.
-        val picked = pickFirstPhoto()
-        if (picked) {
-            find(res("benefits.waiting.sns_instagram"), 15_000)
-            find(has("적립 예정"))
-            shot("15_sns_waiting")
-            assertEquals(1, PointsStub.count("POST /benefits/sns/sns_instagram/proof"))
-        } else {
-            shot("15_sns_no_photo")
-            error("사진 선택기에서 고를 사진이 없음")
-        }
-    }
-
-    private fun pickFirstPhoto(): Boolean {
-        settle()
-        // 안드로이드 사진 선택기 — [사진] 탭 아래 첫 칸(왼쪽 위)을 누른다.
-        Thread.sleep(3_000)
-        device.click((device.displayWidth * 0.16).toInt(), (device.displayHeight * 0.55).toInt())
-        settle()
-        // 여러 장 고르기 화면이면 [추가].
-        maybe(By.text(Pattern.compile("추가|Add|완료|Done")), 1_500)?.click()
-        settle()
-        return true
-    }
+    // SNS 인증은 ★ 12-18 1안(미리 보기 → [확인])으로 바뀌어 SnsProofFlowDeviceTest 로 옮김.
 
     // ───────────────────────── 포인트 부족 → 모으기 → 이어 가기 ─────────────────────────
 

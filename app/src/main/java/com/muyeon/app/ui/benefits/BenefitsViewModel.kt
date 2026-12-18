@@ -234,16 +234,25 @@ class BenefitsViewModel(
 
     fun dismissSns() {
         if (_state.value.snsUploading) return
-        _state.update { it.copy(sns = null) }
+        _state.update { it.copy(sns = null, snsPicked = null) }
     }
 
-    /** 고른 스크린샷 올리기 → 인증 보내기 → 확인 중. */
-    fun sendProof(imageUri: String) {
-        val m = _state.value.sns ?: return
-        if (_state.value.snsUploading) return
+    /** ★ 12-18 1안 — 캡처를 고르면 같은 시트가 미리 보기로 바뀐다(아직 안 올림). [다시 고르기] 도 여기로. */
+    fun pickProof(imageUri: String) {
+        val s = _state.value
+        if (s.sns == null || s.snsUploading) return
+        _state.update { it.copy(snsPicked = imageUri) }
+    }
+
+    /** 미리 보기 [확인] → 올리기 → 인증 보내기 → 관리자 확인 중. 실패하면 미리 보기에 그대로 남는다. */
+    fun confirmProof() {
+        val s = _state.value
+        val m = s.sns ?: return
+        val uri = s.snsPicked ?: return
+        if (s.snsUploading) return
         _state.update { it.copy(snsUploading = true) }
         viewModelScope.launch {
-            val url = uploader.upload(imageUri)
+            val url = uploader.upload(uri)
             val r = when (url) {
                 is ApiResult.Success -> repo.snsProof(m.code, url.data)
                 is ApiResult.Error -> url
@@ -251,8 +260,10 @@ class BenefitsViewModel(
             when (r) {
                 is ApiResult.Success -> {
                     _state.update { st ->
-                        st.copy(sns = null, snsUploading = false, content = st.content.mapContent { info ->
-                            info.copy(missions = info.missions.map { if (it.code == m.code) it.copy(state = MissionState.WAITING, waitingUntilIso = r.data.waitingUntilIso) else it })
+                        st.copy(sns = null, snsPicked = null, snsUploading = false, content = st.content.mapContent { info ->
+                            info.copy(missions = info.missions.map {
+                                if (it.code == m.code) it.copy(state = MissionState.WAITING, waitingUntilIso = r.data.waitingUntilIso, rejected = false, rejectedNote = null) else it
+                            })
                         })
                     }
                     toast(BenefitsToast.ProofSent)
@@ -260,7 +271,7 @@ class BenefitsViewModel(
                 }
                 is ApiResult.Error -> {
                     _state.update { it.copy(snsUploading = false) }
-                    toast(BenefitsToast.Failed(r.message))
+                    toast(BenefitsToast.Res(com.muyeon.app.R.string.benefits_sns_send_failed))
                 }
             }
         }

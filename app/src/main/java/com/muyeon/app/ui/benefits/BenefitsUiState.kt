@@ -33,6 +33,8 @@ data class BenefitsScreenUi(
     val sns: BenefitMission? = null,
     /** 인증 사진 올리는 중. */
     val snsUploading: Boolean = false,
+    /** ★ 12-18 1안 — 고른 캡처(content uri). 있으면 시트가 미리 보기로 바뀌고 [확인] 을 눌러야 올린다. */
+    val snsPicked: String? = null,
     /** 동전 날아가는 움직임 하나 — 화면이 다 그리면 [BenefitsViewModel.rewardShown]. */
     val reward: RewardFly? = null,
     /** 화면에 보이는 잔액 — 동전이 도착해야 오른다(그 전까지 이전 값). */

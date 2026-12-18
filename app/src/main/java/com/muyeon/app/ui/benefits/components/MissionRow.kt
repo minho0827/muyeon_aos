@@ -1,6 +1,7 @@
 package com.muyeon.app.ui.benefits.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -80,10 +81,10 @@ fun MissionRow(
                 },
                 style = AppTypography.CardTitle16, color = AppColors.TextHead, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
-            val sub = mission.subtitle
+            val sub = MissionRowRules.subtitle(mission, stringResource(R.string.benefits_sns_rejected))
             val p = mission.progress
             if (sub != null || p != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingS)) {
-                sub?.let { Text(it, style = AppTypography.Caption12, color = AppColors.TextHint, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)) }
+                sub?.let { Text(it, style = AppTypography.Caption12, color = if (mission.isRejected) MuyeonTone.OR800 else AppColors.TextHint, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)) }
                 p?.let { ProgressChip(it.cur, it.max) }
             }
         }
@@ -95,27 +96,51 @@ fun MissionRow(
 
 @Composable
 private fun MissionAction(mission: BenefitMission, busy: Boolean, onGo: () -> Unit, onClaim: () -> Unit) {
-    when (mission.state) {
-        MissionState.GO -> GoButton(stringResource(R.string.benefits_mission_go), !busy, "benefits.go.${mission.code}", onGo)
-        MissionState.CLAIM -> PointCapsule(
+    val t = PointsFormat.kst(mission.waitingUntilIso)
+    when (MissionRowRules.action(mission, t != null)) {
+        MissionRowRules.Action.GO -> GoButton(stringResource(R.string.benefits_mission_go), !busy, "benefits.go.${mission.code}", onGo)
+        // ★ 12-18 SNS 반려 — 주황 테두리 [다시 올리기] · 같은 인증 시트를 연다.
+        MissionRowRules.Action.RETRY -> RetryButton(stringResource(R.string.benefits_sns_retry), !busy, "benefits.retry.${mission.code}", onGo)
+        MissionRowRules.Action.CLAIM -> PointCapsule(
             stringResource(R.string.benefits_mission_claim, PointsFormat.number(mission.claimable.takeIf { it > 0 } ?: mission.amount)), onClaim,
             Modifier.testTag("benefits.claim.${mission.code}"), enabled = !busy,
         )
-        // 레슨 미션은 등록 즉시 적립(12-16 결정)이라 날짜 대신 "확인 중".
-        MissionState.WAITING -> {
-            val t = PointsFormat.kst(mission.waitingUntilIso)
-            val text = if (t != null && mission.group != com.muyeon.domain.model.points.MissionGroup.LESSON)
-                stringResource(R.string.benefits_mission_waiting_date, t.month, t.day) else stringResource(R.string.benefits_mission_waiting)
-            Pill(text, MuyeonTone.OR100, MuyeonTone.OR800, "benefits.waiting.${mission.code}")
-        }
-        MissionState.DONE -> Pill(stringResource(R.string.benefits_mission_done), MuyeonTone.WARM100, MuyeonTone.WARM700, "benefits.done.${mission.code}")
+        MissionRowRules.Action.WAITING_DATE -> Pill(stringResource(R.string.benefits_mission_waiting_date, t?.month ?: 0, t?.day ?: 0), MuyeonTone.OR100, MuyeonTone.OR800, "benefits.waiting.${mission.code}")
+        MissionRowRules.Action.WAITING -> Pill(stringResource(R.string.benefits_mission_waiting), MuyeonTone.OR100, MuyeonTone.OR800, "benefits.waiting.${mission.code}")
+        // ★ 12-18 SNS 인증 확인 중 — 연한 주황 칩(버튼과 같은 크기 고정 · 누를 수 없음).
+        MissionRowRules.Action.REVIEWING -> FixedChip(stringResource(R.string.benefits_sns_reviewing), "benefits.waiting.${mission.code}")
+        MissionRowRules.Action.DONE -> Pill(stringResource(R.string.benefits_mission_done), MuyeonTone.WARM100, MuyeonTone.WARM700, "benefits.done.${mission.code}")
         // note = 참여 못 하는 까닭 코드(identity · age · status …) — 1차 이벤트와 같은 문구.
-        MissionState.UNAVAILABLE -> GreyLabel(
+        MissionRowRules.Action.UNAVAILABLE -> GreyLabel(
             mission.note?.let { stringResource(BenefitsLabels.reason(com.muyeon.domain.model.points.BenefitIneligibleReason.from(it))) }
                 ?: stringResource(R.string.benefits_mission_unavailable),
             "benefits.unavailable.${mission.code}",
         )
     }
+}
+
+/** [다시 올리기] — 높이 30 · 너비 [WIDE_W] 고정 · 흰 바탕 OR500 테두리 OR700 글자(막힘 = 회색). */
+@Composable
+private fun RetryButton(text: String, enabled: Boolean, tag: String, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(8.dp)
+    Text(
+        text, style = AppTypography.Caption12.copy(fontWeight = FontWeight.Bold), maxLines = 1, textAlign = TextAlign.Center,
+        color = if (enabled) MuyeonTone.OR700 else AppColors.TextDisabled,
+        modifier = Modifier.testTag(tag).width(WIDE_W).height(GO_H).clip(shape)
+            .background(AppColors.Surface)
+            .border(1.dp, if (enabled) MuyeonTone.OR500 else AppColors.Divider, shape)
+            .semantics { role = Role.Button }
+            .clickable(enabled = enabled, onClick = onClick).wrapContentHeight(),
+    )
+}
+
+/** "관리자 확인 중" — 높이 30 · 너비 [WIDE_W] 고정 · OR100 바탕 OR800 글자 · 누를 수 없음. */
+@Composable
+private fun FixedChip(text: String, tag: String) {
+    Text(
+        text, style = AppTypography.Caption12.copy(fontWeight = FontWeight.SemiBold), color = MuyeonTone.OR800, maxLines = 1, textAlign = TextAlign.Center,
+        modifier = Modifier.testTag(tag).width(WIDE_W).height(GO_H).background(MuyeonTone.OR100, RoundedCornerShape(8.dp)).wrapContentHeight(),
+    )
 }
 
 /** [참여] — 높이 30 · 너비 56 고정 · OR500 바탕 흰 글자(막힘 = 회색). */
@@ -156,3 +181,5 @@ private fun GreyLabel(text: String, tag: String) {
 
 private val GO_W = 56.dp
 private val GO_H = 30.dp
+/** ★ 12-18 [다시 올리기] · "관리자 확인 중" — 글자 7자가 줄지 않게 넓게 고정. */
+private val WIDE_W = 92.dp

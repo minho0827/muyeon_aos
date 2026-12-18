@@ -53,6 +53,10 @@ object PointsStub {
         val purchaseFail: Int = 0,
         /** ★ 12-18 혜택 응답 showSpend — false 면 '포인트 쓰는 곳' 줄 숨김 시험. */
         val showSpend: Boolean = true,
+        /** ★ 12-18 SNS 인증 1안 — sns_instagram 시작 상태: go | waiting(관리자 확인 중) | rejected(반려 · 다시 올리기). */
+        val sns: String = "go",
+        /** POST /benefits/sns/:code/proof 실패(500) 횟수 — [확인] 실패 시험. */
+        val proofFail: Int = 0,
     )
 
     /** 관리자 금액(가짜) — 없으면 [def]. */
@@ -116,6 +120,8 @@ object PointsStub {
     private var resendLeft = 3
     private var resendToday = false
     private var boostFails = 0
+    private var proofFailLeft = 0
+    private val rejected = mutableMapOf<String, String?>()
 
     private val stub = Interceptor(::answer)
 
@@ -138,6 +144,11 @@ object PointsStub {
         benefitsFails = 0
         states.clear()
         MISSIONS.forEach { states[it.code] = it.state }
+        rejected.clear(); proofFailLeft = c.proofFail
+        when (c.sns) {
+            "waiting" -> states["sns_instagram"] = "waiting"
+            "rejected" -> rejected["sns_instagram"] = "팔로우 표시가 안 보임"
+        }
         bumped.clear(); remindDone = false; resendLeft = c.resendLeft; resendToday = false; boostFails = 0
         QuoteGateStub.config = QuoteGateStub.Config(gate = "pass", send = "ok")
     }
@@ -191,8 +202,11 @@ object PointsStub {
         }
         method == "POST" && path.startsWith("/benefits/sns/") && path.endsWith("/proof") -> {
             val code = path.removePrefix("/benefits/sns/").removeSuffix("/proof")
-            states[code] = "waiting"
-            200 to """{"state":"waiting","waitingUntil":"2026-12-17T06:00:00.000Z"}"""
+            if (proofFailLeft > 0) { proofFailLeft--; 500 to """{"statusCode":500,"message":"서버 오류"}""" }
+            else {
+                states[code] = "waiting"; rejected.remove(code)
+                200 to """{"state":"waiting","waitingUntil":"2026-12-17T06:00:00.000Z"}"""
+            }
         }
         method == "POST" && path == "/benefits/share-visit" -> 200 to """{"status":"recorded"}"""
         method == "GET" && path == "/points/costs" -> 200 to costsBody()
@@ -241,7 +255,9 @@ object PointsStub {
                     .put("claimable", if (st == "claim") m.amount else 0)
                     .put("waitingUntil", if (st == "waiting") "2026-12-17T06:00:00.000Z" else JSONObject.NULL)
                     .put("go", if (st == "go") JSONObject().put("native", m.native).put("params", JSONObject(m.params)).put("webPath", m.webPath) else JSONObject.NULL)
-                    .put("note", JSONObject.NULL),
+                    .put("note", JSONObject.NULL)
+                    // ★ 12-18 반려 — 서버는 state=go 에 rejected · rejectedNote 를 붙인다.
+                    .apply { if (st == "go" && m.code in rejected) put("rejected", true).put("rejectedNote", rejected[m.code] ?: JSONObject.NULL) },
             )
         }
         val o = JSONObject().put("enabled", true).put("earn", true).put("spend", true).put("showSpend", c.showSpend).put("balance", balance).put("events", JSONArray())
