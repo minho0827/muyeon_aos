@@ -316,7 +316,6 @@ fun AppNavHost(
                 onOpenUrl = { url -> runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) } },
                 onReviews = { native("openReviewList", org.json.JSONObject().put("teacherId", id.toString())) },
                 onOpenChat = { roomId, title -> native("openChatRoom", org.json.JSONObject().put("roomId", roomId.toString()).put("title", title)) },
-                onMembership = { native("openMembership", org.json.JSONObject()) },
             )
         }
         // ★ 2026-11-08 개인정보 수정(웹 /profileEdit) — 회원유형은 셸의 유형 화면(MY 머리와 같은 길).

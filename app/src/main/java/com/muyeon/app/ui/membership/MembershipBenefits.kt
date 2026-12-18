@@ -44,6 +44,25 @@ object MembershipBenefits {
         else -> emptyList()
     }
 
+    /**
+     * ★ 2026-12-16 레슨 요청 혜택 줄 — 내 유형(EntitlementStore 의 audience)에 맞는 한도로 고른다.
+     *  LIMITED(학원·공연팀) = lessonRequests(무료는 강사 1:1 만), 그 밖·모름 = generalLessonRequests.
+     *  @return (문구 리소스, 한도) — 0·값 없음이면 null(줄을 뺀다). 한도 -1 = 무제한 문구.
+     */
+    fun lessonRequestLine(l: MembershipLimits?, audience: String?): Pair<Int, Int>? {
+        val academy = audience == AUDIENCE_LIMITED
+        val n = (if (academy) l?.lessonRequests else l?.generalLessonRequests)?.takeIf { it != 0 } ?: return null
+        val res = when {
+            academy && n < 0 -> com.muyeon.app.R.string.paywall_benefit_academy_request_unlimited
+            academy -> com.muyeon.app.R.string.paywall_benefit_academy_request_limited
+            n < 0 -> com.muyeon.app.R.string.paywall_benefit_lesson_request_unlimited
+            else -> com.muyeon.app.R.string.paywall_benefit_lesson_request_limited
+        }
+        return res to n
+    }
+
+    private const val AUDIENCE_LIMITED = "LIMITED"
+
     /** 성과 화면 기간 문구 — 응답 days(-1 전체 기간), 없으면(구 서버) 30일. */
     fun performancePeriod(days: Int?): String = when {
         days != null && days < 0 -> "전체 기간"

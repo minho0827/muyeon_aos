@@ -92,6 +92,8 @@ fun SubWizardScreen(
         else koinViewModel(qualifier = org.koin.core.qualifier.named(SubWizardViewModel.EDIT)) { org.koin.core.parameter.parametersOf(editId) },
 ) {
     val context = LocalContext.current
+    // ★ 2026-12-16 공고를 만들면 무료 횟수·유료 판정을 다시 받는다(앱에 하나).
+    val entitlements = org.koin.compose.koinInject<com.muyeon.app.ui.entitlement.EntitlementStore>()
     vm.titleTemplate = stringResource(R.string.subwiz_auto_title)
     val targetText = RecruitLabels.TARGETS.associateWith { t -> RecruitLabels.target(t)?.let { stringResource(it) } ?: t }
     vm.targetLabel = { targetText[it] ?: it }
@@ -101,7 +103,7 @@ fun SubWizardScreen(
     LaunchedEffect(vm) {
         vm.events.collect { e ->
             when (e) {
-                is SubWizardEvent.Created -> { Toast.makeText(context, R.string.subwiz_done, Toast.LENGTH_SHORT).show(); onCreated(e.id) }
+                is SubWizardEvent.Created -> { entitlements.refresh(); Toast.makeText(context, R.string.subwiz_done, Toast.LENGTH_SHORT).show(); onCreated(e.id) }
                 is SubWizardEvent.Updated -> { Toast.makeText(context, R.string.b3_subedit_done, Toast.LENGTH_SHORT).show(); onCreated(e.id) }
                 is SubWizardEvent.Failed -> Toast.makeText(context, e.message, Toast.LENGTH_LONG).show()
             }

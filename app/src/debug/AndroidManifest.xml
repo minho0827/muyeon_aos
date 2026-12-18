@@ -36,6 +36,11 @@
             android:name=".ui.bit.debug.BitRefineDebugActivity"
             android:exported="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- ★ 2026-12-16 로그인·서버 없이 무료 횟수·유료 안내(EntitlementStore · PaywallRouter) -->
+        <activity
+            android:name=".ui.entitlement.debug.EntitlementDebugActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity
             android:name=".ui.chat.debug.ChatOverlayDebugActivity"
             android:exported="true"

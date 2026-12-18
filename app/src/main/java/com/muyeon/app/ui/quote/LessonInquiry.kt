@@ -14,7 +14,7 @@ import com.muyeon.app.utils.TokenManager
 object LessonInquiry {
     suspend fun start(context: Context, targetUserId: Int, category: String?) {
         val token = TokenManager.getAccessToken(context)
-        val roomId = if (token.isNullOrEmpty()) null else QuoteApi(token).requestQuota(targetUserId).getOrNull()?.chatRoomId
+        val roomId = if (token.isNullOrEmpty()) null else QuoteApi(token).chatRoomWith(targetUserId).getOrNull()
         if (roomId != null) ChatActivity.startRoom(context, roomId)
         else QuoteWizardActivity.start(context, category, targetUserId.toString())
     }

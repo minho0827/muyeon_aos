@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ★ 2026-12-16 무료 횟수·유료 안내 시트(PaywallDialog) — 본문은 서버 message 우선, 아래 기본 문구는 서버 문구가 없을 때만. -->
+<resources>
+    <string name="paywall_title_limit">이용 한도 도달</string>
+    <string name="paywall_title_membership_only">멤버십 전용</string>
+    <string name="paywall_title_chat_limit">이번 달 채팅 가능 인원 소진</string>
+    <string name="paywall_message_chat_limit">멤버십 가입 시 강사·무용수에게 먼저 채팅</string>
+    <string name="paywall_title_lesson_count">레슨 등록 한도 도달</string>
+    <string name="paywall_message_lesson_count">멤버십 등급 올리면 레슨 추가 등록</string>
+    <string name="paywall_action_lesson_manage">레슨 관리</string>
+    <string name="paywall_title_signup">회원가입 필요</string>
+    <string name="paywall_message_membership">멤버십 가입 시 이용 가능</string>
+    <string name="paywall_message_signup">학원 레슨 요청 · 회원가입 후 이용</string>
+    <string name="paywall_action_teachers">강사 골라 1:1 요청</string>
+    <string name="paywall_action_membership">멤버십 보기</string>
+    <string name="paywall_action_signup">회원가입</string>
+    <!-- 멤버십 혜택 줄(레슨 요청) — 내 유형(스토어 audience)에 맞는 한도. -->
+    <string name="paywall_benefit_lesson_request_limited">레슨 요청 · 한 달 %1$d번</string>
+    <string name="paywall_benefit_lesson_request_unlimited">레슨 요청 · 제한 없음</string>
+    <string name="paywall_benefit_academy_request_limited">강사 1:1 레슨 요청 · 한 달 %1$d번 · 여러 강사 요청 불가</string>
+    <string name="paywall_benefit_academy_request_unlimited">레슨 요청 · 제한 없음(여러 강사 포함)</string>
+</resources>

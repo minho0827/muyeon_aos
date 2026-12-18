@@ -95,6 +95,9 @@ data class MembershipLimits(
     val autoQuotes: Int?, val boostWeight: Int?, val performanceDays: Int?,
     /** 종류별 공고 한도 {JOB,SUB,CASTING}. 구 서버엔 없다 → postings 로 폴백(MembershipBenefits). */
     val postingsByKind: Map<String, Int>? = null,
+    /** ★ 2026-12-16 레슨 요청 월 한도 — 학원·공연팀(lessonRequests) · 그 밖(generalLessonRequests). 구 서버엔 없다(null → 줄 없음). */
+    val lessonRequests: Int? = null,
+    val generalLessonRequests: Int? = null,
 ) {
     companion object {
         fun from(o: JSONObject) = MembershipLimits(
@@ -104,6 +107,8 @@ data class MembershipLimits(
                 listOf("JOB", "SUB", "CASTING").mapNotNull { key -> k.intOrNull(key)?.let { key to it } }
                     .toMap().ifEmpty { null }
             },
+            lessonRequests = o.intOrNull("lessonRequests"),
+            generalLessonRequests = o.intOrNull("generalLessonRequests"),
         )
     }
 }
@@ -373,6 +378,8 @@ fun MembershipScreen(api: MembershipApi, onClose: () -> Unit) {
     //  remember 로 한 번만 읽지 않는다(유형이 바뀌면 다시 그린다).
     val activeType = com.muyeon.app.ui.common.rememberActiveType()
     val isDancer = MembershipBenefits.hidesLessonLines(activeType)
+    // ★ 2026-12-16 무료 횟수·유료 판정(앱에 하나) — 혜택 줄의 레슨 요청 한도를 내 유형에 맞춘다.
+    val entitlementSnapshot by org.koin.compose.koinInject<com.muyeon.app.ui.entitlement.EntitlementStore>().snapshot.collectAsState()
     val isLoggedIn = remember { !TokenManager.getAccessToken(context).isNullOrEmpty() }
 
     Column(Modifier.fillMaxSize().background(MuyeonColors.surface)) {
@@ -490,7 +497,10 @@ fun MembershipScreen(api: MembershipApi, onClose: () -> Unit) {
                         fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 16.sp,
                         lineHeight = 19.sp, color = MuyeonColors.textHead,
                     )
-                    TierInfo.benefits(tierLimits, selectedTier, isDancer, copy).forEach { b ->
+                    // ★ 2026-12-16 레슨 요청 줄 — 내 유형(스토어 audience)에 맞는 한도.
+                    val lessonRequestLine = MembershipBenefits.lessonRequestLine(tierLimits, entitlementSnapshot?.audience)
+                        ?.let { (res, n) -> androidx.compose.ui.res.stringResource(res, n) }
+                    (TierInfo.benefits(tierLimits, selectedTier, isDancer, copy) + listOfNotNull(lessonRequestLine)).forEach { b ->
                         Text(
                             "· $b",
                             fontFamily = customFontFamily, fontSize = 14.sp, lineHeight = 20.sp,

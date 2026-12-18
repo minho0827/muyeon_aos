@@ -1102,13 +1102,8 @@ fun ChatRoomScreen(
         )
     }
     // 이번 달 새 강사·무용수 채팅 한도(전송 거절 RECRUIT_CHAT_LIMIT) — 이력서 화면과 같은 팝업·멤버십 화면
-    vm.chatLimit?.let { limit ->
-        com.muyeon.app.ui.resume.RecruitChatLimitDialog(
-            e = limit,
-            onUpgrade = { vm.chatLimit = null; com.muyeon.app.ui.membership.MembershipActivity.start(context) },
-            onDismiss = { vm.chatLimit = null },
-        )
-    }
+    //  ★ 2026-12-16 소켓 ack 도 HTTP 403 과 같은 길(스토어·라우터 → 안내 시트).
+    com.muyeon.app.ui.entitlement.PaywallHost(vm.chatLimit, onClose = { vm.chatLimit = null })
     vm.toast?.let { msg ->
         LaunchedEffect(msg) { kotlinx.coroutines.delay(2000); vm.toast = null }
     }

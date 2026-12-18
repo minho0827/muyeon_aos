@@ -66,8 +66,6 @@ import com.muyeon.app.ui.resume.ProfileHeroImage
 import com.muyeon.app.ui.resume.ProfileLessonTimeGrid
 import com.muyeon.app.ui.resume.ProfileSection
 import com.muyeon.app.ui.resume.ProfileVideoSection
-import com.muyeon.app.ui.resume.RecruitChatLimitDialog
-import com.muyeon.app.ui.resume.RecruitChatLimitException
 import com.muyeon.app.ui.resume.ResumeOptions
 import com.muyeon.app.ui.resume.VerifiedLogoRow
 import com.muyeon.domain.model.dancer.DancerProfile
@@ -92,11 +90,12 @@ fun DancerDetailScreen(
     @Suppress("UNUSED_PARAMETER") onOpenUrl: (String) -> Unit,
     onReviews: () -> Unit,
     onOpenChat: (Long, String) -> Unit,
-    onMembership: () -> Unit,
 ) {
     val s by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var limit by remember { mutableStateOf(false) }
+    // ★ 2026-12-16 채팅 인원 한도 — 스토어·라우터가 정한 안내 시트.
+    val entitlements = org.koin.compose.koinInject<com.muyeon.app.ui.entitlement.EntitlementStore>()
+    var limit by remember { mutableStateOf<com.muyeon.app.ui.entitlement.PaywallSheet?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
     // ★ 2026-11-16 유형이 바뀌면(MY 두 번 누르기 등) 버튼·공개 범위를 다시 맞춘다 — 한 번만 읽던 잔상 제거.
     val activeType = com.muyeon.app.ui.common.rememberActiveType()
@@ -110,7 +109,7 @@ fun DancerDetailScreen(
                 is DancerEvent.MessageRes -> Toast.makeText(context, e.res, Toast.LENGTH_SHORT).show()
                 DancerEvent.LoginRequired -> onLogin()
                 is DancerEvent.OpenChat -> onOpenChat(e.roomId, e.title)
-                DancerEvent.ChatLimit -> limit = true
+                is DancerEvent.ChatLimit -> limit = entitlements.paywallFor(e.code, e.message, null, null)
                 DancerEvent.Blocked -> { Toast.makeText(context, R.string.dancer_blocked, Toast.LENGTH_SHORT).show(); onBack() }
                 DancerEvent.Unscrapped -> { Toast.makeText(context, R.string.common_scrap_removed, Toast.LENGTH_SHORT).show(); onBack() }
                 else -> Unit
@@ -235,7 +234,7 @@ fun DancerDetailScreen(
         )
     }
     com.muyeon.app.ui.common.TypeGateHost(gate)
-    if (limit) RecruitChatLimitDialog(RecruitChatLimitException(null, null, null, null), onUpgrade = { limit = false; onMembership() }, onDismiss = { limit = false })
+    com.muyeon.app.ui.entitlement.PaywallHost(limit, onClose = { limit = null })
 }
 
 /** 이름·찜 · 확인 배지 · 칩(지역·장르·성별) · 확인 기관 로고 · 한 줄 소개 — 강사 상세 본문 머리와 같은 크기·간격. */

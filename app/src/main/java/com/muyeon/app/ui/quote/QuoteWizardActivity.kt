@@ -28,6 +28,13 @@ import androidx.lifecycle.lifecycleScope
 import com.muyeon.app.utils.TokenManager
 import com.muyeon.app.webview.NativeWebRoute
 import com.muyeon.app.webview.WebCallbacks
+import com.muyeon.app.ui.entitlement.EntitlementMetric
+import com.muyeon.app.ui.entitlement.EntitlementStore
+import com.muyeon.app.ui.entitlement.PaywallAction
+import com.muyeon.app.ui.entitlement.PaywallDialog
+import com.muyeon.app.ui.entitlement.PaywallNavigator
+import com.muyeon.app.ui.entitlement.PaywallRouter
+import com.muyeon.app.ui.entitlement.PaywallSheet
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -91,19 +98,21 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
         )
 
         setEdgeContent {
-            // ★ 2026-11-23 강사 없이 열면 서버 broadcastAllowed 확인 — false(학원 원장 회원)면 위저드 대신 1:1 안내.
-            //  비로그인·확인 실패(예전 서버)는 막지 않는다 — 서버가 제출 때 403 QUOTE_DIRECT_ONLY 로 막는다.
-            var broadcastGate by remember { mutableStateOf(if (targetTeacherId.isEmpty()) "checking" else "ok") }
+            // ★ 2026-12-16 강사 없이 열면 스토어의 LESSON_REQUEST_BROADCAST 판정 — 막혔으면(학원 무료 = 멤버십 전용) 위저드 대신 안내 시트.
+            //  비로그인·모름·실패는 막지 않는다 — 서버가 제출 때 403 으로 막는다.
+            val entitlements = org.koin.compose.koinInject<EntitlementStore>()
+            var gate by remember { mutableStateOf(if (targetTeacherId.isEmpty()) WizardGate.Checking else WizardGate.Open) }
             LaunchedEffect(Unit) {
-                if (broadcastGate != "checking") return@LaunchedEffect
-                val token = TokenManager.getAccessToken(this@QuoteWizardActivity)
-                val allowed = token.isNullOrEmpty() || QuoteApi(token).requestQuota().getOrNull()?.broadcastAllowed != false
-                broadcastGate = if (allowed) "ok" else "blocked"
+                if (gate != WizardGate.Checking) return@LaunchedEffect
+                gate = entitlements.gate(EntitlementMetric.LESSON_REQUEST_BROADCAST)?.let(WizardGate::Blocked) ?: WizardGate.Open
             }
-            if (broadcastGate == "checking") return@setEdgeContent
-            if (broadcastGate == "blocked") {
-                DirectOnlyDialog(message = null, onTeachers = { openHomeTeachersAndFinish() }, onDismiss = { finish() })
-                return@setEdgeContent
+            when (val g = gate) {
+                WizardGate.Checking -> return@setEdgeContent
+                is WizardGate.Blocked -> {
+                    PaywallDialog(g.sheet, onAction = { a -> PaywallNavigator.open(this@QuoteWizardActivity, g.sheet, a); finish() }, onDismiss = { finish() })
+                    return@setEdgeContent
+                }
+                WizardGate.Open -> Unit
             }
             // 최초 1회 인트로("강사를 찾고 계신가요?") — 종류 선택으로 바로 떨어지는 갑작스러움 해소.
             //  강사 지정(1:1) 요청은 프로필 맥락이 있어 스킵(iOS presentQuoteWizard 규칙 동일).
@@ -205,18 +214,14 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
             // ★ 2026-11-07 서버가 준 공고 작성 경로(SUB·JOB, ?prefill=<id> 포함) — 없으면 고정 경로로.
             var recruitPaths by remember { mutableStateOf<Map<String, String>?>(null) }
             var lastAnswers by remember { mutableStateOf<Map<String, QuoteAnswer>>(emptyMap()) }
-            // ★ 2026-11-08 원장·공연팀 레슨 요청 월 횟수 — 다 썼으면 팝업(서버 문구·공고 경로), 남은 횟수는 [보내기] 위 한 줄.
-            var lessonLimit by remember { mutableStateOf<ApiMessageException?>(null) }
-            // ★ 2026-11-23 학원 원장 회원의 여러 강사 요청(403 QUOTE_DIRECT_ONLY) — 서버 문구.
-            var directOnly by remember { mutableStateOf<String?>(null) }
-            var quotaRemaining by remember { mutableStateOf<Int?>(null) }
-            LaunchedEffect(Unit) {
-                val token = TokenManager.getAccessToken(this@QuoteWizardActivity)
-                if (!token.isNullOrEmpty()) {
-                    // 실패하면 숨김(줄이 없어도 보내기는 된다 — 서버가 판정한다).
-                    quotaRemaining = QuoteApi(token).requestQuota().getOrNull()?.takeIf { it.applies }?.remaining?.coerceAtLeast(0)
-                }
-            }
+            // ★ 2026-12-16 막힘 안내(403 → PaywallRouter 시트, 서버 문구) · 남은 횟수 줄은 스토어 값(1:1 = LESSON_REQUEST, 여러 강사 = LESSON_REQUEST_BROADCAST).
+            val entitlements = org.koin.compose.koinInject<EntitlementStore>()
+            var paywall by remember { mutableStateOf<PaywallSheet?>(null) }
+            val entitlementSnapshot by entitlements.snapshot.collectAsState()
+            val quotaMetric = if (targetTeacherId.isNotEmpty()) EntitlementMetric.LESSON_REQUEST else EntitlementMetric.LESSON_REQUEST_BROADCAST
+            val quotaRemaining = entitlementSnapshot?.remaining(quotaMetric)
+            // 실패하면 줄을 숨긴다(줄이 없어도 보내기는 된다 — 서버가 판정한다).
+            LaunchedEffect(Unit) { entitlements.refresh() }
 
             // ★ 2026-11-17 비회원 — 문진은 끝까지 쓸 수 있고, [보내기] 때 로그인 화면으로 보낸다(예전엔 '로그인이 필요해요' 토스트만).
             //  로그인 화면은 결과 모드라 로그인하면 이 화면으로 돌아오고, 쓴 답을 그대로 다시 보낸다.
@@ -260,15 +265,10 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
                     finish()
                     return@LaunchedEffect
                 }
-                // ★ 2026-11-08 이번 달 레슨 요청을 다 씀 — 로딩을 기다리지 않고 문진으로 돌아가 팝업.
-                if (code == QUOTE_DIRECT_ONLY_CODE) {
-                    directOnly = apiErr.message
-                    phase = "wizard"
-                    return@LaunchedEffect
-                }
-                if (code == LESSON_REQUEST_LIMIT_CODE) {
-                    lessonLimit = apiErr
-                    quotaRemaining = 0
+                // ★ 2026-12-16 횟수·멤버십 막힘(403 entitlement · 예전 QUOTE_DIRECT_ONLY·LESSON_REQUEST_LIMIT) — 로딩을 기다리지 않고 문진으로 돌아가 안내 시트.
+                val blocked = apiErr?.let { entitlements.paywallFor(it.code, it.message, it.data, it.entitlement) }
+                if (blocked != null) {
+                    paywall = blocked
                     phase = "wizard"
                     return@LaunchedEffect
                 }
@@ -296,6 +296,7 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
                 }
                 if (!loadingDone) return@LaunchedEffect
                 r.onSuccess { created ->
+                    entitlements.refresh()
                     crossResults = created.crossPosts
                     completion = vm.questionSet?.completion
                     // 웹이 받은견적 목록으로 라우팅한다(iOS notifyWebQuoteSubmitted).
@@ -434,21 +435,16 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
                         onDismiss = { recruitAsk = null },
                     )
                 }
-                // ★ 2026-11-08 레슨 요청 월 횟수 소진 — 공고 경로(요청 내용 미리 채움)는 앱 화면으로(MainActivity.openPath → 앱 공고 등록).
-                directOnly?.let { m ->
-                    DirectOnlyDialog(message = m, onTeachers = { openHomeTeachersAndFinish() }, onDismiss = { directOnly = null })
-                }
-                lessonLimit?.let { e ->
-                    LessonRequestLimitDialog(
-                        message = e.message,
-                        onJob = { openWebAndFinish(recruitPath(e.paths, "JOB", "/jobs/create")) },
-                        onSub = { openWebAndFinish(recruitPath(e.paths, "SUB", "/subs/create")) },
-                        onMembership = {
-                            lessonLimit = null
-                            com.muyeon.app.ui.membership.MembershipActivity.start(this@QuoteWizardActivity)
+                paywall?.let { sheet ->
+                    PaywallDialog(
+                        sheet,
+                        onAction = { a ->
+                            paywall = null
+                            PaywallNavigator.open(this@QuoteWizardActivity, sheet, a)
+                            // 멤버십·가입은 돌아와 이어서 보낸다 — 강사 목록·공고 작성은 위저드를 닫는다.
+                            if (a == PaywallAction.TEACHERS || a == PaywallAction.POST_JOB || a == PaywallAction.POST_SUB) finish()
                         },
-                        onDismiss = { lessonLimit = null },
-                        showPostings = !e.generalLessonLimit,
+                        onDismiss = { paywall = null },
                     )
                 }
                 // ★ 2026-11-07 강사는 공고로 — 보내지 않고 위저드를 닫으며 웹 공고 작성 화면으로 보낸다
@@ -473,27 +469,12 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
             }
     }
 
-    /**
-     * ★ 2026-11-07 공고 작성 경로 — 서버 경로가 기대한 화면(fallback 으로 시작, 뒤는 ?쿼리만)이면 그대로, 아니면 고정 경로.
-     *  NativeWebRoute.openWebAndFinish → MainActivity.openPath → NativeRoutes 가 앱 화면으로 연다:
-     *  /jobs/create?prefill=<id> → 채용 공고 위저드(JobPostingActivity.startForm(prefillId) — GET /quotes/recruit-prefill/<id> 로 빈 칸만 채움),
-     *  /subs/create?prefill=<id> → 대타 위저드(SubWizard). 따옴표·역슬래시·공백이 섞인 값은 받지 않는다.
-     */
-    private fun recruitPath(paths: Map<String, String>?, key: String, fallback: String): String {
-        val p = paths?.get(key)?.trim().orEmpty()
-        val ok = (p == fallback || p.startsWith("$fallback?")) && p.none { it == '\'' || it == '\\' || it.isWhitespace() }
-        return if (ok) p else fallback
-    }
+    /** ★ 2026-11-07 공고 작성 경로 — 서버가 준 경로가 안전하면 그대로, 아니면 고정 경로(PaywallRouter 와 같은 규칙). */
+    private fun recruitPath(paths: Map<String, String>?, key: String, fallback: String): String =
+        PaywallRouter.safePath(paths?.get(key), fallback)
 
     /** 완료 화면 CTA — 웹 화면으로 이동하고 위저드 종료. */
     private fun openWebAndFinish(path: String) = NativeWebRoute.openWebAndFinish(this, path)
-
-    /** ★ 2026-11-23 홈 강사 목록(웹 /teachers 와 같은 목록 — AppBridgeInterface openHomeTeachers 와 같다)으로 가며 위저드를 닫는다. */
-    private fun openHomeTeachersAndFinish() {
-        com.muyeon.app.ui.home.HomeModeRequests.request(com.muyeon.app.ui.home.HomeMode.TEACHERS)
-        com.muyeon.app.ui.main.MainActivity.openTab(this, com.muyeon.app.ui.main.MainTab.HOME)
-        finish()
-    }
 
     /** POST /api/quotes — iOS QuoteService.createQuote 와 동일 페이로드. */
     private fun submit(
@@ -527,6 +508,13 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
         // QuoteApi 경유 — X-Active-Type 헤더 부착 + 4xx message(ApiMessageException) 보존.
         lifecycleScope.launch { onDone(QuoteApi(token).createQuote(body)) }
     }
+}
+
+/** ★ 2026-12-16 강사 없이 연 위저드의 첫 판정 — 확인 중 · 열림 · 막힘(안내 시트). */
+private sealed interface WizardGate {
+    data object Checking : WizardGate
+    data object Open : WizardGate
+    data class Blocked(val sheet: PaywallSheet) : WizardGate
 }
 
 /** ★ 2026-12-15 POST /quotes 에 같이 싣는 비트 값. */

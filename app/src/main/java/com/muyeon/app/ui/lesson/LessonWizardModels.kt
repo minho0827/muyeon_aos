@@ -505,33 +505,22 @@ class LessonWizardApi(internal val token: String?) {
 }
 
 /**
- * 레슨 판매 한도 초과(403 LESSON_MEMBERSHIP_REQUIRED).
- *  서버 본문 = { code, message, limit, current } — 숫자가 data 안에 올 수도 있어 둘 다 본다.
- *  숫자가 없으면(구 서버) 서버 message 를 그대로 쓴다.
+ * 레슨 판매 한도 초과(403 LESSON_MEMBERSHIP_REQUIRED) — 본문 그대로 싣는다.
+ *  ★ 2026-12-16 어떤 안내를 띄울지는 EntitlementStore.paywallFor(→ PaywallRouter)가 정한다([멤버십 보기] [레슨 관리]).
  */
 class LessonLimitException(
     val serverMessage: String?,
-    val limit: Int?,
-    val current: Int?,
+    val data: JSONObject?,
+    val entitlement: JSONObject?,
 ) : Exception(serverMessage ?: CODE) {
-
-    /** 팝업 본문 — "레슨은 N개까지 올릴 수 있어요(현재 N개)". */
-    val dialogMessage: String
-        get() = if (limit != null && limit >= 0) {
-            "레슨은 ${limit}개까지 올릴 수 있어요" + (current?.let { "(현재 ${it}개)" } ?: "") +
-                ".\n멤버십 등급을 올리면 더 올릴 수 있어요."
-        } else serverMessage ?: "레슨 등록 한도를 넘었어요. 멤버십 등급을 올리면 더 올릴 수 있어요."
-
     companion object {
-        const val CODE = "LESSON_MEMBERSHIP_REQUIRED"
+        const val CODE = com.muyeon.app.ui.entitlement.PaywallRouter.LESSON_MEMBERSHIP_REQUIRED
 
-        fun from(message: String?, body: JSONObject): LessonLimitException {
-            val data = body.optJSONObject("data")
-            return LessonLimitException(
-                serverMessage = message,
-                limit = body.intOrNull("limit") ?: data?.intOrNull("limit"),
-                current = body.intOrNull("current") ?: data?.intOrNull("current") ?: data?.intOrNull("used"),
-            )
-        }
+        fun from(message: String?, body: JSONObject) =
+            LessonLimitException(message, body.optJSONObject("data"), body.optJSONObject("entitlement"))
     }
 }
+
+/** ★ 2026-12-16 레슨 개수 한도 → 안내 시트(값도 다시 받는다). */
+fun com.muyeon.app.ui.entitlement.EntitlementStore.paywallFor(e: LessonLimitException) =
+    paywallFor(LessonLimitException.CODE, e.serverMessage, e.data, e.entitlement)

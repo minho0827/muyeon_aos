@@ -35,26 +35,15 @@ class ApiMessageException(
     val paths: Map<String, String>? = null,
     // ★ 2026-11-08 거절 본문의 data 전체 — QUOTE_CHAT_EXISTS 의 roomId, LESSON_REQUEST_LIMIT 의 limit·used·tier.
     val data: JSONObject? = null,
+    // ★ 2026-12-16 403 공통 판정 묶음(entitlement) — 안내 시트는 EntitlementStore.paywallFor 가 정한다. 예전 서버엔 없다(null).
+    val entitlement: JSONObject? = null,
 ) : Exception(message) {
-    /** ★ 2026-11-27 403 LESSON_REQUEST_LIMIT 가 일반 회원 한도(월 2회)로 막힌 것 — 공고 버튼을 띄우지 않는다. */
-    val generalLessonLimit: Boolean get() = data?.optString("audience") == "GENERAL"
     /** 409 QUOTE_CHAT_EXISTS — 이어서 이야기할 채팅방. */
     val roomId: Int? get() = data?.optInt("roomId")?.takeIf { it > 0 }
 }
 
-/**
- * ★ 2026-11-08 GET /quotes/request-quota — 원장·공연팀 보유자의 이번 달 레슨 요청 남은 횟수.
- *  applies=false(학생·무제한 멤버십)면 화면은 줄을 숨긴다. chatRoomId 는 ?teacherId= 를 줬을 때 이어서 이야기할 방.
- */
-data class LessonRequestQuota(
-    val applies: Boolean,
-    val limit: Int,
-    val used: Int,
-    val remaining: Int,
-    val chatRoomId: Int?,
-    /** ★ 2026-11-23 false = 학원 원장 회원 — 강사를 고르지 않는(여러 강사에게) 요청 불가, 1:1만. 예전 서버는 칸이 없어 true. */
-    val broadcastAllowed: Boolean = true,
-)
+/** ★ 2026-11-08 같은 강사와 이미 대화 중(서버 409 QUOTE_CHAT_EXISTS { roomId }) — 위저드를 닫고 그 채팅방을 연다. */
+const val QUOTE_CHAT_EXISTS_CODE = "QUOTE_CHAT_EXISTS"
 
 /** ★ 11-10 채택 응답 — 구서버는 roomId 만 준다(afterAccept=null → 레슨, openCrossPosts 비어 있음). */
 data class AcceptQuoteResult(
@@ -107,18 +96,14 @@ class QuoteApi(private val token: String?) {
                 "&categoryId=" + URLEncoder.encode(categoryId, "UTF-8") + (if (direct) "&direct=1" else ""),
         ).map { it.raw }
 
-    /** ★ 2026-11-08 이번 달 레슨 요청 남은 횟수(+ teacherId 를 주면 그 강사와 이어서 이야기할 방). */
-    suspend fun requestQuota(teacherId: Int? = null): Result<LessonRequestQuota> =
-        call("/quotes/request-quota" + (teacherId?.takeIf { it > 0 }?.let { "?teacherId=$it" } ?: "")).map {
+    /**
+     * ★ 2026-11-08 이 강사와 이어서 이야기할 채팅방(GET /quotes/request-quota?teacherId= 의 chatRoomId) — 없으면 null.
+     *  ★ 2026-12-16 남은 횟수·여러 강사 요청 판정은 이 API 가 아니라 EntitlementStore(GET /me/entitlements).
+     */
+    suspend fun chatRoomWith(teacherId: Int): Result<Int?> =
+        call("/quotes/request-quota?teacherId=$teacherId").map {
             val o = it.asObject()
-            LessonRequestQuota(
-                applies = o.optBoolean("applies", false),
-                limit = o.optInt("limit", -1),
-                used = o.optInt("used", 0),
-                remaining = o.optInt("remaining", -1),
-                chatRoomId = if (o.isNull("chatRoomId")) null else o.optInt("chatRoomId").takeIf { id -> id > 0 },
-                broadcastAllowed = o.optBoolean("broadcastAllowed", true),
-            )
+            if (o.isNull("chatRoomId")) null else o.optInt("chatRoomId").takeIf { id -> id > 0 }
         }
 
     // MARK: - 받은견적(고객)
@@ -325,7 +310,7 @@ class QuoteApi(private val token: String?) {
                     .build()
                 client.newCall(req).execute().use { res ->
                     val text = res.body?.string().orEmpty()
-                    if (!res.isSuccessful) throw ApiMessageException(serverMessage(text) ?: "요청에 실패했어요.", serverCode(text), serverPaths(text), serverData(text))
+                    if (!res.isSuccessful) throw ApiMessageException(serverMessage(text) ?: "요청에 실패했어요.", serverCode(text), serverPaths(text), serverData(text), serverEntitlement(text))
                     Body(text)
                 }
             }
@@ -354,6 +339,9 @@ class QuoteApi(private val token: String?) {
 
     /** ★ 2026-11-08 4xx 본문의 data 객체 — 없으면 null. */
     private fun serverData(text: String): JSONObject? = runCatching { JSONObject(text).optJSONObject("data") }.getOrNull()
+
+    /** ★ 2026-12-16 4xx 본문의 entitlement 묶음 — 없으면(예전 서버) null. */
+    private fun serverEntitlement(text: String): JSONObject? = runCatching { JSONObject(text).optJSONObject("entitlement") }.getOrNull()
 
     private companion object {
         val JSON = "application/json".toMediaType()

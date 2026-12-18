@@ -189,7 +189,7 @@ class CastingStageApi(internal val token: String?) {
                 val msg = o?.optJSONArray("message")?.let { a -> (0 until a.length()).joinToString("\n") { a.optString(it) } }
                     ?: o?.str("message")
                 if (o?.str("code") == com.muyeon.app.ui.jobposting.PostingLimitException.CODE) {
-                    throw com.muyeon.app.ui.jobposting.PostingLimitException.from(msg, o.optJSONObject("data"))
+                    throw com.muyeon.app.ui.jobposting.PostingLimitException.from(msg, o)
                 }
                 throw StageMessageException(msg?.takeIf { it.isNotBlank() } ?: "등록에 실패했어요. 잠시 후 다시 시도해 주세요.")
             }

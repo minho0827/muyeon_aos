@@ -58,6 +58,9 @@ val appModule = module {
     single<com.muyeon.app.ui.quote.gate.QuoteProfileGateRepository> { com.muyeon.app.ui.quote.gate.QuoteProfileGateApi(androidContext()) }
     // ★ 2026-12-15 비트 — 추가 작성 칸 힌트 칩·다듬기(dance-consult hints·home·refine).
     single<com.muyeon.app.ui.bit.BitRefineRepository> { com.muyeon.app.ui.bit.BitRefineApi(com.muyeon.app.ui.common.NativeHttp(androidContext())) }
+    // ★ 2026-12-16 무료 횟수·유료 판정(GET /me/entitlements) — 앱에 하나. 레슨 요청·공고·멤버십 화면이 같은 값을 본다.
+    single<com.muyeon.app.ui.entitlement.EntitlementRepository> { com.muyeon.app.ui.entitlement.EntitlementApi { get<TokenStore>().accessToken() } }
+    single { com.muyeon.app.ui.entitlement.EntitlementStore(get(), get(), com.muyeon.app.ui.membership.MembershipBilling.changes) }
     single<com.muyeon.domain.common.NetworkRetryPrompt> { com.muyeon.app.ui.main.NetworkRetryHost }
     single<ForceLogoutTrigger> {
         val ctx: Context = androidContext()

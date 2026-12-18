@@ -1,6 +1,7 @@
 package com.muyeon.app.ui.chat
 
 import com.muyeon.app.ui.resume.RecruitChatLimitException
+import com.muyeon.app.ui.resume.paywallFor
 import android.os.SystemClock
 import android.util.Log
 import androidx.compose.runtime.getValue
@@ -34,6 +35,9 @@ class ChatRoomViewModel(
     initialTitle: String,
     internal val api: ChatApi,
     token: String?,
+    /** ★ 2026-12-16 무료 횟수·유료 판정(앱에 하나) — 채팅 인원 한도 안내. */
+    private val entitlements: com.muyeon.app.ui.entitlement.EntitlementStore =
+        org.koin.java.KoinJavaComponent.get(com.muyeon.app.ui.entitlement.EntitlementStore::class.java),
 ) : ViewModel() {
 
     /**
@@ -248,8 +252,8 @@ class ChatRoomViewModel(
     var editingMessage by mutableStateOf<ChatMessage?>(null)
     var isUploadingMedia by mutableStateOf(false)
     var toast by mutableStateOf<String?>(null)
-    /** 전송 거절 RECRUIT_CHAT_LIMIT → 채팅 한도 팝업([멤버십 보기]). */
-    var chatLimit by mutableStateOf<RecruitChatLimitException?>(null)
+    /** 전송 거절 RECRUIT_CHAT_LIMIT → 안내 시트(★ 2026-12-16 스토어·라우터가 정한다). */
+    var chatLimit by mutableStateOf<com.muyeon.app.ui.entitlement.PaywallSheet?>(null)
 
     /** 메시지 좌/우 정렬 기준 — JWT sub 에서 추출(iOS userIdFromToken 동일). */
     val currentUserId: Int = runCatching {
@@ -858,7 +862,7 @@ class ChatRoomViewModel(
                     markFailed(p.localId)
                     if (result.code == RecruitChatLimitException.CODE) {
                         // 이번 달 새 강사·무용수 채팅 한도 — 말풍선은 실패로 두고 멤버십 안내 팝업(이력서 화면과 같은 것)
-                        chatLimit = RecruitChatLimitException.fromAck(result.message, result.data, result.raw)
+                        chatLimit = entitlements.paywallFor(RecruitChatLimitException.fromAck(result.message, result.data, result.raw))
                     } else {
                         onRejected(result.code)
                     }

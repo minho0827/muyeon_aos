@@ -609,13 +609,6 @@ class JobPostingActivity : com.muyeon.app.result.ResultActivity() {
 
             fun back() { if (!nav.popBackStack()) finish() }
 
-            // 공고 한도(멤버) → 내 공고 관리. 목록에서 들어왔으면 그 목록으로 돌아가고,
-            //  웹에서 폼으로 바로 들어왔으면(startForm) 폼을 걷어내고 목록을 띄운다(같은 Activity 의 list 라우트).
-            fun openMyPostings() {
-                if (!nav.popBackStack("list", inclusive = false)) {
-                    nav.navigate("list") { popUpTo(nav.graph.id) { inclusive = true } }
-                }
-            }
             fun openMembership() = com.muyeon.app.ui.membership.MembershipActivity.start(this@JobPostingActivity)
 
             // 목록 → 상세로 넘길 카드(preview·지원/조회 수). 상세는 이걸로 먼저 그리고 서버로 갱신한다.
@@ -712,7 +705,6 @@ class JobPostingActivity : com.muyeon.app.result.ResultActivity() {
                         onClose = { back() },
                         onCreated = { changed(); back() },
                         onOpenMembership = { openMembership() },
-                        onOpenMyPostings = { back() },
                     )
                 }
                 composable("form") {
@@ -720,7 +712,6 @@ class JobPostingActivity : com.muyeon.app.result.ResultActivity() {
                         api, id.takeIf { it > 0 }, onClose = { back() }, onSaved = { back() },
                         prefillId = prefillId,
                         onOpenMembership = { openMembership() },
-                        onOpenMyPostings = { openMyPostings() },
                     )
                 }
                 composable("form/{id}") { e ->
@@ -728,7 +719,6 @@ class JobPostingActivity : com.muyeon.app.result.ResultActivity() {
                     JobPostingWizardScreen(
                         api, jid, onClose = { back() }, onSaved = { back() },
                         onOpenMembership = { openMembership() },
-                        onOpenMyPostings = { openMyPostings() },
                     )
                 }
             }

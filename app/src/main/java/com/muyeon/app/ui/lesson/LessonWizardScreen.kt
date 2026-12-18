@@ -82,8 +82,9 @@ fun LessonWizardScreen(
     var uploading by remember { mutableStateOf(false) }
     var submitting by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    // 레슨 판매 한도 초과(403 LESSON_MEMBERSHIP_REQUIRED) — 멤버십 화면으로 안내.
-    var lessonLimit by remember { mutableStateOf<LessonLimitException?>(null) }
+    // 레슨 판매 한도 초과(403 LESSON_MEMBERSHIP_REQUIRED) — ★ 2026-12-16 스토어·라우터가 정한 안내 시트([멤버십 보기] [레슨 관리]).
+    val entitlements = org.koin.compose.koinInject<com.muyeon.app.ui.entitlement.EntitlementStore>()
+    var lessonLimit by remember { mutableStateOf<com.muyeon.app.ui.entitlement.PaywallSheet?>(null) }
     var showExit by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -236,10 +237,11 @@ fun LessonWizardScreen(
                     val result = if (lessonId != null) api.updateProduct(lessonId, sendDraft.toPayload())
                     else api.createProduct(sendDraft.toCreatePayload(ownerMode))
                     result.onSuccess { id ->
+                        if (lessonId == null) entitlements.refresh() // 판매 중 레슨 수(LESSON)가 바뀐다
                         if (lessonId == null) com.muyeon.app.ui.assistant.AssistantDraft.saved(context, aiDraftId, "LESSON", id, draft.intro) // AI 초안 채택 기록
                         onCreated(if (id > 0) id else (lessonId ?: 0))
                     }
-                        .onFailure { if (it is LessonLimitException) lessonLimit = it else errorMessage = it.message }
+                        .onFailure { if (it is LessonLimitException) lessonLimit = entitlements.paywallFor(it) else errorMessage = it.message }
                     submitting = false
                 }
             }
@@ -259,15 +261,7 @@ fun LessonWizardScreen(
     errorMessage?.let { msg ->
         QuoteDialog("알림", msg, "확인", onConfirm = { errorMessage = null }, onDismiss = { errorMessage = null })
     }
-    lessonLimit?.let { e ->
-        QuoteDialog(
-            "레슨 등록 한도",
-            e.dialogMessage,
-            "멤버십 보기",
-            onConfirm = { lessonLimit = null; com.muyeon.app.ui.membership.MembershipActivity.start(context) },
-            onDismiss = { lessonLimit = null },
-        )
-    }
+    com.muyeon.app.ui.entitlement.PaywallHost(lessonLimit, onClose = { lessonLimit = null })
 }
 
 // ============================================================

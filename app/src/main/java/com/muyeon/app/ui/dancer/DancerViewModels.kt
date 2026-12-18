@@ -50,7 +50,8 @@ sealed interface DancerEvent {
     data object LoginRequired : DancerEvent
     data class OpenDetail(val id: Long) : DancerEvent
     data class OpenChat(val roomId: Long, val title: String) : DancerEvent
-    data object ChatLimit : DancerEvent
+    /** 채팅 인원 한도(RECRUIT_CHAT_LIMIT) — 서버 문구. 안내 시트는 EntitlementStore.paywallFor 가 정한다. */
+    data class ChatLimit(val code: String, val message: String?) : DancerEvent
     data object Blocked : DancerEvent
     /** ★ 2026-11-19 탈퇴한 무용수를 찜에서 뺐다 — 뒤로. */
     data object Unscrapped : DancerEvent
@@ -317,7 +318,7 @@ class DancerDetailViewModel(
             when (val r = dancers.directRoom(id)) {
                 is ApiResult.Success -> if (r.data > 0) _events.tryEmit(DancerEvent.OpenChat(r.data, _state.value.profile?.name.orEmpty()))
                     else _events.tryEmit(DancerEvent.MessageRes(com.muyeon.app.R.string.dancer_chat_failed))
-                is ApiResult.Error -> if (r.code == "RECRUIT_CHAT_LIMIT") _events.tryEmit(DancerEvent.ChatLimit) else _events.tryEmit(DancerEvent.Message(r.message))
+                is ApiResult.Error -> if (r.code == com.muyeon.app.ui.entitlement.PaywallRouter.RECRUIT_CHAT_LIMIT) _events.tryEmit(DancerEvent.ChatLimit(r.code.orEmpty(), r.message)) else _events.tryEmit(DancerEvent.Message(r.message))
             }
             _state.update { it.copy(busy = false) }
         }

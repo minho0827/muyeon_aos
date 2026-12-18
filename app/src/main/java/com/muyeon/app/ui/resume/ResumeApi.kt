@@ -245,7 +245,7 @@ class ResumeApi(internal val token: String?) {
                         // 이번 달 새 강사·무용수 채팅 한도(403) — 화면이 팝업으로 분기하게 형을 나눠 던진다.
                         val obj = runCatching { JSONObject(text) }.getOrNull()
                         if (obj?.optString("code") == RecruitChatLimitException.CODE) {
-                            throw RecruitChatLimitException.from(serverMessage(text), obj.optJSONObject("data"))
+                            throw RecruitChatLimitException.from(serverMessage(text), obj)
                         }
                         // ★ 2026-11-26 원장 '레슨요청 먼저'(403 LESSON_REQUEST_REQUIRED) — 화면이 레슨요청으로 보낸다.
                         if (obj?.optString("code") == AcademyLessonRequest.REQUIRED_CODE) {

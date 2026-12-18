@@ -301,37 +301,25 @@ data class JobPref(
 }
 
 /**
- * 공고 공개 한도 초과(403 POSTING_MEMBERSHIP_REQUIRED).
- *  서버 data = { kind: JOB|SUB|CASTING, tier: BASIC|STANDARD|PRO|null, limit, used } — 한도는 종류별(2026-10-01).
- *  tier == null 이면 무료 회원(가입 유도), 있으면 이미 멤버(공고 정리·등급 올리기 유도).
- *  data 가 없으면(구 서버) [hasData] = false → 종전 무료 회원 안내 그대로.
+ * 공고 공개 한도 초과(403 POSTING_MEMBERSHIP_REQUIRED) — 본문 그대로 싣는다.
+ *  ★ 2026-12-16 어떤 안내를 띄울지는 EntitlementStore.paywallFor(→ PaywallRouter)가 정한다(entitlement 묶음, 없으면 예전 code).
  */
 class PostingLimitException(
     val serverMessage: String?,
-    val hasData: Boolean,
-    val kind: String?,
-    val tier: String?,
-    val limit: Int?,
-    val used: Int?,
+    val data: JSONObject?,
+    val entitlement: JSONObject?,
 ) : Exception(serverMessage ?: CODE) {
-
-    /** 종류 한글 이름 — 서버 POSTING_KINDS.label 과 같은 표. */
-    val kindLabel: String
-        get() = when (kind) { "SUB" -> "대타"; "CASTING" -> "캐스팅"; else -> "채용" }
-
     companion object {
-        const val CODE = "POSTING_MEMBERSHIP_REQUIRED"
+        const val CODE = com.muyeon.app.ui.entitlement.PaywallRouter.POSTING_MEMBERSHIP_REQUIRED
 
-        fun from(message: String?, data: JSONObject?) = PostingLimitException(
-            serverMessage = message,
-            hasData = data != null,
-            kind = data?.stringOrNull("kind"),
-            tier = data?.stringOrNull("tier"),
-            limit = data?.intOrNull("limit"),
-            used = data?.intOrNull("used"),
-        )
+        fun from(message: String?, body: JSONObject?) =
+            PostingLimitException(message, body?.optJSONObject("data"), body?.optJSONObject("entitlement"))
     }
 }
+
+/** ★ 2026-12-16 공고 한도 막힘 → 안내 시트(값도 다시 받는다). */
+fun com.muyeon.app.ui.entitlement.EntitlementStore.paywallFor(e: PostingLimitException) =
+    paywallFor(PostingLimitException.CODE, e.serverMessage, e.data, e.entitlement)
 
 /** 서버 공통 에러 { code, message, data } — message 는 그대로 사용자 문구로 쓴다. */
 class PostingApiException(val code: String?, message: String, val data: JSONObject?) : IllegalStateException(message)
@@ -503,7 +491,7 @@ class JobPostingApi(internal val token: String?) {
                         val msg = obj?.optString("message")?.ifEmpty { null }
                         // 공고 공개 한도 — 무료/멤버 구분은 data.tier 로 한다(403, 서버 공통 에러 필터 { code, message, data }).
                         if (obj?.optString("code") == PostingLimitException.CODE) {
-                            throw PostingLimitException.from(msg, obj.optJSONObject("data"))
+                            throw PostingLimitException.from(msg, obj)
                         }
                         // 긴급 대타 등 코드로 분기하는 화면이 있어 code·data 를 함께 싣는다.
                         throw PostingApiException(

@@ -225,7 +225,8 @@ class ResumeActivity : ResultActivity() {
                 }
                 composable("profile") {
                     val scope = androidx.compose.runtime.rememberCoroutineScope()
-                    var chatLimit by remember { androidx.compose.runtime.mutableStateOf<RecruitChatLimitException?>(null) }
+                    val entitlements = org.koin.compose.koinInject<com.muyeon.app.ui.entitlement.EntitlementStore>()
+                    var chatLimit by remember { androidx.compose.runtime.mutableStateOf<com.muyeon.app.ui.entitlement.PaywallSheet?>(null) }
                     // ★ 2026-11-16 채용 채팅은 필요 유형표(RECRUIT_CHAT = 원장·공연기획·강사) + 공통 관문.
                     val gate = com.muyeon.app.ui.common.rememberTypeGate()
                     // ★ 2026-11-19 원장·공연팀 유형이면 넘겨받지 않아도 채용 모드(웹과 같은 규칙, RecruitMode).
@@ -245,7 +246,7 @@ class ResumeActivity : ResultActivity() {
                                             .onSuccess { rid -> if (rid > 0) ChatActivity.startRoom(this@ResumeActivity, rid) }
                                             .onFailure {
                                                 when (it) {
-                                                    is RecruitChatLimitException -> chatLimit = it
+                                                    is RecruitChatLimitException -> chatLimit = entitlements.paywallFor(it)
                                                     // ★ 2026-11-26 원장 '레슨요청 먼저' → 이 강사 지정 레슨요청으로.
                                                     is LessonRequestRequiredException ->
                                                         com.muyeon.app.ui.quote.LessonInquiry.start(this@ResumeActivity, arg, "")
@@ -271,13 +272,7 @@ class ResumeActivity : ResultActivity() {
                         onOpenReceivedQuotes = { qid -> com.muyeon.app.ui.quote.LessonInquiry.openReceived(this@ResumeActivity, qid) },
                     )
                     com.muyeon.app.ui.common.TypeGateHost(gate)
-                    chatLimit?.let { e ->
-                        RecruitChatLimitDialog(
-                            e,
-                            onUpgrade = { chatLimit = null; com.muyeon.app.ui.membership.MembershipActivity.start(this@ResumeActivity) },
-                            onDismiss = { chatLimit = null },
-                        )
-                    }
+                    com.muyeon.app.ui.entitlement.PaywallHost(chatLimit, onClose = { chatLimit = null })
                 }
                 composable("reviews") {
                     ReviewListScreen(

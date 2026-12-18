@@ -178,7 +178,6 @@ fun NavGraphBuilder.castingStageGraph(
                 if (id != null) nav.navigate(r.casting(id))
             },
             onOpenMembership = { com.muyeon.app.ui.membership.MembershipActivity.start(context) },
-            onOpenMyPostings = { com.muyeon.app.ui.jobposting.JobPostingActivity.startList(context) },
         )
     }
     composable(r.newsList, listOf(navArgument("no") { type = NavType.IntType })) { e ->

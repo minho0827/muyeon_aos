@@ -83,6 +83,7 @@ import com.muyeon.app.ui.common.MuyeonDialog
 import com.muyeon.app.ui.common.MuyeonDialogAction
 import com.muyeon.app.ui.common.MuyeonDialogKind
 import com.muyeon.app.ui.jobposting.PostingLimitException
+import com.muyeon.app.ui.jobposting.paywallFor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -123,8 +124,6 @@ fun CastingCreateScreen(
     /** 등록이 끝나면 새 공고 id(못 받으면 null). */
     onCreated: (Int?) -> Unit,
     onOpenMembership: () -> Unit,
-    /** 한도 안내의 [내 공고 관리]. null 이면 버튼 숨김. */
-    onOpenMyPostings: (() -> Unit)? = null,
     /** 수정 모드(CastingEditFlow) — 원본으로 채우고 PATCH 로 저장. null 이면 새로 등록. */
     edit: CastingEdit? = null,
 ) {
@@ -137,7 +136,9 @@ fun CastingCreateScreen(
     var saving by remember { mutableStateOf(false) }
     var uploading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    var postingLimit by remember { mutableStateOf<PostingLimitException?>(null) }
+    // ★ 2026-12-16 공고 한도 안내 — 스토어·라우터가 정한 시트 하나.
+    val entitlements = org.koin.compose.koinInject<com.muyeon.app.ui.entitlement.EntitlementStore>()
+    var postingLimit by remember { mutableStateOf<com.muyeon.app.ui.entitlement.PaywallSheet?>(null) }
     var showExit by remember { mutableStateOf(false) }
     var created by remember { mutableStateOf<Int?>(null) }
     var createdDone by remember { mutableStateOf(false) }
@@ -179,9 +180,9 @@ fun CastingCreateScreen(
                 if (edit != null) { api.updateCasting(edit.id, CastingEditRules.patchBody(edit.original, form)); edit.id }
                 else api.createCasting(form.toJson(activityName))
             }
-                .onSuccess { created = it; createdDone = true }
+                .onSuccess { created = it; createdDone = true; entitlements.refresh() }
                 .onFailure { e ->
-                    if (e is PostingLimitException) postingLimit = e
+                    if (e is PostingLimitException) postingLimit = entitlements.paywallFor(e)
                     else errorMessage = e.message?.takeIf { it.isNotBlank() } ?: "등록에 실패했어요. 잠시 후 다시 시도해 주세요."
                 }
             saving = false
@@ -304,23 +305,11 @@ fun CastingCreateScreen(
             onDismiss = { errorMessage = null },
         )
     }
-    // 공고 한도 초과 — 작성 내용은 그대로 둔다(웹 keepForm 과 같음). 멤버면 [내 공고 관리]/[등급 올리기].
-    postingLimit?.let { e ->
-        val member = e.hasData && e.tier != null
-        val message = e.serverMessage ?: if (member)
-            "${e.tier} 멤버십은 공개 중인 ${e.kindLabel} 공고를 ${e.limit ?: 0}개까지 등록할 수 있어요(현재 ${e.used ?: 0}개). 마감할 공고를 정리하거나 멤버십 등급을 올려 주세요."
-        else "무료 회원은 공개중인 공고를 1개까지 등록할 수 있어요. 멤버십에 가입하면 공고를 더 등록할 수 있어요."
-        MuyeonDialog(
-            title = if (member) "공고 등록 한도에 도달했어요" else "공고를 하나 더 등록할까요?",
-            message = message,
-            actions = if (member) listOfNotNull(
-                onOpenMyPostings?.let { go -> MuyeonDialogAction("내 공고 관리", MuyeonDialogKind.CANCEL) { postingLimit = null; go() } },
-                MuyeonDialogAction("등급 올리기", MuyeonDialogKind.PRIMARY) { postingLimit = null; onOpenMembership() },
-                MuyeonDialogAction("닫기", MuyeonDialogKind.CANCEL) { postingLimit = null },
-            ) else listOf(
-                MuyeonDialogAction("멤버십 보기", MuyeonDialogKind.PRIMARY) { postingLimit = null; onOpenMembership() },
-                MuyeonDialogAction("다음에", MuyeonDialogKind.CANCEL) { postingLimit = null },
-            ),
+    // 공고 한도 초과 — 작성 내용은 그대로 둔다(웹 keepForm 과 같음).
+    postingLimit?.let { sheet ->
+        com.muyeon.app.ui.entitlement.PaywallDialog(
+            sheet,
+            onAction = { postingLimit = null; onOpenMembership() },
             onDismiss = { postingLimit = null },
         )
     }

@@ -58,7 +58,9 @@ fun ApplicantResumeScreen(
     var decisionPrompt by remember { mutableStateOf<ApplicantDecisionPrompt?>(null) }
     var infoMessage by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    var chatLimit by remember { mutableStateOf<RecruitChatLimitException?>(null) }
+    // ★ 2026-12-16 채팅 인원 한도 — 스토어·라우터가 정한 안내 시트.
+    val entitlements = org.koin.compose.koinInject<com.muyeon.app.ui.entitlement.EntitlementStore>()
+    var chatLimit by remember { mutableStateOf<com.muyeon.app.ui.entitlement.PaywallSheet?>(null) }
     val scope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
 
@@ -204,7 +206,7 @@ fun ApplicantResumeScreen(
                         }
                         .onFailure {
                             // 이번 달 새 강사·무용수 채팅 한도 → 오류 대신 한도 팝업
-                            if (it is RecruitChatLimitException) chatLimit = it else errorMessage = it.message
+                            if (it is RecruitChatLimitException) chatLimit = entitlements.paywallFor(it) else errorMessage = it.message
                         }
                     deciding = false
                 }
@@ -237,14 +239,7 @@ fun ApplicantResumeScreen(
     errorMessage?.let { msg ->
         QuoteDialog("오류", msg, "확인", onConfirm = { errorMessage = null }, onDismiss = { errorMessage = null })
     }
-    // 레슨 한도 팝업(LessonWizardScreen)과 같은 멤버십 화면(MembershipActivity)으로 보낸다.
-    chatLimit?.let { e ->
-        RecruitChatLimitDialog(
-            e,
-            onUpgrade = { chatLimit = null; com.muyeon.app.ui.membership.MembershipActivity.start(context) },
-            onDismiss = { chatLimit = null },
-        )
-    }
+    com.muyeon.app.ui.entitlement.PaywallHost(chatLimit, onClose = { chatLimit = null })
 }
 
 /** 이력서 본문 카드 — iOS `ApplicantResumeView.resumeBody` 1:1(흰 카드 + 12dp 라운드). */

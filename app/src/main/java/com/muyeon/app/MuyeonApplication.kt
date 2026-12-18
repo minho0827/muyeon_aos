@@ -41,6 +41,8 @@ class MuyeonApplication : Application() {
         org.koin.java.KoinJavaComponent.get<com.muyeon.app.ui.style.realtime.StyleNewDot>(com.muyeon.app.ui.style.realtime.StyleNewDot::class.java).install()
         // ★ 2026-12-08 스타일탭 오픈 이벤트 — 앱이 앞 · 로그인 · 진행 중이면 소켓으로 좋아요 10개 달성을 듣고 바로 팝업.
         org.koin.java.KoinJavaComponent.get<com.muyeon.app.ui.gift.GiftGoalObserver>(com.muyeon.app.ui.gift.GiftGoalObserver::class.java).install()
+        // ★ 2026-12-16 무료 횟수·유료 판정 — 앞으로 나올 때마다 · 계정 바뀜 · 결제 반영 때 다시 받는다(EntitlementStore).
+        org.koin.java.KoinJavaComponent.get<com.muyeon.app.ui.entitlement.EntitlementStore>(com.muyeon.app.ui.entitlement.EntitlementStore::class.java).install()
         com.muyeon.app.auth.DeviceSyncLifecycleObserver.install(org.koin.java.KoinJavaComponent.get(com.muyeon.app.auth.DeviceSync::class.java))
         MembershipBilling.start(this)
         Analytics.start(this)
