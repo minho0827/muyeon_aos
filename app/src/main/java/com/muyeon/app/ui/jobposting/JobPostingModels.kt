@@ -50,6 +50,8 @@ data class MyPosting(
     val bump: com.muyeon.app.ui.jobposting.bump.PostingBump? = null,
     /** ★ 2026-12-17 공고 반려(운영 검수) — 반려가 아니면 null. */
     val reject: com.muyeon.app.ui.jobposting.bump.PostingReject? = null,
+    /** ★ 2026-12-18 파워 공고(채용만) — 스위치 꺼짐(칸 없음)이면 null. */
+    val power: com.muyeon.app.ui.jobposting.power.PostingPower? = null,
 ) {
     /** kind 가 달라도 id 가 겹칠 수 있어 목록 key 는 조합. */
     val uid: String get() = "$kind-$id"
@@ -98,6 +100,7 @@ data class MyPosting(
             hiddenByRole = o.stringOrNull("hiddenByRole"),
             bump = com.muyeon.app.ui.jobposting.bump.PostingBump.from(o),
             reject = com.muyeon.app.ui.jobposting.bump.PostingReject.from(o),
+            power = com.muyeon.app.ui.jobposting.power.PostingPower.from(o),
         )
     }
 }
@@ -503,10 +506,13 @@ class JobPostingApi(internal val token: String?) {
         }
     }
 
-    suspend fun saveJob(id: Int?, form: JobForm, cover: com.muyeon.app.ui.cover.CoverSave? = null): Result<Int> {
+    /** [power] ★ 12-18 새 공고 [등록]에서만 — power:true + powerStyle(200P + 300P 한 번에 확인, 모자라면 402 · 아무것도 안 만듦). */
+    suspend fun saveJob(id: Int?, form: JobForm, cover: com.muyeon.app.ui.cover.CoverSave? = null, power: com.muyeon.domain.model.recruit.PowerStyle? = null): Result<Int> {
         val path = if (id != null) "/jobs/$id" else "/jobs"
         val method = if (id != null) "PATCH" else "POST"
-        return call(path, method, form.toJson(isEdit = id != null).putCover(cover)).map {
+        val body = form.toJson(isEdit = id != null).putCover(cover)
+        if (power != null && id == null) body.put("power", true).put("powerStyle", JSONObject(power.toMap()))
+        return call(path, method, body).map {
             JSONObject(it.ifBlank { "{}" }).optInt("id", id ?: 0)
         }
     }
@@ -531,6 +537,10 @@ class JobPostingApi(internal val token: String?) {
                         // 공고 공개 한도 — 무료/멤버 구분은 data.tier 로 한다(403, 서버 공통 에러 필터 { code, message, data }).
                         if (obj?.optString("code") == PostingLimitException.CODE) {
                             throw PostingLimitException.from(msg, obj.optJSONObject("data"))
+                        }
+                        // ★ 12-18 포인트 부족(402 POINT_INSUFFICIENT · POINTS_SHORT) — '모으기 먼저' 시트가 읽는 모양으로.
+                        com.muyeon.app.ui.common.NativeHttp.shortageOf(text)?.let { sh ->
+                            throw com.muyeon.app.ui.common.ApiMessageError(msg ?: "포인트 부족", res.code, obj?.optString("code"), obj?.optJSONObject("data"), sh)
                         }
                         // 긴급 대타 등 코드로 분기하는 화면이 있어 code·data 를 함께 싣는다.
                         throw PostingApiException(

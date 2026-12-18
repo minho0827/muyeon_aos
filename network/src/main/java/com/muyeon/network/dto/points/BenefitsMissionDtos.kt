@@ -129,8 +129,11 @@ data class PointCostItemDto(val feature: String? = null, val label: String? = nu
 
 /** 402 POINT_INSUFFICIENT 본문을 읽는다 — Map(Moshi) · JSON 어디서 왔든 같은 규칙. 값이 이상하면 null. */
 object PointShortageParser {
-    fun from(body: Map<String, Any?>?): PointShortage? {
-        if (body == null || body["code"] != PointShortage.CODE) return null
+    fun from(raw: Map<String, Any?>?): PointShortage? {
+        // ★ 12-18 파워 공고 기획은 POINTS_SHORT(필요 · 보유가 data 안에 올 수 있음)라 같이 받는다.
+        if (raw == null || (raw["code"] != PointShortage.CODE && raw["code"] != "POINTS_SHORT")) return null
+        @Suppress("UNCHECKED_CAST")
+        val body = if (raw["required"] == null) (raw["data"] as? Map<String, Any?>)?.let { raw + it } ?: raw else raw
         val required = num(body["required"]) ?: return null
         val balance = num(body["balance"]) ?: 0
         val shortfall = num(body["shortfall"]) ?: (required - balance).coerceAtLeast(0)

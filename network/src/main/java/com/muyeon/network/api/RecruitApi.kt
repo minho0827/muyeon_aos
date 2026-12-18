@@ -26,6 +26,10 @@ interface RecruitApi {
     @GET(ApiEndpoints.Recruit.JOBS_FOR_ME)
     suspend fun jobsForMe(@Query("limit") limit: Int): Response<List<JobCardDto>>
 
+    /** ★ 12-18 파워 공고 — 본문은 { items } 또는 배열이라 원문으로 받아 저장소에서 가른다. */
+    @GET(ApiEndpoints.Recruit.JOBS_POWER)
+    suspend fun jobsPower(): Response<okhttp3.ResponseBody>
+
     @GET(ApiEndpoints.Recruit.JOB_CATEGORIES)
     suspend fun jobCategories(): Response<JobCategoriesDto>
 

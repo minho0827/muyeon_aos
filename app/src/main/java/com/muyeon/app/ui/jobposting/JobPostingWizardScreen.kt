@@ -48,6 +48,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import com.muyeon.app.ui.jobposting.power.keepPlace
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -117,6 +119,20 @@ fun JobPostingWizardScreen(
     val scope = rememberCoroutineScope()
     val scroll = rememberScrollState()
     val required = com.muyeon.app.ui.common.rememberRequiredForm()
+    // ★ 2026-12-18 파워 공고 — 새 공고만(수정 · 임시저장은 서버가 power 를 버림). 스위치 꺼짐(404)이면 칸 · 합계 줄 없음.
+    val powerVm: com.muyeon.app.ui.jobposting.power.PowerWriteViewModel? =
+        if (jobId == null) org.koin.androidx.compose.koinViewModel() else null
+    val powerUi = powerVm?.state?.collectAsState()?.value ?: com.muyeon.app.ui.jobposting.power.PowerWriteUi(guide = com.muyeon.app.ui.points.PointsUiState.Empty)
+    val costs = com.muyeon.app.ui.points.rememberPointCosts()
+    val powerBill = powerUi.bill(costs.cost(com.muyeon.app.ui.points.PointCostTable.POSTING), costs.cost(com.muyeon.app.ui.points.PointCostTable.POSTING_POWER))
+    val shortage = com.muyeon.app.ui.points.shortage.rememberPointShortage(onEnough = { powerVm?.loadBalance() })
+    LaunchedEffect(powerVm) {
+        powerVm?.start()
+        powerVm?.events?.collect { e ->
+            if (e is com.muyeon.app.ui.jobposting.power.PowerWriteEvent.Skipped)
+                android.widget.Toast.makeText(ctx, ctx.getString(R.string.power_guide_skipped), android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
 
     LaunchedEffect(jobId) {
         jobId?.let { api.loadJob(it).onSuccess { f -> val w = f.withBlocks(); form = w; baseline = w } }
@@ -196,6 +212,8 @@ fun JobPostingWizardScreen(
 
     fun save(asDraft: Boolean) {
         if (saving) return
+        // ★ 12-18 파워는 새 공고 [등록]에서만 싣는다(임시저장 · 수정은 안 실음).
+        val power = if (asDraft || jobId != null) null else powerUi.sendStyle
         // 등록·수정 저장은 마감일 선택이 필수(임시저장은 작성 중이라 예외). 수정 모드 Step1 '저장'도 여기서 막는다.
         if (!asDraft && !deadlineChosen) {
             step = 1
@@ -220,11 +238,14 @@ fun JobPostingWizardScreen(
                 !form.status.isNullOrEmpty() && form.status != "DRAFT" -> form.status
                 else -> "OPEN"
             }
-            api.saveJob(jobId, form.copy(status = status))
-                .onSuccess { baseline = form; onSaved() }
+            api.saveJob(jobId, form.copy(status = status), power = power)
+                .onSuccess { powerVm?.closeConfirm(); baseline = form; onSaved() }
                 .onFailure {
+                    powerVm?.closeConfirm()
                     val msg = it.message.orEmpty()
                     when {
+                        // ★ 12-18 포인트 부족(402) — 아무것도 안 빠지고 공고도 안 생김. 쓰던 내용 그대로 '모으기 먼저'.
+                        shortage.handle(it) -> powerVm?.loadBalance()
                         it is PostingLimitException -> postingLimit = it
                         // 구 서버(message 에 코드만 실어 보내던 시절) 호환 — 종전 무료 회원 안내.
                         msg.contains(PostingLimitException.CODE) ->
@@ -242,11 +263,16 @@ fun JobPostingWizardScreen(
         form = applyJobAiDraft(form, d).let { f -> if (f.blocks.orEmpty().let(com.muyeon.app.ui.blocks.ContentBlocks::hasContent)) f else f.copy(blocks = null).withBlocks() }
     }
 
-    // 뒤로가기 공통 — 2단계 이상은 이전 단계로, 1단계는 이탈 확인.
-    fun requestBack() {
-        if (step > 0) { step -= 1; return }
-        if (isDirty) showExit = true else onClose()
+    // ★ 12-18 위쪽 뒤로가기 · 기기 뒤로 = 어느 단계든 공고 쓰기 전체를 나갈지 묻는다(쓴 내용 없으면 바로 나감).
+    //  한 단계 돌아가기는 아래 [이전]만.
+    fun requestExit() {
+        when (JobWizardNav.onTopBack(isDirty)) {
+            JobWizardNav.Exit.PROMPT -> showExit = true
+            JobWizardNav.Exit.CLOSE -> onClose()
+        }
     }
+    // 시트(안내 · 확인 · 사진)는 자기 창에서 뒤로를 먼저 받는다. 나가기 팝업이 떠 있으면 팝업이 받는다.
+    androidx.activity.compose.BackHandler(enabled = !showExit) { requestExit() }
 
     Column(Modifier.fillMaxSize().background(MuyeonColors.surface)) {
         // 내비 — 좌측 뒤로 / 가운데 제목 / 우측 미리보기
@@ -259,7 +285,7 @@ fun JobPostingWizardScreen(
             )
             Icon(
                 Icons.Filled.Close, "뒤로", tint = MuyeonColors.body,
-                modifier = Modifier.align(Alignment.CenterStart).size(18.dp).clickable { requestBack() },
+                modifier = Modifier.align(Alignment.CenterStart).size(18.dp).testTag("job.wizard.back").clickable { requestExit() },
             )
             Icon(
                 Icons.Outlined.Info, "공고 미리보기", tint = MuyeonColors.primary,
@@ -473,6 +499,20 @@ fun JobPostingWizardScreen(
                         fontFamily = customFontFamily, fontWeight = FontWeight.Medium, fontSize = 12.sp,
                         lineHeight = 18.sp, color = MuyeonColors.chevron,
                     )
+                    // ★ 2026-12-18 마지막 칸 — [파워 공고로 올리기 +300P](기본 꺼짐).
+                    //  확인 중에는 자리만 잡아 두고(투명) 켜짐이면 나타난다. 꺼짐 · 실패로 정해지면 뺀다.
+                    if (powerVm != null && (powerUi.available || powerUi.guide is com.muyeon.app.ui.points.PointsUiState.Loading)) Box(Modifier.keepPlace(powerUi.available)) {
+                        com.muyeon.app.ui.jobposting.power.PowerWriteSection(
+                            powerUi, powerBill.power, powerCardText(form),
+                            onToggle = {
+                                val turningOn = !powerUi.on
+                                powerVm.toggle()
+                                // 켜면 아래 미리보기 · 고르기가 보이게 내린다.
+                                if (turningOn) scope.launch { kotlinx.coroutines.delay(60); scroll.animateScrollTo(scroll.maxValue) }
+                            },
+                            onHelp = powerVm::openGuide, onStyle = powerVm::setStyle,
+                        )
+                    }
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -480,6 +520,15 @@ fun JobPostingWizardScreen(
 
         // ★ 12-17 상세 정보 단계 — 아래 줄(사진 · n/10) 위에 [이전] [다음].
         if (step == 1) com.muyeon.app.ui.blocks.BlockEditorToolbar(editor, blocks, locked = saving, tag = "job.blocks")
+        // ★ 12-18 아래 고정 합계 줄(파워 칸이 있는 새 공고 마지막 단계).
+        val powerFooter = step == 3 && powerVm != null && powerUi.available
+        // 칸 확인(서버)이 늦게 와도 버튼이 밀리지 않게 — 자리는 마지막 단계 내내 두고 투명도만 바꾼다.
+        //  스위치 꺼짐(404) · 확인 실패로 정해지면 그때 한 번만 뺀다(꺼진 앱에 빈 줄이 남지 않게).
+        val powerPending = powerUi.guide is com.muyeon.app.ui.points.PointsUiState.Loading
+        if (step == 3 && powerVm != null && (powerFooter || powerPending)) Column(Modifier.keepPlace(powerFooter)) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(MuyeonColors.border))
+            com.muyeon.app.ui.jobposting.power.PowerSumLine(powerBill, Modifier.padding(horizontal = 20.dp).padding(top = 8.dp))
+        }
         Row(
             Modifier.padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -491,13 +540,28 @@ fun JobPostingWizardScreen(
                     filled = false, enabled = !saving, modifier = Modifier.weight(1f),
                 ) { save(jobId == null) }
             } else {
-                JobButton("이전", filled = false, enabled = true, modifier = Modifier.weight(1f), back = true) { step -= 1 }
+                JobButton("이전", filled = false, enabled = true, modifier = Modifier.weight(1f), back = true) { step = JobWizardNav.onPrev(step) }
             }
             if (step < 3) {
                 // 공통 필수값 확인 — 이 단계에서 빠진 칸으로 스크롤·강조·토스트(RequiredForm). 마감일은 단계 2 묶음.
                 JobButton("다음", filled = true, enabled = true, modifier = Modifier.weight(1f)) {
                     if (required.validate(ctx, "s$step") && canNext) step += 1
                     else if (step == 1 && !deadlineChosen) android.widget.Toast.makeText(ctx, ctx.getString(R.string.required_missing, "지원 마감일"), android.widget.Toast.LENGTH_SHORT).show()
+                }
+            } else if (powerFooter) {
+                // [등록 · 500P] → 확인 시트 · 모자라면 [포인트 모으기 · 충전](모으기 · 충전 시트).
+                val short = powerBill.short
+                JobButton(
+                    when {
+                        saving -> stringResource(R.string.power_submit_saving)
+                        short -> stringResource(R.string.power_submit_short)
+                        else -> stringResource(R.string.power_submit, com.muyeon.app.ui.points.PointsFormat.number(powerBill.total))
+                    },
+                    filled = true, enabled = !saving, modifier = Modifier.weight(1f),
+                ) {
+                    if (short) shortage.show(powerBill.shortage())
+                    else if (!deadlineChosen) save(false) // 마감일 빠짐 안내는 save 가 한다.
+                    else powerVm?.openConfirm()
                 }
             } else {
                 JobButton(
@@ -584,8 +648,34 @@ fun JobPostingWizardScreen(
     errorMessage?.let { msg ->
         QuoteDialog("오류", msg, "확인", onConfirm = { errorMessage = null }, onDismiss = { errorMessage = null })
     }
+    // ★ 12-18 파워 공고 안내 3장 · 등록 확인 시트 · 포인트 부족(모으기 · 충전).
+    if (powerVm != null) {
+        powerUi.guidePage?.let { page ->
+            com.muyeon.app.ui.jobposting.power.PowerGuideSheet(
+                page, powerUi.style, powerCardText(form), powerBill.copy(on = true),
+                onSkip = powerVm::guideSkip, onPrev = powerVm::guidePrev, onNext = powerVm::guideNext, onDismiss = powerVm::guideDismiss,
+            )
+        }
+        if (powerUi.confirm && step == 3) {
+            com.muyeon.app.ui.jobposting.power.PowerConfirmSheet(
+                powerBill, powerUi.style, sending = saving, onPay = { save(false) }, onDismiss = powerVm::closeConfirm,
+            )
+        }
+        com.muyeon.app.ui.points.shortage.PointShortageHost(shortage, stringResource(R.string.power_feature_label))
+    }
     com.muyeon.app.ui.blocks.BlockToastHost(toasts, editor)
 }
+
+/** 파워 카드 글자 — 지금 쓰는 공고 값으로(제목이 비면 '채용 공고'). */
+@Composable
+private fun powerCardText(form: JobForm): com.muyeon.app.ui.jobposting.power.PowerCardText =
+    com.muyeon.app.ui.jobposting.power.powerCardText(
+        genre = form.genre,
+        salaryLabel = form.salary?.takeIf { it != "NEGOTIABLE" }?.let { JobFormOptions.salaryLabel(it) },
+        pay = form.pay ?: form.salary?.let { JobFormOptions.salaryLabel(it) },
+        title = form.title.ifBlank { "채용 공고" },
+        region = form.region, days = form.days, time = form.time,
+    )
 
 /**
  * ★ 2026-11-02 AI 지도 분야 코드 → 앱 칩 코드.
@@ -700,6 +790,15 @@ private fun displayDeadline(raw: String?): String {
 
 private const val DEADLINE_PLACEHOLDER = "날짜를 선택해 주세요"
 private const val DEADLINE_REQUIRED_MESSAGE = "마감일을 선택하거나 상시 모집을 선택해 주세요."
+
+/** ★ 12-18 공고 쓰기 뒤로 규칙 — 위쪽 뒤로 · 기기 뒤로는 전체 나가기, 아래 [이전]은 한 단계. */
+internal object JobWizardNav {
+    enum class Exit { PROMPT, CLOSE }
+    /** 쓴 내용이 있으면 나가기 팝업, 없으면 바로 나감(단계와 상관없음). */
+    fun onTopBack(dirty: Boolean): Exit = if (dirty) Exit.PROMPT else Exit.CLOSE
+    /** 아래 [이전] — 한 단계(첫 단계 아래로는 안 감). */
+    fun onPrev(step: Int): Int = (step - 1).coerceAtLeast(0)
+}
 
 /** 스텝 인디케이터 (1—2—3—4). */
 @Composable
@@ -1005,8 +1104,8 @@ private fun JobExitPrompt(
                 modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 16.dp),
             )
             ExitAction(saveLabel, MuyeonColors.primary, onSave)
-            ExitAction("저장 안 하고 나가기", MuyeonColors.danger, onDiscard)
-            ExitAction("계속 작성", MuyeonColors.textSub, onCancel)
+            ExitAction("저장 없이 나가기", MuyeonColors.danger, onDiscard)
+            ExitAction("계속 쓰기", MuyeonColors.textSub, onCancel)
         }
     }
 }

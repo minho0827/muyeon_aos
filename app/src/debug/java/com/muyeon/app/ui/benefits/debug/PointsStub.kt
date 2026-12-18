@@ -173,7 +173,7 @@ object PointsStub {
         calls += "${req.method} $path $sent".trim()
         Log.i(TAG, "${req.method} $path ${sent.take(200)}")
         if (config.slowMs > 0 && path == "/benefits") Thread.sleep(config.slowMs)
-        val (code, text) = synchronized(this) { com.muyeon.app.ui.cover.debug.CoverStub.route(req.method, path, sent) ?: com.muyeon.app.ui.blocks.debug.BlocksStub.route(req.method, path) ?: com.muyeon.app.ui.earnloop.debug.EarnLoopStub.route(req.method, path, req.url.encodedQuery.orEmpty(), sent) ?: Phase3Stub.route(req.method, path, req.url.query.orEmpty(), sent) ?: com.muyeon.app.ui.ailesson.debug.AiLessonStub.routeLessonTemplates(req.method, path, sent) ?: route(req.method, path, sent) }
+        val (code, text) = synchronized(this) { com.muyeon.app.ui.jobposting.power.debug.PowerStub.route(req.method, path, sent) ?: com.muyeon.app.ui.cover.debug.CoverStub.route(req.method, path, sent) ?: com.muyeon.app.ui.blocks.debug.BlocksStub.route(req.method, path) ?: com.muyeon.app.ui.earnloop.debug.EarnLoopStub.route(req.method, path, req.url.encodedQuery.orEmpty(), sent) ?: Phase3Stub.route(req.method, path, req.url.query.orEmpty(), sent) ?: com.muyeon.app.ui.ailesson.debug.AiLessonStub.routeLessonTemplates(req.method, path, sent) ?: route(req.method, path, sent) }
         if (code == -1) throw java.io.IOException("stub offline")
         return Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(code).message("stub")
             .body(text.toResponseBody("application/json".toMediaType())).build()

@@ -232,6 +232,34 @@ fun MyPostingsScreen(
         }
     }
 
+    // ★ 2026-12-18 파워 공고 — 파워 중 [스타일 바꾸기](무료) · 끝나면 [다시 올리기 300P]. 부족이면 모으기 · 충전 → 같은 시트 다시.
+    val powerVm: com.muyeon.app.ui.jobposting.power.PostingPowerViewModel = org.koin.androidx.compose.koinViewModel()
+    val powerUi by powerVm.state.collectAsState()
+    val powerShortage = com.muyeon.app.ui.points.shortage.rememberPointShortage(onEnough = powerVm::continueAfterCollect)
+    val powerSavedText = stringResource(R.string.power_style_saved)
+    val powerRepostedText = stringResource(R.string.power_reposted, com.muyeon.app.ui.jobposting.power.powerHours())
+    val powerActiveText = stringResource(R.string.power_active_already)
+    val powerFailText = stringResource(R.string.power_failed)
+    LaunchedEffect(powerVm) {
+        powerVm.events.collect { e ->
+            when (e) {
+                is com.muyeon.app.ui.jobposting.power.PostingPowerEvent.Done -> {
+                    // 그 줄만 바꾼다 — 목록을 다시 받지 않아 보던 자리 그대로.
+                    pages.items = pages.items.map { p ->
+                        if (p.kind == "JOB" && p.id == e.target.id && p.power != null) {
+                            p.copy(power = p.power.copy(until = e.result.powerUntil ?: p.power.until, style = e.result.style, active = true, canPower = false))
+                        } else p
+                    }
+                    bumpToastOf(if (e.target.repost) powerRepostedText else powerSavedText)
+                }
+                is com.muyeon.app.ui.jobposting.power.PostingPowerEvent.Shortage -> powerShortage.show(e.shortage)
+                com.muyeon.app.ui.jobposting.power.PostingPowerEvent.Active -> { bumpToastOf(powerActiveText); scope.launch { load() } }
+                is com.muyeon.app.ui.jobposting.power.PostingPowerEvent.Refused -> { bumpToastOf(e.message.ifBlank { powerFailText }); scope.launch { load() } }
+                com.muyeon.app.ui.jobposting.power.PostingPowerEvent.Failed -> bumpToastOf(powerFailText)
+            }
+        }
+    }
+
     val filtered = postings
 
     // 10-27 목록 화면 틀(ui/common/MuyeonListKit) — ‹ + 왼쪽 굵은 제목 + 캡슐 탭(개수), 회색 바탕 위 흰 카드(iOS 와 같다).
@@ -287,6 +315,11 @@ fun MyPostingsScreen(
                             },
                             onBump = {
                                 p.bump?.let { b -> bumpVm.open(com.muyeon.app.ui.jobposting.bump.BumpTarget(p.kind, p.id, p.title ?: "", b.cost)) }
+                            },
+                            onPower = { repost ->
+                                p.power?.let { w ->
+                                    powerVm.open(com.muyeon.app.ui.jobposting.power.PowerTarget.of(p.id, p.title ?: "", p.genre, p.region, p.days, w.cost, repost, w.style))
+                                }
                             },
                         )
                     }
@@ -345,6 +378,10 @@ fun MyPostingsScreen(
         com.muyeon.app.ui.jobposting.bump.PostingBumpSheet(sheet, onConfirm = bumpVm::confirm, onDismiss = bumpVm::dismiss, onRetryBalance = bumpVm::retryBalance)
     }
     com.muyeon.app.ui.points.shortage.PointShortageHost(shortage, stringResource(R.string.points_feature_bump))
+    powerUi.sheet?.let { sheet ->
+        com.muyeon.app.ui.jobposting.power.PowerStyleSheet(sheet, onStyle = powerVm::setStyle, onConfirm = powerVm::confirm, onDismiss = powerVm::dismiss, onRetryBalance = powerVm::retryBalance)
+    }
+    com.muyeon.app.ui.points.shortage.PointShortageHost(powerShortage, stringResource(R.string.power_feature_label))
 
     if (filterSheet) {
         com.muyeon.app.ui.common.ListFilterSheet(
@@ -437,6 +474,8 @@ private fun PostingCard(
     onDelete: () -> Unit,
     onStatus: (String) -> Unit,
     onBump: () -> Unit = {},
+    /** ★ 12-18 파워 — true = 다시 올리기 300P, false = 스타일 바꾸기(무료). */
+    onPower: (Boolean) -> Unit = {},
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     // ★ 2026-12-17 끌어올린 공고(24시간) — 카드 테두리도 공개 목록과 같은 주황(OR300).
@@ -533,6 +572,11 @@ private fun PostingCard(
         val bump = p.bump
         if (reject != null) PostingRejectLine(reject, p.uid)
         else if (bump != null && p.status == "OPEN" && !p.pendingVerification) PostingBumpLine(bump, p.uid, onBump)
+        // ★ 2026-12-18 파워 공고 줄(채용만 · 반려 · 인증 대기 아님).
+        val power = p.power
+        if (power != null && reject == null && !p.pendingVerification) {
+            com.muyeon.app.ui.jobposting.power.PostingPowerLine(power, p.uid, onChangeStyle = { onPower(false) }, onRepost = { onPower(true) })
+        }
     }
 }
 

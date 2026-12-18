@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ★ 2026-12-18 파워 공고(채용 공고만) — 문구는 기획(muyeon-backend docs/plans/power-ad-plan.md) 그대로 · 짧은 명사형. -->
+<resources>
+    <!-- 공고 쓰기 체크 칸 -->
+    <string name="power_check_title">파워 공고로 올리기</string>
+    <string name="power_check_sub">%1$d시간 채용 목록 맨 위 · 움직이는 카드</string>
+    <string name="power_check_cost">+%1$sP</string>
+    <string name="power_help">파워 공고가 뭐예요? · 안내 다시 보기</string>
+    <string name="power_preview_title">채용 목록 미리보기</string>
+    <string name="power_preview_sub">강사님에게 이렇게 보여요</string>
+    <string name="power_preview_sample_head">현대무용 강사</string>
+    <string name="power_preview_sample_title">현대무용 주말반</string>
+    <string name="power_preview_sample_region">마포구</string>
+
+    <!-- 고르기 -->
+    <string name="power_label_anim">움직임</string>
+    <string name="power_label_outline">글자 테두리 색</string>
+    <string name="power_label_text">바뀌는 글자 색</string>
+    <string name="power_label_color">카드 색</string>
+    <string name="power_label_icon">아이콘</string>
+    <string name="power_picked_outline">고른 테두리 색 · %1$s</string>
+    <string name="power_picked_text">고른 글자 색 · %1$s</string>
+    <string name="power_picked_color">고른 색 · %1$s</string>
+    <string name="power_picked_icon">고른 아이콘 · %1$s</string>
+    <string name="power_text_sample">가</string>
+
+    <string name="power_anim_a">A 빛 스치기</string>
+    <string name="power_anim_b">B 테두리 빛</string>
+    <string name="power_anim_c">C 글자 바뀜</string>
+    <string name="power_anim_a_name">빛 스치기</string>
+    <string name="power_anim_b_name">테두리 빛</string>
+    <string name="power_anim_c_name">글자 바뀜</string>
+
+    <string name="power_color_orange">주황</string>
+    <string name="power_color_coral">코랄</string>
+    <string name="power_color_lavender">라벤더</string>
+    <string name="power_color_sky">하늘</string>
+    <string name="power_color_gold">골드</string>
+    <string name="power_color_charcoal">차콜</string>
+
+    <string name="power_icon_mega">확성기</string>
+    <string name="power_icon_bolt">번개</string>
+    <string name="power_icon_star">별</string>
+    <string name="power_icon_heart">하트</string>
+    <string name="power_icon_note">음표</string>
+    <string name="power_icon_crown">왕관</string>
+
+    <string name="power_tone_none">없음</string>
+    <string name="power_tone_deep">진한 같은 색</string>
+    <string name="power_tone_black">검정</string>
+    <string name="power_tone_white">흰색</string>
+    <string name="power_tone_yellow">노랑</string>
+    <string name="power_tone_coral">코랄</string>
+    <string name="power_tone_cream">크림</string>
+
+    <!-- 카드 -->
+    <string name="power_card_headline">%1$s 강사 구해요!</string>
+    <string name="power_card_headline_any">강사 구해요!</string>
+    <string name="power_card_sub">무용연 채용 공고</string>
+    <string name="power_ad">광고</string>
+    <string name="power_salary_hourly">시급 %1$s</string>
+
+    <!-- 아래 고정 합계 줄 -->
+    <string name="power_sum_post">공고 등록 %1$sP</string>
+    <string name="power_sum_both">공고 %1$sP + 파워 공고 %2$sP</string>
+    <string name="power_sum_after">등록 뒤 %1$sP 남음</string>
+    <string name="power_sum_short">%1$sP 부족</string>
+    <string name="power_submit">등록 · %1$sP</string>
+    <string name="power_submit_short">포인트 모으기 · 충전</string>
+    <string name="power_submit_saving">등록 중</string>
+
+    <!-- 확인 시트 -->
+    <string name="power_confirm_title">등록 확인</string>
+    <string name="power_bill_post">공고 등록</string>
+    <string name="power_bill_power">파워 공고 %1$d시간</string>
+    <string name="power_bill_power_style">파워 공고 · %1$s</string>
+    <string name="power_bill_total">합계</string>
+    <string name="power_bill_mine">내 포인트</string>
+    <string name="power_bill_after">등록 뒤 내 포인트</string>
+    <string name="power_points">%1$sP</string>
+    <string name="power_points_change">%1$sP → %2$sP</string>
+    <string name="power_points_change_short">%1$sP → %2$sP 부족</string>
+    <string name="power_cancel">취소</string>
+    <string name="power_pay">%1$sP 쓰고 등록</string>
+    <string name="power_feature_label">파워 공고</string>
+
+    <!-- 안내 3장 -->
+    <string name="power_guide_1_title">파워 공고란?</string>
+    <string name="power_guide_1_body">%1$d시간 동안 채용 목록 맨 위에 노출\n움직이는 카드로 강사님에게 가장 먼저 노출</string>
+    <string name="power_guide_2_title">포인트 차감</string>
+    <string name="power_guide_2_body">등록 시 한 번에 차감\n포인트 부족 시 차감 없음</string>
+    <string name="power_guide_3_title">움직임 · 색 · 아이콘 고르기</string>
+    <string name="power_guide_3_body">고르는 즉시 미리보기에 반영\n등록 후에도 내 공고에서 무료로 변경</string>
+    <string name="power_guide_skip">다시 보지 않기</string>
+    <string name="power_guide_next">다음</string>
+    <string name="power_guide_prev">이전</string>
+    <string name="power_guide_ok">확인</string>
+    <string name="power_guide_skipped">[파워 공고가 뭐예요?]에서 다시 보기</string>
+
+    <!-- 채용 목록 맨 위 줄 -->
+    <string name="power_rail_title">파워 공고</string>
+
+    <!-- 내 공고 -->
+    <string name="power_active_until">파워 공고 · %1$s까지</string>
+    <string name="power_change_style">스타일 바꾸기</string>
+    <string name="power_repost">다시 올리기 %1$sP</string>
+    <string name="power_style_sheet_title">스타일 바꾸기</string>
+    <string name="power_style_sheet_free">무료 · 바로 반영</string>
+    <string name="power_style_save">저장</string>
+    <string name="power_repost_sheet_title">파워 공고 다시 올리기</string>
+    <string name="power_repost_effect">%1$d시간 채용 목록 맨 위</string>
+    <string name="power_repost_pay">%1$sP 쓰고 올리기</string>
+    <string name="power_balance_loading">보유 포인트 확인 중</string>
+    <string name="power_balance_error">보유 포인트 확인 실패</string>
+    <string name="power_style_saved">스타일 저장 완료</string>
+    <string name="power_reposted">파워 공고 %1$d시간 시작</string>
+    <string name="power_active_already">이미 파워 공고 중</string>
+    <string name="power_failed">저장 실패 · 잠시 후 다시 시도</string>
+    <string name="power_c_only">C 글자 바뀜에서 사용</string>
+</resources>

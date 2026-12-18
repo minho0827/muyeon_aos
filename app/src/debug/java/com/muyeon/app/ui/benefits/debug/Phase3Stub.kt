@@ -192,3 +192,8 @@ internal object Phase3Stub {
         return 200 to JSONObject().put("sent", n).put("charged", cost).put("balance", bal - cost).put("left", PointsStub.stubResendLeft).toString()
     }
 }
+
+/** ★ 12-18 파워 가짜 서버(PowerStub)가 내 공고 목록에 파워 칸을 덧붙일 때 쓴다. */
+internal object Phase3StubAccess {
+    fun postings(): String? = Phase3Stub.route("GET", "/me/postings/page", "", "")?.second
+}

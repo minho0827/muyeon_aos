@@ -123,6 +123,8 @@ class PointsDebugActivity : ResultActivity() {
                 com.muyeon.app.ui.ailesson.PrefsAiLessonDraftStore(this).clear()
             }
             com.muyeon.app.ui.cover.debug.CoverStub.reset(intent.getBooleanExtra("cover", true), intent.getIntExtra("coverFail", 0))
+            // ★ 12-18 파워 공고 — --ez power true(false = 스위치 꺼짐 404) · --ez powerSeen false(안내 본 적)
+            com.muyeon.app.ui.jobposting.power.debug.PowerStub.reset(intent.getBooleanExtra("power", true), intent.getBooleanExtra("powerSeen", false))
             com.muyeon.app.ui.blocks.debug.BlocksStub.reset(intent.getBooleanExtra("legacy", false))
             if (!intent.getBooleanExtra("keepDraft", false)) com.muyeon.app.ui.lesson.LessonWizardDraftStore(this).run { clear(null); clear(501) }
             runCatching { org.koin.core.context.GlobalContext.get().get<com.muyeon.app.ui.cover.DefaultCoverRepository>().clearCache() }
@@ -311,6 +313,7 @@ class PointsDebugActivity : ResultActivity() {
         when (screen) {
             "coverJob" -> com.muyeon.app.ui.jobposting.JobPostingWizardScreen(
                 api = remember { com.muyeon.app.ui.jobposting.JobPostingApi(null) }, jobId = null, onClose = { finish() }, onSaved = { saved = true },
+                prefillId = intent.getStringExtra("prefill"),
             )
             "coverSub" -> com.muyeon.app.ui.subwizard.SubWizardScreen(onClose = { finish() }, onCreated = { saved = true })
             "coverCasting" -> com.muyeon.app.ui.castingstage.create.CastingCreateScreen(

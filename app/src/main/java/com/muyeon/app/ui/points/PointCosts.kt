@@ -32,6 +32,8 @@ data class PointCostTable(
     val drawMin: Long,
     val drawMax: Long,
     val drawMaxMultiplier: Int,
+    /** ★ 12-18 파워 공고 노출 시간(응답 최상위 powerHours, 없으면 48). */
+    val powerHours: Int = 48,
 ) {
     fun cost(feature: String): Long = costs[feature] ?: DEFAULT.costs[feature] ?: 0L
 
@@ -48,6 +50,8 @@ data class PointCostTable(
         const val AUTO_QUOTE = "AUTO_QUOTE"
         const val POSTING_BUMP = "POSTING_BUMP"
         const val REMIND = "REMIND"
+        /** ★ 12-18 파워 공고 24시간(채용 공고만). */
+        const val POSTING_POWER = "POSTING_POWER"
 
         /** 받은 적이 없을 때만 쓰는 지금 값(서버 point-features.rules · point-config.live 기본값과 같음). */
         val DEFAULT = PointCostTable(
@@ -55,7 +59,7 @@ data class PointCostTable(
             costs = mapOf(
                 QUOTE_SEND to 200L, LESSON_REQUEST to 200L, LESSON_REQUEST_BROADCAST to 500L, POSTING to 200L,
                 RESUME_VIEW to 100L, SUB_DISPATCH to 500L, AI_TEXT to 100L, AI_IMAGE to 200L, AUTO_QUOTE to 200L,
-                POSTING_BUMP to 300L, REMIND to 100L,
+                POSTING_BUMP to 300L, REMIND to 100L, POSTING_POWER to 300L,
             ),
             attendance = 10, streakDays = 3, streakBonus = 2, drawMin = 50, drawMax = 200, drawMaxMultiplier = 5,
         )
@@ -84,6 +88,7 @@ data class PointCostTable(
                 drawMin = l("drawMin", base.drawMin),
                 drawMax = l("drawMax", base.drawMax),
                 drawMaxMultiplier = n("drawMaxMultiplier", base.drawMaxMultiplier),
+                powerHours = o.optInt("powerHours", -1).takeIf { it in 1..720 } ?: base.powerHours,
             )
         }.getOrNull()
     }

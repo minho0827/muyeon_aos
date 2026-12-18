@@ -22,6 +22,10 @@ data class JobCard(
     val createdAt: String?,
     /** ★ 2026-12-17 포인트 3차 — 끌어올린 뒤 24시간 강조('끌어올림' 칩 + 주황 테두리). 스위치 꺼짐이면 서버가 칸을 안 줘 false. */
     val highlighted: Boolean = false,
+    /** ★ 2026-12-18 파워 공고 모양 — 파워 중일 때만(GET /jobs/power 는 늘 있음). 없으면 일반 카드. */
+    val power: PowerStyle? = null,
+    /** 파워 공고 끝나는 시각(ISO). */
+    val powerUntil: String? = null,
 )
 
 /** 대타공고 줄(웹 SubList 행 — 사진 없음). */

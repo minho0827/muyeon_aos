@@ -129,6 +129,10 @@ val viewModelModule = module {
     // ★ 2026-12-17 포인트 3차 — 공고 끌어올리기 · 구인 알림 다시 보내기(요청마다 하나: parametersOf(quoteId)).
     single<com.muyeon.app.ui.jobposting.bump.PostingBumpRepository> { com.muyeon.app.ui.jobposting.bump.PostingBumpApi(com.muyeon.app.ui.common.NativeHttp(androidContext())) }
     viewModel { com.muyeon.app.ui.jobposting.bump.PostingBumpViewModel(get(), get(), get()) }
+    // ★ 2026-12-18 파워 공고 — 공고 쓰기 칸 · 내 공고 스타일 바꾸기 · 다시 올리기.
+    single<com.muyeon.app.ui.jobposting.power.PowerRepository> { com.muyeon.app.ui.jobposting.power.PowerApi(com.muyeon.app.ui.common.NativeHttp(androidContext())) }
+    viewModel { com.muyeon.app.ui.jobposting.power.PowerWriteViewModel(get(), get(), get()) }
+    viewModel { com.muyeon.app.ui.jobposting.power.PostingPowerViewModel(get(), get(), get()) }
     single<com.muyeon.app.ui.quote.boost.QuoteBoostRepository> { com.muyeon.app.ui.quote.boost.QuoteBoostApi(com.muyeon.app.ui.common.NativeHttp(androidContext())) }
     viewModel { p -> com.muyeon.app.ui.quote.boost.QuoteBoostViewModel(p.get(), get(), get()) }
     // ★ 2026-12-17 대표 사진 기본 이미지(비트) — 쓰기 화면마다 koinViewModel(key = "cover.<화면>").

@@ -30,11 +30,20 @@ fun JobListContent(s: HireUiState, page: JobPage, grid: LazyGridState, onOpen: (
     val applied = stringResource(R.string.home_job_applied)
     val viewed = stringResource(R.string.home_job_viewed)
     val side = if (s.layout == JobListLayout.ROW) Dimensions.spacingM else Dimensions.spacingL
+    // ★ 12-18 파워 줄이 늦게 오면 목록은 첫 공고 카드에 붙어 있어 줄이 화면 위로 숨는다 — 맨 위를 보던 중이면 줄이 보이게 맨 위로.
+    val hasPower = s.power.isNotEmpty()
+    androidx.compose.runtime.LaunchedEffect(hasPower) {
+        if (hasPower && grid.firstVisibleItemIndex <= 1 && grid.firstVisibleItemScrollOffset == 0) grid.scrollToItem(0)
+    }
     LazyVerticalGrid(
         GridCells.Fixed(s.layout.columns), Modifier.fillMaxSize().testTag("recruit.list"), grid,
         contentPadding = PaddingValues(start = side, end = side, top = Dimensions.spacingXS, bottom = tabBarBottomPadding()),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(Dimensions.spacingM),
     ) {
+        // ★ 2026-12-18 맨 위 "파워 공고" 가로 줄 — 0개면 칸 자체를 넣지 않는다(맨 위 판정이 어긋나지 않게).
+        if (s.power.isNotEmpty()) item(key = "power", span = { GridItemSpan(maxLineSpan) }, contentType = "power") {
+            com.muyeon.app.ui.jobposting.power.PowerRail(s.power, onOpen, contentPadding = PaddingValues(0.dp))
+        }
         items(l.items, key = { it.id }) { j ->
             val status = when (j.id) { in s.applied -> applied; in s.viewed -> viewed; else -> null }
             JobCell(s.layout, j, status, j.id in s.liked, onClick = { onOpen(j.id) }, onLike = { onLike(j.id) })

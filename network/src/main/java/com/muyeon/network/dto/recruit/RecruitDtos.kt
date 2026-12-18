@@ -17,16 +17,26 @@ data class JobCardDto(
     val highlighted: Boolean? = null,
     /** ★ 12-17 대표 사진 기본 이미지(사진 없고 스위치 켜짐일 때만). */
     val coverDefault: com.muyeon.network.dto.write.CoverDefaultDto? = null,
+    /** ★ 2026-12-18 파워 공고 모양(객체 · 옛 응답은 JSON 글자일 수 있음) · 끝나는 시각. 파워가 아니면 없음. */
+    val powerStyle: Any? = null,
+    val powerUntil: String? = null,
 ) {
-    fun toDomain() = id?.let {
+    /** [power] true = 파워 줄 항목(모양이 없어도 기본 모양). */
+    fun toDomain(power: Boolean = false) = id?.let {
         JobCard(
             it, title?.takeIf { t -> t.isNotBlank() }.orEmpty(), academy?.takeIf { a -> a.isNotBlank() },
             (image?.takeIf { s -> s.isNotBlank() } ?: imageUrl?.takeIf { s -> s.isNotBlank() })?.takeIf { s -> s.isNotBlank() }, genre?.takeIf { s -> s.isNotBlank() }, job?.takeIf { s -> s.isNotBlank() },
             region?.takeIf { s -> s.isNotBlank() }, days?.takeIf { s -> s.isNotBlank() }, time?.takeIf { s -> s.isNotBlank() },
             pay?.takeIf { s -> s.isNotBlank() }, salary, fields.orEmpty(), details?.deadline, createdAt, highlighted == true,
+            power = com.muyeon.domain.model.recruit.PowerStyle.fromRaw(powerStyle) ?: com.muyeon.domain.model.recruit.PowerStyle.DEFAULT.takeIf { power },
+            powerUntil = powerUntil?.takeIf { s -> s.isNotBlank() },
         )
     }
 }
+
+/** ★ 2026-12-18 GET /jobs/power — { items:[…] } (배열로 와도 받는다 — 저장소에서 가른다). */
+@JsonClass(generateAdapter = true)
+data class PowerJobsDto(val items: List<JobCardDto>? = null)
 
 @JsonClass(generateAdapter = true)
 data class JobDetailsDto(val deadline: String? = null)

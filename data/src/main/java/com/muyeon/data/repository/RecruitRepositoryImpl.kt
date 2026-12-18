@@ -30,6 +30,23 @@ class RecruitRepositoryImpl(private val api: RecruitApi, private val moshi: Mosh
     override suspend fun jobsForMe(): ApiResult<List<JobCard>> =
         safeApiCall(moshi) { api.jobsForMe(FOR_ME) }.map { it.mapNotNull { d -> d.toDomain() } }
 
+    override suspend fun jobsPower(): ApiResult<List<JobCard>> =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            // 본문 읽기는 네트워크라 IO 에서.
+            safeApiCall(moshi) { api.jobsPower() }.map { body -> body.use { parsePower(it.string()) } }
+        }
+
+    /** { items:[…] } 또는 […] — 모르는 모양은 빈 줄. */
+    private fun parsePower(text: String): List<JobCard> = runCatching {
+        val t = text.trim()
+        val dtos = if (t.startsWith("[")) {
+            moshi.adapter<List<com.muyeon.network.dto.recruit.JobCardDto>>(
+                com.squareup.moshi.Types.newParameterizedType(List::class.java, com.muyeon.network.dto.recruit.JobCardDto::class.java),
+            ).fromJson(t)
+        } else moshi.adapter(com.muyeon.network.dto.recruit.PowerJobsDto::class.java).fromJson(t)?.items
+        dtos.orEmpty().mapNotNull { it.toDomain(power = true) }.distinctBy { it.id }
+    }.onFailure { android.util.Log.w("RecruitRepo", "jobs/power parse", it) }.getOrDefault(emptyList())
+
     override suspend fun subs(region: ActiveRegion?, filter: SubFilter): ApiResult<List<SubRow>> {
         val now = System.currentTimeMillis()
         return safeApiCall(moshi) {

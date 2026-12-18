@@ -44,6 +44,8 @@ data class HireUiState(
     val applied: Set<Long> = emptySet(),
     val viewed: Set<Long> = emptySet(),
     val liked: Set<Long> = emptySet(),
+    /** ★ 2026-12-18 맨 위 "파워 공고" 가로 줄(0개 · 스위치 꺼짐이면 줄 없음). */
+    val power: List<JobCard> = emptyList(),
 ) {
     /** 화면 순서의 카테고리 코드 — 맨 앞 null 이 '전체'. */
     val codes: List<String?> get() = listOf<String?>(null) + categories.map { it.code }

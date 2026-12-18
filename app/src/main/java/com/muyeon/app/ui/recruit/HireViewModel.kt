@@ -61,6 +61,7 @@ class HireViewModel(
         loadCategories()
         ensureLoaded(_state.value.selected)
         loadSide()
+        loadPower()
         // 공고를 고치거나 마감·삭제하고 돌아왔다 — 보던 만큼 조용히 다시 받는다(자리 그대로).
         viewModelScope.collectAppResults(ResultKeys.JOB_POSTINGS) { reload() }
         // 계정 바뀜 — 지원함·열람함·찜을 비우고 다시.
@@ -70,7 +71,7 @@ class HireViewModel(
     // ── 화면이 다시 보일 때 ──
 
     /** 다른 탭에서 옮겨 왔다 — 카테고리와 목록을 다시. */
-    fun onTabSelected() { loadCategories(); reload(); loadSide() }
+    fun onTabSelected() { loadCategories(); reload(); loadSide(); loadPower() }
 
     /** 상세에서 돌아왔다 — 목록은 그대로(위치 유지), 표시만. */
     fun onReturn() = loadSide()
@@ -79,7 +80,7 @@ class HireViewModel(
     fun onResume() {
         loadCategories()
         val at = loadedAt[_state.value.selected] ?: 0L
-        if (System.currentTimeMillis() - at > STALE_AFTER_MS) reload()
+        if (System.currentTimeMillis() - at > STALE_AFTER_MS) { reload(); loadPower() }
         loadSide()
     }
 
@@ -142,7 +143,25 @@ class HireViewModel(
     /** 화면에 보이는 장 — 아직 안 받았으면 받는다. */
     fun ensureLoaded(code: String?) { if (loadedAt[code] == null && loads[code]?.isActive != true && _state.value.page(code).list.errorMessage == null) load(code) }
 
-    fun refresh(code: String?) = load(code, pull = true)
+    fun refresh(code: String?) { load(code, pull = true); loadPower(force = true) }
+
+    // ── ★ 12-18 파워 공고 줄 ──
+
+    private var powerJob: Job? = null
+    private var powerAt = 0L
+
+    /**
+     * 서버가 DB 노출 횟수로 정한 순서 그대로(앱에서 섞거나 정렬하지 않는다). 부를 때마다 횟수가 세지므로
+     *  화면 열 때 한 번 — 30초 안에 또 부르지 않는다(처음 열기 + 탭 선택이 겹쳐도 한 번). 당겨서 새로고침만 예외.
+     *  실패 · 꺼짐이면 줄을 숨긴다.
+     */
+    private fun loadPower(force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && (powerJob?.isActive == true || now - powerAt < POWER_MIN_GAP_MS)) return
+        powerAt = now
+        powerJob?.cancel()
+        powerJob = viewModelScope.launch { val p = jobs.power(); _state.update { it.copy(power = p) } }
+    }
 
     fun retry(code: String?) {
         setPage(code) { JobPage() }
@@ -242,6 +261,7 @@ class HireViewModel(
     private fun saveFilter(f: JobFilter) { saved[K_CAREERS] = ArrayList(f.careers); saved[K_SALARIES] = ArrayList(f.salaries) }
 
     private companion object {
+        private const val POWER_MIN_GAP_MS = 30_000L
         const val K_VIEW = "recruit.hire.view"
         const val K_CATEGORIES = "recruit.hire.categories"
         const val K_CATEGORY = "category"

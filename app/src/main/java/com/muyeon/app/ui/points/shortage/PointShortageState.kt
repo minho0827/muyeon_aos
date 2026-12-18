@@ -105,6 +105,7 @@ class PointShortageState internal constructor(shortage: PointShortage?, collecti
             "LESSON_REQUEST_BROADCAST" -> R.string.points_feature_job_alert
             "POSTING" -> R.string.points_feature_posting
             "POSTING_BUMP" -> R.string.points_feature_bump
+            "POSTING_POWER" -> R.string.power_feature_label
             "RESUME_VIEW" -> R.string.points_feature_resume_view
             "SUB_DISPATCH" -> R.string.points_feature_sub_urgent
             "AI_TEXT" -> R.string.points_feature_ai_text
