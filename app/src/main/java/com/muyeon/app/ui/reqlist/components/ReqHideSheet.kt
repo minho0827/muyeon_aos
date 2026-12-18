@@ -50,14 +50,15 @@ fun ReqHideSheet(item: ReqListItem, canHideRequester: Boolean, onPick: (ReqHideM
         Modifier.fillMaxWidth().clip(SheetShape).background(AppColors.Surface)
             .clickable(remember { MutableInteractionSource() }, indication = null) { }
             .navigationBarsPadding()
-            .padding(start = Dimensions.gutter, end = Dimensions.gutter, top = 6.dp, bottom = Dimensions.gutter)
+            .padding(start = Dimensions.gutter, end = Dimensions.gutter, top = 6.dp, bottom = Dimensions.spacingL)
             .testTag("reqlist.hideSheet"),
     ) {
-        Box(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(AppColors.ChipBorder))
+        // iOS ReqHidePanel 숫자 — 손잡이 36×5(위 6 · 아래 14) · 제목 18 · 안내 위 6 아래 16.
+        Box(Modifier.fillMaxWidth().padding(bottom = 14.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(36.dp, 5.dp).clip(RoundedCornerShape(2.5.dp)).background(AppColors.DividerStrong))
         }
-        Text(stringResource(R.string.reqlist_hide_title), style = AppTypography.Title18, color = AppColors.TextHead, modifier = Modifier.padding(top = 4.dp))
-        Text(stringResource(R.string.reqlist_hide_sub), style = AppTypography.Sub13, color = AppColors.TextSub, modifier = Modifier.padding(top = 4.dp, bottom = 14.dp))
+        Text(stringResource(R.string.reqlist_hide_title), style = AppTypography.Title18, color = AppColors.TextHead)
+        Text(stringResource(R.string.reqlist_hide_sub), style = AppTypography.Sub13, color = AppColors.TextSub, modifier = Modifier.padding(top = 6.dp, bottom = Dimensions.spacingL))
         Option(
             R.drawable.ic_req_eye_off, stringResource(R.string.reqlist_hide_one),
             "${ReqLabels.category(item)} · ${ReqLabels.title(item)}", enabled = true, tag = "reqlist.hide.one",
@@ -65,7 +66,13 @@ fun ReqHideSheet(item: ReqListItem, canHideRequester: Boolean, onPick: (ReqHideM
         Option(
             R.drawable.ic_req_person,
             stringResource(if (item.isAcademy) R.string.reqlist_hide_academy else R.string.reqlist_hide_member),
-            stringResource(if (canHideRequester) R.string.reqlist_hide_member_sub else R.string.reqlist_hide_guest_sub),
+            stringResource(
+                when {
+                    !canHideRequester -> R.string.reqlist_hide_guest_sub
+                    item.isAcademy -> R.string.reqlist_hide_academy_sub
+                    else -> R.string.reqlist_hide_member_sub
+                },
+            ),
             enabled = canHideRequester, tag = "reqlist.hide.member",
         ) { onPick(ReqHideMode.REQUESTER) }
         SheetButton(SheetAction(stringResource(R.string.reqlist_cancel), false, onCancel), Modifier.padding(top = 4.dp).fillMaxWidth().testTag("reqlist.hide.cancel"))
@@ -77,13 +84,13 @@ private fun Option(icon: Int, title: String, sub: String, enabled: Boolean, tag:
     Row(
         Modifier.padding(bottom = 8.dp).fillMaxWidth().height(60.dp)
             .alpha(if (enabled) 1f else .35f)
-            .clip(RoundedCornerShape(12.dp)).border(1.dp, AppColors.ChipBorder, RoundedCornerShape(12.dp)).background(AppColors.Surface)
+            .clip(RoundedCornerShape(10.dp)).border(1.dp, AppColors.ChipBorder, RoundedCornerShape(10.dp)).background(AppColors.Surface)
             .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 14.dp).testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(AppColors.SurfaceMuted), contentAlignment = Alignment.Center) {
-            Icon(painterResource(icon), null, tint = AppColors.TextSub, modifier = Modifier.size(18.dp))
+            Icon(painterResource(icon), null, tint = Color.Unspecified, modifier = Modifier.size(18.dp))
         }
         Column(Modifier.weight(1f)) {
             Text(title, style = AppTypography.Body14SemiBold, color = AppColors.TextHead, maxLines = 1, overflow = TextOverflow.Ellipsis)

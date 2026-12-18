@@ -24,6 +24,8 @@ object ReqListStub {
         /** 견적 보내기 응답: ok | fail(500). */
         val send: String = "ok",
         val empty: Boolean = false,
+        /** ★ 12-18 iOS 가짜 서버(MarketSmokeReqList.swift)와 같은 요청 8개 — iOS · AOS 화면을 나란히 비교할 때. */
+        val ios: Boolean = false,
     )
 
     @Volatile var config = Config()
@@ -47,8 +49,10 @@ object ReqListStub {
         config = c
         calls.clear()
         hiddenQuotes.clear(); hiddenRequesters.clear(); sent.clear()
-        sent += 104
-        hiddenQuotes += 109
+        if (!c.ios) {
+            sent += 104
+            hiddenQuotes += 109
+        }
         balance = c.balance
     }
 
@@ -84,7 +88,7 @@ object ReqListStub {
         }
         Regex("/quotes/(\\d+)").matchEntire(path)?.let { m ->
             val id = m.groupValues[1].toInt()
-            val s = SAMPLES.firstOrNull { it.id == id } ?: return 404 to """{"message":"없음"}"""
+            val s = samples().firstOrNull { it.id == id } ?: return 404 to """{"message":"없음"}"""
             return 200 to JSONObject().put("quote", s.raw()).put("responses", JSONArray()).toString()
         }
         return when (path) {
@@ -110,7 +114,7 @@ object ReqListStub {
         val cats = q["categories"]?.split(",")?.filter { it.isNotBlank() }.orEmpty()
         val regions = q["regionCodes"]?.split(",")?.filter { it.isNotBlank() }.orEmpty()
         val fmts = q["formats"]?.split(",")?.filter { it.isNotBlank() }.orEmpty()
-        val base = SAMPLES.filter { it.kind == tab }
+        val base = samples().filter { it.kind == tab }
             .filter { cats.isEmpty() || it.cat in cats }
             .filter { regions.isEmpty() || regions.any { r -> it.sido == r.take(2) && (r.length == 2 || it.gu == r) } }
             .filter { fmts.isEmpty() || it.formats.any { f -> f in fmts } }
@@ -118,13 +122,14 @@ object ReqListStub {
             .filter { q["notSent"] != "1" || it.id !in sent }
         val list = if (config.empty) emptyList() else base.filter { (hiddenBy(it) != null) == hiddenOnly }
         val sorted = if (q["sort"] == "deadline") list.sortedBy { it.leftH } else list.sortedBy { it.agoMin }
-        val hiddenCount = SAMPLES.count { it.kind == tab && hiddenBy(it) != null }
+        val hiddenCount = samples().count { it.kind == tab && hiddenBy(it) != null }
         val sido = JSONObject()
-        SAMPLES.filter { it.kind == tab && hiddenBy(it) == null }.groupBy { it.sido }.forEach { (k, v) -> sido.put(k, v.size) }
+        samples().filter { it.kind == tab && hiddenBy(it) == null }.groupBy { it.sido }.forEach { (k, v) -> sido.put(k, v.size) }
         val items = JSONArray()
         sorted.forEach { s -> items.put(s.raw().put("mySent", s.id in sent).put("hiddenBy", if (hiddenOnly) hiddenBy(s) else JSONObject.NULL)) }
         return JSONObject().put("needsGenre", false).put("items", items).put("total", sorted.size).put("page", 0).put("hasMore", false)
-            .put("myCategoryIds", JSONArray(listOf("ballet"))).put("newIds", JSONArray())
+            .put("myCategoryIds", JSONArray(if (config.ios) listOf("ballet", "modern") else listOf("ballet")))
+            .put("newIds", JSONArray(if (config.ios) listOf(901, 911) else emptyList()))
             .apply { if (!hiddenOnly) put("hiddenCount", hiddenCount) }
             .put("sidoCounts", sido).toString()
     }
@@ -136,12 +141,15 @@ object ReqListStub {
         val region: String, val sido: String, val gu: String, val method: String, val whenCode: String, val days: List<String>,
         val times: List<String>, val formats: List<String>, val agoMin: Long, val leftH: Long, val memo: String? = null,
         val academy: String? = null, val pay: String? = null, val emp: String? = null, val guest: Boolean = false,
+        /** iOS 가짜 서버 글자 규칙(형태 '개인' · 시작 '시작일 협의' · 남긴 말 칸 memo). */
+        val iosStyle: Boolean = false,
     ) {
         fun raw(): JSONObject {
             val now = System.currentTimeMillis()
             val dayL = mapOf("mon" to "월", "tue" to "화", "wed" to "수", "thu" to "목", "fri" to "금", "sat" to "토", "sun" to "일")
             val timeL = mapOf("dawn" to "이른 오전", "morning" to "오전", "noon" to "오후", "afternoon" to "늦은 오후", "evening" to "저녁", "night" to "늦은 저녁")
-            val fmtL = mapOf("private" to "개인 레슨", "group" to "그룹 레슨", "academy" to "학원 수업", "online" to "온라인")
+            val fmtL = if (iosStyle) mapOf("private" to "개인", "group" to "그룹", "academy" to "학원 수업", "online" to "온라인")
+            else mapOf("private" to "개인 레슨", "group" to "그룹 레슨", "academy" to "학원 수업", "online" to "온라인")
             val methodL = mapOf("visitMe" to "출강", "visitThem" to "강사 위치로", "any" to "장소 상관없음")
             val whenL = mapOf("asap" to "바로 시작", "week" to "일주일 안", "negotiable" to "시작 협의")
             return JSONObject().put("id", id).put("requesterId", uid).put("categoryId", cat).put("categoryLabel", catLabel)
@@ -149,17 +157,40 @@ object ReqListStub {
                 .put("createdAt", Instant.ofEpochMilli(now - agoMin * 60_000).toString())
                 .put("expiresAt", Instant.ofEpochMilli(now + leftH * 3_600_000).toString())
                 .put("cardTitle", title).put("targetSummary", target ?: JSONObject.NULL)
-                .put("method", method).put("methodLabel", methodL[method]).put("when", whenCode).put("whenLabel", whenL[whenCode])
+                .put("method", method).put("methodLabel", methodL[method]).put("when", whenCode)
+                .put("whenLabel", if (iosStyle) (if (whenCode == "asap") "바로 시작" else "시작일 협의") else whenL[whenCode])
                 .put("days", JSONArray(days)).put("dayLabels", JSONArray(days.map { dayL[it] }))
                 .put("times", JSONArray(times)).put("timeLabels", JSONArray(times.map { timeL[it] }))
                 .put("formats", JSONArray(formats)).put("formatLabels", JSONArray(formats.map { fmtL[it] }))
                 .put("requesterKind", kind).put("requesterType", kind).put("academyName", academy ?: JSONObject.NULL)
                 .put("payLabel", pay ?: JSONObject.NULL).put("employmentLabel", emp ?: JSONObject.NULL)
                 .put("guestRequest", guest).put("placeOwner", if (method == "visitThem") "TEACHER" else "MEMBER")
-                .put("answers", JSONArray().apply { memo?.let { put(JSONObject().put("questionId", "detail").put("text", it)) } })
+                .put("answers", JSONArray().apply { memo?.let { put(JSONObject().put("questionId", if (iosStyle) "memo" else "detail").put("text", it)) } })
                 .apply { if (kind == "ACADEMY") put("requesterBadge", "학원 요청") }
         }
     }
+
+    fun samples(): List<Sample> = if (config.ios) IOS_SAMPLES else SAMPLES
+
+    /** iOS MarketSmokeReqList.rows 그대로(시간 · 마감 · 글 · 회원 번호). 회원 번호 없는 904 는 비회원. */
+    val IOS_SAMPLES = listOf(
+        Sample(901, 71, "GENERAL", "ballet", "발레", "발레 기초부터 배우고 싶어요", "30대 여성 · 입문", "서울 강서구", "11", "11500", "visitThem", "asap",
+            listOf("mon", "wed"), listOf("evening"), listOf("private"), 60, 20, "퇴근 후 주 2회 가능해요. 자세 교정 위주로 배우고 싶어요.", iosStyle = true),
+        Sample(902, 72, "GENERAL", "modern", "현대무용", "입시 현대무용 레슨", "고등학생 · 입시", "서울 마포구", "11", "11440", "visitMe", "flex",
+            listOf("sat", "sun"), listOf("morning"), listOf("private"), 180, 24 * 6, "예고 입시 준비 중이에요.", iosStyle = true),
+        Sample(903, 73, "GENERAL", "korean", "한국무용", "한국무용 취미반 찾아요", "50대 여성 · 취미", "경기 성남시", "41", "41130", "any", "flex",
+            listOf("tue", "thu"), listOf("noon"), listOf("group"), 60 * 26, 24 * 12, iosStyle = true),
+        Sample(904, GUEST_UID, "GENERAL", "practical", "실용무용", "K-POP 커버댄스 배우기", "중학생 · 입문", "인천 연수구", "28", "28185", "visitThem", "asap",
+            listOf("fri"), listOf("afternoon"), listOf("private"), 60 * 5, 24 * 3, "친구랑 같이 배우고 싶어요.", guest = true, iosStyle = true),
+        Sample(905, 71, "GENERAL", "barre", "바레", "바레 운동 1:1 레슨", "40대 여성 · 체형 관리", "서울 송파구", "11", "11710", "visitMe", "flex",
+            listOf("mon", "tue", "wed", "thu", "fri"), listOf("dawn"), listOf("private"), 60 * 48, 24 * 178, iosStyle = true),
+        Sample(906, 74, "GENERAL", "ballet", "발레", "성인 발레 토슈즈 과정", "20대 여성 · 중급", "부산 해운대구", "26", "26350", "any", "flex",
+            emptyList(), emptyList(), listOf("private"), 60 * 72, 24 * 9, "토슈즈 처음 신어요.", iosStyle = true),
+        Sample(911, 81, "ACADEMY", "ballet", "발레", "어린이 발레 강사 모집", "주 3회 · 오후 수업", "서울 강남구", "11", "11680", "visitMe", "asap",
+            listOf("mon", "wed", "fri"), listOf("afternoon"), listOf("academy"), 120, 24 * 5, academy = "무용연 발레학원", pay = "시급 4만원", emp = "프리랜서", iosStyle = true),
+        Sample(912, 82, "ACADEMY", "modern", "현대무용", "입시반 현대무용 강사", "주말 · 입시반", "경기 수원시", "41", "41117", "visitMe", "flex",
+            listOf("sat"), listOf("morning"), listOf("academy"), 60 * 30, 24 * 14, academy = "드림 무용학원", pay = "회당 8만원", emp = "프리랜서", iosStyle = true),
+    )
 
     val SAMPLES = listOf(
         Sample(101, 401, "GENERAL", "ballet", "발레", "주 2회 · 오전 · 개인 레슨", "성인 · 40대 이상 · 여성", "서울 강남구", "11", "11680", "visitThem", "asap",

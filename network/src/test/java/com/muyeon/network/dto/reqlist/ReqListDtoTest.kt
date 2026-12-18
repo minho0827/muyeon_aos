@@ -51,4 +51,12 @@ class ReqListDtoTest {
         assertEquals("서울 강남구", item.regionLabel)
         assertEquals(1, adapter.fromJson(json)!!.toDomain(1).page)
     }
+
+    @Test fun `iOS 와 같은 규칙 — 신규 번호 · 남긴 말은 학원 이름 · 지역 뺀 첫 글`() {
+        val json = """{"newIds":[7],"items":[{"id":7,"answers":[{"questionId":"academyName","text":"라온"},{"questionId":"region","text":"서울"},
+            {"questionId":"memo","text":"주말 가능"}]}]}"""
+        val page = adapter.fromJson(json)!!.toDomain(0)
+        assertEquals(setOf(7L), page.newIds)
+        assertEquals("주말 가능", page.items.single().memo)
+    }
 }

@@ -81,6 +81,8 @@ data class ReqListPage(
     val myCategoryIds: List<String>,
     val hiddenCount: Int?,
     val sidoCounts: Map<String, Int>,
+    /** 서버가 신규로 판정한 요청 번호(직전 방문 뒤 안 본 것). */
+    val newIds: Set<Long> = emptySet(),
 )
 
 /** 숨기기 시트의 두 갈래. */

@@ -69,8 +69,8 @@
     <string name="reqlist_hide_one">이 요청만 숨기기</string>
     <string name="reqlist_hide_member">이 회원 요청 모두 숨기기</string>
     <string name="reqlist_hide_academy">이 학원 요청 모두 숨기기</string>
-    <string name="reqlist_hide_member_sub">앞으로 올리는 요청도 숨김</string>
-    <string name="reqlist_hide_guest_sub">비회원 요청은 이 요청만 숨기기 가능</string>
+    <string name="reqlist_hide_member_sub">이 회원이 앞으로 올리는 요청도 안 보임</string>
+    <string name="reqlist_hide_guest_sub">비회원 요청은 이 요청만 숨기기</string>
     <string name="reqlist_cancel">취소</string>
 
     <!-- 필터 시트 -->
@@ -150,7 +150,12 @@
     <!-- ★ 12-18 오후 채용 화면 모양 맞추기 -->
     <string name="reqlist_thumb_teacher">%1$s 강사</string>
     <string name="reqlist_who_any">대상 협의</string>
-    <string name="reqlist_region_any">지역 미지정</string>
+    <string name="reqlist_region_any">지역 무관</string>
+    <!-- ★ 12-18 iOS ReqList.strings 와 맞춤 -->
+    <string name="reqlist_region_more">%1$s 외 %2$d곳</string>
+    <string name="reqlist_everyday">매일</string>
+    <string name="reqlist_days_flex">요일 협의</string>
+    <string name="reqlist_hide_academy_sub">이 학원이 앞으로 올리는 요청도 안 보임</string>
     <string name="reqlist_home_mine">내 요청 보기</string>
     <string name="reqlist_home_view">요청 보기</string>
     <string name="reqlist_pay_nego">급여 협의</string>

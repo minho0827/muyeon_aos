@@ -74,7 +74,8 @@ data class ReqListItemDto(
             expiresAt = s(expiresAt),
             createdAt = s(createdAt),
             guestRequest = guestRequest == true,
-            memo = answers.orEmpty().firstOrNull { it.questionId == "detail" }?.text?.let(::s),
+            // ★ 12-18 iOS ReqText.memo 와 같은 규칙 — 글로 쓴 답 중 첫 번째(학원 이름 · 지역 칸은 빼고).
+            memo = answers.orEmpty().firstOrNull { it.questionId !in MEMO_SKIP && !it.text.isNullOrBlank() }?.text?.let(::s),
             targetTeacherId = targetTeacherId,
             placeOwner = s(placeOwner),
             requesterType = s(requesterType),
@@ -94,6 +95,8 @@ data class ReqListPageDto(
     val myCategoryIds: List<String>? = null,
     val hiddenCount: Int? = null,
     val sidoCounts: Map<String, Int>? = null,
+    /** 직전 방문 뒤 아직 안 본 요청(신규 배지) — 서버 판정. */
+    val newIds: List<Long>? = null,
 ) {
     fun toDomain(requestedPage: Int): ReqListPage {
         val list = items.orEmpty().mapNotNull { it.toDomain() }
@@ -106,6 +109,7 @@ data class ReqListPageDto(
             myCategoryIds = myCategoryIds.orEmpty(),
             hiddenCount = hiddenCount,
             sidoCounts = sidoCounts.orEmpty(),
+            newIds = newIds.orEmpty().toSet(),
         )
     }
 }
@@ -113,3 +117,6 @@ data class ReqListPageDto(
 /** 숨기기 · 다시 보이기 → { ok, hidden }. */
 @JsonClass(generateAdapter = true)
 data class ReqHideResultDto(val ok: Boolean? = null, val hidden: Boolean? = null)
+
+/** 남긴 말로 읽지 않는 글 칸. */
+private val MEMO_SKIP = setOf("academyName", "region")

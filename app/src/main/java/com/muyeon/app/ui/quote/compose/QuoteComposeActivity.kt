@@ -28,7 +28,8 @@ class QuoteComposeActivity : ResultActivity() {
             allowDecline = intent.getBooleanExtra(EXTRA_DECLINE, true),
         )
         if (req.quoteId <= 0) { finish(); return }
-        setEdgeContent(statusBar = com.muyeon.app.ui.theme.AppColors.Primary) {
+        // ★ 12-18 저녁 iOS 작성 화면처럼 흰 머리 — 상태 표시줄도 흰색(아이콘은 머리가 검정으로 맞춘다).
+        setEdgeContent(statusBar = com.muyeon.app.ui.theme.AppColors.Surface) {
             QuoteComposeScreen(
                 request = req,
                 onClose = { finish() },

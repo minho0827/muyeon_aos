@@ -39,22 +39,39 @@ object ReqLabels {
     @Composable
     fun title(item: ReqListItem): String = item.cardTitle ?: stringResource(R.string.reqlist_d_lesson, category(item))
 
-    /** 요일 · 시간 — 월~금이면 '평일'. */
+    /** 요일 · 시간 — 7일이면 '매일' · 월~금이면 '평일' · 둘 다 없으면 '요일 협의'(iOS ReqText.dayTime 과 같다). */
     @Composable
-    fun days(item: ReqListItem): String? {
-        val d = if (ReqCardRules.isWeekdays(item.dayCodes)) stringResource(R.string.reqlist_weekdays) else item.dayLabels.joinToString(" · ")
+    fun dayTime(item: ReqListItem): String {
+        val d = when {
+            item.dayCodes.toSet().size == 7 -> stringResource(R.string.reqlist_everyday)
+            ReqCardRules.isWeekdays(item.dayCodes) -> stringResource(R.string.reqlist_weekdays)
+            else -> item.dayLabels.joinToString(" · ")
+        }
         val t = item.timeLabels.joinToString(" · ")
-        return listOf(d, t).filter { it.isNotBlank() }.joinToString(" ").ifBlank { null }
+        return listOf(d, t).filter { it.isNotBlank() }.joinToString(" ").ifBlank { stringResource(R.string.reqlist_days_flex) }
     }
+
+    /** 지역 — 서버 글, 없으면 요청 지역 첫 곳(여러 곳이면 '서울 외 2곳'), 그것도 없으면 '지역 무관'. */
+    @Composable
+    fun region(item: ReqListItem): String {
+        item.regionLabel?.let { return it }
+        val parts = item.region.orEmpty().split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        val first = parts.firstOrNull() ?: return stringResource(R.string.reqlist_region_any)
+        return if (parts.size == 1) first else stringResource(R.string.reqlist_region_more, first, parts.size - 1)
+    }
+
+    /** 대상 줄(사진 칸 · 줄 보기) — 없으면 '대상 협의'. */
+    @Composable
+    fun whoLine(item: ReqListItem): String = who(item)?.ifBlank { null } ?: stringResource(R.string.reqlist_who_any)
 
     fun formats(item: ReqListItem): String? = item.formatLabels.joinToString(" · ").ifBlank { null }
 
     /** 수업 장소 — 강사 입장 이름(출강 · 강사 위치로 · 장소 상관없음). */
     @Composable
-    fun method(item: ReqListItem): String = when (item.method) {
+    fun method(item: ReqListItem): String = item.methodLabel ?: when (item.method) {
         "visitMe" -> stringResource(R.string.reqlist_method_visit_me_short)
         "visitThem" -> stringResource(R.string.reqlist_method_visit_them)
-        else -> item.methodLabel?.takeIf { item.method != null } ?: stringResource(R.string.reqlist_method_any_short)
+        else -> stringResource(R.string.reqlist_method_any_short)
     }
 
     @Composable
@@ -79,5 +96,6 @@ object ReqLabels {
     }
 
     /** "대상 · 지역" (상세 시트 · 작성 화면 요약). */
-    fun whoRegion(item: ReqListItem): String = listOfNotNull(who(item), item.regionLabel).joinToString(" · ")
+    @Composable
+    fun whoRegion(item: ReqListItem): String = listOfNotNull(who(item)?.ifBlank { null }, region(item)).joinToString(" · ")
 }

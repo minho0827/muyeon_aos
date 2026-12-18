@@ -36,17 +36,17 @@ fun QuoteFeedSection(
     val now = androidx.compose.runtime.remember(items) { System.currentTimeMillis() }
     Column(modifier.fillMaxWidth().padding(top = 28.dp)) {
         HomeSectionHeader(stringResource(R.string.quote_feed_title), stringResource(R.string.quote_feed_desc), onAll)
-        LazyRow(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyRow(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(items, key = { it.id }) { q ->
                 val card = q.card
                 if (card != null) {
                     // ★ 2026-12-18 새 목록과 같은 카드(채용 공고 카드 뼈대 · 전공 색 + 물결). 숨기기 버튼은 없다(웹 홈과 같다).
                     val sent = card.mySent || sentOf(q)
+                    // iOS QuoteFeedSection 과 같은 글 — 내 요청 · 비회원/일반 회원은 '요청 보기', 강사 · 학원은 카드 기본 글([견적 보내기] · [보낸 견적]).
                     val label = when {
                         q.isMine -> stringResource(R.string.reqlist_home_mine)
-                        sent -> stringResource(R.string.reqlist_sent_short)
-                        pro -> stringResource(R.string.reqlist_send)
-                        else -> stringResource(R.string.reqlist_home_view)
+                        !pro -> stringResource(R.string.reqlist_home_view)
+                        else -> null
                     }
                     val open = { _: com.muyeon.domain.model.reqlist.ReqListItem -> onOpen(q) }
                     com.muyeon.app.ui.reqlist.components.ReqJobCard(

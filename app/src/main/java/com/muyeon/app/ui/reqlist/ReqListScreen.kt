@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -167,6 +168,14 @@ fun ReqListScreen(viewModel: ReqListViewModel, onBack: () -> Unit, openId: Long?
             else -> context.launchScreen(QuoteBrowseActivity.requestIntent(context, openId.toInt()))
         }
     }
+    // 카드를 열면 [신규] 배지를 지우고 서버에도 본 것으로 알린다(iOS markSeen). 나갈 때 방문 끝(다음 신규 기준 시각).
+    LaunchedEffect(detailId) {
+        val id = detailId ?: return@LaunchedEffect
+        if (viewModel.markSeen(id)) runCatching { com.muyeon.app.ui.quote.QuoteApi(com.muyeon.app.utils.TokenManager.getAccessToken(context)).markQuoteBrowseSeen(id.toInt()) }
+    }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { scope.launch(kotlinx.coroutines.NonCancellable) { runCatching { com.muyeon.app.ui.quote.QuoteApi(com.muyeon.app.utils.TokenManager.getAccessToken(context)).endQuoteBrowseVisit() } } }
+    }
     val detail = s.items.firstOrNull { it.id == detailId } ?: extraDetail?.takeIf { it.id == detailId }
     val hideItem = s.items.firstOrNull { it.id == hideId }
     LaunchedEffect(detailId, detail) { if (detailId != null && detail == null && s.list !is ReqListUiState.Loading) detailId = null }
@@ -244,11 +253,9 @@ fun ReqListScreen(viewModel: ReqListViewModel, onBack: () -> Unit, openId: Long?
     var tabRowH by remember { mutableFloatStateOf(0f) }
     val actions = remember {
         ReqCardActions(
+            // iOS 와 같게 — 카드를 눌러도 · [견적 보내기] · [보낸 견적]을 눌러도 같은 상세 시트 하나.
             onOpen = { detailId = it.id },
-            onSend = { item ->
-                if (item.mySent) context.launchScreen(QuoteBrowseActivity.requestIntent(context, item.id.toInt()))
-                else detailId = item.id
-            },
+            onSend = { detailId = it.id },
             onHide = { hideId = it.id },
             onUnhide = { viewModel.unhide(it) },
         )
@@ -263,39 +270,34 @@ fun ReqListScreen(viewModel: ReqListViewModel, onBack: () -> Unit, openId: Long?
                 val topPad = with(density) { headerH.toDp() }
                 Box(Modifier.fillMaxSize().nestedScroll(nested)) {
                     when (val l = s.list) {
-                        ReqListUiState.Loading -> Box(Modifier.fillMaxSize().padding(top = topPad), contentAlignment = Alignment.TopCenter) {
-                            CircularProgressIndicator(color = AppColors.Primary, strokeWidth = 2.dp, modifier = Modifier.padding(top = 60.dp).size(28.dp))
-                        }
-                        is ReqListUiState.Error -> EmptyView(
-                            title = l.message ?: stringResource(R.string.common_list_failed),
-                            modifier = Modifier.fillMaxSize().padding(top = topPad),
-                            buttonText = stringResource(R.string.common_retry), onButton = { viewModel.refresh() },
-                        )
+                        ReqListUiState.Loading -> ReqLoadingView(s.view, Modifier.fillMaxSize().padding(top = topPad))
+                        is ReqListUiState.Error -> ReqMessageView(
+                            title = l.message ?: stringResource(R.string.common_list_failed), sub = null,
+                            button = stringResource(R.string.common_retry), tag = "reqlist.retry",
+                            modifier = Modifier.padding(top = topPad + 80.dp),
+                        ) { viewModel.refresh() }
                         else -> {
                             val items = (l as? ReqListUiState.Content)?.items.orEmpty()
                             val cols = if (s.view == ReqViewMode.GRID) 2 else 1
-                            val side = if (s.view == ReqViewMode.COMPACT) Dimensions.spacingM else Dimensions.spacingL
+                            val side = Dimensions.spacingL
                             LazyVerticalGrid(
                                 GridCells.Fixed(cols), Modifier.fillMaxSize().testTag("reqlist.list"), grid,
-                                contentPadding = PaddingValues(start = side, end = side, top = topPad + Dimensions.spacingXS, bottom = 20.dp),
+                                contentPadding = PaddingValues(start = side, end = side, top = topPad + Dimensions.spacingXS, bottom = 0.dp),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalArrangement = Arrangement.spacedBy(Dimensions.spacingM),
                             ) {
                                 if (s.hiddenOnly) item(key = "hhead", span = { GridItemSpan(maxLineSpan) }) {
-                                    Column(Modifier.padding(start = 2.dp, end = 2.dp, top = 4.dp, bottom = 2.dp)) {
-                                        Text(stringResource(R.string.reqlist_hidden_head, s.total), style = AppTypography.Section16, color = AppColors.TextHead)
-                                        Text(stringResource(R.string.reqlist_hidden_head_sub), style = AppTypography.Sub13, color = AppColors.TextSub, modifier = Modifier.padding(top = 2.dp))
-                                    }
+                                    HiddenHead(s.total) { viewModel.showHidden(false) }
                                 }
                                 if (items.isEmpty()) item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                                    EmptyBlock(s.hiddenOnly) { viewModel.applyFilter(ReqListFilter()) }
+                                    EmptyBlock(s.hiddenOnly, canReset = s.filter.count > 0) { viewModel.applyFilter(ReqListFilter()) }
                                 }
                                 items(items, key = { it.id }) { item ->
                                     val m = Modifier.animateItem()
                                     when (s.view) {
-                                        ReqViewMode.GRID -> ReqJobCard(item, now, big = false, hiddenList = s.hiddenOnly, actions = actions, modifier = m)
+                                        ReqViewMode.GRID -> ReqJobCard(item, now, big = false, hiddenList = s.hiddenOnly, actions = actions, modifier = m, newIds = s.newIds)
                                         ReqViewMode.COMPACT -> ReqCompactCard(item, now, s.hiddenOnly, actions, m)
-                                        ReqViewMode.LARGE -> ReqJobCard(item, now, big = true, hiddenList = s.hiddenOnly, actions = actions, modifier = m)
+                                        ReqViewMode.LARGE -> ReqJobCard(item, now, big = true, hiddenList = s.hiddenOnly, actions = actions, modifier = m, newIds = s.newIds)
                                     }
                                 }
                                 if (s.loadingMore) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
@@ -321,10 +323,10 @@ fun ReqListScreen(viewModel: ReqListViewModel, onBack: () -> Unit, openId: Long?
                     modifier = Modifier.onSizeChanged { if (progress == 0f) headerH = it.height.toFloat() }
                         .graphicsLayer { translationY = -tabRowH * progress },
                 )
-                MuyeonToastHost(toast, Modifier.align(Alignment.TopCenter).padding(top = 8.dp), bottomPadding = 0.dp)
+                ReqTopToast(toast, Modifier.align(Alignment.TopCenter))
             }
         }
-        MuyeonToastHost(undo, Modifier.align(Alignment.BottomCenter).navigationBarsPadding(), bottomPadding = 18.dp)
+        ReqUndoBar(undo, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
 
         // 필터 시트.
         ReqOverlay(filterOpen, onDismiss = { filterOpen = false }) {
@@ -417,7 +419,7 @@ private fun Header(
         Row(
             Modifier.fillMaxWidth().onSizeChanged { onTabRowHeight(it.height.toFloat()) }
                 .graphicsLayer { alpha = 1f - progress }
-                .padding(start = Dimensions.spacingL, end = Dimensions.spacingL, top = Dimensions.spacingM),
+                .padding(start = Dimensions.gutter, end = Dimensions.gutter, top = Dimensions.spacingM),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             ReqRequesterType.entries.forEach { t ->
@@ -430,37 +432,42 @@ private fun Header(
         // 빠른 칩 — 같은 칩 모양. 쓸 수 없는 칩(내 지역 모름 등)은 자리를 지키고 흐리게.
         val f = s.filter
         val myCat = s.myCategoryIds.firstOrNull()
+        // 숨긴 목록을 보는 동안은 빠른 칩을 흐리게 · 누를 수 없게(iOS 와 같다).
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-                .padding(start = Dimensions.spacingL, end = Dimensions.spacingL, top = Dimensions.spacingS),
+            Modifier.fillMaxWidth().padding(top = Dimensions.spacingS).alpha(if (s.hiddenOnly) .35f else 1f)
+                .horizontalScroll(rememberScrollState(), enabled = !s.hiddenOnly)
+                .padding(start = Dimensions.gutter, end = Dimensions.gutter),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            QuickChip(stringResource(R.string.reqlist_quick_region), s.mySido != null && s.mySido in f.regionCodes, enabled = s.mySido != null, tag = "reqlist.q.region") {
+            val off = s.hiddenOnly
+            QuickChip(stringResource(R.string.reqlist_quick_region), s.mySido != null && s.mySido in f.regionCodes, enabled = s.mySido != null, locked = off, tag = "reqlist.q.region") {
                 s.mySido?.let { onQuick(f.toggleSido(it)) }
             }
-            QuickChip(stringResource(R.string.reqlist_quick_genre), myCat != null && myCat in f.categories, enabled = myCat != null, tag = "reqlist.q.genre") {
+            QuickChip(stringResource(R.string.reqlist_quick_genre), myCat != null && myCat in f.categories, enabled = myCat != null, locked = off, tag = "reqlist.q.genre") {
                 myCat?.let { onQuick(f.copy(categories = ReqListFilter.toggle(f.categories, it))) }
             }
-            QuickChip(stringResource(R.string.reqlist_quick_asap), f.asap, tag = "reqlist.q.asap") { onQuick(f.copy(asap = !f.asap)) }
-            QuickChip(stringResource(R.string.reqlist_quick_private), "private" in f.formats, tag = "reqlist.q.private") {
+            QuickChip(stringResource(R.string.reqlist_quick_asap), f.asap, locked = off, tag = "reqlist.q.asap") { onQuick(f.copy(asap = !f.asap)) }
+            QuickChip(stringResource(R.string.reqlist_quick_private), "private" in f.formats, locked = off, tag = "reqlist.q.private") {
                 onQuick(f.copy(formats = ReqListFilter.toggle(f.formats, "private")))
             }
-            QuickChip(stringResource(R.string.reqlist_quick_not_sent), f.notSent, tag = "reqlist.q.notSent") { onQuick(f.copy(notSent = !f.notSent)) }
+            QuickChip(stringResource(R.string.reqlist_quick_not_sent), f.notSent, locked = off, tag = "reqlist.q.notSent") { onQuick(f.copy(notSent = !f.notSent)) }
         }
         // 보기 3개(채용 보기 버튼) · 요청 n건 · 정렬 · 필터 아이콘(적용 중이면 주황 점).
+        //   ★ 12-18 저녁 iOS barRow 숫자 그대로 — 좌우 20 · 위아래 12 · 모든 칸 사이 12 · 32 칸 아이콘.
         Row(
-            Modifier.fillMaxWidth().padding(start = Dimensions.spacingL, end = Dimensions.spacingS, top = Dimensions.spacingS, bottom = Dimensions.spacingXS),
+            Modifier.fillMaxWidth().padding(horizontal = Dimensions.gutter, vertical = Dimensions.spacingM),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingM),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf(
                     Triple(ReqViewMode.GRID, R.drawable.ic_web_square, R.string.reqlist_view_grid),
-                    Triple(ReqViewMode.COMPACT, R.drawable.ic_req_view_list, R.string.reqlist_view_list),
+                    Triple(ReqViewMode.COMPACT, R.drawable.ic_web_menu, R.string.reqlist_view_list),
                     Triple(ReqViewMode.LARGE, R.drawable.ic_req_view_card, R.string.reqlist_view_card),
                 ).forEach { (mode, icon, cd) ->
                     ViewModeButton(
                         icon, stringResource(cd), mode == s.view, Modifier.testTag("reqlist.view.${mode.key}"),
-                        iconSize = if (mode == ReqViewMode.GRID) 32.dp else 18.dp,
+                        iconSize = if (mode == ReqViewMode.LARGE) 16.dp else 32.dp,
                     ) { onView(mode) }
                 }
             }
@@ -468,22 +475,33 @@ private fun Header(
             Text(
                 buildAnnotatedString {
                     append(stringResource(R.string.reqlist_count_prefix)); append(" ")
-                    withStyle(SpanStyle(color = AppColors.TextHead, fontWeight = FontWeight.Bold)) { append(s.total.toString()) }
+                    withStyle(SpanStyle(color = AppColors.TextHead, fontWeight = FontWeight.SemiBold)) { append(s.total.toString()) }
                     append(stringResource(R.string.reqlist_count_suffix))
                 },
                 style = AppTypography.Sub13, color = AppColors.TextSub,
                 modifier = Modifier.alpha(if (s.list is ReqListUiState.Loading) 0f else 1f).testTag("reqlist.count"),
             )
-            Spacer(Modifier.size(Dimensions.spacingM))
             SortButton(s.sort, onSort)
-            FilterIconButton(s.filter.count > 0, stringResource(R.string.reqlist_filter), onFilter, Modifier.testTag("reqlist.q.filter"))
+            ReqFilterButton(s.filter.count > 0, stringResource(R.string.reqlist_filter), onFilter, Modifier.testTag("reqlist.q.filter"))
         }
     }
 }
 
+/** 필터 아이콘 — iOS 와 같은 32 칸 · 24 아이콘(진한 색) · 고르면 오른쪽 위 주황 점 7(자리는 늘 지킨다). */
 @Composable
-private fun QuickChip(text: String, on: Boolean, enabled: Boolean = true, tag: String, onClick: () -> Unit) {
-    Chip(text, on, onClick = { if (enabled) onClick() }, modifier = Modifier.alpha(if (enabled) 1f else .35f).testTag(tag))
+private fun ReqFilterButton(on: Boolean, cd: String, onClick: () -> Unit, modifier: Modifier) {
+    Box(modifier.size(32.dp).clickable(onClickLabel = cd, onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(painterResource(R.drawable.ic_web_filter), cd, tint = AppColors.TextHead, modifier = Modifier.size(Dimensions.iconL))
+        Box(
+            Modifier.align(Alignment.TopEnd).offset(x = (-2).dp, y = 3.dp).size(7.dp).alpha(if (on) 1f else 0f)
+                .background(AppColors.Primary, androidx.compose.foundation.shape.CircleShape),
+        )
+    }
+}
+
+@Composable
+private fun QuickChip(text: String, on: Boolean, enabled: Boolean = true, locked: Boolean = false, tag: String, onClick: () -> Unit) {
+    Chip(text, on, onClick = { if (enabled && !locked) onClick() }, modifier = Modifier.alpha(if (enabled) 1f else .35f).testTag(tag))
 }
 
 @Composable
@@ -491,14 +509,23 @@ private fun SortButton(sort: ReqSort, onSort: (ReqSort) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         Row(
-            Modifier.clip(RoundedCornerShape(6.dp)).clickable { open = true }.padding(horizontal = 4.dp, vertical = 6.dp).testTag("reqlist.sort"),
+            Modifier.height(32.dp).clickable { open = true }.testTag("reqlist.sort"),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
                 stringResource(if (sort == ReqSort.NEW) R.string.reqlist_sort_new else R.string.reqlist_sort_deadline),
-                style = AppTypography.Sub13SemiBold, color = AppColors.TextHead,
+                style = AppTypography.Sub13SemiBold, color = AppColors.TextBody,
             )
-            Icon(painterResource(R.drawable.ic_web_arrow), null, tint = AppColors.TextSub, modifier = Modifier.padding(start = 2.dp).size(Dimensions.iconXS))
+            // 작은 채운 삼각형(▾) — iOS ReqCaretIcon: 8 칸 · 위 30% ~ 아래 80% · #4A4A4A.
+            Box(
+                Modifier.size(8.dp).drawBehind {
+                    val p = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(0f, size.height * .3f); lineTo(size.width, size.height * .3f); lineTo(size.width / 2, size.height * .8f); close()
+                    }
+                    drawPath(p, Color(0xFF4A4A4A))
+                },
+            )
         }
         DropdownMenu(open, onDismissRequest = { open = false }, containerColor = AppColors.Surface, shape = RoundedCornerShape(12.dp)) {
             listOf(ReqSort.NEW to R.string.reqlist_sort_new, ReqSort.DEADLINE to R.string.reqlist_sort_deadline).forEach { (k, label) ->
@@ -517,38 +544,143 @@ private fun SortButton(sort: ReqSort, onSort: (ReqSort) -> Unit) {
     }
 }
 
+/** 비어 있음 — iOS ReqMessageView: 굵은 15 제목 · 12.5 안내 · 140×40 주황 테두리 버튼(없으면 자리만). */
 @Composable
-private fun EmptyBlock(hiddenOnly: Boolean, onReset: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 50.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(stringResource(if (hiddenOnly) R.string.reqlist_hidden_empty else R.string.reqlist_empty), style = AppTypography.Body14, color = AppColors.TextSub)
-        if (!hiddenOnly) {
-            Text(stringResource(R.string.reqlist_empty_sub), style = AppTypography.Body14, color = AppColors.TextSub)
-            SheetButton(
-                SheetAction(stringResource(R.string.reqlist_reset_filter), false, onReset),
-                Modifier.padding(top = Dimensions.spacingM).testTag("reqlist.reset"),
+private fun EmptyBlock(hiddenOnly: Boolean, canReset: Boolean, onReset: () -> Unit) {
+    ReqMessageView(
+        title = stringResource(if (hiddenOnly) R.string.reqlist_hidden_empty else R.string.reqlist_empty),
+        sub = if (hiddenOnly) null else stringResource(R.string.reqlist_empty_sub),
+        button = if (!hiddenOnly && canReset) stringResource(R.string.reqlist_reset_filter) else null,
+        tag = "reqlist.reset",
+        modifier = Modifier.padding(top = if (hiddenOnly) 60.dp else 80.dp),
+        onClick = onReset,
+    )
+}
+
+@Composable
+private fun ReqMessageView(title: String, sub: String?, button: String?, tag: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Column(
+        modifier.fillMaxWidth().padding(vertical = 40.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(title, style = reqStyle(15f, 700, Color(0xFF101116)))
+        Text(sub ?: " ", style = reqStyle(12.5f, 500, ReqPalette.Muted), modifier = Modifier.alpha(if (sub == null) 0f else 1f))
+        val shape = RoundedCornerShape(10.dp)
+        Box(
+            Modifier.padding(top = 6.dp).size(140.dp, 40.dp).alpha(if (button == null) 0f else 1f)
+                .clip(shape).border(1.5.dp, Color(0xFFF58232), shape)
+                .clickable(enabled = button != null, onClick = onClick).testTag(tag),
+            contentAlignment = Alignment.Center,
+        ) { Text(button ?: " ", style = reqStyle(13f, 700, ReqPalette.Deadline)) }
+    }
+}
+
+/** 숨긴 목록 위 — "숨긴 요청 · n개" + 오른쪽 "‹ 목록으로 돌아가기" · 아래 작은 안내(iOS hiddenHead). */
+@Composable
+private fun HiddenHead(count: Int, onBack: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.reqlist_hidden_head, count), style = reqStyle(13f, 700, Color(0xFF101116)), modifier = Modifier.weight(1f))
+            Text(
+                "‹ " + stringResource(R.string.reqlist_hidden_back), style = reqStyle(12f, 600, ReqPalette.Deadline),
+                modifier = Modifier.clickable(onClick = onBack).testTag("reqlist.hidden.back"),
             )
+        }
+        Text(stringResource(R.string.reqlist_hidden_head_sub), style = reqStyle(11.5f, 500, ReqPalette.Muted))
+    }
+}
+
+/** 목록 끝 — "숨긴 요청 n개 [보기]"(0개면 자리만) · 숨긴 목록에서는 빈 자리만(돌아가기는 위 머리에). */
+@Composable
+private fun HiddenFoot(hiddenOnly: Boolean, count: Int, onToggle: () -> Unit) = Column(Modifier.fillMaxWidth()) {
+    if (hiddenOnly) {
+        Spacer(Modifier.height(90.dp))
+    } else {
+        Row(
+            Modifier.fillMaxWidth().height(56.dp).alpha(if (count > 0) 1f else 0f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        ) {
+            Text(stringResource(R.string.reqlist_hidden_foot, count), style = reqStyle(12f, 600, ReqPalette.Muted))
+            Text(
+                stringResource(R.string.reqlist_hidden_view), style = reqStyle(12f, 700, ReqPalette.Deadline).copy(textDecoration = TextDecoration.Underline),
+                modifier = Modifier.clickable(enabled = count > 0, onClick = onToggle).testTag("reqlist.hidden.view"),
+            )
+        }
+        Spacer(Modifier.height(70.dp))
+    }
+    Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+}
+
+/** 불러오는 중 — 카드 자리 흐린 칸(보기 방식에 맞춘 모양 · iOS ReqLoadingView). */
+@Composable
+private fun ReqLoadingView(view: ReqViewMode, modifier: Modifier) {
+    Column(modifier.padding(horizontal = Dimensions.spacingL, vertical = Dimensions.spacingXS).clipToBounds().testTag("reqlist.loading"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val shape = RoundedCornerShape(Dimensions.cardRadius)
+        if (view == ReqViewMode.GRID) {
+            repeat(3) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    repeat(2) { Box(Modifier.weight(1f).height(300.dp).background(AppColors.SurfaceMuted, shape)) }
+                }
+            }
+        } else {
+            repeat(5) { Box(Modifier.fillMaxWidth().height(if (view == ReqViewMode.LARGE) 360.dp else 90.dp).background(AppColors.SurfaceMuted, shape)) }
         }
     }
 }
 
-/** 목록 끝 — "숨긴 요청 n개 [보기]"(0개면 자리만) · 숨긴 목록에서는 "‹ 목록으로 돌아가기". */
+/** 위 알림 — 진한 회색 둥근 네모 · 흰 13 글(iOS toast). 2초 뒤 사라진다. */
 @Composable
-private fun HiddenFoot(hiddenOnly: Boolean, count: Int, onToggle: () -> Unit) = Column(Modifier.fillMaxWidth()) {
-    Box(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 22.dp), contentAlignment = Alignment.Center) {
-        if (hiddenOnly) {
-            Text(
-                "‹ " + stringResource(R.string.reqlist_hidden_back), style = AppTypography.Sub13SemiBold.copy(textDecoration = TextDecoration.Underline), color = AppColors.Primary,
-                modifier = Modifier.clickable(onClick = onToggle).padding(6.dp).testTag("reqlist.hidden.back"),
-            )
-        } else {
-            Row(Modifier.alpha(if (count > 0) 1f else 0f), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.reqlist_hidden_foot, count), style = AppTypography.Sub13, color = AppColors.TextSub)
-                Text(
-                    stringResource(R.string.reqlist_hidden_view), style = AppTypography.Sub13SemiBold.copy(textDecoration = TextDecoration.Underline), color = AppColors.Primary,
-                    modifier = Modifier.clickable(enabled = count > 0, onClick = onToggle).padding(start = 4.dp, top = 6.dp, bottom = 6.dp, end = 6.dp).testTag("reqlist.hidden.view"),
-                )
-            }
+private fun ReqTopToast(toast: MuyeonToastData?, modifier: Modifier) {
+    var shown by remember { mutableStateOf<MuyeonToastData?>(null) }
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(toast?.seq) {
+        if (toast == null) return@LaunchedEffect
+        shown = toast; visible = true
+        delay(toast.stayMs.toLong()); visible = false
+    }
+    androidx.compose.animation.AnimatedVisibility(
+        visible, modifier,
+        enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInVertically { -it / 2 },
+        exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.slideOutVertically { -it / 2 },
+    ) {
+        Text(
+            shown?.message.orEmpty(), style = reqStyle(13f, 600, Color.White),
+            modifier = Modifier.padding(top = 8.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF1F1F1F))
+                .padding(horizontal = 16.dp, vertical = 11.dp).testTag("reqlist.toast"),
+        )
+    }
+}
+
+/** 아래 되돌리기 줄(4초) — 검정 둥근 14 · 높이 48 · 오른쪽 주황 [되돌리기] 84×34(iOS ReqUndoBar). */
+@Composable
+private fun ReqUndoBar(undo: MuyeonToastData?, modifier: Modifier) {
+    var shown by remember { mutableStateOf<MuyeonToastData?>(null) }
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(undo?.seq) {
+        if (undo == null) { visible = false; return@LaunchedEffect }
+        shown = undo; visible = true
+        delay(undo.stayMs.toLong()); visible = false
+    }
+    androidx.compose.animation.AnimatedVisibility(
+        visible, modifier,
+        enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInVertically { it },
+        exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.slideOutVertically { it },
+    ) {
+        val u = shown ?: return@AnimatedVisibility
+        Row(
+            Modifier.padding(start = 12.dp, end = 12.dp, bottom = 18.dp).fillMaxWidth().height(48.dp)
+                .clip(RoundedCornerShape(14.dp)).background(AppColors.ChipSelectedBg)
+                .padding(start = 16.dp, end = 8.dp).testTag("muyeon.toast"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(u.message, style = AppTypography.Sub13SemiBold, color = Color.White, maxLines = 1, modifier = Modifier.weight(1f))
+            Box(
+                Modifier.size(84.dp, 34.dp).clip(RoundedCornerShape(10.dp)).background(AppColors.Primary)
+                    .clickable { visible = false; u.onAction?.invoke() }.testTag("muyeon.toast.action"),
+                contentAlignment = Alignment.Center,
+            ) { Text(u.actionLabel.orEmpty(), style = AppTypography.Sub13SemiBold, color = Color.White, maxLines = 1) }
         }
     }
-    Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
 }

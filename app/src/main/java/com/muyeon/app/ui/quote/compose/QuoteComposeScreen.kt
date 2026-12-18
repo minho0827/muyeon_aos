@@ -123,10 +123,10 @@ fun QuoteComposeScreen(request: QuoteComposeRequest, onClose: () -> Unit, onDone
     val cat = QuoteUi.categoryLabel(request.categoryId ?: (ui as? QuoteComposeUiState.Content)?.quote?.categoryId)
 
     Column(Modifier.fillMaxSize().background(Color.White).navigationBarsPadding().imePadding()) {
-        // ★ 12-18 오후 앱 위 바(MainTopBar 주황 · 제목 왼쪽 · 뒤로) — 레슨을 찾는 회원 목록과 같은 위 바.
-        com.muyeon.app.ui.components.MainTopBar(
+        // ★ 12-18 저녁 iOS QuoteRespondSheet 머리와 같게 — 흰 바탕 · 높이 52 · 뒤로(‹) · 가운데 제목 굵은 15 · 아래 선.
+        ComposeHeader(
             if (cat.isNotBlank()) stringResource(R.string.quote_compose_title, cat) else stringResource(R.string.quote_compose_title_plain),
-            onBack = onClose, modifier = Modifier.testTag("quoteCompose.topbar"),
+            onClose,
         )
         when (val s = ui) {
             QuoteComposeUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -227,7 +227,7 @@ private fun ComposeForm(
                     Text(cat, style = reqStyle(11f, 700, pal.acc, 1f), modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(pal.chipBg).padding(horizontal = 9.dp, vertical = 5.dp))
                     Text(
                         request.title ?: stringResource(R.string.reqlist_d_lesson, cat),
-                        style = reqStyle(17f, 900, ReqPalette.Ink), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp),
+                        style = reqStyle(17f, 700, ReqPalette.Ink), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp),
                     )
                     val sub = request.sub ?: quote.region
                     if (!sub.isNullOrBlank()) Text(sub, style = reqStyle(12f, 600, ReqPalette.Sub), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
@@ -266,12 +266,12 @@ private fun ComposeForm(
                 HorizontalDivider(color = Color(0xFFF0ECE8), thickness = 1.dp)
                 Box(
                     Modifier
-                        .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 18.dp)
+                        .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
                         .fillMaxWidth().height(52.dp)
-                        .shadow(if (canSend) 6.dp else 0.dp, RoundedCornerShape(14.dp), ambientColor = pal.acc, spotColor = pal.acc)
-                        .alpha(if (canSend) 1f else 0.4f)
+                        .shadow(if (canSend) 7.dp else 0.dp, RoundedCornerShape(14.dp), ambientColor = pal.acc.copy(alpha = .3f), spotColor = pal.acc.copy(alpha = .3f))
                         .clip(RoundedCornerShape(14.dp))
-                        .background(pal.buttonBrush)
+                        // 못 보낼 땐 iOS 처럼 회색(전공 색을 흐리게 하지 않는다).
+                        .then(if (canSend) Modifier.background(pal.buttonBrush) else Modifier.background(Color(0x668E8E93)))
                         .reqShine(enabled = canSend)
                         .clickable(enabled = canSend) { if (price.amount == null) askEmptyPrice = true else send() }
                         .testTag("quoteCompose.send"),
@@ -280,7 +280,7 @@ private fun ComposeForm(
                     Text(
                         if (sending) stringResource(R.string.quote_compose_sending)
                         else stringResource(R.string.quote_compose_send_cost, points(cost)),
-                        style = reqStyle(15f, 800, Color.White, 1f),
+                        style = reqStyle(15f, 700, Color.White, 1f),
                     )
                 }
             }
@@ -337,3 +337,29 @@ private fun ProfileRow(on: Boolean, academy: Boolean, pal: ReqPalette, onToggle:
     }
 }
 
+/** 작성 화면 머리 — iOS QuoteRespondSheet.header: 흰 바탕 · 52 · 왼쪽 뒤로 40칸 · 가운데 제목(굵은 15 · #101116) · 아래 1 선(#F0ECE8). */
+@Composable
+private fun ComposeHeader(title: String, onBack: () -> Unit) {
+    val view = androidx.compose.ui.platform.LocalView.current
+    if (!view.isInEditMode) {
+        androidx.compose.runtime.DisposableEffect(Unit) {
+            (view.context as? android.app.Activity)?.window?.let { w ->
+                androidx.core.view.WindowCompat.getInsetsController(w, view).isAppearanceLightStatusBars = true
+            }
+            onDispose { }
+        }
+    }
+    Column(Modifier.fillMaxWidth().background(Color.White).statusBarsPadding().testTag("quoteCompose.topbar")) {
+        Box(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 8.dp)) {
+            Box(
+                Modifier.align(Alignment.CenterStart).size(40.dp).clickable(onClick = onBack).testTag("quoteCompose.back"),
+                contentAlignment = Alignment.Center,
+            ) { Icon(painterResource(R.drawable.ic_req_back), stringResource(R.string.reqlist_back), tint = Color.Unspecified, modifier = Modifier.size(18.dp)) }
+            Text(
+                title, style = reqStyle(15f, 700, Color(0xFF101116)), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.align(Alignment.Center).padding(horizontal = 48.dp),
+            )
+        }
+        HorizontalDivider(color = Color(0xFFF0ECE8), thickness = 1.dp)
+    }
+}

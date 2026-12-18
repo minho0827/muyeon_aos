@@ -58,6 +58,8 @@ data class ReqListState(
     val refreshing: Boolean = false,
     /** 내 포인트(모르면 null) — 상세 시트 아래 줄. */
     val balance: Long? = null,
+    /** 서버가 신규로 본 요청(직전 방문 뒤 안 본 것) — 카드 [신규] 배지. 열면 지운다. */
+    val newIds: Set<Long> = emptySet(),
 ) {
     val items: List<ReqListItem> get() = (list as? ReqListUiState.Content)?.items.orEmpty()
 }
@@ -141,6 +143,7 @@ class ReqListViewModel(
                             hiddenCount = if (it.hiddenOnly) it.hiddenCount else (p.hiddenCount ?: it.hiddenCount),
                             sidoCounts = if (it.hiddenOnly) it.sidoCounts else p.sidoCounts,
                             myCategoryIds = p.myCategoryIds.ifEmpty { it.myCategoryIds },
+                            newIds = p.newIds,
                         )
                     }
                 }
@@ -160,6 +163,7 @@ class ReqListViewModel(
                     cur.copy(
                         list = ReqListUiState.Content(cur.items + r.data.items.filterNot { it.id in have }),
                         page = r.data.page, hasMore = r.data.hasMore, loadingMore = false,
+                        newIds = cur.newIds + r.data.newIds,
                     )
                 }
                 is ApiResult.Error -> _state.update { it.copy(loadingMore = false) }
@@ -203,6 +207,13 @@ class ReqListViewModel(
         if (on == _state.value.hiddenOnly) return
         _state.update { it.copy(hiddenOnly = on) }
         refresh()
+    }
+
+    /** 카드를 열었다 — [신규] 배지를 지운다. 서버에도 알릴 것이면 true(iOS markSeen 과 같다). */
+    fun markSeen(id: Long): Boolean {
+        if (id !in _state.value.newIds) return false
+        _state.update { it.copy(newIds = it.newIds - id) }
+        return true
     }
 
     fun canHideRequester(item: ReqListItem): Boolean = useCase.canHideRequester(item)

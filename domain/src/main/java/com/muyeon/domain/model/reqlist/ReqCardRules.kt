@@ -46,9 +46,10 @@ object ReqCardRules {
         }
     }
 
-    /** NEW 배지 — 3시간 안 · 아직 안 보냄. */
-    fun isNew(item: ReqListItem, now: Long): Boolean {
+    /** NEW 배지 — 서버 newIds 이거나 3시간 안 · 아직 안 보냄(iOS ReqText.isNew 와 같다). */
+    fun isNew(item: ReqListItem, now: Long, newIds: Set<Long> = emptySet()): Boolean {
         if (item.mySent) return false
+        if (item.id in newIds) return true
         val at = millis(item.createdAt) ?: return false
         return now - at in 0 until NEW_HOURS * HOUR
     }

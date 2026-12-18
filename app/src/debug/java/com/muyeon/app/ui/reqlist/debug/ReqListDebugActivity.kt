@@ -36,6 +36,7 @@ import org.koin.compose.koinInject
  *     --es send fail        견적 보내기 실패(작성 화면이 그대로 남는다)
  *     --ez empty true       빈 목록
  *     --ez home true        ★ 12-18 홈 '레슨을 찾는 회원' 가로 줄(누르면 새 목록 + 그 요청 상세 시트)
+ *     --ez ios true         ★ 12-18 iOS 가짜 서버와 같은 요청 8개(나란히 비교용)
  *     --el open 103         ★ 12-18 목록을 열자마자 그 요청 상세 시트(홈 카드에서 온 것처럼)
  *
  *   요청 기록: adb logcat -s ReqListStub
@@ -50,6 +51,7 @@ class ReqListDebugActivity : ResultActivity() {
                     balance = intent.getLongExtra("balance", 1624),
                     send = intent.getStringExtra("send") ?: "ok",
                     empty = intent.getBooleanExtra("empty", false),
+                    ios = intent.getBooleanExtra("ios", false),
                 ),
             )
             com.muyeon.app.ui.points.PointCosts.refresh(force = true)

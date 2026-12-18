@@ -14,6 +14,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -62,7 +65,8 @@ val REQ_SIDO: List<Pair<String, String>> = listOf(
 /** 구·군 한 칸(코드 5자리 · 이름). */
 data class ReqGu(val code: String, val name: String)
 
-val REQ_CATEGORIES = listOf("ballet", "modern", "korean", "practical", "barre", "balletfit", "pilates", "musical")
+/** iOS ReqFilter.categoryOrder 와 같은 차례. */
+val REQ_CATEGORIES = listOf("ballet", "barre", "korean", "modern", "practical", "balletfit", "pilates", "musical")
 
 /**
  * ★ 2026-12-18 필터 시트(시안 rl-sheet) — 지역(시·도 17 + 구·군) · 전공 · 요일 · 시간대 · 레슨 형태 · 대상 · 수업 장소 · 바로 시작 · 안 보낸 것만.
@@ -81,26 +85,30 @@ fun ReqFilterSheet(
     onApply: () -> Unit,
     onClose: () -> Unit,
 ) {
+    // ★ 12-18 저녁 iOS .large 시트처럼 — 상태 표시줄 아래 10 까지 꽉 찬 높이 · 위에 손잡이.
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val maxH = maxHeight * .86f
         Column(
-            Modifier.fillMaxWidth().heightIn(max = maxH)
+            Modifier.fillMaxWidth().fillMaxHeight().statusBarsPadding().padding(top = 10.dp)
                 .clip(SheetShape).background(AppColors.Surface)
                 .clickable(remember { MutableInteractionSource() }, indication = null) { }
                 .testTag("reqlist.filterSheet"),
         ) {
-            // 앱 시트 머리(ActionSheet) — 제목 + 닫기 X.
-            Row(Modifier.fillMaxWidth().padding(start = Dimensions.gutter, end = Dimensions.gutter, top = Dimensions.gutter, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.fillMaxWidth().padding(top = 5.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(36.dp, 5.dp).clip(RoundedCornerShape(2.5.dp)).background(Color.Black.copy(alpha = .22f)))
+            }
+            // 앱 시트 머리 — 제목 + [닫기].
+            Row(Modifier.fillMaxWidth().padding(start = Dimensions.gutter, end = Dimensions.gutter, top = 10.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.reqlist_filter), style = AppTypography.Title18, color = AppColors.TextHead, modifier = Modifier.weight(1f))
-                Icon(
-                    painterResource(R.drawable.ic_web_close), stringResource(R.string.reqlist_close), tint = AppColors.TextHead,
-                    modifier = Modifier.size(Dimensions.iconL).clickable(onClick = onClose).testTag("reqlist.f.close"),
+                // iOS 와 같은 글자 [닫기](13 semibold 회색).
+                Text(
+                    stringResource(R.string.reqlist_close), style = AppTypography.Sub13SemiBold, color = AppColors.TextSub,
+                    modifier = Modifier.clickable(onClick = onClose).padding(4.dp).testTag("reqlist.f.close"),
                 )
             }
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = Dimensions.gutter, end = Dimensions.gutter, bottom = 10.dp)) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = Dimensions.gutter, end = Dimensions.gutter, bottom = 10.dp)) {
                 RegionGroup(draft, onDraft, sidoCounts, mySido, guOf)
                 Group(stringResource(R.string.reqlist_f_genre)) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         REQ_CATEGORIES.forEach { c -> Chip(QuoteUi.categoryLabel(c), c in draft.categories) { onDraft(draft.copy(categories = toggle(draft.categories, c))) } }
                     }
                 }
@@ -158,7 +166,7 @@ private val METHODS = listOf(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ChipFlow(options: List<Pair<String, Int>>, picked: Set<String>, onToggle: (String) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { (code, label) -> Chip(stringResource(label), code in picked, tag = "reqlist.f.$code") { onToggle(code) } }
     }
 }
@@ -166,7 +174,7 @@ private fun ChipFlow(options: List<Pair<String, Int>>, picked: Set<String>, onTo
 @Composable
 private fun Group(title: String, sub: String? = null, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = AppTypography.Section16, color = AppColors.TextHead, modifier = Modifier.weight(1f))
             if (sub != null) Text(sub, style = AppTypography.Caption12, color = AppColors.TextHint, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -193,7 +201,7 @@ private fun Chip(text: String, on: Boolean, modifier: Modifier = Modifier.height
 private fun Toggle(text: String, on: Boolean, tag: String, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
         Text(text, style = AppTypography.Body14, color = AppColors.TextHead, modifier = Modifier.weight(1f))
-        Box(Modifier.size(42.dp, 24.dp).clip(RoundedCornerShape(12.dp)).background(if (on) AppColors.Primary else AppColors.ChipBorder)) {
+        Box(Modifier.size(42.dp, 24.dp).clip(RoundedCornerShape(12.dp)).background(if (on) AppColors.Primary else AppColors.DividerStrong)) {
             Box(Modifier.offset(x = if (on) 21.dp else 3.dp, y = 3.dp).size(18.dp).clip(RoundedCornerShape(9.dp)).background(Color.White))
         }
     }
@@ -208,7 +216,7 @@ private fun RegionGroup(draft: ReqListFilter, onDraft: (ReqListFilter) -> Unit, 
     val names = REQ_SIDO.associate { it.second to it.first }
     val picked = draft.regionCodes.sorted().map { c -> if (c.length == 2) stringResource(R.string.reqlist_f_sido_all, names[c] ?: c) else guOf(c.take(2)).firstOrNull { it.code == c }?.name ?: c }
     Group(stringResource(R.string.reqlist_f_region), if (picked.isEmpty()) stringResource(R.string.reqlist_f_region_hint) else picked.joinToString(" · ")) {
-        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             REQ_SIDO.chunked(6).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     row.forEach { (name, code) ->
@@ -217,18 +225,25 @@ private fun RegionGroup(draft: ReqListFilter, onDraft: (ReqListFilter) -> Unit, 
                         val n = sidoCounts[code] ?: 0
                         Box(Modifier.weight(1f).height(38.dp)) {
                             Box(
-                                Modifier.fillMaxWidth().height(38.dp).clip(RoundedCornerShape(8.dp))
-                                    .border(if (code == focus) 2.dp else 1.dp, if (code == focus || on || part) AppColors.ChipSelectedBg else AppColors.ChipBorder, RoundedCornerShape(8.dp))
+                                Modifier.fillMaxWidth().height(38.dp).clip(RoundedCornerShape(10.dp))
+                                    .border(if (code == focus) 2.dp else 1.dp, if (code == focus || on) AppColors.ChipSelectedBg else AppColors.ChipBorder, RoundedCornerShape(10.dp))
                                     .background(if (on) AppColors.ChipSelectedBg else if (part) AppColors.SurfaceMuted else AppColors.Surface)
                                     .clickable { focus = code }
                                     .testTag("reqlist.f.sido.$code"),
                                 contentAlignment = Alignment.Center,
-                            ) { Text(name, style = AppTypography.Sub13SemiBold, color = if (on) AppColors.TextOnPrimary else AppColors.TextBody) }
-                            Text(
-                                (if (n > 99) "99+" else n.toString()), style = AppTypography.Tiny10, color = AppColors.TextOnPrimary,
-                                modifier = Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-6).dp).alpha(if (n > 0) 1f else 0f)
-                                    .clip(RoundedCornerShape(8.dp)).background(AppColors.Primary).padding(horizontal = 5.dp, vertical = 2.dp),
-                            )
+                            ) {
+                                Text(
+                                    name, style = if (on || part) AppTypography.Chip14Selected else AppTypography.Chip14,
+                                    color = if (on) AppColors.TextOnPrimary else AppColors.ChipText, maxLines = 1,
+                                )
+                            }
+                            // 요청 수 — iOS 처럼 숫자 그대로 · 최소 16×16 알약.
+                            Box(
+                                Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-6).dp).alpha(if (n > 0) 1f else 0f)
+                                    .heightIn(min = 16.dp).widthIn(min = 16.dp)
+                                    .clip(RoundedCornerShape(50)).background(AppColors.Primary).padding(horizontal = 4.dp),
+                                contentAlignment = Alignment.Center,
+                            ) { Text(n.toString(), style = AppTypography.Tiny10, color = AppColors.TextOnPrimary) }
                         }
                     }
                     repeat(6 - row.size) { Box(Modifier.weight(1f)) }
@@ -236,7 +251,7 @@ private fun RegionGroup(draft: ReqListFilter, onDraft: (ReqListFilter) -> Unit, 
             }
             val focusName = names[focus] ?: ""
             val allOn = focus in draft.regionCodes
-            Column(Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(AppColors.SurfaceMuted).padding(12.dp)) {
+            Column(Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(AppColors.SurfaceMuted).padding(10.dp)) {
                 Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(focusName, style = AppTypography.Body14SemiBold, color = AppColors.TextHead, modifier = Modifier.weight(1f))
                     Chip(stringResource(R.string.reqlist_f_sido_all, focusName), allOn, tag = "reqlist.f.sidoAll") { onDraft(draft.toggleSido(focus)) }

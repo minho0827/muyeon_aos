@@ -97,16 +97,19 @@ fun ReqDetailSheet(
                 .clickable(remember { MutableInteractionSource() }, indication = null) { }
                 .testTag("reqlist.detail"),
         ) {
-            Box(Modifier.fillMaxWidth().height(22.dp).clickable(remember { MutableInteractionSource() }, indication = null) { full = !full }, contentAlignment = Alignment.Center) {
-                Box(Modifier.size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(com.muyeon.app.ui.theme.AppColors.ChipBorder))
-            }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = 24.dp)) {
                     Hero(pal)
                     Body(item, now, pal)
                 }
+                // 손잡이 — iOS 시트처럼 색 칸 위에 겹친다(따로 띠를 두지 않는다). 누르면 크게 · 작게.
                 Box(
-                    Modifier.padding(start = 14.dp, top = 8.dp).size(34.dp).clip(CircleShape).background(Color.White.copy(alpha = .9f))
+                    Modifier.align(Alignment.TopCenter).size(width = 80.dp, height = 20.dp)
+                        .clickable(remember { MutableInteractionSource() }, indication = null) { full = !full },
+                    contentAlignment = Alignment.Center,
+                ) { Box(Modifier.size(36.dp, 5.dp).clip(RoundedCornerShape(2.5.dp)).background(Color(0x66000000).copy(alpha = .22f))) }
+                Box(
+                    Modifier.padding(start = 14.dp, top = 14.dp).size(34.dp).clip(CircleShape).background(Color.White.copy(alpha = .9f))
                         .clickable(onClick = onClose).testTag("reqlist.detail.back"),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -124,11 +127,11 @@ private fun Hero(pal: ReqPalette) {
         Modifier.fillMaxWidth().height(104.dp).drawBehind {
             drawRect(pal.brush(size))
             drawReqWave(pal.acc)
-            // 대각선 진한 막 — polygon(62% 0, 100% 0, 100% 100%, 30% 100%) · 글자색 16%.
+            // 대각선 진한 막 — polygon(62% 0, 100% 0, 100% 100%, 30% 100%) · 글자색 6%(iOS 와 같다).
             val p = Path().apply {
                 moveTo(size.width * .62f, 0f); lineTo(size.width, 0f); lineTo(size.width, size.height); lineTo(size.width * .30f, size.height); close()
             }
-            drawPath(p, ReqPalette.Ink.copy(alpha = .16f))
+            drawPath(p, ReqPalette.Ink.copy(alpha = .06f))
         },
     )
 }
@@ -138,7 +141,7 @@ private fun Body(item: ReqListItem, now: Long, pal: ReqPalette) {
     Column(
         Modifier.fillMaxWidth().offset(y = (-28).dp)
             .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(Color.White)
-            .padding(start = 18.dp, end = 18.dp, top = 20.dp),
+            .padding(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
@@ -146,7 +149,7 @@ private fun Body(item: ReqListItem, now: Long, pal: ReqPalette) {
             modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(pal.chipBg).padding(horizontal = 9.dp, vertical = 5.dp),
         )
         Text(
-            ReqLabels.title(item), style = reqStyle(23f, 900, Color(0xFF161210), 1.28f, -.7f), textAlign = TextAlign.Center,
+            ReqLabels.title(item), style = reqStyle(23f, 700, Color(0xFF161210), 1.28f), textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 10.dp).testTag("reqlist.detail.title"),
         )
         Text(ReqLabels.whoRegion(item), style = reqStyle(13f, 600, ReqPalette.Sub), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
@@ -155,26 +158,28 @@ private fun Body(item: ReqListItem, now: Long, pal: ReqPalette) {
             Stat(stringResource(if (ReqCardRules.startsSoon(item)) R.string.reqlist_d_now else R.string.reqlist_d_nego), stringResource(R.string.reqlist_d_start), first = true)
             // ★ 12-18 마감 — 날짜만("6/14"). D-n · 오늘 마감은 쓰지 않는다.
             Stat(ReqLabels.deadlineDate(item) ?: "-", stringResource(R.string.reqlist_d_deadline))
-            Stat(ReqLabels.ago(item, now) ?: "-", stringResource(R.string.reqlist_d_posted))
+            Stat(ReqLabels.ago(item, now) ?: "", stringResource(R.string.reqlist_d_posted))
         }
         // 남긴 말 — 없으면 학원은 급여 · 고용 형태, 그 밖은 '남긴 말 없음'.
         val memo = item.memo
             ?: if (item.isAcademy) listOfNotNull(item.payLabel, item.employmentLabel).joinToString(" · ").ifBlank { null } else null
-        Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 12.dp)) {
+        Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
             Text(
-                memo?.let { "“$it”" } ?: stringResource(R.string.reqlist_d_memo_none),
+                "\"" + (memo ?: stringResource(R.string.reqlist_d_memo_none)) + "\"",
                 style = reqStyle(12.5f, 500, Color(0xFF5C524B), 1.6f), textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp).testTag("reqlist.detail.memo"),
+                modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 14.dp).testTag("reqlist.detail.memo"),
             )
             HorizontalDivider(color = Color(0xFFF0EAE5), thickness = 1.dp)
         }
         Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 6.dp)) {
-            Feat(R.drawable.ic_req_pin, ReqLabels.method(item), item.regionLabel)
-            Feat(R.drawable.ic_req_cal, ReqLabels.days(item) ?: ReqLabels.start(item), item.whenLabel ?: ReqLabels.start(item))
-            if (item.isAcademy) Feat(R.drawable.ic_req_won, item.payLabel ?: "-", item.employmentLabel)
+            // iOS feat 세 줄과 같은 글 — 장소 · 지역 / 요일 시간 · 시작 / 형태(학원은 급여) · 대상(학원은 고용).
+            Feat(R.drawable.ic_req_pin, ReqLabels.method(item), ReqLabels.region(item))
+            Feat(R.drawable.ic_req_cal, ReqLabels.dayTime(item), ReqLabels.start(item))
+            if (item.isAcademy) Feat(R.drawable.ic_req_won, item.payLabel ?: item.employmentLabel ?: ReqLabels.formats(item).orEmpty(), item.employmentLabel)
             else {
+                // 서버 형태 글은 이미 '개인 레슨'처럼 '레슨'으로 끝난다 — 두 번 붙이지 않는다(iOS 는 '개인 레슨 레슨'으로 나옴, 보고함).
                 val f = ReqLabels.formats(item)
-                Feat(R.drawable.ic_req_people, f?.let { if (it.endsWith("레슨")) it else stringResource(R.string.reqlist_d_lesson, it) } ?: "-", ReqLabels.who(item))
+                Feat(R.drawable.ic_req_people, f?.let { if (it.endsWith("레슨")) it else stringResource(R.string.reqlist_d_lesson, it) } ?: stringResource(R.string.reqlist_d_memo_none), ReqLabels.who(item))
             }
         }
     }
@@ -188,7 +193,7 @@ private fun androidx.compose.foundation.layout.RowScope.Stat(value: String, labe
         },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(value, style = reqStyle(16f, 800, ReqPalette.Ink), maxLines = 1)
+        Text(value, style = reqStyle(16f, 700, Color(0xFF101116)), maxLines = 1)
         Text(label, style = reqStyle(10.5f, 600, Color(0xFF8E8E8E)), maxLines = 1)
     }
 }
@@ -198,7 +203,7 @@ private fun Feat(icon: Int, title: String, sub: String?) {
     Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Icon(painterResource(icon), null, tint = Color.Unspecified, modifier = Modifier.padding(top = 1.dp).size(16.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = reqStyle(13f, 700, ReqPalette.Ink, 1.35f))
+            Text(title, style = reqStyle(13f, 700, Color(0xFF101116), 1.35f))
             Text(sub ?: "", style = reqStyle(11.5f, 500, Color(0xFF8E8E8E), 1.45f), modifier = Modifier.alpha(if (sub.isNullOrBlank()) 0f else 1f))
         }
     }
@@ -221,13 +226,13 @@ private fun BottomBar(
                     ReqDetailAction.SEND -> stringResource(R.string.reqlist_d_cost, points(cost)) to
                         (balance?.let { stringResource(R.string.reqlist_d_balance, points(it), points((it - cost).coerceAtLeast(0))) } ?: "")
                 }
-                Text(title, style = reqStyle(14f, 800, ReqPalette.Ink), maxLines = 1)
+                Text(title, style = reqStyle(14f, 700, Color(0xFF101116)), maxLines = 1)
                 Text(sub, style = reqStyle(11f, 500, Color(0xFF8E8E8E)), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(10.dp))
             Box(
                 Modifier.width(150.dp).height(48.dp)
-                    .shadow(6.dp, RoundedCornerShape(12.dp), ambientColor = pal.acc, spotColor = pal.acc)
+                    .shadow(7.dp, RoundedCornerShape(12.dp), ambientColor = pal.acc.copy(alpha = .3f), spotColor = pal.acc.copy(alpha = .3f))
                     .clip(RoundedCornerShape(12.dp))
                     .background(pal.buttonBrush)
                     .reqShine(enabled = action == ReqDetailAction.SEND && !busy)
@@ -244,7 +249,7 @@ private fun BottomBar(
                             ReqDetailAction.SEND -> R.string.reqlist_send
                         },
                     ),
-                    style = reqStyle(14f, 800, Color.White, 1f), maxLines = 1,
+                    style = reqStyle(14f, 700, Color.White, 1f), maxLines = 1,
                 )
             }
         }
