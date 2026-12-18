@@ -25,6 +25,9 @@ class PointPurchaseSync(private val repo: PointPurchaseRepository, private val b
     private val mutex = Mutex()
     private val _visible = MutableStateFlow(false)
     val visible: StateFlow<Boolean> = _visible.asStateFlow()
+    private val _offer = MutableStateFlow<PurchaseOffer?>(null)
+    /** ★ 12-18 3안 띠 숫자(최대 보너스 % · 최저 가격). 목록을 아직 못 받았으면 null. */
+    val offer: StateFlow<PurchaseOffer?> = _offer.asStateFlow()
     @Volatile private var catalogAt = 0L
 
     fun install() {
@@ -38,13 +41,19 @@ class PointPurchaseSync(private val repo: PointPurchaseRepository, private val b
         if (!repo.isLoggedIn) { _visible.value = false; return }
         if (!force && System.currentTimeMillis() - catalogAt < 60_000L) return
         scope.launch {
-            repo.catalog().onSuccess { catalogAt = System.currentTimeMillis(); _visible.value = it.enabled }
+            repo.catalog().onSuccess { setCatalog(it) }
                 .onFailure { e -> if ((e as? ApiMessageError)?.status == 404) _visible.value = false }
         }
     }
 
     /** 화면이 받은 목록으로 바로 맞춘다. */
     fun setVisible(on: Boolean) { _visible.value = on; catalogAt = System.currentTimeMillis() }
+
+    /** 목록 통째로 — 보일지 + 띠 숫자. */
+    fun setCatalog(cat: PurchaseCatalog) {
+        if (cat.enabled) PurchaseOffer.of(cat.products)?.let { _offer.value = it }
+        setVisible(cat.enabled)
+    }
 
     fun flushUnfinished() {
         if (!repo.isLoggedIn) return

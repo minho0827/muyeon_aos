@@ -24,4 +24,10 @@
     <string name="purchase_notice_2">현금 · 상품 교환 불가</string>
     <string name="purchase_notice_3">유효기간 5년</string>
     <string name="purchase_notice_4">사용하지 않은 포인트는 구매 7일 안 환불 요청 가능(스토어 정책 따름)</string>
+    <!-- ★ 2026-12-18 3안 구매 띠 · 부족 시트 테두리 버튼 -->
+    <string name="purchase_band_title">포인트 충전</string>
+    <string name="purchase_band_sub">최대 %1$s%% 더 · %2$s원부터</string>
+    <string name="purchase_band_sub_price">%1$s원부터</string>
+    <string name="purchase_band_buy">구매</string>
+    <string name="purchase_sheet_buy">포인트 구매 · 최대 %1$s%% 더</string>
 </resources>
