@@ -15,7 +15,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** ★ 2026-12-20 내 레슨 스타일 — 3개 제한 · 저장 body · 응답 파싱. */
+/** ★ 2026-12-20 내 레슨 스타일 — 3개 제한 · 저장 body(이력서엔 없음) · 프로필 PATCH 판정 · 응답 파싱. */
 class LessonStylesTest {
 
     // ── 3개 제한 ──
@@ -63,21 +63,45 @@ class LessonStylesTest {
 
     // ── 저장 body ──
 
-    @Test fun `저장 body 는 data 안에 lessonStyles`() {
+    @Test fun `이력서 저장 body 에는 lessonStyles 를 싣지 않는다`() {
         val body = resumeSaveBody("강사 이력서", ResumeData(lessonStyles = listOf("KIND", "CUSTOM")), ResumeMode.TEACHER, true)
-        assertEquals(listOf("KIND", "CUSTOM"), body.getJSONObject("data").getJSONArray("lessonStyles").toList())
+        assertFalse(body.getJSONObject("data").has("lessonStyles"))
         assertFalse(body.has("lessonStyles"))
         assertEquals("TEACHER", body.getString("roleIntent"))
     }
 
-    @Test fun `안 고르면 빈 배열로 보내 지운다`() {
-        val body = resumeSaveBody("강사 이력서", ResumeData(lessonStyles = emptyList()), ResumeMode.TEACHER, true)
-        assertEquals(0, body.getJSONObject("data").getJSONArray("lessonStyles").length())
+    @Test fun `예전 이력서 raw 에 있던 lessonStyles 도 빼고 보낸다`() {
+        val old = ResumeData.from(JSONObject("""{"intro":"안녕","lessonStyles":["KIND"]}"""))
+        val data = resumeSaveBody("강사 이력서", old, ResumeMode.TEACHER, true).getJSONObject("data")
+        assertFalse(data.has("lessonStyles"))
+        assertEquals("안녕", data.getString("intro"))
     }
 
-    @Test fun `화면에 없던 값이면 lessonStyles 를 보내지 않는다`() {
+    @Test fun `무용수 이력서 저장 body 에도 없다`() {
         val body = resumeSaveBody("무용수 이력서", ResumeData(), ResumeMode.DANCER, true)
         assertFalse(body.getJSONObject("data").has("lessonStyles"))
+    }
+
+    // ── 프로필 PATCH 는 바뀔 때만 ──
+
+    @Test fun `처음 값과 같으면 PATCH 하지 않는다`() {
+        assertFalse(LessonStyles.needsProfilePatch(listOf("KIND", "BASIC"), listOf("KIND", "BASIC")))
+        assertFalse(LessonStyles.needsProfilePatch(emptyList(), emptyList()))
+        // 서버가 준 모르는 코드는 정리한 뒤 비교한다.
+        assertFalse(LessonStyles.needsProfilePatch(listOf("KIND", "X"), listOf("KIND")))
+    }
+
+    @Test fun `바꾸면 PATCH 한다 - 더하기·빼기·모두 지우기`() {
+        assertTrue(LessonStyles.needsProfilePatch(emptyList(), listOf("KIND")))
+        assertTrue(LessonStyles.needsProfilePatch(listOf("KIND", "BASIC"), listOf("KIND")))
+        assertTrue(LessonStyles.needsProfilePatch(listOf("KIND"), emptyList()))
+    }
+
+    // ── 고르기 칸은 강사 이력서만 ──
+
+    @Test fun `고르기 칸은 강사 이력서에만 있고 무용수 이력서엔 없다`() {
+        assertTrue(ResumeMode.TEACHER.showsLessonStyles)
+        assertFalse(ResumeMode.DANCER.showsLessonStyles)
     }
 
     @Test fun `프로필 직접 저장 body - 정리해서 최대 3개`() {

@@ -45,6 +45,9 @@ object LessonStyles {
     /** 3개를 다 골랐으면 고르지 않은 칩은 누를 수 없다. */
     fun isLocked(selected: List<String>, code: String): Boolean = code !in selected && selected.size >= MAX
 
+    /** 프로필 PATCH 가 필요한가 — 처음 읽은 값과 지금 고른 값이 다를 때만(순서 포함, 보이는 순서라). */
+    fun needsProfilePatch(initial: List<String>, current: List<String>): Boolean = normalize(initial) != normalize(current)
+
     /** JSON 배열 키 읽기 — 없거나 배열이 아니면 빈 목록. */
     fun parse(o: JSONObject?, key: String): List<String> {
         val arr = o?.optJSONArray(key) ?: return emptyList()

@@ -41,8 +41,8 @@ class MemberWithdrawnException(message: String) : IllegalStateException(message)
 
 /**
  * 이력서 저장 body — { title, data, publishSeek, roleIntent }.
- *  ★ 2026-12-20 레슨 스타일은 data.lessonStyles 로 간다(최대 3, 빈 배열 = 지움). 기본 이력서만 공개 프로필에 반영되므로
- *   기본이 아닌 이력서면 [ResumeApi.setProfileLessonStyles] 로 프로필에 따로 보낸다.
+ *  ★ 2026-12-20 레슨 스타일은 사람 한 명당 하나라 이력서 body 에 넣지 않는다([ResumeData.toJson] 이 뺀다).
+ *   읽기·쓰기 모두 프로필(GET·PATCH /auth/me/profile)로만 — [ResumeApi.getProfileLessonStyles]·[ResumeApi.setProfileLessonStyles].
  */
 internal fun resumeSaveBody(title: String, data: ResumeData, mode: ResumeMode, publishSeek: Boolean): JSONObject {
     val tagged = data.copy(roleIntent = mode.roleIntent)
@@ -142,13 +142,15 @@ class ResumeApi(internal val token: String?) {
             ?.let { text -> runCatching { JSONObject(text).let { !it.isNull("seekPublishedAt") && it.optString("seekPublishedAt").isNotEmpty() } }.getOrNull() }
             ?: false
 
-    /** ★ 2026-12-20 공개 프로필의 내 레슨 스타일 — 기본이 아닌 이력서를 저장했을 때 프로필에 직접. */
+    /** ★ 2026-12-20 내 레슨 스타일 읽기 — GET /auth/me/profile 의 lessonStyles(없으면 빈 목록). */
+    suspend fun getProfileLessonStyles(): Result<List<String>> =
+        call("/auth/me/profile").map { text ->
+            com.muyeon.app.ui.lessonstyle.LessonStyles.parse(JSONObject(text.ifBlank { "{}" }), "lessonStyles")
+        }
+
+    /** ★ 2026-12-20 내 레슨 스타일 저장 — PATCH /auth/me/profile { lessonStyles }. 서버가 강사 기본 이력서로도 옮긴다. */
     suspend fun setProfileLessonStyles(styles: List<String>): Result<Unit> =
         call("/auth/me/profile", "PATCH", profileLessonStylesBody(styles)).map { }
-
-    /** 이 이력서가 기본(공개 프로필 원본)인가 — 목록을 못 읽으면 null. */
-    suspend fun isDefaultResume(id: Int, mode: ResumeMode): Boolean? =
-        list(mode).getOrNull()?.let { l -> l.any { it.id == id && it.isDefault } }
 
     suspend fun setProfileViewAlert(enabled: Boolean): Result<Unit> =
         call("/auth/me/profile", "PATCH", JSONObject().put("profileViewAlert", enabled)).map { }

@@ -144,7 +144,7 @@ data class ResumeData(
     var videoUrl: String? = null,
     // 이력서 역할(TEACHER|DANCER) — 목록 필터/저장 태깅. 서버 정본 resumes.service.normalizeRole
     var roleIntent: String? = null,
-    /** ★ 2026-12-20 내 레슨 스타일(리뷰 칩 코드, 최대 3) — 강사 프로필만. null = 화면에 없던 값(보내지 않음). */
+    /** ★ 2026-12-20 내 레슨 스타일(리뷰 칩 코드, 최대 3) — 읽기 전용(지원자 화면 등). 저장 body 에는 넣지 않는다(프로필 PATCH 로만). */
     var lessonStyles: List<String>? = null,
 ) {
     /** 학력: 신규 배열 없으면 레거시 4필드에서 생성(iOS seededEducations). */
@@ -181,7 +181,8 @@ data class ResumeData(
         o.putOpt("gender", gender); o.putOpt("height", height); o.putOpt("weight", weight)
         o.putOpt("companyCareer", companyCareer); o.putOpt("videoUrl", videoUrl)
         o.putOpt("roleIntent", roleIntent)
-        lessonStyles?.let { o.put("lessonStyles", JSONArray(it)) }
+        // ★ 2026-12-20 레슨 스타일은 프로필 값(PATCH /auth/me/profile)이라 이력서 저장에 싣지 않는다 — 예전 raw 값도 뺀다.
+        o.remove("lessonStyles")
         return o
     }
 

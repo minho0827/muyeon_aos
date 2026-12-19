@@ -188,9 +188,13 @@ private fun ComposeForm(
     LaunchedEffect(Unit) { refundPolicy = LessonRefundPolicyRepo.get() }
     var includeProfile by rememberSaveable { mutableStateOf(true) }
     // ★ 2026-12-20 내 레슨 스타일 — [등록하기]로 프로필에 다녀오면 이 값만 다시 읽는다(쓰던 내용은 그대로).
+    //  스타일 정본은 프로필이라 GET /auth/me/profile 에서 읽는다(이력서·견적 응답이 아니라).
     var lessonStyles by remember { mutableStateOf(initialLessonStyles) }
     val registerLessonStyles = rememberLessonStyleRegister {
-        scope.launch { api.getQuote(quote.id).getOrNull()?.let { lessonStyles = it.myLessonStyles } }
+        scope.launch {
+            com.muyeon.app.ui.resume.ResumeApi(com.muyeon.app.utils.TokenManager.getAccessToken(context))
+                .getProfileLessonStyles().getOrNull()?.let { lessonStyles = it }
+        }
     }
     var sending by remember { mutableStateOf(false) }
     var toast by remember { mutableStateOf<MuyeonToastData?>(null) }

@@ -111,6 +111,12 @@ enum class ResumeMode(val raw: String) {
     val showsLessonFields: Boolean
         get() = this == TEACHER || com.muyeon.domain.model.member.LessonProviders.showsLessonFields(roleIntent)
 
+    /**
+     * ★ 2026-12-20 '내 레슨 스타일' 고르기 칸 — 강사 이력서에만. 스타일은 강사 공개 값 하나라
+     *  레슨하는 무용수 이력서에서 고르면 강사 값을 덮거나 반영되지 않는다. 무용수 이력서엔 칸 자체를 넣지 않는다.
+     */
+    val showsLessonStyles: Boolean get() = this == TEACHER
+
     companion object {
         fun from(s: String?) = if (s == "dancer") DANCER else TEACHER
 
