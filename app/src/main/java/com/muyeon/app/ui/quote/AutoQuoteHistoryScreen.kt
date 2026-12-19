@@ -49,7 +49,6 @@ import com.muyeon.app.theme.customFontFamily
 import com.muyeon.app.ui.chat.ChatActivity
 import com.muyeon.app.ui.common.MuyeonColors
 import com.muyeon.app.utils.TokenManager
-import com.muyeon.app.webview.ActiveRole
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -282,7 +281,7 @@ class AutoQuoteHistoryActivity : com.muyeon.app.result.ResultActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (!ActiveRole.allowLessonProvider(this)) { finish(); return }
+        if (!com.muyeon.app.ui.common.LessonProviderGate.allow(this)) return
         val initialMonth = intent.getStringExtra(EXTRA_MONTH)?.takeIf { AutoQuoteMonths.isValid(it) }
             ?: AutoQuoteMonths.current()
 

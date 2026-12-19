@@ -21,6 +21,11 @@ data class AiFlowState(
     val catalog: AiUiState<List<TemplateGenre>> = AiUiState.Loading,
     /** ★ 12-18 프로필(강사·무용수) 미등록 — 템플릿 대신 등록 안내 팝업. 저장하지 않는다(열 때마다 서버로 다시 판단). */
     val needsProfile: Boolean = false,
+    /**
+     * ★ 2026-12-19 서버가 403 SWITCH_REQUIRED · ROLE_REQUIRED 로 막았다 — 지금 유형으로는 레슨 운영 불가.
+     *  오류 화면 대신 공통 유형 전환 팝업(AiRoleSwitchGate). 저장하지 않는다.
+     */
+    val needsSwitch: Boolean = false,
     val genreIndex: Int = 0,
     val selectedId: String? = null,
     val pick: PickedTemplate? = null,

@@ -69,16 +69,22 @@ object NativeActionRouterB0 {
                 }
             }
             // ★ 2026-12-18 AI 레슨 만들기(혜택 미션 /lessons/create/ai) — 내 레슨의 [AI 레슨 만들기]와 같은 AiLessonActivity.
-            //   레슨 제공 유형 검사는 일반 개설과 같다(ActiveRole.allowLessonProvider). 프로필 등록 안내는 AiLessonActivity 안(AiProfileGate).
+            //   프로필 등록 안내는 AiLessonActivity 안(AiProfileGate).
             //   ★ 12-18 AI 스위치(GET /lesson-templates enabled)가 꺼져 있으면 일반 개설로 보내지 않는다(iOS 와 같다 —
             //   그 길은 AI 미션이 아니다) → "AI 레슨 만들기 준비 중" 토스트. 목록을 못 읽으면 다시 시도 안내.
+            //   ★★ 2026-12-19 레슨 운영 유형이 아니면(일반 · 공연팀 · 레슨 안 받는 무용수) 웹 화면을 갈아 끼우지 않고
+            //   AiLessonActivity 를 연다 — 그 화면 입구(LessonProviderGate)가 유형 전환 팝업을 띄운다.
+            //   서버가 403 SWITCH_REQUIRED · ROLE_REQUIRED 로 막아도 같은 길(네트워크 오류 문구 금지).
             "openAiLesson" -> loginFirst(activity, "/lessons/create/ai") {
-                if (!ActiveRole.allowLessonProvider(activity)) return true
+                val openAi = { activity.launchScreen(com.muyeon.app.ui.ailesson.AiLessonContract().createIntent(activity, Unit)) }
+                if (!ActiveRole.canProvideLessons(activity)) { openAi(); return true }
                 scope(activity).launch {
                     val repo = KoinJavaComponent.get<com.muyeon.app.ui.ailesson.AiLessonRepository>(com.muyeon.app.ui.ailesson.AiLessonRepository::class.java)
-                    val catalog = repo.templates().getOrNull()
+                    val result = repo.templates()
+                    val catalog = result.getOrNull()
                     when {
-                        catalog?.enabled == true -> activity.launchScreen(com.muyeon.app.ui.ailesson.AiLessonContract().createIntent(activity, Unit))
+                        com.muyeon.app.ui.common.RoleGateErrors.isRoleBlocked(result.exceptionOrNull()) -> openAi()
+                        catalog?.enabled == true -> openAi()
                         catalog != null -> Toast.makeText(activity, activity.getString(com.muyeon.app.R.string.ai_lesson_preparing), Toast.LENGTH_SHORT).show()
                         else -> Toast.makeText(activity, activity.getString(com.muyeon.app.R.string.common_load_failed_network), Toast.LENGTH_SHORT).show()
                     }

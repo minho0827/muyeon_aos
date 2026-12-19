@@ -25,7 +25,8 @@ object AiProfileGate {
     /** 보유 유형이 무용수뿐이면 dancer, 아니면 teacher. 보유 유형을 아직 모르면 지금 유형으로 판단. */
     fun resumeMode(held: List<String>?, active: String?): String {
         val types = held?.takeIf { it.isNotEmpty() } ?: listOfNotNull(active)
-        return if (types.isNotEmpty() && types.all { it == ActiveRole.DANCER }) "dancer" else "teacher"
+        // ★ 2026-12-19 유형 문자열 대신 ActiveType 상수(대소문자 무관).
+        return if (types.isNotEmpty() && types.all { it.trim().uppercase() == com.muyeon.domain.model.member.ActiveType.DANCER }) "dancer" else "teacher"
     }
 
     fun openProfile(context: Context) {

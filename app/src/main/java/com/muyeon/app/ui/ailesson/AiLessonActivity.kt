@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
@@ -39,9 +42,12 @@ class AiLessonActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         applyEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // ★★ 2026-12-19 AI 레슨은 레슨 운영 유형(강사 · 학원 · 레슨 받는 무용수)만 — 아니면 유형 전환 팝업, 취소면 닫는다.
+        if (!com.muyeon.app.ui.common.LessonProviderGate.allow(this)) return
         setEdgeContent {
             val vm: AiLessonViewModel = koinViewModel()
             val toast by vm.toast.collectAsStateWithLifecycle()
+            val needsSwitch by remember(vm) { vm.state.map { it.needsSwitch }.distinctUntilChanged() }.collectAsStateWithLifecycle(false)
             LaunchedEffect(vm) {
                 lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                     vm.events.collect { e ->
@@ -93,6 +99,8 @@ class AiLessonActivity : ComponentActivity() {
                 }
                 AiToastHost(toast, onUndo = vm::undo, modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
             }
+            // 서버가 유형으로 막았다(403) — 오류 화면 대신 공통 유형 전환 팝업. 취소면 닫는다.
+            if (needsSwitch) AiRoleSwitchGate(onSwitched = vm::switched, onCancel = { finish() })
         }
     }
 
@@ -127,4 +135,19 @@ class AiLessonContract : ActivityResultContract<Unit, AiLessonResult?>() {
         private const val EXTRA_REWARD = "aiLesson.reward"
         fun encode(reward: Int?): Intent = Intent().putExtra(EXTRA_CREATED, true).putExtra(EXTRA_REWARD, reward ?: -1)
     }
+}
+
+/**
+ * ★ 2026-12-19 서버 403 SWITCH_REQUIRED · ROLE_REQUIRED 때의 유형 전환 팝업 — 템플릿 화면과 따로 그린다.
+ *  먼저 서버 역할을 다시 읽어(capabilities 갱신) 앱 판정을 서버와 맞춘 뒤 공통 관문(TypeGate)을 연다.
+ */
+@androidx.compose.runtime.Composable
+private fun AiRoleSwitchGate(onSwitched: () -> Unit, onCancel: () -> Unit) {
+    val gate = com.muyeon.app.ui.common.rememberTypeGate()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(gate) {
+        com.muyeon.app.webview.ActiveRole.fetchRolesJson(context)
+        gate.require(com.muyeon.domain.model.member.TypeFeature.LESSON_PROVIDE, onCancel = onCancel) { onSwitched() }
+    }
+    com.muyeon.app.ui.common.TypeGateHost(gate)
 }

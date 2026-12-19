@@ -9,6 +9,8 @@ data class MyRoles(
     val activeType: String,
     /** 유형 → 동그라미 사진 URL(있는 것만). */
     val images: Map<String, String> = emptyMap(),
+    /** ★ 2026-12-19 지금 유형으로 할 수 있는 일(서버 capabilities). 옛 서버면 null — 그때는 [RoleCapabilities.fallback]. */
+    val capabilities: RoleCapabilities? = null,
 ) {
     val switchable: List<String>
         get() = listOf(ActiveType.GENERAL) + held.map { it.uppercase() }

@@ -16,7 +16,6 @@ import com.muyeon.app.result.ResultKeys
 import com.muyeon.app.result.launchScreen
 import com.muyeon.app.result.rememberResultLauncher
 import com.muyeon.app.utils.TokenManager
-import com.muyeon.app.webview.ActiveRole
 import com.muyeon.app.webview.NativeWebRoute
 import com.muyeon.app.ui.quote.respond.QuoteRespondHost
 
@@ -65,7 +64,7 @@ class QuoteBrowseActivity : ResultActivity() {
             return
         }
         // 견적 요청 둘러보기(응답)는 강사·학원 전용 — 무용수 유형이면 안내 후 종료(2026-09-26 정책).
-        if (!ActiveRole.allowLessonProvider(this)) { finish(); return }
+        if (!com.muyeon.app.ui.common.LessonProviderGate.allow(this)) return
         // ★ 2026-12-18 레슨을 찾는 회원 새 목록(필터 · 숨기기 · 상세 시트 · 견적 작성 전체 화면). 예전 모아보기(QuoteBrowseScreen)는
         //   개인 레슨 관리의 '수강생 찾기' 탭에만 남는다.
         setEdgeContent(background = androidx.compose.ui.graphics.Color.White, statusBar = com.muyeon.app.ui.theme.AppColors.Primary) {

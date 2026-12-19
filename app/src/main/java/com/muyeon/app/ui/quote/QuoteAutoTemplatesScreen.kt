@@ -48,7 +48,6 @@ import com.muyeon.app.ui.common.MuyeonList
 import com.muyeon.app.ui.common.MuyeonListHeader
 import com.muyeon.app.ui.resume.ResumeActivity
 import com.muyeon.app.utils.TokenManager
-import com.muyeon.app.webview.ActiveRole
 import com.muyeon.app.webview.NativeWebRoute
 import androidx.compose.ui.res.stringResource
 import com.muyeon.app.R
@@ -102,7 +101,7 @@ class QuoteAutoTemplatesActivity : com.muyeon.app.result.ResultActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // 자동 견적 템플릿은 강사·학원 전용 — 무용수 유형이면 안내 후 종료(2026-09-26 정책).
-        if (!ActiveRole.allowLessonProvider(this)) { finish(); return }
+        if (!com.muyeon.app.ui.common.LessonProviderGate.allow(this)) return
         // 처음 열릴 때만(회전 등 재생성 땐 다시 안 연다).
         if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_START_NEW, false)) newEditorSignal = 1
         setEdgeContent {

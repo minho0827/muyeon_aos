@@ -17,7 +17,7 @@ import org.junit.runner.RunWith
 
 /**
  * ★ 2026-12-18 혜택 '포인트 쓰는 곳' 줄 스위치 — 운영 서버 없이(PointsDebugActivity + 가짜 서버 PointsStub).
- *   showSpend=true: 맨 아래 줄 보임. showSpend=false: 줄 없음.
+ *   ★ 2026-12-19 모든 유형에서 숨김(사용자 결정) — 서버가 showSpend=true 를 보내도 줄 없음.
  *   캡처: /sdcard/Android/data/com.muyeon.app/files/spendrow_aos_*.png
  */
 @RunWith(AndroidJUnit4::class)
@@ -51,9 +51,9 @@ class BenefitsSpendSwitchDeviceTest {
         return device.findObject(By.res("benefits.spend"))
     }
 
-    @Test fun 켜짐_쓰는곳_줄_보임() {
-        assertNotNull(openToBottom(true))
-        shot("01_on")
+    @Test fun 켜짐이어도_쓰는곳_줄_없음() {
+        assertNull(openToBottom(true))
+        shot("01_on_hidden")
     }
 
     @Test fun 꺼짐_쓰는곳_줄_없음() {

@@ -130,7 +130,6 @@ fun BenefitsScreen(
             onConsent = viewModel::openConsent,
             onClaim = viewModel::claim,
             onGoStyle = { goStyle() },
-            onSpend = { cb.onLessons() },
             onAttend = viewModel::attend,
             onStampShown = viewModel::stampShown,
             onDraw = viewModel::draw,

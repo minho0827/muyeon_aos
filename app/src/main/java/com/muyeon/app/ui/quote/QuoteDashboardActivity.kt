@@ -29,7 +29,6 @@ import com.muyeon.app.result.rememberResultLauncher
 import com.muyeon.app.ui.chat.ChatActivity
 import com.muyeon.app.ui.lesson.LessonActivity
 import com.muyeon.app.utils.TokenManager
-import com.muyeon.app.webview.ActiveRole
 import com.muyeon.app.webview.NativeWebRoute
 
 /**
@@ -61,7 +60,7 @@ class QuoteDashboardActivity : ResultActivity() {
         val role = intent.getStringExtra(EXTRA_ROLE).orEmpty()
         val isPro = com.muyeon.domain.model.member.LessonProviders.canProvide(role)
         // 레슨 운영 허브는 레슨 제공 유형(명부) 전용 — 명부에 없는 무용수면 안내 후 종료(2026-09-26 정책).
-        if (isPro && !ActiveRole.allowLessonProvider(this)) { finish(); return }
+        if (isPro && !com.muyeon.app.ui.common.LessonProviderGate.allow(this)) return
 
         setEdgeContent {
             val token = remember { TokenManager.getAccessToken(this) }

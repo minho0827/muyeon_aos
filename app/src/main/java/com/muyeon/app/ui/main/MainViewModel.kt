@@ -161,6 +161,8 @@ class MainViewModel(
         viewModelScope.launch {
             val r = getMyRoles()
             if (r is ApiResult.Success && epoch == com.muyeon.app.auth.accountEpochNow()) {
+                // ★ 2026-12-19 보유 유형 · capabilities 는 유형 판정 한 곳(ActiveRole)에 넣는다 — 셸이 따로 들고 있지 않는다.
+                com.muyeon.app.webview.ActiveRole.applyRoles(r.data.held, r.data.capabilities)
                 val type = ActiveType.visible(r.data.activeType)
                 val changed = type != _state.value.activeType
                 if (changed) activeTypeStore.save(type)

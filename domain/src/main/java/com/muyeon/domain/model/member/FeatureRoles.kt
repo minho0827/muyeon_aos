@@ -75,12 +75,18 @@ object TypeGateRules {
         activeType: String?,
         held: Collection<String> = emptyList(),
         pending: Collection<String> = emptyList(),
+        /**
+         * ★ 2026-12-19 지금 유형으로 되는지 서버가 알려 준 값(capabilities.lessonProvider 등). null 이면 유형표로 판정.
+         *  false 면 지금 유형은 전환 후보에서 뺀다 — 같은 유형으로 "전환"하라는 창이 뜨거나 막힘↔통과가 되풀이되지 않게.
+         */
+        currentAllowed: Boolean? = null,
     ): TypeGateDecision {
         if (!loggedIn) return TypeGateDecision.Login
-        if (FeatureRoles.allows(feature, activeType)) return TypeGateDecision.Allowed
+        if (currentAllowed ?: FeatureRoles.allows(feature, activeType)) return TypeGateDecision.Allowed
         val required = feature.required
+        val current = ActiveType.visible(activeType)
         val heldSet = held.map { it.trim().uppercase() }.toSet()
-        val options = required.filter { it in heldSet }
+        val options = required.filter { it in heldSet && it != current }
         if (options.isNotEmpty()) return TypeGateDecision.Switch(ActiveType.visible(activeType), options)
         val pendingSet = pending.map { it.trim().uppercase() }.toSet()
         val waiting = required.filter { it in pendingSet }

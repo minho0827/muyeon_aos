@@ -25,7 +25,6 @@ import com.muyeon.app.result.launchScreen
 import com.muyeon.app.result.rememberResultLauncher
 import com.muyeon.app.ui.chat.ChatActivity
 import com.muyeon.app.utils.TokenManager
-import com.muyeon.app.webview.ActiveRole
 import com.muyeon.app.webview.NativeWebRoute
 
 /**
@@ -74,7 +73,7 @@ class QuoteHubActivity : ResultActivity() {
         super.onCreate(savedInstanceState)
         val isPro = intent.getBooleanExtra(EXTRA_IS_PRO, false)
         // 보낸 견적(제공측)은 레슨 제공 유형 전용 — 명부에 없는 무용수면 안내 후 종료. 받은 견적(고객측) 조회는 허용.
-        if (isPro && !ActiveRole.allowLessonProvider(this)) { finish(); return }
+        if (isPro && !com.muyeon.app.ui.common.LessonProviderGate.allow(this)) return
         val initialTab = intent.getIntExtra(EXTRA_TAB, 0)
         val deepQuoteId = intent.getIntExtra(EXTRA_QUOTE_ID, 0)
         val deepResponseId = intent.getIntExtra(EXTRA_RESPONSE_ID, 0).takeIf { it > 0 }

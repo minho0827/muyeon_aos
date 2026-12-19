@@ -1,10 +1,11 @@
 package com.muyeon.app.webview
 
 import android.content.Context
-import android.widget.Toast
 import com.muyeon.app.BuildConfig
 import com.muyeon.app.utils.TokenManager
+import com.muyeon.domain.model.member.ActiveType
 import com.muyeon.domain.model.member.LessonProviders
+import com.muyeon.domain.model.member.RoleCapabilities
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -24,16 +25,23 @@ import java.util.concurrent.TimeUnit
  *
  * ★ 서버 판정은 여전히 요청 헤더(X-Active-Type)와 토큰이 한다. 이 값은 **화면 분기 전용**이다.
  *   여기 값이 틀려도 서버가 막아주므로, UI 는 보수적으로(막는 쪽으로) 쓰는 게 안전하다.
+ *
+ * ★★ 2026-12-19 유형 판정은 앱에서 여기 한 곳(사용자 결정 — 다음에 다시 흩어지지 않게).
+ *   - 지금 유형 · 보유 유형 · 서버 `capabilities`(지금 유형으로 할 수 있는 일)를 모두 이 객체가 들고 있다.
+ *   - GET /me/roles 를 부르는 세 길(syncFromServer · fetchRolesJson · MainViewModel.refreshRoles)은
+ *     받은 값을 반드시 [applyRoles] 로 여기에 넣는다. 화면이 따로 들고 있지 않는다.
+ *   - 화면은 "강사면 …" 같은 유형 문자열 비교를 새로 만들지 말고 [capabilities] · ActiveType 상수 · TypeFeature 를 읽는다.
+ *   - 레슨 운영(AI 레슨 · 내 레슨 관리 · 레슨 만들기 · 견적 보내기 · 자동 견적)은 [canProvideLessons] 하나로 판정한다.
+ *     예전 allowLessonProvider 는 무용수만 막고 일반 · 공연팀은 그냥 들여보냈다 → 지금은 막히면
+ *     공통 유형 전환 팝업(LessonProviderGate → TypeGate, "강사 유형으로 전환하고 이용")을 띄운다.
+ *   - 서버가 capabilities 를 안 주면(옛 서버) [RoleCapabilities.fallback] — 레슨 제공 유형 명부([LessonProviders]) 규칙.
  */
 object ActiveRole {
     private const val PREFS = "muyeon.role"
     private const val KEY = "activeType"
-    const val ACADEMY = "ACADEMY"
-    const val TEACHER = "TEACHER"
-    const val DANCER = "DANCER"
-
-    /** 무용수 유형 제공측 차단 문구(레슨 운영·견적 응답) — iOS RoleGate 와 동일 문구. */
-    const val DANCER_PROVIDER_BLOCK = "레슨은 강사·학원 유형에서만 운영할 수 있어요. 강사 유형으로 전환해 주세요. 강사 유형이 없다면 MY > 회원유형에서 추가할 수 있어요."
+    const val ACADEMY = ActiveType.ACADEMY
+    const val TEACHER = ActiveType.TEACHER
+    const val DANCER = ActiveType.DANCER
 
     /**
      * 헤더 부착용 앱 컨텍스트 — 네이티브 API 클라이언트는 Context 없이 토큰만 받는 구조라,
@@ -60,11 +68,68 @@ object ActiveRole {
             // 지난번 서버가 알려 준 레슨 제공 유형 — 스플래시를 건너뛰고 복원된 화면에서도 같은 규칙을 쓴다.
             prefs.getString(KEY_PROVIDERS, null)?.let { LessonProviders.update(it.split(',')) }
             LessonProviders.onChanged = { now -> prefs.edit().putString(KEY_PROVIDERS, now.joinToString(",")).apply() }
+            if (caps == null) caps = prefs.getString(KEY_CAPS, null)?.let { runCatching { parseCapabilities(JSONObject(it)) }.getOrNull() }
         }
     }
 
     private const val KEY_PROVIDERS = "lessonProviderTypes"
     private const val KEY_HELD = "heldTypes"
+    private const val KEY_CAPS = "capabilities"
+
+    /** 마지막으로 서버가 알려 준 capabilities(그때 유형 기준). 유형이 바뀌면 [capabilities] 가 쓰지 않는다. */
+    @Volatile private var caps: RoleCapabilities? = null
+
+    /**
+     * ★ 2026-12-19 지금 유형으로 할 수 있는 일 — 서버 값이 지금 유형 것이면 그 값, 아니면(옛 서버 · 유형을 막 바꿈) 예전 규칙.
+     */
+    fun capabilities(context: Context): RoleCapabilities {
+        val now = current(context)
+        return caps?.takeIf { it.isFor(now) } ?: RoleCapabilities.fallback(now)
+    }
+
+    /** 레슨 운영(AI 레슨 · 내 레슨 관리 · 레슨 만들기 · 견적 보내기 · 자동 견적)을 지금 유형으로 할 수 있나. */
+    fun canProvideLessons(context: Context): Boolean = capabilities(context).lessonProvider
+
+    /**
+     * ★ 2026-12-19 GET /me/roles 결과를 넣는 단 한 곳 — 보유 유형 · capabilities.
+     *  [held] 가 null 이면(응답에 없음) 보유 유형은 그대로, [capabilities] 가 null 이면(옛 서버) 저장한 값을 지운다.
+     */
+    fun applyRoles(held: List<String>?, capabilities: RoleCapabilities?) {
+        caps = capabilities
+        val prefs = appContext?.getSharedPreferences(PREFS, Context.MODE_PRIVATE) ?: return
+        val e = prefs.edit()
+        held?.let { h -> e.putString(KEY_HELD, h.map { it.trim().uppercase() }.filter { it.isNotBlank() }.joinToString(",")) }
+        if (capabilities == null) e.remove(KEY_CAPS) else e.putString(KEY_CAPS, encodeCapabilities(capabilities).toString())
+        e.apply()
+    }
+
+    /** GET /me/roles 본문(JSON 글) → [applyRoles]. 못 읽으면 아무것도 바꾸지 않는다. */
+    fun applyRolesJson(text: String?) {
+        val o = runCatching { JSONObject(text ?: return) }.getOrNull() ?: return
+        val held = o.optJSONArray("held")?.let { a -> (0 until a.length()).map { a.optString(it) } }
+        applyRoles(held, parseCapabilities(o.optJSONObject("capabilities")))
+    }
+
+    /** 서버 `capabilities` 칸 → 값. activeType 이 없으면 어느 유형 값인지 몰라 쓰지 않는다(null). */
+    fun parseCapabilities(o: JSONObject?): RoleCapabilities? {
+        o ?: return null
+        val t = o.optString("activeType").takeIf { it.isNotBlank() && it != "null" } ?: return null
+        return RoleCapabilities(
+            activeType = ActiveType.visible(t),
+            lessonProvider = o.optBoolean("lessonProvider"),
+            quoteProvider = o.optBoolean("quoteProvider"),
+            teacherProfile = o.optBoolean("teacherProfile"),
+            dancerProfile = o.optBoolean("dancerProfile"),
+            qnaReward = o.optBoolean("qnaReward"),
+            academyPending = o.optBoolean("academyPending"),
+            reviewWriter = o.optBoolean("reviewWriter"),
+        )
+    }
+
+    private fun encodeCapabilities(c: RoleCapabilities): JSONObject = JSONObject()
+        .put("activeType", c.activeType).put("lessonProvider", c.lessonProvider).put("quoteProvider", c.quoteProvider)
+        .put("teacherProfile", c.teacherProfile).put("dancerProfile", c.dancerProfile).put("qnaReward", c.qnaReward)
+        .put("academyPending", c.academyPending).put("reviewWriter", c.reviewWriter)
 
     /**
      * ★ 2026-11-26 보유 유형(서버 /api/me/roles 의 held). 원장 판정(AcademyLessonRequest)용.
@@ -105,7 +170,8 @@ object ActiveRole {
     fun clear(context: Context) {
         bind(context)
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().remove(KEY).remove(KEY_HELD).apply()
+            .edit().remove(KEY).remove(KEY_HELD).remove(KEY_CAPS).apply()
+        caps = null
         publish(null)
     }
 
@@ -140,12 +206,11 @@ object ActiveRole {
                         if (TokenManager.getAccessToken(app) == token) com.muyeon.app.chat.socket.ForceLogout.checkResponse(app, res.code, res.body?.string())
                         return@use
                     }
-                    val body = JSONObject(res.body?.string().orEmpty().ifBlank { "{}" })
+                    val text = res.body?.string().orEmpty().ifBlank { "{}" }
+                    val body = JSONObject(text)
                     val type = body.optString("activeType")
-                    body.optJSONArray("held")?.let { a ->
-                        val held = (0 until a.length()).map { a.optString(it).uppercase() }.filter { it.isNotBlank() }
-                        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_HELD, held.joinToString(",")).apply()
-                    }
+                    bind(app)
+                    applyRolesJson(text)
                     // ★ 조회 중에 사용자가 전환했으면(웹 syncActiveType·네이티브 선택) 이 응답은 옛 값이다.
                     if (type.isNotBlank() && type != "null" && version == startedAt) store(app, type)
                 }
@@ -197,7 +262,8 @@ object ActiveRole {
                 .url("${BuildConfig.API_BASE_URL}/api/me/roles")
                 .addHeader("Authorization", "Bearer $token")
                 .get().build()
-            syncClient.newCall(req).execute().use { res -> if (res.isSuccessful) res.body?.string() else null }
+            // ★ 2026-12-19 받은 보유 유형 · capabilities 는 여기서도 [applyRoles] 로 넣는다(세 길 모두 같은 저장소).
+            syncClient.newCall(req).execute().use { res -> if (res.isSuccessful) res.body?.string()?.also { bind(context); applyRolesJson(it) } else null }
         } catch (_: Exception) {
             null
         }
@@ -245,8 +311,8 @@ object ActiveRole {
     /** 무용수 유형 활성 여부 — 고객측(레슨 요청·예약) 차단 기준(2026-09-26 정책). */
     fun isDancer(context: Context): Boolean = current(context) == DANCER
 
-    /** ★ 2026-11-16 지금 활성유형이 레슨 제공자인가 — [LessonProviders] 명부 기준. */
-    fun isLessonProvider(context: Context): Boolean = LessonProviders.canProvide(current(context))
+    /** 지금 활성유형이 레슨 제공자인가 — [canProvideLessons] 와 같다(서버 capabilities, 없으면 명부). */
+    fun isLessonProvider(context: Context): Boolean = canProvideLessons(context)
 
     /** 제공측으로 전환할 때 시도할 순서 — 강사 → 학원 → 그 밖 명부 유형. */
     fun providerSwitchOrder(): List<String> =
@@ -254,15 +320,8 @@ object ActiveRole {
 
     // ★ 2026-11-16 고객측(레슨 요청·예약·후기)은 지금 유형으로 막지 않는다(사용자 결정) — 위저드 첫 단계(수강생 / 학원)가 요청 종류를 정한다.
 
-    /**
-     * 제공측(레슨 운영·견적 응답) 게이트 — 무용수인데 명부에 무용수가 없으면 안내 토스트 후 false.
-     *  ★ 2026-11-16 명부([LessonProviders])에 무용수가 있으면 강사와 같이 통과한다.
-     */
-    fun allowLessonProvider(context: Context): Boolean {
-        if (!isDancer(context) || isLessonProvider(context)) return true
-        Toast.makeText(context, DANCER_PROVIDER_BLOCK, Toast.LENGTH_LONG).show()
-        return false
-    }
+    // ★ 2026-12-19 예전 allowLessonProvider(무용수만 토스트로 막고 일반 · 공연팀은 통과)는 없앴다.
+    //  레슨 운영 화면 입구는 ui/common/LessonProviderGate.allow(activity) — 막히면 유형 전환 팝업.
 
     /** 긴 유형 이름(전환 토스트) — 유형 정보 표([com.muyeon.domain.model.member.ActiveTypeInfos]). */
     fun label(type: String): String = com.muyeon.domain.model.member.ActiveTypeInfos.find(type)?.long ?: type

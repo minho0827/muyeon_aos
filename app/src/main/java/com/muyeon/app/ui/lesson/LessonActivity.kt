@@ -21,7 +21,6 @@ import com.muyeon.app.result.rememberResultLauncher
 import com.muyeon.app.result.setResultKeys
 import com.muyeon.app.ui.chat.ChatActivity
 import com.muyeon.app.utils.TokenManager
-import com.muyeon.app.webview.ActiveRole
 import com.muyeon.app.webview.NativeWebRoute
 
 /**
@@ -90,10 +89,11 @@ class LessonActivity : ResultActivity() {
         // 운영(관리·개설·수정·예약시간·레슨 설정)은 레슨 제공 유형 전용 — 모든 진입점을 여기서 한 번에 막는다.
         //  ★ 2026-11-16 예약(고객 쪽)은 지금 유형과 상관없이 연다(사용자 결정). 캘린더·예약 상세·변경도 열어 둔다.
         val allowed = when (route) {
-            "manage", "create", "edit", "slots", "settings" -> ActiveRole.allowLessonProvider(this)
+            "manage", "create", "edit", "slots", "settings" -> com.muyeon.app.ui.common.LessonProviderGate.allow(this)
             else -> true
         }
-        if (!allowed) { finish(); return }
+        // ★ 2026-12-19 막히면 LessonProviderGate 가 유형 전환 팝업을 띄우고(취소면 닫음) — 여기서는 멈추기만 한다.
+        if (!allowed) return
 
         setEdgeContent {
             val nav = rememberNavController()

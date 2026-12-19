@@ -44,10 +44,11 @@ import com.muyeon.app.ui.resume.AcademyLessonRequest
  */
 object FloatingButtonKind {
     fun isLessonRequester(loggedIn: Boolean, activeType: String?, held: List<String>?): Boolean {
-        if (!loggedIn) return false
-        val active = activeType?.uppercase().orEmpty()
-        if (active == "GENERAL" || active == "HOBBY") return true
-        return active == "ACADEMY" && AcademyLessonRequest.isAcademy(active, held)
+        if (!loggedIn || activeType == null) return false
+        // ★ 2026-12-19 유형 문자열을 직접 쓰지 않는다 — ActiveType 상수 · visible(취미 · 공간 = 일반).
+        val active = com.muyeon.domain.model.member.ActiveType.visible(activeType)
+        if (active == com.muyeon.domain.model.member.ActiveType.GENERAL) return true
+        return active == com.muyeon.domain.model.member.ActiveType.ACADEMY && AcademyLessonRequest.isAcademy(active, held)
     }
 }
 

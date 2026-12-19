@@ -24,6 +24,16 @@ class ApiMessageError(
 ) : Exception(message)
 
 /**
+ * ★ 2026-12-19 서버 유형 막힘(403 SWITCH_REQUIRED · ROLE_REQUIRED) 알아보기 — 이 오류는 "네트워크를 확인해 주세요"가 아니라
+ *  공통 유형 전환 팝업(TypeGate / LessonProviderGate)으로 이어야 한다(사용자 결정).
+ */
+object RoleGateErrors {
+    val CODES = setOf("SWITCH_REQUIRED", "ROLE_REQUIRED")
+
+    fun isRoleBlocked(e: Throwable?): Boolean = e is ApiMessageError && e.status == 403 && e.code in CODES
+}
+
+/**
  * 네이티브 화면 공용 REST 호출(2026-11-03 양도양수·공간 대관부터).
  *  - 토큰은 생성 때 잡지 않고 **요청 직전마다** TokenManager 에서 새로 읽는다(AiAutofill 과 같은 규약 —
  *    화면을 띄운 뒤 로그인·토큰 갱신이 일어나도 낡은 토큰을 쓰지 않게).

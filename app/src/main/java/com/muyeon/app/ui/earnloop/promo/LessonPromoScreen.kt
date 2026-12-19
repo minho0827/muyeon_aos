@@ -71,6 +71,9 @@ fun LessonPromoScreen(onBack: () -> Unit, onCreateLesson: () -> Unit, vm: Lesson
     var toast by remember { mutableStateOf<MuyeonToastData?>(null) }
     var seq by remember { mutableLongStateOf(0L) }
     androidx.activity.compose.BackHandler(onBack = onBack)
+    // ★ 2026-12-19 빈 화면 [레슨 만들기]도 레슨 운영 입구 — 일반 · 공연팀이면 같은 유형 전환 팝업(TypeGate)을 거친다.
+    val gate = com.muyeon.app.ui.common.rememberTypeGate()
+    val create = { gate.require(com.muyeon.domain.model.member.TypeFeature.LESSON_PROVIDE) { onCreateLesson() } }
     Box(Modifier.fillMaxSize().background(AppColors.Surface).navigationBarsPadding().testTag("promo.screen")) {
         Column(Modifier.fillMaxSize()) {
             MainTopBar(title = stringResource(R.string.promo_title), primary = false, onBack = onBack)
@@ -78,7 +81,7 @@ fun LessonPromoScreen(onBack: () -> Unit, onCreateLesson: () -> Unit, vm: Lesson
                 when (val c = s.content) {
                     PointsUiState.Loading -> PointsLoading(header = true, rows = 3)
                     is PointsUiState.Error -> PointsError(stringResource(R.string.promo_error), c.message, vm::load)
-                    PointsUiState.Empty -> if (s.off) PointsEmpty(stringResource(R.string.qna_off)) else PromoEmpty(s.header, onCreateLesson)
+                    PointsUiState.Empty -> if (s.off) PointsEmpty(stringResource(R.string.qna_off)) else PromoEmpty(s.header, create)
                     is PointsUiState.Content -> PromoList(c.data) { l ->
                         share(context, l)
                         toast = MuyeonToastData(++seq, context.getString(R.string.promo_copied))
@@ -88,6 +91,7 @@ fun LessonPromoScreen(onBack: () -> Unit, onCreateLesson: () -> Unit, vm: Lesson
         }
         MuyeonToastHost(toast, Modifier.align(Alignment.BottomCenter))
     }
+    com.muyeon.app.ui.common.TypeGateHost(gate)
 }
 
 private fun share(context: Context, l: PromoLesson) {

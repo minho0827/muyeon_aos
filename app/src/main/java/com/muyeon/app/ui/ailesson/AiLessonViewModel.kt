@@ -119,8 +119,28 @@ class AiLessonViewModel(
                 val genres = c.visibleGenres
                 set { it.copy(catalog = if (genres.isEmpty()) AiUiState.Empty else AiUiState.Content(genres), needsProfile = !c.profileReady,
                     genreIndex = it.genreIndex.coerceIn(0, (genres.size - 1).coerceAtLeast(0))) }
-            }.onFailure { e -> set { it.copy(catalog = errorOf(e)) } }
+            }.onFailure { e -> if (!roleBlocked(e)) set { it.copy(catalog = errorOf(e)) } }
         }
+    }
+
+    /** 전환 팝업을 거쳐 다시 부른 횟수 — 전환했는데도 또 막히면(서버 · 앱 판정이 어긋남) 팝업을 되풀이하지 않고 서버 문구를 보인다. */
+    private var switchRetries = 0
+
+    /**
+     * ★ 2026-12-19 403 SWITCH_REQUIRED · ROLE_REQUIRED → 전환 팝업(네트워크 오류 문구 금지). 처리했으면 true.
+     */
+    private fun roleBlocked(e: Throwable): Boolean {
+        if (!com.muyeon.app.ui.common.RoleGateErrors.isRoleBlocked(e)) return false
+        if (switchRetries >= 1) { set { it.copy(needsSwitch = false, catalog = errorOf(e)) }; return true }
+        set { it.copy(needsSwitch = true, catalog = AiUiState.Loading) }
+        return true
+    }
+
+    /** 전환 팝업에서 유형을 바꿨다 — 템플릿을 다시 받는다. */
+    fun switched() {
+        switchRetries++
+        set { it.copy(needsSwitch = false) }
+        loadTemplates()
     }
 
     /** 당겨서 새로고침 — 목록은 그대로 두고 받아 오면 바꾼다. 실패는 토스트만. */
@@ -133,7 +153,7 @@ class AiLessonViewModel(
                     it.copy(catalog = if (genres.isEmpty()) AiUiState.Empty else AiUiState.Content(genres), selectedId = keep, needsProfile = !c.profileReady,
                         genreIndex = it.genreIndex.coerceIn(0, (genres.size - 1).coerceAtLeast(0)))
                 }
-            }.onFailure(::toastError)
+            }.onFailure { e -> if (!roleBlocked(e)) toastError(e) }
             done()
         }
     }

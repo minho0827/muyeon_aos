@@ -18,6 +18,8 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -39,6 +41,11 @@ class BenefitsViewModel(
     private val uploader: ProofImageUploader,
     /** ★ 12-17 포인트 계속 모으기 A안(비트 · 줍기) — 단위 시험처럼 안 넘기면 아무것도 안 함. */
     private val earn: com.muyeon.app.ui.earnloop.EarnLoopRepository = com.muyeon.app.ui.earnloop.NoEarnLoop,
+    /**
+     * ★★ 2026-12-19 지금 유형(유형 판정 한 곳 ActiveRole.type). 혜택 미션은 서버가 지금 유형(X-Active-Type)으로 걸러서 보내므로
+     *  유형이 바뀌면 다시 받는다(사용자 결정). 시험에서는 직접 흐름을 넘긴다.
+     */
+    activeType: kotlinx.coroutines.flow.Flow<String> = com.muyeon.app.webview.ActiveRole.type,
 ) : ViewModel() {
     private val _state = MutableStateFlow(BenefitsScreenUi(goal = goalOf(saved)))
     val state: StateFlow<BenefitsScreenUi> = _state.asStateFlow()
@@ -54,7 +61,21 @@ class BenefitsViewModel(
     /** 연타 막기 시계(시험에서 바꾼다). */
     internal var clock: () -> Long = { android.os.SystemClock.elapsedRealtime() }
 
-    init { load() }
+    init {
+        load()
+        viewModelScope.launch {
+            activeType.distinctUntilChanged().drop(1).collect { onTypeChanged() }
+        }
+    }
+
+    /**
+     * 유형이 바뀌었다 — 받는 중이던 옛 유형 응답은 버리고(gen) 새 유형으로 다시 받는다.
+     *  보던 내용이 있으면 그대로 둔 채 바꿔 끼우고(동그라미 없음), 없으면 불러오는 중부터.
+     */
+    private fun onTypeChanged() {
+        val pull = _state.value.content is PointsUiState.Content
+        viewModelScope.launch { fetch(pull = pull) }
+    }
 
     /** 처음 · 오류 뒤 [다시 시도]. 받는 중이면 무시. */
     fun load() {

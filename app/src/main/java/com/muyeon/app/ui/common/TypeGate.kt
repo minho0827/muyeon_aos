@@ -93,7 +93,7 @@ internal data class RolesSnapshot(val activeType: String, val held: List<String>
  */
 @Stable
 class TypeGate internal constructor(private val context: Context, private val scope: CoroutineScope) {
-    internal data class Prompt(val feature: TypeFeature, val decision: TypeGateDecision, val run: () -> Unit)
+    internal data class Prompt(val feature: TypeFeature, val decision: TypeGateDecision, val run: () -> Unit, val onCancel: (() -> Unit)? = null)
 
     internal var prompt by mutableStateOf<Prompt?>(null)
     /** 조회·전환 중 — 같은 버튼을 두 번 눌러도 한 번만. */
@@ -102,11 +102,13 @@ class TypeGate internal constructor(private val context: Context, private val sc
 
     /**
      * @param onLogin 비회원일 때(없으면 앱 로그인 화면). 버튼은 애초에 비회원에게 숨기는 게 원칙이다.
+     * @param onCancel ★ 2026-12-19 진행하지 않고 끝났을 때(취소 · 바깥 누름 · 조회 실패 · 전환 실패 · 유형 추가로 감).
+     *   화면 전체를 막는 입구(LessonProviderGate)가 화면을 닫는 데 쓴다. 없으면 예전처럼 창만 닫는다.
      */
-    fun require(feature: TypeFeature, onLogin: (() -> Unit)? = null, run: () -> Unit) {
+    fun require(feature: TypeFeature, onLogin: (() -> Unit)? = null, onCancel: (() -> Unit)? = null, run: () -> Unit) {
         if (busy) return
         val loggedIn = !TokenManager.getAccessToken(context).isNullOrEmpty()
-        when (TypeGateRules.decide(feature, loggedIn, ActiveRole.current(context))) {
+        when (TypeGateRules.decide(feature, loggedIn, ActiveRole.current(context), currentAllowed = currentAllowed(feature, loggedIn))) {
             TypeGateDecision.Login -> { onLogin?.invoke() ?: com.muyeon.app.ui.auth.LoginActivity.start(context, null); return }
             TypeGateDecision.Allowed -> { run(); return }
             else -> Unit
@@ -117,29 +119,39 @@ class TypeGate internal constructor(private val context: Context, private val sc
             busy = false
             if (snap == null) {
                 Toast.makeText(context, R.string.type_gate_load_failed, Toast.LENGTH_SHORT).show()
+                onCancel?.invoke()
                 return@launch
             }
-            val d = TypeGateRules.decide(feature, true, snap.activeType, snap.held, snap.pending)
+            // 조회한 유형이 지금 저장된 유형과 다르면(다른 길에서 바뀜) 먼저 맞춘다 — capabilities 판정이 새 유형 것을 보게.
+            if (snap.activeType != ActiveRole.current(context)) ActiveRole.store(context, snap.activeType)
+            val d = TypeGateRules.decide(feature, true, snap.activeType, snap.held, snap.pending, currentAllowed(feature, true))
             if (d == TypeGateDecision.Allowed) {
                 // 다른 길(웹 등)에서 서버 유형이 이미 바뀌어 있었다 — 로컬만 맞추고 진행한다(셸은 화면 복귀 때 다시 읽는다).
-                ActiveRole.store(context, snap.activeType)
                 run()
                 return@launch
             }
-            prompt = Prompt(feature, d, run)
+            prompt = Prompt(feature, d, run, onCancel)
         }
     }
 
-    internal fun switchAndRun(type: String, run: () -> Unit) {
+    /**
+     * ★ 2026-12-19 레슨 운영은 서버 capabilities(ActiveRole.canProvideLessons)로 판정 — 유형표만 보면 서버와 어긋날 때
+     *  "막힘 → 통과 → 다시 막힘"이 되풀이될 수 있다. 그 밖 기능은 null(유형표 그대로).
+     */
+    private fun currentAllowed(feature: TypeFeature, loggedIn: Boolean): Boolean? =
+        if (loggedIn && feature == TypeFeature.LESSON_PROVIDE) ActiveRole.canProvideLessons(context) else null
+
+    internal fun switchAndRun(type: String, run: () -> Unit, onCancel: (() -> Unit)? = null) {
         busy = true
         scope.launch {
             val ok = ShellTypeSwitch.switchTo(context, type)
             busy = false
-            if (ok) run()
+            if (ok) run() else onCancel?.invoke()
         }
     }
 
-    internal fun openRoleManage() { scope.launch { ShellTypeSwitch.openRoleManage(context) } }
+    /** [after] — 회원유형 화면을 연 뒤(화면을 닫는 입구가 먼저 닫아 버리면 여는 일이 끊긴다). */
+    internal fun openRoleManage(after: (() -> Unit)? = null) { scope.launch { ShellTypeSwitch.openRoleManage(context); after?.invoke() } }
 
     companion object {
         /** 화면 밖(코루틴)에서 쓰는 판정 — 지금 가진 필요 유형 중 첫째(없으면 null). 조회 실패도 null. */
@@ -161,33 +173,39 @@ fun rememberTypeGate(): TypeGate {
 @Composable
 fun TypeGateHost(gate: TypeGate) {
     val p = gate.prompt ?: return
+    // ★ 2026-12-19 버튼마다 창을 닫고 자기 일만 한다(dismissOnAction = false) — [취소] · 바깥 누름 · 뒤로만 onCancel.
+    //  (예전엔 버튼을 누르면 onDismiss 가 먼저 돌아, 전환 버튼에도 '취소'가 함께 불렸다.)
     val close = { gate.prompt = null }
+    val cancel = { close(); p.onCancel?.invoke(); Unit }
     when (val d = p.decision) {
         is TypeGateDecision.Switch -> MuyeonDialog(
             title = "회원유형 안내",
             message = TypeGateRules.switchMessage(d, p.feature),
             actions = d.options.map { t ->
-                MuyeonDialogAction(TypeGateRules.switchButton(t, p.feature), MuyeonDialogKind.PRIMARY) { gate.switchAndRun(t, p.run) }
-            } + MuyeonDialogAction("취소", MuyeonDialogKind.CANCEL),
-            onDismiss = close,
+                MuyeonDialogAction(TypeGateRules.switchButton(t, p.feature), MuyeonDialogKind.PRIMARY) { close(); gate.switchAndRun(t, p.run, p.onCancel) }
+            } + MuyeonDialogAction("취소", MuyeonDialogKind.CANCEL, cancel),
+            dismissOnAction = false,
+            onDismiss = cancel,
         )
         is TypeGateDecision.AddType -> MuyeonDialog(
             title = "회원유형 안내",
             message = TypeGateRules.addTypeMessage(d),
             actions = listOf(
-                MuyeonDialogAction("유형 추가", MuyeonDialogKind.PRIMARY) { gate.openRoleManage() },
-                MuyeonDialogAction("취소", MuyeonDialogKind.CANCEL),
+                MuyeonDialogAction("유형 추가", MuyeonDialogKind.PRIMARY) { close(); gate.openRoleManage(p.onCancel) },
+                MuyeonDialogAction("취소", MuyeonDialogKind.CANCEL, cancel),
             ),
-            onDismiss = close,
+            dismissOnAction = false,
+            onDismiss = cancel,
         )
         is TypeGateDecision.Pending -> MuyeonDialog(
             title = "인증 심사 중이에요",
             message = TypeGateRules.pendingMessage(d),
             actions = listOf(
-                MuyeonDialogAction("인증 상태 보기", MuyeonDialogKind.PRIMARY) { gate.openRoleManage() },
-                MuyeonDialogAction("닫기", MuyeonDialogKind.CANCEL),
+                MuyeonDialogAction("인증 상태 보기", MuyeonDialogKind.PRIMARY) { close(); gate.openRoleManage(p.onCancel) },
+                MuyeonDialogAction("닫기", MuyeonDialogKind.CANCEL, cancel),
             ),
-            onDismiss = close,
+            dismissOnAction = false,
+            onDismiss = cancel,
         )
         else -> Unit
     }
