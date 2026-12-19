@@ -52,6 +52,9 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
         // 인트로 최초 1회 노출 기록(기기 기준) — iOS UserDefaults "muyeon.quoteIntroSeen" 대응.
         private const val QUOTE_PREFS = "muyeon.quote"
         private const val KEY_INTRO_SEEN = "muyeon.quoteIntroSeen"
+        // ★ 2026-12-19 비회원 기기 한 번 · 회원은 계정별(같은 실행 중 다시 안 뜨게 서버 기록과 함께).
+        private const val KEY_INTRO_SEEN_GUEST = "quote_intro_seen_guest"
+        private const val KEY_INTRO_SEEN_ACCT = "quote_intro_seen_acct."
 
         fun intent(
             context: Context,
@@ -107,19 +110,51 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
             }
             // 최초 1회 인트로("강사를 찾고 계신가요?") — 종류 선택으로 바로 떨어지는 갑작스러움 해소.
             //  강사 지정(1:1) 요청은 프로필 맥락이 있어 스킵(iOS presentQuoteWizard 규칙 동일).
+            //  ★ 2026-12-19 확정: 로그인 = 서버 quoteIntroDue(기준일 뒤 가입 + 요청 0건 + 안 봄)를 따른다 · 닫는 모든 길(✕ · 시작 · 뒤로)에서 기록.
+            //   비로그인 = 기기당 한 번(quote_intro_seen_guest). 예전 서버(칸 없음)는 예전 기기 기록.
             val prefs = remember { getSharedPreferences(QUOTE_PREFS, MODE_PRIVATE) }
-            var showIntro by remember {
-                mutableStateOf(targetTeacherId.isEmpty() && !prefs.getBoolean(KEY_INTRO_SEEN, false))
+            val token = remember { TokenManager.getAccessToken(this@QuoteWizardActivity) }
+            val acct = remember(token) { TokenManager.accountKey(token) }
+            var showIntro by remember { mutableStateOf(false) }
+            var introChecked by remember { mutableStateOf(targetTeacherId.isNotEmpty()) }
+            LaunchedEffect(Unit) {
+                if (introChecked) return@LaunchedEffect
+                val loggedIn = !token.isNullOrEmpty()
+                val answer = if (!loggedIn) QuoteIntroRule.Answer.FAILED
+                    else QuoteIntroRule.parse(com.muyeon.app.ui.resume.ResumeApi(token).uiFlagsRaw())
+                showIntro = QuoteIntroRule.shouldShow(
+                    targeted = false, loggedIn = loggedIn, answer = answer,
+                    accountSeenLocal = acct != null && prefs.getBoolean(KEY_INTRO_SEEN_ACCT + acct, false),
+                    guestSeen = prefs.getBoolean(KEY_INTRO_SEEN_GUEST, false),
+                    legacySeen = prefs.getBoolean(KEY_INTRO_SEEN, false),
+                )
+                introChecked = true
             }
+            // 닫는 모든 길에서 기록 — 기다리지 않는다(실패해도 화면은 진행).
+            val markIntroSeen: () -> Unit = {
+                val e = prefs.edit().putBoolean(KEY_INTRO_SEEN, true)
+                if (token.isNullOrEmpty()) e.putBoolean(KEY_INTRO_SEEN_GUEST, true)
+                else {
+                    acct?.let { e.putBoolean(KEY_INTRO_SEEN_ACCT + it, true) }
+                    kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                        runCatching { com.muyeon.app.ui.resume.ResumeApi(token).markUiFlag(QuoteIntroRule.FLAG_KEY) }
+                    }
+                }
+                e.apply()
+            }
+            if (!introChecked) return@setEdgeContent
             // 카테고리 미지정(웹 "새 견적 요청하기")이면 종류 선택부터 — iOS presentQuoteCategory 대응.
             var selected by remember { mutableStateOf(QuoteCategory.find(categoryId)) }
             val cat = selected
 
             when {
-                showIntro -> QuoteIntroScreen(
-                    onStart = { prefs.edit().putBoolean(KEY_INTRO_SEEN, true).apply(); showIntro = false },
-                    onClose = { finish() },
-                )
+                showIntro -> {
+                    androidx.activity.compose.BackHandler { markIntroSeen(); finish() }
+                    QuoteIntroScreen(
+                        onStart = { markIntroSeen(); showIntro = false },
+                        onClose = { markIntroSeen(); finish() },
+                    )
+                }
                 cat == null -> QuoteCategoryScreen(onSelect = { selected = it }, onClose = { finish() })
                 else -> WizardFlow(cat, targetTeacherId, seed)
             }

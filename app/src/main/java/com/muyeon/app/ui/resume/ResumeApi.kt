@@ -166,6 +166,9 @@ class ResumeApi(internal val token: String?) {
         call("/auth/me/ui-flags").getOrNull()
             ?.let { runCatching { JSONObject(it).optJSONObject("flags")?.optBoolean(key, false) }.getOrNull() } == true
 
+    /** GET /auth/me/ui-flags 원문(실패면 null) — ★ 12-19 quoteIntroDue 읽기. */
+    suspend fun uiFlagsRaw(): String? = call("/auth/me/ui-flags").getOrNull()
+
     suspend fun markUiFlag(key: String) { call("/auth/me/ui-flags", "PATCH", JSONObject().put(key, true)) }
 
     // ── 공개 프로필 ──
