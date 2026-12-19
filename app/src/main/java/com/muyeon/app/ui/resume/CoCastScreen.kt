@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -121,17 +122,24 @@ fun CoCastScreen(work: CareerWork, onOpenProfile: (Int) -> Unit, onClose: () -> 
 /** 뒤 배경 — 포스터 흐리게 + 어둡게. 포스터 없으면 주황 톤온톤 그라데이션 + 같은 어둠. */
 @Composable
 private fun CoCastBackground(posterUrl: String?) {
+    // ★ 12-19 컴포넌트 분리 — 포스터 배경 · 그라데이션 배경은 따로 만든 컴포넌트, 여기서는 고르기만.
     Box(Modifier.fillMaxSize()) {
-        if (posterUrl != null) {
-            AsyncImage(
-                QuoteUi.imageUrl(posterUrl), null, contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.15f; scaleY = 1.15f }.blur(18.dp),
-            )
-        } else {
-            Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(MuyeonTone.OR100, MuyeonTone.OR300, MuyeonTone.OR500))))
-        }
+        if (posterUrl != null) BlurredPosterBackdrop(posterUrl) else GradientBackdrop()
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .45f)))
     }
+}
+
+@Composable
+private fun BlurredPosterBackdrop(posterUrl: String) {
+    AsyncImage(
+        QuoteUi.imageUrl(posterUrl), null, contentScale = ContentScale.Crop,
+        modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.15f; scaleY = 1.15f }.blur(18.dp),
+    )
+}
+
+@Composable
+private fun GradientBackdrop() {
+    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(MuyeonTone.OR100, MuyeonTone.OR300, MuyeonTone.OR500))))
 }
 
 /** 가운데 또렷한 포스터(150×200) + 작품명 · 연도 · 공연장. 0.45초 떠오름. */
@@ -200,29 +208,33 @@ private fun FellowCard(f: WorkFellow, w: Dp, index: Int, reduce: Boolean, onClic
     ) {
         val url = QuoteUi.imageUrl(f.image)
         Box(Modifier.fillMaxWidth().height(w).background(MuyeonTone.OR100), contentAlignment = Alignment.Center) {
-            if (url != null) {
-                AsyncImage(
-                    url, null, contentScale = ContentScale.Crop, alignment = TopFocus,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                Text(f.name.take(1), fontFamily = customFontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 32.sp, color = MuyeonTone.OR700)
-            }
+            if (url != null) FellowPhoto(url) else FellowInitial(f.name)
         }
+        // ★ 12-19 장르 · 역 칸은 없어도 자리를 지킨다(투명) — 옆 카드와 높이가 같게, 칸을 넣고 빼지 않는다.
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(f.name, fontFamily = customFontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = CcInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (f.genres.isNotEmpty()) {
-                Text(f.genres.joinToString(" · "), fontFamily = customFontFamily, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = CcGray, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            f.role?.let {
-                Text(
-                    it, fontFamily = customFontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, color = MuyeonTone.OR700,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 3.dp).clip(RoundedCornerShape(4.dp)).background(MuyeonTone.OR100).padding(horizontal = 6.dp, vertical = 2.dp),
-                )
-            }
+            Text(
+                f.genres.joinToString(" · ").ifEmpty { " " }, fontFamily = customFontFamily, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = CcGray,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.alpha(if (f.genres.isNotEmpty()) 1f else 0f),
+            )
+            Text(
+                f.role ?: " ", fontFamily = customFontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, color = MuyeonTone.OR700,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 3.dp).alpha(if (f.role != null) 1f else 0f)
+                    .clip(RoundedCornerShape(4.dp)).background(MuyeonTone.OR100).padding(horizontal = 6.dp, vertical = 2.dp),
+            )
         }
     }
+}
+
+@Composable
+private fun FellowPhoto(url: String) {
+    AsyncImage(url, null, contentScale = ContentScale.Crop, alignment = TopFocus, modifier = Modifier.fillMaxSize())
+}
+
+@Composable
+private fun FellowInitial(name: String) {
+    Text(name.take(1), fontFamily = customFontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 32.sp, color = MuyeonTone.OR700)
 }
 
 /** 사진 위 20% 지점을 기준으로 자른다(얼굴이 잘리지 않게). */

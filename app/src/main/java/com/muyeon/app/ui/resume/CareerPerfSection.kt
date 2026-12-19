@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
@@ -190,17 +191,19 @@ fun CareerPerfSection(
             val key = FixRequestRules.key(pf.year, pf.title)
             val work = lineWork(pf, works, localLinks.value)
             val text = FixRequestRules.lineText(pf)
-            if (work != null) {
-                val open = openIndex == i
-                Box {
-                    LinkedLine(
-                        text = text, title = pf.title, open = open,
+            // ★ 12-19 컴포넌트 분리 — 줄 종류마다 따로 만든 컴포넌트를 고르기만 한다.
+            when {
+                work != null -> {
+                    val open = openIndex == i
+                    LinkedPerfRow(
+                        pf = pf, work = work, text = text, open = open, reduce = reduce,
                         bar = barFraction(linkedRank[i]),
                         highlight = when {
                             work.id == sweepId -> sweep.value
                             work.id in seenIds -> 1f
                             else -> 0f
                         },
+                        personName = personName, onOpenProfile = onOpenProfile,
                         onClick = {
                             tip = false
                             if (!open && work.id !in seenIds) {
@@ -214,29 +217,12 @@ fun CareerPerfSection(
                             openIndex = if (open) -1 else i
                         },
                     )
-                    // ★ 12-19 사용자: "눌러서 자세히" 말풍선 없앰.
                 }
-                AnimatedVisibility(
-                    open,
-                    enter = if (reduce) fadeIn(tween(0)) else expandVertically(tween(300)) + fadeIn(tween(300)),
-                    exit = if (reduce) fadeOut(tween(0)) else shrinkVertically(tween(300)) + fadeOut(tween(200)),
-                ) { WorkDetail(pf, work, personName, onOpenProfile) }
-            } else {
-                Row(Modifier.fillMaxWidth().heightIn(min = 28.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { BodyText(text) }
-                    if (isOwner) {
-                        val pending = key in pendingKeys
-                        // 자리는 늘 같다 — [사진 올리기] ↔ "반영 대기" 0.2초 흐려지며 바뀜.
-                        val a by animateFloatAsState(if (pending) 1f else 0f, tween(200), label = "pending")
-                        Box(contentAlignment = Alignment.CenterEnd) {
-                            Text("반영 대기", style = small(Gray), modifier = Modifier.alpha(a).testTag("career.pending.$i"))
-                            Row(Modifier.alpha(1f - a), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                SmallTextButton("작품 연결", enabled = !pending, tag = "career.link.$i") { linkLine = i }
-                                SmallTextButton("사진 올리기", enabled = !pending, tag = "career.photo.$i") { sheetLine = i }
-                            }
-                        }
-                    }
-                }
+                isOwner -> OwnerPlainPerfRow(
+                    text = text, index = i, pending = key in pendingKeys,
+                    onLink = { linkLine = i }, onPhoto = { sheetLine = i },
+                )
+                else -> PlainPerfRow(text)
             }
         }
         // 공연 이력 칸 맨 아래 하나 — 비회원은 로그인부터.
@@ -249,12 +235,10 @@ fun CareerPerfSection(
     }
 
     sheetLine?.let { start ->
-        FixRequestSheet(
-            perfs = perfs, startIndex = start, owner = isOwner, userId = userId, api = api,
-            pendingKeys = pendingKeys,
-            onDismiss = { sheetLine = null },
-            onSent = { k -> pendingKeys = pendingKeys + k; sheetLine = null },
-        )
+        val onSent: (String) -> Unit = { k -> pendingKeys = pendingKeys + k; sheetLine = null }
+        // 본인 · 남 시트는 따로 만든 화면 — 여기서는 고르기만.
+        if (isOwner) OwnerFixRequestSheet(perfs, start, userId, api, pendingKeys, onDismiss = { sheetLine = null }, onSent = onSent)
+        else MemberFixRequestSheet(perfs, start, userId, api, pendingKeys, onDismiss = { sheetLine = null }, onSent = onSent)
     }
     linkLine?.let { li ->
         val pf = perfs.getOrNull(li)
@@ -264,6 +248,47 @@ fun CareerPerfSection(
             localLinks.value = localLinks.value + (FixRequestRules.key(pf.year, pf.title) to w.id)
             linkLine = null
         })
+    }
+}
+
+/** 작품이 연결된 줄 — 누를 수 있는 줄 + 그 아래 펼침(사용자가 눌러 여는 펼침이라 0.3초 높이 · 투명도로 부드럽게). */
+@Composable
+private fun LinkedPerfRow(
+    pf: PerfItem, work: CareerWork, text: String, open: Boolean, reduce: Boolean, bar: Float, highlight: Float,
+    personName: String?, onOpenProfile: (Int) -> Unit, onClick: () -> Unit,
+) {
+    // 바깥 칸과 같은 2 사이(예전처럼 줄 · 펼침이 바깥 칸의 두 아이였을 때와 같은 간격).
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        LinkedLine(text = text, title = pf.title, open = open, bar = bar, highlight = highlight, onClick = onClick)
+        AnimatedVisibility(
+            open,
+            enter = if (reduce) fadeIn(tween(0)) else expandVertically(tween(300)) + fadeIn(tween(300)),
+            exit = if (reduce) fadeOut(tween(0)) else shrinkVertically(tween(300)) + fadeOut(tween(200)),
+        ) { WorkDetail(pf, work, personName, onOpenProfile) }
+    }
+}
+
+/** 연결 안 된 줄(남이 볼 때) — 글만. */
+@Composable
+private fun PlainPerfRow(text: String) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 28.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { BodyText(text) }
+    }
+}
+
+/** 연결 안 된 줄(본인) — 글 + 오른쪽 [작품 연결] [사진 올리기] ↔ "반영 대기"(자리는 늘 같다 · 0.2초 흐려지며 바뀜). */
+@Composable
+private fun OwnerPlainPerfRow(text: String, index: Int, pending: Boolean, onLink: () -> Unit, onPhoto: () -> Unit) {
+    val a by animateFloatAsState(if (pending) 1f else 0f, tween(200), label = "pending")
+    Row(Modifier.fillMaxWidth().heightIn(min = 28.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { BodyText(text) }
+        Box(contentAlignment = Alignment.CenterEnd) {
+            Text("반영 대기", style = small(Gray), modifier = Modifier.alpha(a).testTag("career.pending.$index"))
+            Row(Modifier.alpha(1f - a), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SmallTextButton("작품 연결", enabled = !pending, tag = "career.link.$index", onClick = onLink)
+                SmallTextButton("사진 올리기", enabled = !pending, tag = "career.photo.$index", onClick = onPhoto)
+            }
+        }
     }
 }
 
@@ -367,105 +392,126 @@ private fun WorkDetail(pf: PerfItem, w: CareerWork, personName: String?, onOpenP
             fontFamily = customFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, lineHeight = 19.sp, color = Ink,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (w.posterUrl != null) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    AsyncImage(
-                        QuoteUi.imageUrl(w.posterUrl), null, contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(64.dp, 90.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFFEFE7E1)),
-                    )
-                    w.posterCredit?.let { Text(it, style = small(Gray).copy(fontSize = 9.5.sp, lineHeight = 12.sp), maxLines = 2, modifier = Modifier.width(64.dp).padding(top = 3.dp)) }
-                }
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(w.title, fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 20.sp, color = Color(0xFF161210))
-                listOfNotNull(w.genre, w.company).joinToString(" · ").takeIf { it.isNotEmpty() }?.let { Text(it, style = small(Gray)) }
-                listOfNotNull(w.venue, w.year).joinToString(" · ").takeIf { it.isNotEmpty() }?.let { Text(it, style = small(Gray)) }
-            }
+            // 포스터가 없는 작품은 칸째 뺀다(펼친 뒤 바뀌지 않는 작품 정보 — 밀림 없음).
+            w.posterUrl?.let { WorkPosterThumb(it, w.posterCredit) }
+            WorkInfoColumn(w, Modifier.weight(1f))
         }
-        if (w.summary != null) {
-            // 12-19 한 줄 요약 먼저 · 긴 소개는 [더보기] 로 그 자리 아래 펼침(높이 · 투명도 0.2초).
-            var more by remember(w.id) { mutableStateOf(false) }
-            Column {
-                Text(
-                    w.summary, fontFamily = customFontFamily, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 19.sp,
-                    color = MuyeonColors.body, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("career.summary"),
-                )
-                if (w.hasMore) {
-                    AnimatedVisibility(
-                        visible = more,
-                        enter = expandVertically(tween(200)) + fadeIn(tween(200)),
-                        exit = shrinkVertically(tween(200)) + fadeOut(tween(200)),
-                    ) {
-                        Text(
-                            w.description.orEmpty(), fontFamily = customFontFamily, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 19.sp,
-                            color = MuyeonColors.body, modifier = Modifier.padding(top = 6.dp).testTag("career.description"),
-                        )
-                    }
-                    Text(
-                        if (more) "접기" else "더보기",
-                        fontFamily = customFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 16.sp,
-                        color = com.muyeon.app.ui.common.MuyeonTone.OR700, maxLines = 1, softWrap = false,
-                        modifier = Modifier.clickable { more = !more }.semantics { role = Role.Button }
-                            .padding(top = 4.dp, bottom = 2.dp).testTag("career.more"),
-                    )
-                }
-            }
-        } else {
-            w.description?.let {
-                Text(it, fontFamily = customFontFamily, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 19.sp, color = MuyeonColors.body, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            }
+        // ★ 12-19 컴포넌트 분리 — 한 줄 요약(+[더보기]) · 소개 3줄은 따로 만든 컴포넌트.
+        when {
+            w.summary != null && w.hasMore -> WorkSummaryWithMore(w.id, w.summary, w.description.orEmpty())
+            w.summary != null -> WorkSummaryOnly(w.summary)
+            w.description != null -> WorkDescriptionShort(w.description)
         }
-        if (w.fellows.isNotEmpty()) {
-            // 12-19 시안 A — 사진 줄 대신 테두리 버튼 하나. 누르면 흐린 포스터 + 출연자 카드 화면.
-            Row(
-                Modifier.fillMaxWidth().height(32.dp).clip(RoundedCornerShape(8.dp)).background(Color.White)
-                    .border(1.dp, com.muyeon.app.ui.common.MuyeonTone.OR200, RoundedCornerShape(8.dp))
-                    .clickable { showCoCast = true }
-                    .semantics { role = Role.Button }
-                    .padding(horizontal = 12.dp)
-                    .testTag("career.fellows"),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    "함께 출연한 무용연 회원 ${w.fellows.size}명", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-                    fontFamily = customFontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = com.muyeon.app.ui.common.MuyeonTone.OR700,
-                    modifier = Modifier.weight(1f),
-                )
-                Text("›", fontFamily = customFontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = com.muyeon.app.ui.common.MuyeonTone.OR700)
-            }
-        }
+        if (w.fellows.isNotEmpty()) FellowsButton(w.fellows.size) { showCoCast = true }
     }
     if (showCoCast) CoCastScreen(w, onOpenProfile = onOpenProfile, onClose = { showCoCast = false })
 }
 
-/**
- * 정보 수정 요청 시트 — 줄 고르기 · (주인) 작품명 · 연도 · 공연장 · 메모 · 사진 최대 5장(사진 고르기, 전체 사진 권한 없음).
- *   [닫기] [보내기] 같은 크기. 주인은 사진 1장 이상 또는 메모, 남은 메모 5자 이상.
- */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FixRequestSheet(
-    perfs: List<PerfItem>,
-    startIndex: Int,
-    owner: Boolean,
-    userId: Int,
-    api: ResumeApi,
-    pendingKeys: Set<String>,
-    onDismiss: () -> Unit,
-    onSent: (String) -> Unit,
+private fun WorkPosterThumb(url: String, credit: String?) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        AsyncImage(
+            QuoteUi.imageUrl(url), null, contentScale = ContentScale.Crop,
+            modifier = Modifier.size(64.dp, 90.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFFEFE7E1)),
+        )
+        credit?.let { Text(it, style = small(Gray).copy(fontSize = 9.5.sp, lineHeight = 12.sp), maxLines = 2, modifier = Modifier.width(64.dp).padding(top = 3.dp)) }
+    }
+}
+
+@Composable
+private fun WorkInfoColumn(w: CareerWork, modifier: Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(w.title, fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 20.sp, color = Color(0xFF161210))
+        listOfNotNull(w.genre, w.company).joinToString(" · ").takeIf { it.isNotEmpty() }?.let { Text(it, style = small(Gray)) }
+        listOfNotNull(w.venue, w.year).joinToString(" · ").takeIf { it.isNotEmpty() }?.let { Text(it, style = small(Gray)) }
+    }
+}
+
+@Composable
+private fun WorkSummaryText(summary: String) {
+    Text(
+        summary, fontFamily = customFontFamily, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 19.sp,
+        color = MuyeonColors.body, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("career.summary"),
+    )
+}
+
+/** 한 줄 요약만(긴 소개 없음). */
+@Composable
+private fun WorkSummaryOnly(summary: String) {
+    Column { WorkSummaryText(summary) }
+}
+
+/** 한 줄 요약 + [더보기] — 사용자가 눌러 여는 펼침(그 자리 아래 · 높이 · 투명도 0.2초). */
+@Composable
+private fun WorkSummaryWithMore(workId: Int, summary: String, description: String) {
+    var more by remember(workId) { mutableStateOf(false) }
+    Column {
+        WorkSummaryText(summary)
+        AnimatedVisibility(
+            visible = more,
+            enter = expandVertically(tween(200)) + fadeIn(tween(200)),
+            exit = shrinkVertically(tween(200)) + fadeOut(tween(200)),
+        ) {
+            Text(
+                description, fontFamily = customFontFamily, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 19.sp,
+                color = MuyeonColors.body, modifier = Modifier.padding(top = 6.dp).testTag("career.description"),
+            )
+        }
+        Text(
+            if (more) "접기" else "더보기",
+            fontFamily = customFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 16.sp,
+            color = com.muyeon.app.ui.common.MuyeonTone.OR700, maxLines = 1, softWrap = false,
+            modifier = Modifier.clickable { more = !more }.semantics { role = Role.Button }
+                .padding(top = 4.dp, bottom = 2.dp).testTag("career.more"),
+        )
+    }
+}
+
+/** 요약이 없는 작품(예전 서버) — 소개 3줄. */
+@Composable
+private fun WorkDescriptionShort(description: String) {
+    Text(description, fontFamily = customFontFamily, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 19.sp, color = MuyeonColors.body, maxLines = 3, overflow = TextOverflow.Ellipsis)
+}
+
+/** 12-19 시안 A — 함께 출연한 무용연 회원 [N명 ›] 테두리 버튼. 누르면 흐린 포스터 + 출연자 카드 화면. */
+@Composable
+private fun FellowsButton(count: Int, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(32.dp).clip(RoundedCornerShape(8.dp)).background(Color.White)
+            .border(1.dp, com.muyeon.app.ui.common.MuyeonTone.OR200, RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .semantics { role = Role.Button }
+            .padding(horizontal = 12.dp)
+            .testTag("career.fellows"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            "함께 출연한 무용연 회원 ${count}명", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+            fontFamily = customFontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = com.muyeon.app.ui.common.MuyeonTone.OR700,
+            modifier = Modifier.weight(1f),
+        )
+        Text("›", fontFamily = customFontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = com.muyeon.app.ui.common.MuyeonTone.OR700)
+    }
+}
+
+/**
+ * 정보 수정 요청 시트(본인) — 줄 고르기 · 작품명 · 연도 · 공연장 · 메모 · 사진 최대 5장(사진 고르기, 전체 사진 권한 없음).
+ *   ★ 12-19 컴포넌트 분리 — 본인 시트와 남 시트는 따로 만든 화면. 같은 틀([FixRequestSheetFrame])에 본인만의 칸을 끼운다.
+ *   본인은 사진 1장 이상 또는 메모.
+ */
+@Composable
+private fun OwnerFixRequestSheet(
+    perfs: List<PerfItem>, startIndex: Int, userId: Int, api: ResumeApi, pendingKeys: Set<String>,
+    onDismiss: () -> Unit, onSent: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var line by remember { mutableIntStateOf(startIndex.coerceAtLeast(0)) }
-    var msg by remember { mutableStateOf("") }
     var wTitle by remember { mutableStateOf("") }
     var wYear by remember { mutableStateOf("") }
     var wVenue by remember { mutableStateOf("") }
     val images = remember { mutableStateListOf<String>() }
     var uploading by remember { mutableStateOf(false) }
-    var sending by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var photoError by remember { mutableStateOf<String?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(FixRequestRules.MAX_IMAGES)) { uris ->
         val room = FixRequestRules.MAX_IMAGES - images.size
         if (uris.isEmpty() || room <= 0) return@rememberLauncherForActivityResult
@@ -473,16 +519,122 @@ private fun FixRequestSheet(
         scope.launch {
             uris.take(room).forEach { u ->
                 val bytes = UploadImagePreparer.prepare(context, u)
-                if (bytes == null) error = "사진을 읽지 못함 · 10MB 이하로"
-                else api.uploadImage(bytes).onSuccess { if (it.isNotBlank()) images.add(it) }.onFailure { error = it.message }
+                if (bytes == null) photoError = "사진을 읽지 못함 · 10MB 이하로"
+                else api.uploadImage(bytes).onSuccess { if (it.isNotBlank()) images.add(it) }.onFailure { photoError = it.message }
             }
             uploading = false
         }
     }
+    FixRequestSheetFrame(
+        perfs = perfs, startIndex = startIndex, owner = true, userId = userId, api = api, pendingKeys = pendingKeys,
+        title = "공연 정보 요청", msgHint = "예: 졸업 공연 · 포스터와 프로그램북 첨부",
+        imageCount = images.size, uploading = uploading, extraError = photoError,
+        draftExtras = { d -> d.copy(workTitle = wTitle, workYear = wYear, workVenue = wVenue, images = images.toList()) },
+        onDismiss = onDismiss, onSent = onSent,
+        beforeMemo = {
+            OwnerWorkFields(
+                wTitle, { wTitle = it.take(80) }, wYear, { v -> wYear = v.filter(Char::isDigit).take(4) }, wVenue, { wVenue = it.take(60) },
+            )
+        },
+        afterMemo = {
+            OwnerPhotoRow(images, uploading) { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+        },
+    )
+}
+
+/** 정보 수정 요청 시트(남) — 줄 고르기 · 메모만(5자 이상). */
+@Composable
+private fun MemberFixRequestSheet(
+    perfs: List<PerfItem>, startIndex: Int, userId: Int, api: ResumeApi, pendingKeys: Set<String>,
+    onDismiss: () -> Unit, onSent: (String) -> Unit,
+) {
+    FixRequestSheetFrame(
+        perfs = perfs, startIndex = startIndex, owner = false, userId = userId, api = api, pendingKeys = pendingKeys,
+        title = "정보 수정 요청", msgHint = "예: 공연 연도는 2023",
+        imageCount = 0, uploading = false, extraError = null, draftExtras = { it },
+        onDismiss = onDismiss, onSent = onSent,
+        beforeMemo = {}, afterMemo = {},
+    )
+}
+
+/** 본인 시트 — 작품명 · 연도 · 공연장(선택). */
+@Composable
+private fun OwnerWorkFields(
+    title: String, onTitle: (String) -> Unit, year: String, onYear: (String) -> Unit, venue: String, onVenue: (String) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("작품명 · 연도 · 공연장 (선택)", style = small(Gray))
+        Field(title, onTitle, "작품명", "career.fix.title")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.weight(1f)) { Field(year, onYear, "연도", "career.fix.year") }
+            Box(Modifier.weight(2f)) { Field(venue, onVenue, "공연장", "career.fix.venue") }
+        }
+    }
+}
+
+/** 본인 시트 — 사진 최대 5장 줄. */
+@Composable
+private fun OwnerPhotoRow(images: MutableList<String>, uploading: Boolean, onAdd: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("사진 최대 ${FixRequestRules.MAX_IMAGES}장 · 포스터 · 프로그램북 · 티켓 · 무대 사진 캡처", style = small(Gray))
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            images.forEachIndexed { i, url ->
+                Box(Modifier.size(64.dp)) {
+                    AsyncImage(QuoteUi.imageUrl(url), null, contentScale = ContentScale.Crop, modifier = Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)))
+                    Box(
+                        Modifier.align(Alignment.TopEnd).padding(3.dp).size(20.dp).clip(CircleShape).background(Color(0x99000000))
+                            .clickable { images.removeAt(i) }.testTag("career.fix.removeImage.$i"),
+                        contentAlignment = Alignment.Center,
+                    ) { Text("×", color = Color.White, fontSize = 13.sp) }
+                }
+            }
+            val full = images.size >= FixRequestRules.MAX_IMAGES
+            Box(
+                Modifier.size(64.dp).alpha(if (full) .35f else 1f).clip(RoundedCornerShape(8.dp)).border(1.dp, Color(0xFFE6DDD6), RoundedCornerShape(8.dp))
+                    .clickable(enabled = !full && !uploading, onClick = onAdd)
+                    .testTag("career.fix.addImage"),
+                contentAlignment = Alignment.Center,
+            ) { Text(if (uploading) "…" else "+", fontFamily = customFontFamily, fontSize = 22.sp, color = Gray) }
+        }
+    }
+}
+
+/**
+ * 정보 수정 요청 시트 틀 — 제목 · 줄 고르기 · [beforeMemo] · 메모 · [afterMemo] · 알림 한 줄(자리 유지) · [닫기] [보내기] 같은 크기.
+ *   본인 · 남 시트가 같이 쓴다. 틀 안에는 누가 보는지에 따른 갈림이 없다(보내기 규칙 [FixRequestRules.canSend] 만 owner 를 받는다).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FixRequestSheetFrame(
+    perfs: List<PerfItem>,
+    startIndex: Int,
+    owner: Boolean,
+    userId: Int,
+    api: ResumeApi,
+    pendingKeys: Set<String>,
+    title: String,
+    msgHint: String,
+    imageCount: Int,
+    uploading: Boolean,
+    extraError: String?,
+    draftExtras: (FixRequestDraft) -> FixRequestDraft,
+    onDismiss: () -> Unit,
+    onSent: (String) -> Unit,
+    beforeMemo: @Composable () -> Unit,
+    afterMemo: @Composable () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var line by remember { mutableIntStateOf(startIndex.coerceAtLeast(0)) }
+    var msg by remember { mutableStateOf("") }
+    var sending by remember { mutableStateOf(false) }
+    var sendError by remember { mutableStateOf<String?>(null) }
+    val error = sendError ?: extraError
     val pf = perfs.getOrNull(line)
     val key = pf?.let { FixRequestRules.key(it.year, it.title) }
     val blocked = key != null && key in pendingKeys
-    val canSend = pf != null && !blocked && !sending && FixRequestRules.canSend(owner, msg, images.size, uploading)
+    val canSend = pf != null && !blocked && !sending && FixRequestRules.canSend(owner, msg, imageCount, uploading)
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = Color.White) {
         Column(
@@ -490,7 +642,7 @@ private fun FixRequestSheet(
                 .testTag("career.fixSheet"),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(if (owner) "공연 정보 요청" else "정보 수정 요청", fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color(0xFF161210))
+            Text(title, fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color(0xFF161210))
             // 줄 고르기 — 칩 줄(가로 넘김). 기다리는 요청이 있는 줄은 흐리게.
             Text("이력 줄", style = small(Gray))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -506,58 +658,31 @@ private fun FixRequestSheet(
                     )
                 }
             }
-            if (owner) {
-                Text("작품명 · 연도 · 공연장 (선택)", style = small(Gray))
-                Field(wTitle, { wTitle = it.take(80) }, "작품명", "career.fix.title")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.weight(1f)) { Field(wYear, { v -> wYear = v.filter(Char::isDigit).take(4) }, "연도", "career.fix.year") }
-                    Box(Modifier.weight(2f)) { Field(wVenue, { wVenue = it.take(60) }, "공연장", "career.fix.venue") }
-                }
-            }
+            beforeMemo()
             Text("메모 · 무엇이 다른지", style = small(Gray))
-            Field(msg, { msg = it.take(FixRequestRules.MAX_MSG) }, if (owner) "예: 졸업 공연 · 포스터와 프로그램북 첨부" else "예: 공연 연도는 2023", "career.fix.msg", minHeight = 88)
+            Field(msg, { msg = it.take(FixRequestRules.MAX_MSG) }, msgHint, "career.fix.msg", minHeight = 88)
             Text("${msg.trim().length} / ${FixRequestRules.MAX_MSG}", style = small(Gray).copy(fontSize = 11.sp))
-            if (owner) {
-                Text("사진 최대 ${FixRequestRules.MAX_IMAGES}장 · 포스터 · 프로그램북 · 티켓 · 무대 사진 캡처", style = small(Gray))
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    images.forEachIndexed { i, url ->
-                        Box(Modifier.size(64.dp)) {
-                            AsyncImage(QuoteUi.imageUrl(url), null, contentScale = ContentScale.Crop, modifier = Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)))
-                            Box(
-                                Modifier.align(Alignment.TopEnd).padding(3.dp).size(20.dp).clip(CircleShape).background(Color(0x99000000))
-                                    .clickable { images.removeAt(i) }.testTag("career.fix.removeImage.$i"),
-                                contentAlignment = Alignment.Center,
-                            ) { Text("×", color = Color.White, fontSize = 13.sp) }
-                        }
-                    }
-                    val full = images.size >= FixRequestRules.MAX_IMAGES
-                    Box(
-                        Modifier.size(64.dp).alpha(if (full) .35f else 1f).clip(RoundedCornerShape(8.dp)).border(1.dp, Color(0xFFE6DDD6), RoundedCornerShape(8.dp))
-                            .clickable(enabled = !full && !uploading) { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-                            .testTag("career.fix.addImage"),
-                        contentAlignment = Alignment.Center,
-                    ) { Text(if (uploading) "…" else "+", fontFamily = customFontFamily, fontSize = 22.sp, color = Gray) }
-                }
-            }
+            afterMemo()
             Text(error ?: (if (blocked) "이 줄은 반영 대기 중" else " "), style = small(Gray), modifier = Modifier.alpha(if (error != null || blocked) 1f else 0f))
             Row(Modifier.fillMaxWidth().height(50.dp).padding(bottom = 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SheetButton("닫기", primary = false, enabled = true, tag = "career.fix.close", modifier = Modifier.weight(1f), onClick = onDismiss)
                 SheetButton(if (sending) "보내는 중" else "보내기", primary = true, enabled = canSend, tag = "career.fix.send", modifier = Modifier.weight(1f)) {
                     val p = pf ?: return@SheetButton
-                    sending = true; error = null
+                    sending = true; sendError = null
                     scope.launch {
                         api.sendFixRequest(
-                            FixRequestDraft(
-                                targetUserId = userId, section = "performance", lineYear = p.year, lineTitle = p.title,
-                                lineText = FixRequestRules.lineText(p), message = msg,
-                                workTitle = if (owner) wTitle else "", workYear = if (owner) wYear else "", workVenue = if (owner) wVenue else "",
-                                images = if (owner) images.toList() else emptyList(),
+                            draftExtras(
+                                FixRequestDraft(
+                                    targetUserId = userId, section = "performance", lineYear = p.year, lineTitle = p.title,
+                                    lineText = FixRequestRules.lineText(p), message = msg,
+                                    workTitle = "", workYear = "", workVenue = "", images = emptyList(),
+                                ),
                             ),
                         ).onSuccess {
                             android.widget.Toast.makeText(context, "요청 접수 · 반영되면 알림", android.widget.Toast.LENGTH_SHORT).show()
                             onSent(FixRequestRules.key(p.year, p.title))
                         }.onFailure {
-                            error = if (it.message?.contains("429") == true || it.message?.contains("DAILY") == true) "같은 줄은 하루 한 번" else it.message ?: "보내지 못함"
+                            sendError = if (it.message?.contains("429") == true || it.message?.contains("DAILY") == true) "같은 줄은 하루 한 번" else it.message ?: "보내지 못함"
                         }
                         sending = false
                     }
@@ -590,33 +715,50 @@ private fun WorkLinkSheet(pf: PerfItem, api: ResumeApi, onDismiss: () -> Unit, o
             Text("작품 연결", fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color(0xFF161210))
             Text(FixRequestRules.lineText(pf), style = small(Gray))
             Field(q, { q = it.take(40) }, "작품명 검색", "career.link.q")
-            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                val r = results
-                if (r != null && r.isEmpty()) Text("찾는 작품 없음 · [사진 올리기]로 요청", style = small(Gray), modifier = Modifier.padding(vertical = 12.dp))
-                r.orEmpty().forEach { w ->
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(enabled = !busy) {
-                            busy = true
-                            scope.launch {
-                                api.linkPerformance(pf.year, pf.title, w.id)
-                                    .onSuccess { onLinked(w) }
-                                    .onFailure { android.widget.Toast.makeText(context, it.message ?: "연결하지 못함", android.widget.Toast.LENGTH_SHORT).show() }
-                                busy = false
-                            }
-                        }.padding(vertical = 8.dp).testTag("career.link.item.${w.id}"),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        AsyncImage(QuoteUi.imageUrl(w.posterUrl ?: ""), null, contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(40.dp, 56.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFFEFE7E1)))
-                        Column(Modifier.weight(1f)) {
-                            Text(w.title, fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(listOfNotNull(w.company, w.venue, w.year).joinToString(" · "), style = small(Gray), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
+            // ★ 12-19 결과 칸은 높이 고정 — 결과가 오고 가도 아래 [닫기]가 밀리지 않는다. "없음" 안내는 같은 자리에 겹쳐 0.2초 흐려짐.
+            val r = results
+            Box(Modifier.fillMaxWidth().height(360.dp)) {
+                LinkResultList(r.orEmpty(), busy) { w ->
+                    busy = true
+                    scope.launch {
+                        api.linkPerformance(pf.year, pf.title, w.id)
+                            .onSuccess { onLinked(w) }
+                            .onFailure { android.widget.Toast.makeText(context, it.message ?: "연결하지 못함", android.widget.Toast.LENGTH_SHORT).show() }
+                        busy = false
                     }
                 }
+                LinkEmptyNote(visible = r != null && r.isEmpty())
             }
             SheetButton("닫기", primary = false, enabled = true, tag = "career.link.close", modifier = Modifier.fillMaxWidth().height(50.dp), onClick = onDismiss)
             Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+/** 작품 검색 "없음" 안내 — 자리는 결과 칸 위에 겹쳐 두고 투명도만 0.2초. */
+@Composable
+private fun LinkEmptyNote(visible: Boolean) {
+    val a by animateFloatAsState(if (visible) 1f else 0f, tween(200), label = "linkEmpty")
+    Text("찾는 작품 없음 · [사진 올리기]로 요청", style = small(Gray), modifier = Modifier.alpha(a).padding(vertical = 12.dp))
+}
+
+/** 작품 검색 결과 목록. */
+@Composable
+private fun LinkResultList(list: List<CareerWork>, busy: Boolean, onPick: (CareerWork) -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        list.forEach { w ->
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(enabled = !busy) { onPick(w) }
+                    .padding(vertical = 8.dp).testTag("career.link.item.${w.id}"),
+                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AsyncImage(QuoteUi.imageUrl(w.posterUrl ?: ""), null, contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(40.dp, 56.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFFEFE7E1)))
+                Column(Modifier.weight(1f)) {
+                    Text(w.title, fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(listOfNotNull(w.company, w.venue, w.year).joinToString(" · "), style = small(Gray), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
         }
     }
 }
@@ -627,7 +769,8 @@ private fun Field(value: String, onChange: (String) -> Unit, hint: String, tag: 
         Modifier.fillMaxWidth().heightIn(min = minHeight.dp).clip(RoundedCornerShape(10.dp)).border(1.dp, Color(0xFFE6DDD6), RoundedCornerShape(10.dp))
             .padding(horizontal = 12.dp, vertical = 12.dp),
     ) {
-        if (value.isEmpty()) Text(hint, fontFamily = customFontFamily, fontSize = 14.sp, color = Color(0xFFBFB3AA))
+        // 안내 글은 늘 그 자리에 두고 투명도만(넣고 빼지 않는다).
+        Text(hint, fontFamily = customFontFamily, fontSize = 14.sp, color = Color(0xFFBFB3AA), modifier = Modifier.alpha(if (value.isEmpty()) 1f else 0f))
         BasicTextField(
             value, onChange,
             textStyle = TextStyle(fontFamily = customFontFamily, fontSize = 14.sp, lineHeight = 20.sp, color = Ink),
