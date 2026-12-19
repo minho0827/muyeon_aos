@@ -122,7 +122,7 @@ fun ReqDetailSheet(
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = 24.dp)) {
                     Hero(pal)
-                    Body(item, now, pal)
+                    Body(item, now, pal, teacher = viewer == ReqViewer.TEACHER)
                 }
                 // 손잡이 — iOS 시트처럼 색 칸 위에 겹친다(따로 띠를 두지 않는다). 누르면 크게 · 작게.
                 Box(
@@ -165,7 +165,7 @@ private fun Hero(pal: ReqPalette) {
 }
 
 @Composable
-private fun Body(item: ReqListItem, now: Long, pal: ReqPalette) {
+private fun Body(item: ReqListItem, now: Long, pal: ReqPalette, teacher: Boolean = false) {
     Column(
         Modifier.fillMaxWidth().offset(y = (-28).dp)
             .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(Color.White)
@@ -181,13 +181,15 @@ private fun Body(item: ReqListItem, now: Long, pal: ReqPalette) {
             modifier = Modifier.padding(top = 10.dp).testTag("reqlist.detail.title"),
         )
         Text(ReqLabels.whoRegion(item), style = reqStyle(13f, 600, ReqPalette.Sub), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
-        // 숫자 셋 — 시작 · 마감 · 올라옴.
+        // 숫자 셋 — 시작 · 마감 · 등록.
         Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp)) {
             Stat(stringResource(if (ReqCardRules.startsSoon(item)) R.string.reqlist_d_now else R.string.reqlist_d_nego), stringResource(R.string.reqlist_d_start), first = true)
             // ★ 12-18 마감 — 날짜만("6/14"). D-n · 오늘 마감은 쓰지 않는다.
             Stat(ReqLabels.deadlineDate(item) ?: "-", stringResource(R.string.reqlist_d_deadline))
             Stat(ReqLabels.ago(item, now) ?: "", stringResource(R.string.reqlist_d_posted))
         }
+        // ★ 2026-12-20 이 회원의 견적 확인 — 강사에게만, 요청 내용(남긴 말 · 세 줄) 위.
+        if (teacher) com.muyeon.app.ui.quote.respond.components.RequesterConfirmLoader(item.id.toInt(), Modifier.padding(top = 14.dp))
         // 남긴 말 — 없으면 학원은 급여 · 고용 형태, 그 밖은 '남긴 말 없음'.
         val memo = item.memo
             ?: if (item.isAcademy) listOfNotNull(item.payLabel, item.employmentLabel).joinToString(" · ").ifBlank { null } else null

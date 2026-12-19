@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ★ 2026-12-20 회원 견적 확인 지표(강사가 보는 요청 상세 카드) — 시안 그대로. %n$s 자리는 굵게 그린다. -->
+<resources>
+    <string name="quote_confirm_title">이 회원의 견적 확인</string>
+    <string name="quote_confirm_basis">하루 지난 견적 %1$s건 기준</string>
+    <string name="quote_confirm_line_received">지금까지 받은 견적 %1$s건 중 %2$s건을 확인했어요.</string>
+    <string name="quote_confirm_line_usually">보통 %1$s 안에 확인해요</string>
+    <string name="quote_confirm_line_slow">확인까지 하루 넘게 걸릴 때가 많아요</string>
+    <string name="quote_confirm_line_first">첫 요청 · 확인 기록 없음</string>
+    <string name="quote_confirm_line_few">지금까지 받은 견적 %1$s건 · 기록 쌓는 중</string>
+    <string name="quote_confirm_line_platform">무용연 전체 확인률 %1$s</string>
+    <string name="quote_confirm_percent">%1$d%%</string>
+    <string name="quote_confirm_ring_pending">기록\n쌓는 중</string>
+    <string name="quote_confirm_stat_time">견적 확인 시간</string>
+    <string name="quote_confirm_stat_chat">채팅 상담</string>
+    <string name="quote_confirm_stat_received">받은 견적</string>
+    <string name="quote_confirm_chat_value">%1$d/%2$d</string>
+    <string name="quote_confirm_count_value">%1$d건</string>
+    <string name="quote_confirm_none">-</string>
+    <string name="quote_confirm_minutes">%1$d분</string>
+    <string name="quote_confirm_hours">%1$d시간</string>
+    <string name="quote_confirm_over_day">하루+</string>
+    <string name="quote_confirm_bucket_10m">10분</string>
+    <string name="quote_confirm_bucket_1h">1시간</string>
+    <string name="quote_confirm_bucket_6h">6시간</string>
+    <string name="quote_confirm_bucket_1d">하루</string>
+    <string name="quote_confirm_bucket_over">하루+</string>
+</resources>

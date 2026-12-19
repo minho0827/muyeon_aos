@@ -107,6 +107,10 @@ fun ReceivedQuoteDetailScreen(
     // ★ 11-10 채택 뒤 '채용 공고도 마감할까요?' — 다 물어본 뒤 채팅방(roomId)을 연다.
     var crossPosts by remember { mutableStateOf<Pair<List<QuoteCrossPost>, Int>?>(null) }
     val scope = rememberCoroutineScope()
+    // ★ 2026-12-20 회원 견적 확인 기록 — 견적 하나를 열면(견적 보기 · 채팅 · 채택 · 알림으로 온 강조 견적) 서버에 한 번 알린다.
+    //  받은 견적은 이 앱 화면(QuoteHubActivity)이라 웹이 따로 부르지 않는다. 실패는 무시(화면 막지 않음).
+    val openRepo = org.koin.compose.koinInject<com.muyeon.app.ui.quote.confirm.RequesterConfirmRepository>()
+    val openTracker = remember(openRepo) { com.muyeon.app.ui.quote.confirm.QuoteResponseOpenTracker(openRepo, scope) }
     // ★ 2026-12-17 포인트 3차 — 알림 받은/본 강사님 수 · [재알림 100P] · [조건 넓혀 다시 보내기 500P].
     var stats by remember { mutableStateOf<com.muyeon.app.ui.quote.boost.QuoteStats?>(null) }
     var refreshing by remember { mutableStateOf(false) }
@@ -162,6 +166,10 @@ fun ReceivedQuoteDetailScreen(
     }
 
     LaunchedEffect(quoteId, reloadSignal) { isLoading = quote == null; load(); isLoading = false }
+    // 알림 링크(/myQuotes/:id?r=)로 강조한 견적 — 목록에 있으면 연 것으로 친다.
+    LaunchedEffect(responses, highlightResponseId) {
+        highlightResponseId?.takeIf { id -> responses.any { it.id == id } }?.let(openTracker::opened)
+    }
 
     // 여러 강사님께 보낸 · 모집 중 · 채택 전 요청만 다시 알리기 칸(1:1 요청은 서버도 부르지 않는다).
     val boostable = quote?.let { it.status == "OPEN" && !it.isDirect && !hasAccepted } == true
@@ -290,10 +298,12 @@ fun ReceivedQuoteDetailScreen(
                             anyBusy = busyResponseId != null,
                             expanded = expanded.contains(r.id),
                             onToggleExpand = {
+                                if (!expanded.contains(r.id)) openTracker.opened(r.id)
                                 expanded = if (expanded.contains(r.id)) expanded - r.id else expanded + r.id
                             },
                             onProfile = { r.responder?.id?.let(onOpenProfile) },
                             onChat = {
+                                openTracker.opened(r.id)
                                 scope.launch {
                                     if (busyResponseId != null) return@launch
                                     busyResponseId = r.id
@@ -303,7 +313,7 @@ fun ReceivedQuoteDetailScreen(
                                     busyResponseId = null
                                 }
                             },
-                            onAccept = { confirmTarget = r },
+                            onAccept = { openTracker.opened(r.id); confirmTarget = r },
                             isAcademyReq = isAcademyReq,
                         )
                     }

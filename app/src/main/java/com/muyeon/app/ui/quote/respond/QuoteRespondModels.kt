@@ -58,14 +58,21 @@ data class MyQuoteResponse(
 }
 
 /** 강사·학원 상세 — GET /quotes/:id → { quote(+expired), responses }. */
-data class QuoteRespondDetail(val quote: QuoteFull, val expired: Boolean, val myResponse: MyQuoteResponse?) {
+data class QuoteRespondDetail(
+    val quote: QuoteFull, val expired: Boolean, val myResponse: MyQuoteResponse?,
+    /** ★ 2026-12-20 이 회원의 견적 확인(남의 요청일 때만 서버가 준다) — 없으면 카드를 넣지 않는다. */
+    val requesterConfirm: com.muyeon.app.ui.quote.confirm.RequesterConfirm? = null,
+) {
     companion object {
         fun from(o: JSONObject, myUserId: Int?): QuoteRespondDetail? {
             val q = o.optJSONObject("quote") ?: return null
             if (q.jInt("id") == null) return null
             val mine = o.optJSONArray("responses")?.jObjects()
                 ?.firstOrNull { myUserId != null && it.jInt("responderId") == myUserId }
-            return QuoteRespondDetail(QuoteFull.from(q), q.jBool("expired"), mine?.let(MyQuoteResponse::from))
+            return QuoteRespondDetail(
+                QuoteFull.from(q), q.jBool("expired"), mine?.let(MyQuoteResponse::from),
+                com.muyeon.app.ui.quote.confirm.RequesterConfirm.fromDetail(o),
+            )
         }
     }
 }
