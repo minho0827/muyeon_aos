@@ -174,7 +174,7 @@ fun PerformanceRegionSheet(regions: List<PerformanceRegion>, range: PerformanceR
             Text(if (sido == null) "지역" else "‹ ${sido!!.name}", style = chipText(Color(0xFF161210), true).copy(fontSize = 18.sp),
                 modifier = Modifier.clickable(enabled = sido != null) { sido = null; gu = null }.padding(vertical = 8.dp))
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                if (regions.isEmpty()) Text("지역 정보를 불러오는 중", style = chipText(Gray), modifier = Modifier.padding(vertical = 24.dp))
+                if (regions.isEmpty()) Text("지역 목록 준비 중", style = chipText(Gray), modifier = Modifier.padding(vertical = 24.dp))
                 val cur = sido
                 if (cur == null) regions.forEach { r ->
                     RegionLine(r.name, r.count, selected = range.sido == r.sido, tag = "perf.region.${r.sido}") { sido = r; gu = null }
