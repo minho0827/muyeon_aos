@@ -23,6 +23,20 @@ class CareerWorksTest {
         assertEquals(205, w.fellows.single().userId)
     }
 
+    @Test fun summaryMissingIsNullAndMoreOnlyWhenDiffers() {
+        val l = CareerWork.list("""{"items":[
+            {"id":1,"title":"a","description":"긴 소개"},
+            {"id":2,"title":"b","summary":"한 줄 요약","description":"긴 소개"},
+            {"id":3,"title":"c","summary":"같은 글","description":"같은 글"},
+            {"id":4,"title":"d","summary":"요약만","description":null},
+            {"id":5,"title":"e","summary":null,"description":"소개"}]}""")
+        assertNull(l[0].summary); assertFalse(l[0].hasMore)
+        assertEquals("한 줄 요약", l[1].summary); assertTrue(l[1].hasMore)
+        assertFalse(l[2].hasMore)
+        assertFalse(l[3].hasMore)
+        assertNull(l[4].summary); assertFalse(l[4].hasMore)
+    }
+
     @Test fun fellowGenresMaxTwoAndMissingIsEmpty() {
         val l = CareerWork.list("""{"items":[{"id":1,"title":"지젤","fellows":[{"userId":3,"name":"김하늘","genres":["발레","현대무용","한국무용"],"memberType":"DANCER"},{"userId":4,"name":"박서윤"}]}]}""").single().fellows
         assertEquals(listOf("발레", "현대무용"), l[0].genres)

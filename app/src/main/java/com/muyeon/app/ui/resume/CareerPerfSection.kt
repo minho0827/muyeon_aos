@@ -348,7 +348,7 @@ private fun TipBubble() {
     }
 }
 
-/** 펼친 내용 — 강사 출연 줄(연도 · 역 강조) + 작은 포스터 · 작품 정보 + 소개 3줄 + 함께 출연한 무용연 회원. 빈 칸은 줄째 뺀다. */
+/** 펼친 내용 — 강사 출연 줄(연도 · 역 강조) + 작은 포스터 · 작품 정보 + 한 줄 요약([더보기]로 소개) 또는 소개 3줄 + 함께 출연한 무용연 회원. 빈 칸은 줄째 뺀다. */
 @Composable
 private fun WorkDetail(pf: PerfItem, w: CareerWork, personName: String?, onOpenProfile: (Int) -> Unit) {
     var showCoCast by remember(w.id) { mutableStateOf(false) }
@@ -382,8 +382,38 @@ private fun WorkDetail(pf: PerfItem, w: CareerWork, personName: String?, onOpenP
                 listOfNotNull(w.venue, w.year).joinToString(" · ").takeIf { it.isNotEmpty() }?.let { Text(it, style = small(Gray)) }
             }
         }
-        w.description?.let {
-            Text(it, fontFamily = customFontFamily, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 19.sp, color = MuyeonColors.body, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        if (w.summary != null) {
+            // 12-19 한 줄 요약 먼저 · 긴 소개는 [더보기] 로 그 자리 아래 펼침(높이 · 투명도 0.2초).
+            var more by remember(w.id) { mutableStateOf(false) }
+            Column {
+                Text(
+                    w.summary, fontFamily = customFontFamily, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 19.sp,
+                    color = MuyeonColors.body, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("career.summary"),
+                )
+                if (w.hasMore) {
+                    AnimatedVisibility(
+                        visible = more,
+                        enter = expandVertically(tween(200)) + fadeIn(tween(200)),
+                        exit = shrinkVertically(tween(200)) + fadeOut(tween(200)),
+                    ) {
+                        Text(
+                            w.description.orEmpty(), fontFamily = customFontFamily, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 19.sp,
+                            color = MuyeonColors.body, modifier = Modifier.padding(top = 6.dp).testTag("career.description"),
+                        )
+                    }
+                    Text(
+                        if (more) "접기" else "더보기",
+                        fontFamily = customFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 16.sp,
+                        color = com.muyeon.app.ui.common.MuyeonTone.OR700, maxLines = 1, softWrap = false,
+                        modifier = Modifier.clickable { more = !more }.semantics { role = Role.Button }
+                            .padding(top = 4.dp, bottom = 2.dp).testTag("career.more"),
+                    )
+                }
+            }
+        } else {
+            w.description?.let {
+                Text(it, fontFamily = customFontFamily, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 19.sp, color = MuyeonColors.body, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            }
         }
         if (w.fellows.isNotEmpty()) {
             // 12-19 시안 A — 사진 줄 대신 테두리 버튼 하나. 누르면 흐린 포스터 + 출연자 카드 화면.

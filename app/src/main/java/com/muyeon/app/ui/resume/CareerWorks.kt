@@ -28,7 +28,12 @@ data class CareerWork(
     val year: String?,
     val description: String?,
     val fellows: List<WorkFellow>,
+    /** 12-19 한 줄 요약(40자 안팎) — 옛 서버는 키 없음 → null, 그때는 소개를 예전처럼 3줄. */
+    val summary: String? = null,
 ) {
+    /** 요약 아래 [더보기] — 요약과 소개가 둘 다 있고 서로 다를 때만. */
+    val hasMore: Boolean get() = summary != null && description != null && description != summary
+
     companion object {
         private fun JSONObject.str(k: String): String? = if (isNull(k)) null else optString(k).trim().takeIf { it.isNotEmpty() }
 
@@ -42,6 +47,7 @@ data class CareerWork(
             venue = o.str("venue"),
             year = o.str("year"),
             description = o.str("description"),
+            summary = o.str("summary"),
             fellows = (o.optJSONArray("fellows") ?: JSONArray()).let { a ->
                 (0 until a.length()).mapNotNull { i ->
                     a.optJSONObject(i)?.let { f ->
