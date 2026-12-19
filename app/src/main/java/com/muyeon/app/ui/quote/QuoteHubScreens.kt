@@ -6,6 +6,12 @@ import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -72,12 +78,14 @@ fun QuoteHubScreen(
 ) {
     var tab by remember { mutableIntStateOf(if (isPro) initialTab else 0) }
     // ★ 2026-11-06 목록 필터(기간·상태) — 탭마다 따로, 화면을 떠나면 버린다.
+    // ★ 2026-12-19 내 레슨 요청 [진행 중 | 마감](4-1 A안) — 상태는 이 탭이 정한다(필터 시트는 기간만).
+    var receivedTab by remember { mutableIntStateOf(0) }
     var receivedFilter by remember { mutableStateOf(ListFilter()) }
     var sentFilter by remember { mutableStateOf(ListFilter()) }
     var filterSheet by remember { mutableStateOf(false) }
     val sentTab = isPro && tab == 1
     val filter = if (sentTab) sentFilter else receivedFilter
-    val statusOptions = if (sentTab) sentQuoteStatusOptions else receivedQuoteStatusOptions
+    val statusOptions = if (sentTab) sentQuoteStatusOptions else emptyList()
     val setFilter: (ListFilter) -> Unit = { if (sentTab) sentFilter = it else receivedFilter = it }
     val pills = filter.appliedPills(statusOptions, setFilter)
 
@@ -101,7 +109,25 @@ fun QuoteHubScreen(
         if (sentTab) {
             SentQuotesList(api = api, onOpen = onOpenSent, reloadSignal = reloadSignal, filter = sentFilter, onResetFilter = { sentFilter = ListFilter() })
         } else {
-            RequestedQuotesList(api = api, onOpen = onOpenReceived, reloadSignal = reloadSignal, filter = receivedFilter, onResetFilter = { receivedFilter = ListFilter() })
+            val context = androidx.compose.ui.platform.LocalContext.current
+            QuoteTabBar(tab = receivedTab, titles = listOf("진행 중", "마감"), onSelect = { receivedTab = it })
+            Box(Modifier.weight(1f)) {
+                RequestedQuotesList(
+                    api = api, onOpen = onOpenReceived, reloadSignal = reloadSignal,
+                    filter = receivedFilter.copy(status = if (receivedTab == 0) "ACTIVE" else "DONE"),
+                    onResetFilter = { receivedFilter = ListFilter() },
+                    done = receivedTab == 1,
+                    onAgain = { q -> QuoteWizardActivity.start(context, q.categoryId, null, region = q.region) },
+                )
+            }
+            // 아래 고정 [새 레슨 요청].
+            Box(Modifier.fillMaxWidth().background(com.muyeon.app.ui.common.MuyeonList.pageBg).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                Box(
+                    Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(12.dp)).background(com.muyeon.app.ui.theme.AppColors.Primary)
+                        .clickable { QuoteWizardActivity.start(context, null, null) }.testTag("myreq.new"),
+                    contentAlignment = Alignment.Center,
+                ) { Text("새 레슨 요청", fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = androidx.compose.ui.graphics.Color.White) }
+            }
         }
     }
 
@@ -164,6 +190,9 @@ fun RequestedQuotesList(
     reloadSignal: Int = 0,
     filter: ListFilter = ListFilter(),
     onResetFilter: () -> Unit = {},
+    /** ★ 12-19 [마감] 탭 — 카드를 흐리게 · [다시 요청]. */
+    done: Boolean = false,
+    onAgain: (MyQuoteSummary) -> Unit = {},
 ) {
     var quotes by remember { mutableStateOf<List<MyQuoteSummary>>(emptyList()) }
     var isLoading by remember { mutableStateOf(false) }
@@ -205,7 +234,7 @@ fun RequestedQuotesList(
             }
     }
 
-    if (quotes.isEmpty() && !isLoading && filter.isActive) {
+    if (quotes.isEmpty() && !isLoading && filter.period != com.muyeon.app.ui.common.ListPeriod.ALL) {
         ListFilterEmpty(onResetFilter)
     } else if (quotes.isEmpty() && !isLoading) {
         EmptyView(stringResource(R.string.quote_hub_received_empty), content = stringResource(R.string.quote_hub_received_empty_desc))
@@ -224,7 +253,7 @@ fun RequestedQuotesList(
                 itemsIndexed(quotes, key = { _, q -> q.id }) { _, q ->
                     Box(Modifier.clip(com.muyeon.app.ui.common.MuyeonList.cardShape).muyeonCardBorder()) {
                         SwipeToDeleteRow(onDelete = { scope.launch { delete(q) } }) {
-                            MyQuoteRow(quote = q, onClick = { onOpen(q.id) })
+                            MyReqCard(q, done = done || MyReqCardText.isDone(q), onOpen = { onOpen(q.id) }, onAgain = { onAgain(q) })
                         }
                     }
                 }

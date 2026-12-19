@@ -1,6 +1,9 @@
 package com.muyeon.app.ui.quote
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -587,34 +590,30 @@ private fun ResponseCard(
                     msg,
                     fontFamily = customFontFamily, fontWeight = FontWeight.Normal, fontSize = 14.sp,
                     lineHeight = 17.sp, color = MuyeonColors.body,
-                    maxLines = if (expanded) Int.MAX_VALUE else 3,
+                    // ★ 2026-12-19 받은 견적 카드 A안 — 접힌 카드는 한마디 두 줄 미리 보기, [견적 보기]로 펼침.
+                    maxLines = if (expanded) Int.MAX_VALUE else 2,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.animateContentSize(),
                 )
-                if (msg.length > 80 || msg.contains("\n")) {
-                    Text(
-                        if (expanded) "접기" else "더보기",
-                        fontFamily = customFontFamily, fontWeight = FontWeight.Medium, fontSize = 13.sp,
-                        lineHeight = 16.sp, color = MuyeonColors.textSub,
-                        modifier = Modifier.clickable(onClick = onToggleExpand),
-                    )
-                }
             }
         }
 
         // 카드 액션 — 강사 프로필 / 채팅 / 채택. 철회한 제안은 채택·채팅 대신 안내(서버도 막는다).
         if (mark is QuoteResponseMark.Withdrawn) WithdrawnResponseNotice(mark, Modifier.padding(top = 12.dp))
-        else Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (pro?.id != null) {
-                CardButton("강사프로필", filled = false, modifier = Modifier.weight(1f), onClick = onProfile)
-            }
-            if (!isClosed) {
+        else Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // ★ 2026-12-19 A안 — 늘 [견적 보기 / 접기] [채팅] 두 칸(같은 크기). 펼치면 아래 [강사프로필] [채택하기].
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CardButton(if (expanded) "접기" else "견적 보기", filled = false, modifier = Modifier.weight(1f).testTag("quote.response.expand"), onClick = onToggleExpand)
                 CardButton(
                     if (busy) "연결 중…" else "채팅",
-                    filled = false, enabled = !anyBusy, modifier = Modifier.weight(1f), onClick = onChat,
+                    filled = !isClosed, enabled = !anyBusy && !isClosed, modifier = Modifier.weight(1f), onClick = onChat,
                 )
             }
-            if (!hasAccepted) {
-                CardButton("채택하기", filled = true, enabled = !anyBusy, modifier = Modifier.weight(1f), onClick = onAccept)
+            androidx.compose.animation.AnimatedVisibility(expanded) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CardButton("강사프로필", filled = false, enabled = pro?.id != null, modifier = Modifier.weight(1f), onClick = onProfile)
+                    CardButton("채택하기", filled = false, enabled = !anyBusy && !hasAccepted, modifier = Modifier.weight(1f), onClick = onAccept)
+                }
             }
         }
     }
@@ -787,6 +786,7 @@ private fun CardButton(
             .clip(RoundedCornerShape(10.dp))
             .background(if (filled) MuyeonColors.primary else Color.Transparent)
             .then(if (filled) Modifier else Modifier.border(1.dp, MuyeonColors.border, RoundedCornerShape(10.dp)))
+            .alpha(if (enabled) 1f else .4f)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(vertical = 10.dp),
         contentAlignment = Alignment.Center,

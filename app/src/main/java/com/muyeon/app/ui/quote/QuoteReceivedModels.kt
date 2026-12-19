@@ -80,6 +80,17 @@ data class MyQuoteSummary(
     val targetTeacherId: Int?,        // 지정(1:1) 요청 대상 강사 id. null 이면 브로드캐스트.
     val targetTeacher: QuotePro?,
     val responderImages: List<String>?,   // 겹침 아바타용(최대 4, 중복 제거)
+    // ★ 2026-12-19 카드 칸(강사용 카드와 같은 모양) — 예전 서버면 null.
+    val unreadCount: Int? = null,
+    val cardTitle: String? = null,
+    val targetSummary: String? = null,
+    val categoryLabel: String? = null,
+    val regionLabel: String? = null,
+    val dayLabels: List<String>? = null,
+    val timeLabels: List<String>? = null,
+    val formatLabels: List<String>? = null,
+    val expiresAt: String? = null,
+    val open: Boolean? = null,
 ) {
     /** 지정(1:1) 견적요청 여부. */
     val isDirect: Boolean get() = targetTeacherId != null
@@ -103,6 +114,16 @@ data class MyQuoteSummary(
             targetTeacherId = o.intOrNull("targetTeacherId"),
             targetTeacher = QuotePro.from(o.optJSONObject("targetTeacher")),
             responderImages = o.stringList("responderImages"),
+            unreadCount = o.intOrNull("unreadCount"),
+            cardTitle = o.stringOrNull("cardTitle"),
+            targetSummary = o.stringOrNull("targetSummary"),
+            categoryLabel = o.stringOrNull("categoryLabel"),
+            regionLabel = o.stringOrNull("regionLabel"),
+            dayLabels = o.stringList("dayLabels"),
+            timeLabels = o.stringList("timeLabels"),
+            formatLabels = o.stringList("formatLabels"),
+            expiresAt = o.stringOrNull("expiresAt"),
+            open = o.boolOrNull("open"),
         )
     }
 }
