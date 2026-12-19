@@ -297,6 +297,7 @@ private fun TipBubble() {
 /** 펼친 내용 — 강사 출연 줄(연도 · 역 강조) + 작은 포스터 · 작품 정보 + 소개 3줄 + 함께 출연한 무용연 회원. 빈 칸은 줄째 뺀다. */
 @Composable
 private fun WorkDetail(pf: PerfItem, w: CareerWork, personName: String?, onOpenProfile: (Int) -> Unit) {
+    var showCoCast by remember(w.id) { mutableStateOf(false) }
     Column(
         Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 10.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFFAF7F4)).padding(14.dp)
             .testTag("career.detail"),
@@ -331,22 +332,26 @@ private fun WorkDetail(pf: PerfItem, w: CareerWork, personName: String?, onOpenP
             Text(it, fontFamily = customFontFamily, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 19.sp, color = MuyeonColors.body, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
         if (w.fellows.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("함께 출연한 무용연 회원", style = small(Gray))
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    w.fellows.forEach { f ->
-                        Column(
-                            Modifier.width(56.dp).clickable { onOpenProfile(f.userId) }.testTag("career.fellow.${f.userId}"),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            com.muyeon.app.ui.quote.QuoteAvatar(f.image, f.name, 40.dp)
-                            Text(f.name, style = small(Ink).copy(fontSize = 11.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
+            // 12-19 시안 A — 사진 줄 대신 테두리 버튼 하나. 누르면 흐린 포스터 + 출연자 카드 화면.
+            Row(
+                Modifier.fillMaxWidth().height(32.dp).clip(RoundedCornerShape(8.dp)).background(Color.White)
+                    .border(1.dp, com.muyeon.app.ui.common.MuyeonTone.OR200, RoundedCornerShape(8.dp))
+                    .clickable { showCoCast = true }
+                    .semantics { role = Role.Button }
+                    .padding(horizontal = 12.dp)
+                    .testTag("career.fellows"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "함께 출연한 무용연 회원 ${w.fellows.size}명", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                    fontFamily = customFontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = com.muyeon.app.ui.common.MuyeonTone.OR700,
+                    modifier = Modifier.weight(1f),
+                )
+                Text("›", fontFamily = customFontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = com.muyeon.app.ui.common.MuyeonTone.OR700)
             }
         }
     }
+    if (showCoCast) CoCastScreen(w, onOpenProfile = onOpenProfile, onClose = { showCoCast = false })
 }
 
 /**

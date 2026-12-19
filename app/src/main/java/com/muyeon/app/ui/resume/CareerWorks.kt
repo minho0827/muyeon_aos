@@ -7,7 +7,15 @@ import org.json.JSONObject
  * ★ 2026-12-19 공연 이력 펼침 — 연결된 작품 정보(GET /performances/works) · 정보 수정 요청(POST · GET /me/profile-fix-requests).
  *   계약: muyeon-backend docs/plans/dev-1219-api.md 4절. 예매 · 가격 · 상연 상태는 받지도 그리지도 않는다.
  */
-data class WorkFellow(val userId: Int, val name: String, val image: String?, val role: String?, val memberType: String?)
+/** 함께 출연한 회원 — genres 는 12-19 추가(최대 2개, 옛 서버는 키 없음 → 빈 목록). */
+data class WorkFellow(
+    val userId: Int,
+    val name: String,
+    val image: String?,
+    val role: String?,
+    val memberType: String?,
+    val genres: List<String> = emptyList(),
+)
 
 data class CareerWork(
     val id: Int,
@@ -36,7 +44,11 @@ data class CareerWork(
             description = o.str("description"),
             fellows = (o.optJSONArray("fellows") ?: JSONArray()).let { a ->
                 (0 until a.length()).mapNotNull { i ->
-                    a.optJSONObject(i)?.let { f -> WorkFellow(f.optInt("userId"), f.optString("name"), f.str("image"), f.str("role"), f.str("memberType")) }
+                    a.optJSONObject(i)?.let { f ->
+                        val g = f.optJSONArray("genres") ?: JSONArray()
+                        val genres = (0 until g.length()).mapNotNull { j -> g.optString(j).trim().takeIf { it.isNotEmpty() && it != "null" } }.distinct().take(2)
+                        WorkFellow(f.optInt("userId"), f.optString("name"), f.str("image"), f.str("role"), f.str("memberType"), genres)
+                    }
                 }.filter { it.userId > 0 && it.name.isNotBlank() }
             },
         )

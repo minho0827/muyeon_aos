@@ -23,6 +23,12 @@ class CareerWorksTest {
         assertEquals(205, w.fellows.single().userId)
     }
 
+    @Test fun fellowGenresMaxTwoAndMissingIsEmpty() {
+        val l = CareerWork.list("""{"items":[{"id":1,"title":"지젤","fellows":[{"userId":3,"name":"김하늘","genres":["발레","현대무용","한국무용"],"memberType":"DANCER"},{"userId":4,"name":"박서윤"}]}]}""").single().fellows
+        assertEquals(listOf("발레", "현대무용"), l[0].genres)
+        assertTrue(l[1].genres.isEmpty())
+    }
+
     @Test fun pendingStatuses() {
         val l = FixRequest.list("""{"items":[{"id":1,"targetUserId":161,"section":"performance","lineYear":"2018","lineTitle":"겨울","status":"REVIEWING"},{"id":2,"targetUserId":161,"section":"performance","lineYear":"2016","lineTitle":"학교","status":"REJECTED"}]}""")
         assertTrue(l[0].pending); assertFalse(l[1].pending)
