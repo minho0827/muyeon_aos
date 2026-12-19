@@ -79,7 +79,21 @@ class QuoteDraftRulesTest {
     @Test fun `여는 길 - 알림은 바로 이어 쓰기, 그냥 열면 묻기, 없으면 처음부터`() {
         val d = LessonQuoteDraft(mapOf("age" to QuoteAnswer("age", selectedOptionIds = listOf("20"))), "age", 1, "ballet", null, false, null)
         assertEquals(QuoteDraftGate.Resume(d), QuoteDraftGate.decide(d, fromPush = true))
-        assertEquals(QuoteDraftGate.Ask(d), QuoteDraftGate.decide(d, fromPush = false))
+        assertEquals(QuoteDraftGate.Ask(d), QuoteDraftGate.decide(d, fromPush = false, categoryId = "ballet"))
         assertEquals(QuoteDraftGate.None, QuoteDraftGate.decide(null, fromPush = true))
+    }
+
+    @Test fun `그냥 열면 같은 종류 · 같은 지정 강사일 때만 묻고, 미리 채운 마법사는 안 묻기`() {
+        val a = mapOf("age" to QuoteAnswer("age", selectedOptionIds = listOf("20")))
+        val open = LessonQuoteDraft(a, null, 1, "ballet", null, direct = false, target = null)
+        val direct = LessonQuoteDraft(a, null, 1, "ballet", null, direct = true, target = "42")
+        assertEquals(QuoteDraftGate.None, QuoteDraftGate.decide(open, false, categoryId = "jazz"))
+        assertEquals(QuoteDraftGate.None, QuoteDraftGate.decide(open, false, categoryId = ""))
+        assertEquals(QuoteDraftGate.None, QuoteDraftGate.decide(open, false, categoryId = "ballet", targetTeacherId = "42"))
+        assertEquals(QuoteDraftGate.Ask(direct), QuoteDraftGate.decide(direct, false, categoryId = "ballet", targetTeacherId = "42"))
+        assertEquals(QuoteDraftGate.None, QuoteDraftGate.decide(direct, false, categoryId = "ballet", targetTeacherId = "7"))
+        assertEquals(QuoteDraftGate.None, QuoteDraftGate.decide(open, false, categoryId = "ballet", prefilled = true))
+        // 알림으로 들어오면 조건 없이 바로 이어 쓰기
+        assertEquals(QuoteDraftGate.Resume(open), QuoteDraftGate.decide(open, true, categoryId = "jazz", prefilled = true))
     }
 }

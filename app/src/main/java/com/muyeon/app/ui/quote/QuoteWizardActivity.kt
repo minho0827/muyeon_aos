@@ -111,7 +111,10 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
             }
             LaunchedEffect(Unit) {
                 if (draftGate != com.muyeon.app.ui.quote.draft.QuoteDraftGate.Checking) return@LaunchedEffect
-                draftGate = com.muyeon.app.ui.quote.draft.QuoteDraftGate.decide(draftRepo.get().getOrNull(), fromPush = resumeDraft)
+                draftGate = com.muyeon.app.ui.quote.draft.QuoteDraftGate.decide(
+                    draftRepo.get().getOrNull(), fromPush = resumeDraft,
+                    categoryId = categoryId, targetTeacherId = targetTeacherId, prefilled = seed.isNotEmpty(),
+                )
             }
             when (val g = draftGate) {
                 com.muyeon.app.ui.quote.draft.QuoteDraftGate.Checking -> Unit

@@ -3,4 +3,7 @@
 <resources>
     <string name="quote_draft_resume_title">작성 중인 레슨 요청글이 있어요.</string>
     <string name="quote_draft_resume_message">이어서 견적 요청을 해보세요.</string>
+    <!-- 버튼 — AI 도우미 이어서 작성 팝업(AssistantFlow)과 같은 글자, iOS 와 같게 -->
+    <string name="quote_draft_resume_continue">이어서 작성하기</string>
+    <string name="quote_draft_resume_new">새로 작성하기</string>
 </resources>

@@ -136,7 +136,11 @@ object QuoteDraftRules {
     }
 }
 
-/** 마법사를 열 때 — 초안 확인 중 / 묻기(이어 쓰기 · 새로 쓰기) / 바로 이어 쓰기(푸시 · 딥링크) / 초안 없음. */
+/**
+ * 마법사를 열 때 — 초안 확인 중 / 묻기([이어서 작성하기] · [새로 작성하기]) / 바로 이어 쓰기(푸시 · 딥링크) / 초안 없음.
+ *  그냥 열었을 때는 같은 레슨 종류 · 같은 지정 강사(둘 다 없음 포함)의 초안일 때만 묻는다(iOS 와 같음).
+ *  '같은 조건으로 요청'처럼 미리 채워 온 마법사([prefilled])는 묻지 않는다.
+ */
 sealed interface QuoteDraftGate {
     data object Checking : QuoteDraftGate
     data class Ask(val draft: LessonQuoteDraft) : QuoteDraftGate
@@ -144,10 +148,25 @@ sealed interface QuoteDraftGate {
     data object None : QuoteDraftGate
 
     companion object {
-        fun decide(draft: LessonQuoteDraft?, fromPush: Boolean): QuoteDraftGate = when {
+        fun decide(
+            draft: LessonQuoteDraft?,
+            fromPush: Boolean,
+            categoryId: String? = null,
+            targetTeacherId: String? = null,
+            prefilled: Boolean = false,
+        ): QuoteDraftGate = when {
             draft == null -> None
             fromPush -> Resume(draft)
-            else -> Ask(draft)
+            prefilled -> None
+            sameRequest(draft, categoryId, targetTeacherId) -> Ask(draft)
+            else -> None
+        }
+
+        /** 같은 레슨 종류 · 같은 지정 강사 — 지정 아님(빈 값)끼리도 같다. */
+        fun sameRequest(draft: LessonQuoteDraft, categoryId: String?, targetTeacherId: String?): Boolean {
+            val cat = categoryId?.trim().orEmpty()
+            val draftTarget = if (draft.direct) draft.target.orEmpty() else ""
+            return cat.isNotEmpty() && draft.categoryId == cat && draftTarget == targetTeacherId?.trim().orEmpty()
         }
     }
 }
