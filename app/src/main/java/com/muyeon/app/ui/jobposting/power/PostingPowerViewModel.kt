@@ -55,6 +55,11 @@ class PostingPowerViewModel(
 
     init {
         saved.get<PowerTarget>(KEY_SHEET)?.let { open(it) }
+        // ★ 2026-12-19 잔액은 앱 한 벌 저장소(PointBalanceStore)를 구독 — 이 화면은 따로 들지 않고 저장소가 바뀔 때마다 맞춘다.
+        com.muyeon.app.ui.points.followBalance(this, points) { b ->
+            // 잔액을 보여 주는 시트(다시 올리기)만 — Empty(잔액 안 씀)는 그대로.
+            _state.update { s -> s.sheet?.takeIf { it.target.repost }?.let { s.copy(sheet = it.copy(balance = PointsUiState.Content(b))) } ?: s }
+        }
     }
 
     /** 연타 = 한 번(열려 있으면 무시). */

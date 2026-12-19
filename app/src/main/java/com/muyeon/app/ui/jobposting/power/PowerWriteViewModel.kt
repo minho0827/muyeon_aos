@@ -77,6 +77,11 @@ class PowerWriteViewModel(
         ),
     )
     val state: StateFlow<PowerWriteUi> = _state.asStateFlow()
+
+    init {
+        // ★ 2026-12-19 잔액은 앱 한 벌 저장소(PointBalanceStore)를 구독 — 이 화면은 따로 들지 않고 저장소가 바뀔 때마다 맞춘다.
+        com.muyeon.app.ui.points.followBalance(this, points) { b -> _state.update { it.copy(balance = PointsUiState.Content(b)) } }
+    }
     private val _events = Channel<PowerWriteEvent>(Channel.BUFFERED)
     val events: Flow<PowerWriteEvent> = _events.receiveAsFlow()
     private var started = false

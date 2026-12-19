@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import androidx.lifecycle.viewModelScope
 
 /**
  * ★★ 2026-12-19 포인트 잔액 저장소 — 앱 한 벌(Koin single). 잔액은 여기 한 곳에서만 든다(사용자 결정, 다시 흩어지지 않게).
@@ -97,4 +98,19 @@ class PointBalanceStore(
         const val ANONYMOUS_MEMBER = -1L
         const val REFRESH_DELAY_MS = 300L
     }
+}
+
+/**
+ * ★ 2026-12-19 화면(ViewModel)이 잔액을 구독하는 길 — Koin 에서는 PointsRepository 가 곧 [PointBalanceStore] 라 그 흐름을 준다.
+ *  시험용 가짜 저장소면 null(구독 없이 받은 값만). 화면은 잔액을 따로 들지 말고 이 흐름이 바뀔 때마다 상태를 맞춘다.
+ */
+fun PointsRepository.balanceFlow(): StateFlow<Long?>? = (this as? PointBalanceStore)?.balance
+
+/** [balanceFlow] 의 전체 값(/points/me) 판. */
+fun PointsRepository.summaryFlow(): StateFlow<PointsSummary?>? = (this as? PointBalanceStore)?.summary
+
+/** ViewModel 에서 — 저장소 잔액이 바뀔 때마다(모를 때 null 은 건너뜀) [onBalance]. */
+fun followBalance(vm: androidx.lifecycle.ViewModel, points: PointsRepository, onBalance: (Long) -> Unit) {
+    val flow = points.balanceFlow() ?: return
+    vm.viewModelScope.launch { flow.collect { b -> if (b != null) onBalance(b) } }
 }

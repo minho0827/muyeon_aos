@@ -41,7 +41,13 @@ class PointsViewModel(
     private var summaryGen = 0
     private var rulesGen = 0
 
-    init { loadAll() }
+    init {
+        loadAll()
+        // ★ 2026-12-19 잔액은 앱 한 벌 저장소(PointBalanceStore)를 구독 — 이 화면은 따로 들지 않고 저장소가 바뀔 때마다 맞춘다.
+        repo.summaryFlow()?.let { f ->
+            viewModelScope.launch { f.collect { m -> if (m != null) _state.update { it.copy(summary = PointsUiState.Content(m)) } } }
+        }
+    }
 
     /** 처음·오류 뒤 [다시 시도] — 잔액·이용 안내·지금 칩 내역. */
     fun loadAll() {

@@ -73,20 +73,22 @@ fun MissionRow(
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimensions.spacingXXS)) {
             val amount = mission.amountText ?: stringResource(R.string.benefits_mission_amount_plain, PointsFormat.number(mission.amount))
-            Text(
-                buildAnnotatedString {
-                    withStyle(SpanStyle(color = MuyeonTone.OR700)) { append(amount) }
-                    append(" ")
-                    append(mission.title)
-                },
-                style = AppTypography.CardTitle16, color = AppColors.TextHead, maxLines = 2, overflow = TextOverflow.Ellipsis,
-            )
-            val sub = MissionRowRules.subtitle(mission, stringResource(R.string.benefits_sns_rejected))
-            val p = mission.progress
-            if (sub != null || p != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingS)) {
-                sub?.let { Text(it, style = AppTypography.Caption12, color = if (mission.isRejected) MuyeonTone.OR800 else AppColors.TextHint, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)) }
-                p?.let { ProgressChip(it.cur, it.max) }
+            // ★ 2026-12-19 진행 숫자(cur/max)는 웹과 같게 제목 줄 바로 옆. 칩은 제목 글자 높이 안에 들어가 줄 높이가 바뀌지 않는다.
+            //  (보조 글에서 "하루 1번" 같은 횟수 말은 서버가 뺐다 — 횟수는 이 숫자로만.)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingS)) {
+                Text(
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(color = MuyeonTone.OR700)) { append(amount) }
+                        append(" ")
+                        append(mission.title)
+                    },
+                    style = AppTypography.CardTitle16, color = AppColors.TextHead, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                mission.progress?.let { ProgressChip(it.cur, it.max) }
             }
+            val sub = MissionRowRules.subtitle(mission, stringResource(R.string.benefits_sns_rejected))
+            sub?.let { Text(it, style = AppTypography.Caption12, color = if (mission.isRejected) MuyeonTone.OR800 else AppColors.TextHint, maxLines = 2, overflow = TextOverflow.Ellipsis) }
         }
         Box(Modifier.rewardAnchor(anchors, RewardAnchor.mission(mission.code))) {
             MissionAction(mission, busy, onGo, onClaim)
@@ -169,8 +171,8 @@ private fun Pill(text: String, bg: Color, fg: Color, tag: String) {
 @Composable
 private fun ProgressChip(cur: Int, max: Int) {
     Text(
-        stringResource(R.string.benefits_mission_progress, cur.coerceAtMost(max), max), style = AppTypography.Caption12, color = MuyeonTone.OR800,
-        modifier = Modifier.background(MuyeonTone.OR100, RoundedCornerShape(6.dp)).padding(horizontal = 7.dp, vertical = Dimensions.spacingXXS),
+        stringResource(R.string.benefits_mission_progress, cur.coerceAtMost(max), max), style = AppTypography.Caption12, color = MuyeonTone.OR800, maxLines = 1,
+        modifier = Modifier.testTag("benefits.progress").background(MuyeonTone.OR100, RoundedCornerShape(6.dp)).padding(horizontal = 7.dp, vertical = Dimensions.spacingXXS),
     )
 }
 
