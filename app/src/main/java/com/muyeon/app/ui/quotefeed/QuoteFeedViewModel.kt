@@ -18,7 +18,8 @@ import com.muyeon.app.auth.onAccountChanged
 data class QuoteFeedUiState(
     /** [QuoteFeedViewModel.ALL] 또는 장르 id(ballet …). */
     val categoryId: String = QuoteFeedViewModel.ALL,
-    val grid: Boolean = true,
+    /** ★ 2026-12-19 보기 셋(그리드 기본 · 줄 · 큰 카드) — 기기에 기억. */
+    val view: com.muyeon.domain.model.reqlist.ReqViewMode = com.muyeon.domain.model.reqlist.ReqViewMode.GRID,
     /** 강사·학원 활동 중 — '제안 보냄' 표시. */
     val canBrowseAll: Boolean = false,
     val items: List<QuoteFeedItem> = emptyList(),
@@ -50,7 +51,7 @@ class QuoteFeedViewModel(
     private val _state = MutableStateFlow(
         QuoteFeedUiState(
             categoryId = initialCategory?.takeIf { it in categoryOptions } ?: prefs.getString(K_CATEGORY)?.takeIf { it in categoryOptions } ?: ALL,
-            grid = prefs.getString(K_VIEW) != "basic",
+            view = viewOf(prefs.getString(K_VIEW)),
             canBrowseAll = feed.canBrowseAll,
         ),
     )
@@ -80,10 +81,13 @@ class QuoteFeedViewModel(
         refresh()
     }
 
-    fun setGrid(grid: Boolean) {
-        prefs.putString(K_VIEW, if (grid) "half" else "basic")
-        _state.update { it.copy(grid = grid) }
+    fun setView(view: com.muyeon.domain.model.reqlist.ReqViewMode) {
+        prefs.putString(K_VIEW, view.key)
+        _state.update { it.copy(view = view) }
     }
+
+    /** ★ 12-19 내 요청을 마감했다 — 그 카드만 목록에서 뺀다(진행 중 요청만 보이는 목록). */
+    fun onClosed(id: Long) { _state.update { s -> s.copy(items = s.items.filterNot { it.id == id }) } }
 
     private fun categoryParam() = _state.value.categoryId.takeIf { it != ALL }
 
@@ -124,5 +128,12 @@ class QuoteFeedViewModel(
         const val ALL = "ALL"
         private const val K_CATEGORY = "quoteFeed.category"
         private const val K_VIEW = "quoteFeed.view"
+
+        /** 예전 값 half(2열) → 그리드 · basic(한 줄 큰 카드) → 큰 카드. */
+        fun viewOf(saved: String?): com.muyeon.domain.model.reqlist.ReqViewMode = when (saved) {
+            "half" -> com.muyeon.domain.model.reqlist.ReqViewMode.GRID
+            "basic" -> com.muyeon.domain.model.reqlist.ReqViewMode.LARGE
+            else -> com.muyeon.domain.model.reqlist.ReqViewMode.of(saved)
+        }
     }
 }

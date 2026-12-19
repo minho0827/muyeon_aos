@@ -174,6 +174,10 @@ class QuoteApi(private val token: String?) {
         call("/quotes/$quoteId/cross-posts/$jobId/close", "POST").map { }
 
     /** 내 견적요청 취소. PATCH /quotes/:id/cancel (진행중 OPEN → CANCELED). */
+    /** ★ 2026-12-19 요청 마감하기(요청자 본인) — PATCH /quotes/:id/close · 이미 마감이면 그대로(두 번 눌러도 안전). */
+    suspend fun closeQuote(quoteId: Int): Result<Unit> =
+        call("/quotes/$quoteId/close", "PATCH").map { }
+
     suspend fun cancelQuote(quoteId: Int): Result<Unit> =
         call("/quotes/$quoteId/cancel", "PATCH").map { }
 

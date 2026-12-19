@@ -149,7 +149,11 @@ fun ReqJobCard(
  *   ★ 12-18 저녁 iOS ReqRowCard 숫자 그대로 — 안쪽 8 · 색 칸 72 · 전공 글 4자 넘으면 13 아니면 14 · 숨기기 32 · 다시 보이기 76×32.
  */
 @Composable
-fun ReqCompactCard(item: ReqListItem, now: Long, hiddenList: Boolean, actions: ReqCardActions, modifier: Modifier = Modifier) {
+fun ReqCompactCard(
+    item: ReqListItem, now: Long, hiddenList: Boolean, actions: ReqCardActions, modifier: Modifier = Modifier,
+    /** ★ 12-19 일반 회원 · 비회원 목록은 숨기기 없음(자리만 둔다). */
+    showHide: Boolean = true,
+) {
     val pal = ReqPalette.of(item.categoryId)
     Row(
         modifier
@@ -178,8 +182,9 @@ fun ReqCompactCard(item: ReqListItem, now: Long, hiddenList: Boolean, actions: R
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Dimensions.spacingXXS)) {
             SlotText(ReqLabels.ago(item, now), AppTypography.Caption12, AppColors.TextHint)
-            Box(Modifier.padding(top = Dimensions.spacingXS)) {
-                if (hiddenList) UnhideButton(item, actions, Modifier.width(76.dp).height(32.dp))
+            Box(Modifier.padding(top = Dimensions.spacingXS).alpha(if (showHide || hiddenList) 1f else 0f)) {
+                if (!showHide && !hiddenList) Box(Modifier.size(32.dp))
+                else if (hiddenList) UnhideButton(item, actions, Modifier.width(76.dp).height(32.dp))
                 else HideButton(item, actions, 32.dp)
             }
         }

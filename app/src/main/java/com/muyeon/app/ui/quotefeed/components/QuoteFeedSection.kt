@@ -63,6 +63,8 @@ fun QuoteFeedReqCard(
     modifier: Modifier = Modifier,
     big: Boolean = false,
     oldWidth: androidx.compose.ui.unit.Dp? = null,
+    /** ★ 12-19 줄 보기(강사 목록 '줄' 카드와 같은 모양). */
+    compact: Boolean = false,
 ) {
     val card = q.card
     if (card == null) {
@@ -75,6 +77,13 @@ fun QuoteFeedReqCard(
         QuoteFeedButton.CARD_DEFAULT -> null
     }
     val open = { _: com.muyeon.domain.model.reqlist.ReqListItem -> onOpen() }
+    if (compact) {
+        com.muyeon.app.ui.reqlist.components.ReqCompactCard(
+            card.copy(mySent = card.mySent || sent), now, hiddenList = false,
+            actions = com.muyeon.app.ui.reqlist.components.ReqCardActions(open, open, {}, {}), modifier = modifier, showHide = false,
+        )
+        return
+    }
     com.muyeon.app.ui.reqlist.components.ReqJobCard(
         card.copy(mySent = card.mySent || sent), now, big = big, hiddenList = false,
         actions = com.muyeon.app.ui.reqlist.components.ReqCardActions(open, open, {}, {}),

@@ -4,4 +4,18 @@
     <string name="lesson_request_float_line1">레슨</string>
     <string name="lesson_request_float_line2">요청</string>
     <string name="lesson_request_float_desc">레슨 요청하기</string>
+    <!-- 요청서 상세 시트 · 일반 회원 · 비회원 · 내 요청 -->
+    <string name="req_general_caption_guest">로그인하면 견적 · 요청 모두 가능</string>
+    <string name="req_general_caption_member">견적은 강사 회원만</string>
+    <string name="req_general_caption_mine">내 요청 · 받은 견적은 채팅으로 이어서</string>
+    <string name="req_general_login">로그인하고 견적 보내기</string>
+    <string name="req_general_request_too">나도 요청하기</string>
+    <string name="req_general_switch">강사로 전환하기</string>
+    <string name="req_general_close">요청 마감하기</string>
+    <string name="req_general_received">받은 견적 보기</string>
+    <string name="req_general_close_title">요청 마감</string>
+    <string name="req_general_close_msg">마감하면 새 견적을 더 받지 않음. 받은 견적과 채팅은 그대로.</string>
+    <string name="req_general_close_ok">마감하기</string>
+    <string name="req_general_closed_toast">요청 마감됨</string>
+    <string name="common_cancel_1219">취소</string>
 </resources>

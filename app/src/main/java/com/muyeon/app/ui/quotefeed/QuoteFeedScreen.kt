@@ -20,6 +20,20 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.muyeon.app.ui.reqlist.components.ReqDetailSheet
+import com.muyeon.app.ui.reqlist.components.ReqGeneralAction
+import com.muyeon.app.ui.reqlist.components.ReqOverlay
+import com.muyeon.app.ui.reqlist.components.ReqViewer
+import com.muyeon.app.ui.reqlist.components.reqViewerOf
+import com.muyeon.domain.model.reqlist.ReqViewMode
+import kotlinx.coroutines.launch
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -31,7 +45,6 @@ import com.muyeon.app.ui.components.CursorListFooter
 import com.muyeon.app.ui.components.CursorLoadMoreEffect
 import com.muyeon.app.ui.components.EmptyView
 import com.muyeon.app.ui.components.MainTopBar
-import com.muyeon.app.ui.components.ViewModeToggle
 import com.muyeon.app.ui.quotefeed.components.QuoteFeedReqCard
 import com.muyeon.app.ui.theme.AppColors
 import com.muyeon.app.ui.theme.Dimensions
@@ -51,6 +64,8 @@ fun QuoteFeedScreen(
 ) {
     val s by viewModel.state.collectAsStateWithLifecycle()
     val grid = rememberLazyGridState()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     LifecycleResumeEffect(Unit) {
         viewModel.onResume()
         onPauseOrDispose { }
@@ -58,24 +73,48 @@ fun QuoteFeedScreen(
     CursorLoadMoreEffect(grid, canLoad = s.hasMore && s.moreError == null && !s.isLoadingMore, onLoadMore = viewModel::loadMore)
     val all = stringResource(R.string.common_all)
     val chips = viewModel.categoryOptions.map { id -> ChipOption(id, if (id == QuoteFeedViewModel.ALL) all else QuoteFeedLabels.genre(id) ?: id) }
-    val open: (com.muyeon.domain.model.quotefeed.QuoteFeedItem) -> Unit = { onOpenPath(QuoteFeedLabels.path(it, viewModel.sent(it))) }
+    // ★ 2026-12-19 카드를 누르면 요청서 상세 시트(일반 회원 · 비회원 · 내 요청 버튼). 새 카드 칸이 없으면(예전 서버) 예전 화면.
+    var sheetId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Long?>(null) }
+    val loggedIn = !com.muyeon.app.utils.TokenManager.getAccessToken(context).isNullOrEmpty()
+    val open: (com.muyeon.domain.model.quotefeed.QuoteFeedItem) -> Unit = { q ->
+        val viewer = reqViewerOf(q.isMine, loggedIn, s.canBrowseAll)
+        if (q.card != null && viewer != ReqViewer.TEACHER) sheetId = q.id else onOpenPath(QuoteFeedLabels.path(q, viewModel.sent(q)))
+    }
     // [신규] 기준 시각 — 목록이 바뀔 때만 다시 잰다.
     val now = androidx.compose.runtime.remember(s.items) { System.currentTimeMillis() }
+    // 떠 있는 [레슨 / 요청] — 홈과 같은 버튼 · 내리면 숨김.
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
+    val floatState = com.muyeon.app.ui.components.rememberLessonRequestFloatState {
+        if (grid.firstVisibleItemIndex == 0) grid.firstVisibleItemScrollOffset / density else Float.MAX_VALUE
+    }
 
-    Column(Modifier.fillMaxSize().background(AppColors.Surface).navigationBarsPadding()) {
+    Box(Modifier.fillMaxSize().background(AppColors.Surface)) {
+    Column(Modifier.fillMaxSize().navigationBarsPadding()) {
         MainTopBar(title = stringResource(R.string.quote_feed_title), onBack = onBack)
-        PullToRefreshBox(s.isRefreshing, onRefresh = { viewModel.refresh(pull = true) }, modifier = Modifier.fillMaxSize()) {
+        PullToRefreshBox(s.isRefreshing, onRefresh = { viewModel.refresh(pull = true) }, modifier = Modifier.fillMaxSize().nestedScroll(floatState.connection)) {
             LazyVerticalGrid(
-                GridCells.Fixed(if (s.grid) 2 else 1), Modifier.fillMaxSize(), grid,
-                contentPadding = PaddingValues(bottom = Dimensions.spacing3XL),
+                GridCells.Fixed(if (s.view == ReqViewMode.GRID) 2 else 1), Modifier.fillMaxSize(), grid,
+                contentPadding = PaddingValues(bottom = Dimensions.spacing3XL + 72.dp),
             ) {
                 // ★ 11-09 안내 문구(강사용·일반 회원 '10건까지')는 모두 뺐다(사용자 결정).
                 item(key = "chips", span = { GridItemSpan(maxLineSpan) }) {
                     ChipRow(chips, s.categoryId, viewModel::selectCategory, Modifier.padding(top = Dimensions.spacingM))
                 }
                 item(key = "toggle", span = { GridItemSpan(maxLineSpan) }) {
+                    // ★ 12-19 보기 셋 — 강사 목록과 같은 아이콘(그리드 · 줄 · 큰 카드), 기기에 기억.
                     Row(Modifier.fillMaxWidth().padding(horizontal = Dimensions.gutter, vertical = Dimensions.spacingM), horizontalArrangement = Arrangement.End) {
-                        ViewModeToggle(s.grid, viewModel::setGrid)
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            listOf(
+                                Triple(ReqViewMode.GRID, R.drawable.ic_web_square, R.string.reqlist_view_grid),
+                                Triple(ReqViewMode.COMPACT, R.drawable.ic_web_menu, R.string.reqlist_view_list),
+                                Triple(ReqViewMode.LARGE, R.drawable.ic_req_view_card, R.string.reqlist_view_card),
+                            ).forEach { (mode, icon, cd) ->
+                                com.muyeon.app.ui.components.ViewModeButton(
+                                    icon, stringResource(cd), mode == s.view, Modifier.testTag("quoteFeed.view.${mode.key}"),
+                                    iconSize = if (mode == ReqViewMode.LARGE) 16.dp else 32.dp,
+                                ) { viewModel.setView(mode) }
+                            }
+                        }
                     }
                 }
                 when {
@@ -91,21 +130,24 @@ fun QuoteFeedScreen(
                             onButton = { viewModel.refresh() },
                         )
                     }
-                    s.grid -> itemsIndexed(s.items, key = { _, q -> q.id }) { i, q ->
+                    s.view == ReqViewMode.GRID -> itemsIndexed(s.items, key = { _, q -> q.id }) { i, q ->
                         // 2열 — 바깥 20 · 가운데 10(레슨 전체보기와 같은 간격).
                         val left = i % 2 == 0
-                        // ★ 2026-12-19 홈 가로 줄과 같은 새 카드(숨기기 없음 · '요청 보기'). 누르면 예전과 같은 곳.
                         QuoteFeedReqCard(
                             q, viewModel.sent(q), s.canBrowseAll, now, onOpen = { open(q) },
-                            modifier = Modifier.padding(start = if (left) 20.dp else 5.dp, end = if (left) 5.dp else 20.dp, bottom = 22.dp),
+                            modifier = Modifier.animateItem().padding(start = if (left) 20.dp else 5.dp, end = if (left) 5.dp else 20.dp, bottom = 22.dp),
+                        )
+                    }
+                    s.view == ReqViewMode.COMPACT -> itemsIndexed(s.items, key = { _, q -> q.id }) { _, q ->
+                        QuoteFeedReqCard(
+                            q, viewModel.sent(q), s.canBrowseAll, now, onOpen = { open(q) }, compact = true,
+                            modifier = Modifier.animateItem().padding(start = 20.dp, end = 20.dp, bottom = 10.dp),
                         )
                     }
                     else -> itemsIndexed(s.items, key = { _, q -> q.id }) { _, q ->
-                        // ★ 11-09 1열도 장르 사진 줄 대신 요청서 카드(사용자 결정) — 폭만 넓다.
-                        // ★ 2026-12-19 한 줄 보기는 새 목록 '크게' 카드(위 색 칸 2:1).
                         QuoteFeedReqCard(
                             q, viewModel.sent(q), s.canBrowseAll, now, onOpen = { open(q) }, big = true,
-                            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
+                            modifier = Modifier.animateItem().padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
                         )
                     }
                 }
@@ -115,5 +157,69 @@ fun QuoteFeedScreen(
                 item(key = "end", span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.padding(bottom = Dimensions.spacingL)) }
             }
         }
+    }
+    com.muyeon.app.ui.components.LessonRequestFloatButton(
+        visible = floatState.visible && sheetId == null,
+        onClick = { com.muyeon.app.ui.quote.QuoteWizardActivity.start(context, null, null) },
+        modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = 20.dp),
+    )
+
+    // 요청서 상세 시트 — 일반 회원 · 비회원 · 내 요청.
+    val sheetItem = s.items.firstOrNull { it.id == sheetId }
+    var shown by remember { mutableStateOf<com.muyeon.domain.model.quotefeed.QuoteFeedItem?>(null) }
+    if (sheetItem != null) shown = sheetItem
+    var confirmClose by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    val gate = com.muyeon.app.ui.common.rememberTypeGate()
+    val closedToast = stringResource(R.string.req_general_closed_toast)
+    ReqOverlay(sheetItem != null, onDismiss = { sheetId = null }, dim = .45f, durationMs = 320) {
+        val q = shown ?: return@ReqOverlay
+        val card = q.card ?: return@ReqOverlay
+        ReqDetailSheet(
+            item = card, now = now, balance = null, cost = 0, busy = busy,
+            onClose = { sheetId = null }, onAction = {},
+            viewer = reqViewerOf(q.isMine, loggedIn, s.canBrowseAll),
+            onGeneral = { a ->
+                when (a) {
+                    ReqGeneralAction.LOGIN -> { sheetId = null; com.muyeon.app.ui.auth.LoginActivity.start(context, null) }
+                    ReqGeneralAction.REQUEST_TOO -> {
+                        sheetId = null
+                        com.muyeon.app.ui.quote.QuoteWizardActivity.start(context, card.categoryId, null, region = card.region)
+                    }
+                    ReqGeneralAction.SWITCH_TEACHER -> gate.require(com.muyeon.domain.model.member.TypeFeature.LESSON_PROVIDE) {
+                        // 전환 뒤 강사 목록 + 이 요청 상세 시트로([견적 보내기]).
+                        sheetId = null
+                        onOpenPath("/quoteFeed?open=${q.id}")
+                    }
+                    ReqGeneralAction.CLOSE_REQUEST -> confirmClose = true
+                    ReqGeneralAction.VIEW_RECEIVED -> { sheetId = null; onOpenPath("/myQuotes/${q.id}") }
+                }
+            },
+        )
+    }
+    if (confirmClose) {
+        val q = shown
+        com.muyeon.app.ui.common.MuyeonDialog(
+            title = stringResource(R.string.req_general_close_title),
+            message = stringResource(R.string.req_general_close_msg),
+            actions = listOf(
+                com.muyeon.app.ui.common.MuyeonDialogAction(stringResource(R.string.req_general_close_ok)) {
+                    val id = q?.id ?: return@MuyeonDialogAction
+                    busy = true
+                    scope.launch {
+                        com.muyeon.app.ui.quote.QuoteApi(com.muyeon.app.utils.TokenManager.getAccessToken(context)).closeQuote(id.toInt())
+                            .onSuccess {
+                                sheetId = null; viewModel.onClosed(id)
+                                android.widget.Toast.makeText(context, closedToast, android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                            .onFailure { android.widget.Toast.makeText(context, it.message ?: "", android.widget.Toast.LENGTH_SHORT).show() }
+                        busy = false
+                    }
+                },
+                com.muyeon.app.ui.common.MuyeonDialogAction(stringResource(R.string.common_cancel_1219), com.muyeon.app.ui.common.MuyeonDialogKind.CANCEL),
+            ),
+            onDismiss = { confirmClose = false },
+        )
+    }
     }
 }

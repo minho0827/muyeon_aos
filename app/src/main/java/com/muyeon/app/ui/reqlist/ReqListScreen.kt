@@ -257,6 +257,9 @@ fun ReqListScreen(
             .collect { fits -> if (fits && collapsed) { tracker.reset(); collapsed = false } }
     }
     val progress by animateFloatAsState(if (collapsed) 1f else 0f, tween(280, easing = Ease), label = "collapse")
+    val floatState = com.muyeon.app.ui.components.rememberLessonRequestFloatState {
+        if (grid.firstVisibleItemIndex == 0) grid.firstVisibleItemScrollOffset / density.density else Float.MAX_VALUE
+    }
     CursorLoadMoreEffect(grid, canLoad = s.hasMore && !s.loadingMore) { viewModel.loadMore() }
 
     var headerH by remember { mutableFloatStateOf(0f) }
@@ -278,7 +281,7 @@ fun ReqListScreen(
             Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
                 // 목록 — 위 머리 높이만큼 비우고 시작.
                 val topPad = with(density) { headerH.toDp() }
-                Box(Modifier.fillMaxSize().nestedScroll(nested)) {
+                Box(Modifier.fillMaxSize().nestedScroll(floatState.connection).nestedScroll(nested)) {
                     when (val l = s.list) {
                         ReqListUiState.Loading -> ReqLoadingView(s.view, Modifier.fillMaxSize().padding(top = topPad))
                         is ReqListUiState.Error -> ReqMessageView(
@@ -337,6 +340,12 @@ fun ReqListScreen(
             }
         }
         ReqUndoBar(undo, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+        // ★ 2026-12-19 떠 있는 [레슨 / 요청] — 강사도 배우는 쪽으로 요청할 수 있다. 되돌리기 줄(아래 66) 위에 둔다.
+        com.muyeon.app.ui.components.LessonRequestFloatButton(
+            visible = floatState.visible && detailId == null && hideId == null && !filterOpen,
+            onClick = { com.muyeon.app.ui.quote.QuoteWizardActivity.start(context, null, null) },
+            modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = 76.dp),
+        )
 
         // 필터 시트.
         ReqOverlay(filterOpen, onDismiss = { filterOpen = false }) {
