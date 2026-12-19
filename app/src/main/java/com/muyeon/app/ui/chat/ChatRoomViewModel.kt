@@ -232,18 +232,12 @@ class ChatRoomViewModel(
 
     var quickReplies by mutableStateOf<List<ChatQuickReply>>(emptyList())
 
-    // ── AI 답장 추천(10-23, 프로 · 강사/원장) — 칩을 누르면 입력창에 채우고, 보내면 그 답을 서버가 기억한다.
-    var aiReplies by mutableStateOf<List<String>>(emptyList())
-    var aiReplyIntent: String? = null
-    /** 지금 입력창 글이 AI 칩에서 왔는지(고쳐서 보내도 기억한다). */
-    private var aiReplyPicked = false
-    /** 화면이 넣어 준다 — 칩으로 채운 글을 보냈을 때(intent, 보낸 글). */
-    var onAiReplySent: ((String?, String) -> Unit)? = null
-
-    fun pickAiReply(text: String) {
-        onInputChange(text)
-        aiReplyPicked = true
-    }
+    // ── ★ 2026-12-19 AI 추천 칩은 따로(chips/ChatChipsViewModel). 여기는 방 정보의 hints 를 넘기고, 보낸 글을 알려 주기만 한다.
+    /** 방 정보에서 읽은 칩 — 화면이 칩 ViewModel 에 넘긴다(null = 아직 안 읽음). */
+    var roomHints by mutableStateOf<Pair<Boolean, com.muyeon.app.ui.chat.chips.ChatHints?>?>(null)
+        private set
+    /** 화면이 넣어 준다 — 글(TEXT)을 보냈을 때(보낸 글). */
+    var onTextSent: ((String) -> Unit)? = null
     var replyingTo by mutableStateOf<ChatMessage?>(null)
     var editingMessage by mutableStateOf<ChatMessage?>(null)
     var isUploadingMedia by mutableStateOf(false)
@@ -367,6 +361,7 @@ class ChatRoomViewModel(
             myRequestState = d.myRequestState
             origin = d.origin
             deposit = d.deposit
+            roomHints = d.hintsSupported to d.hints
         }
     }
 
@@ -536,7 +531,8 @@ class ChatRoomViewModel(
                         // 서버가 집계를 안 실어준다(뷰어별 mine 이 달라서) → 최신 묶음 재조회.
                         if (e.roomId == roomId) viewModelScope.launch { refreshReactions() }
                     // 끊긴 동안 온 메시지는 replay=0 이라 통째로 유실된다 — 놓친 순번부터 채운다.
-                    is ChatEvent.Reconnected -> viewModelScope.launch { fillGap("reconnect") }
+                    //  ★ 12-19 방 정보도 다시 읽는다 — 끊긴 동안 놓친 추천 칩(hints)을 고친다(칩 계약 3절).
+                    is ChatEvent.Reconnected -> viewModelScope.launch { fillGap("reconnect"); loadDetail() }
                     // 방 상태 변경(잠금·번호 공개) — 상세를 다시 읽고 최신 메시지를 다시 받아 교체한다(마스킹 해제 반영).
                     is ChatEvent.RoomRefresh -> if (e.roomId == roomId) viewModelScope.launch { reloadRoom() }
                     // ★ 12-05 나만 삭제(내 다른 기기에서) — 이 기기에서도 뺀다.
@@ -774,8 +770,7 @@ class ChatRoomViewModel(
         val p = Pending(type = "TEXT", content = text, imageUrl = null, replyToId = replyingTo?.id)
         pending.add(p)
         replyingTo = null
-        if (aiReplyPicked) { onAiReplySent?.invoke(aiReplyIntent, text); aiReplyPicked = false }
-        aiReplies = emptyList()
+        onTextSent?.invoke(text)
         clearInput()
         dispatch(p)
     }

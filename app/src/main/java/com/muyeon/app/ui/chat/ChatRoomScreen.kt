@@ -435,6 +435,62 @@ fun ChatRoomScreen(
     // ★ 2026-12-15 시트 · 확인 창이 뜨면 길게 누르기 판을 닫는다 — 판이 그 위를 덮어 막지 않게.
     val depositSheet by deposit.vm.sheet.collectAsState()
     val depositConfirm by deposit.vm.confirm.collectAsState()
+
+    // ★ 2026-12-19 AI 추천 칩(기획안 5 · 6절) — 서버가 미리 만든 칩을 방 정보 · 소켓으로 받기만 한다(칩 ViewModel 이 따로 가진다).
+    val chipsVm: com.muyeon.app.ui.chat.chips.ChatChipsViewModel =
+        org.koin.androidx.compose.koinViewModel(key = "chips-${vm.roomId}") { org.koin.core.parameter.parametersOf(vm.roomId) }
+    LaunchedEffect(vm.roomHints) { vm.roomHints?.let { (supported, hints) -> chipsVm.onRoomHints(supported, hints) } }
+    val lastConversation = vm.messages.lastOrNull { it.type != "SYSTEM" }
+    // 보내는 중인 글이 있으면 내가 마지막(시안 E — 칩 없음).
+    val lastIsMine: Boolean? = if (vm.pending.isNotEmpty()) true else lastConversation?.let { it.senderId == vm.currentUserId }
+    LaunchedEffect(lastConversation?.id, lastIsMine) {
+        chipsVm.onLastOtherMessage(lastConversation?.takeIf { lastIsMine == false }?.id)
+    }
+    // 기능 칩은 그 기능을 지금 쓸 수 있을 때만 — 약속 제안은 첨부 시트와 같은 조건, 이력서는 상대 프로필을 열 수 있을 때.
+    val canProposeLesson = !vm.isHire && (vm.quoteContext?.isTeacher == true ||
+        (vm.quoteContext == null && com.muyeon.domain.model.member.LessonProviders.canProvide(activeType)))
+    val allowedChipActions = buildSet {
+        if (canProposeLesson) add(com.muyeon.app.ui.chat.chips.ChatChipAction.LESSON_PROPOSAL)
+        if (vm.canOpenOpponentProfile) add(com.muyeon.app.ui.chat.chips.ChatChipAction.RESUME)
+    }
+    val chipsState = chipsVm.state
+    val aiLine = (chipsState as? com.muyeon.app.ui.chat.chips.ChatChipsUiState.Content)
+        ?.let { com.muyeon.app.ui.chat.chips.ChatChipRules.line(it.chips, allowedChipActions) }.orEmpty()
+    val quickVisible = vm.quickReplies.isNotEmpty() && !vm.hasMyMessage && vm.input.isEmpty() &&
+        vm.editingMessage == null && vm.replyingTo == null
+    val aiVisible = aiLine.isNotEmpty() && com.muyeon.app.ui.chat.chips.ChatChipRules.visible(
+        chipsState, inputEmpty = vm.input.isEmpty(), editing = vm.editingMessage != null, lastIsMine = lastIsMine,
+    )
+    // 옛 서버만 보낸 글을 알린다(새 서버는 다음 글을 보고 그대로 보냄 · 고쳐 보냄 · 안 씀을 스스로 기록).
+    SideEffect { vm.onTextSent = { text -> chipsVm.onSent(text) } }
+    // 칩 줄 자리 — 칩이 생길 수 있는 방(방 정보 hints 있음)과 빠른 답변이 있는 방만. 그 밖의 방(스타일 · 공간 · 커뮤니티 등)은 자리를 만들지 않는다.
+    val chipSlotReserved = com.muyeon.app.ui.chat.chips.ChatChipRules.slotReserved(
+        chipsVm.hintsSupported, chipsVm.roomHints, vm.myRole, hasQuickReplies = vm.quickReplies.isNotEmpty(),
+    )
+    LaunchedEffect(vm.input.isEmpty()) { if (vm.input.isEmpty()) chipsVm.onInputCleared() }
+    val proposalLabel = stringResource(com.muyeon.app.R.string.chat_chips_action_lesson_proposal)
+    val resumeLabel = stringResource(com.muyeon.app.R.string.chat_chips_action_resume)
+    fun chipActionLabel(a: com.muyeon.app.ui.chat.chips.ChatChipAction): String = when (a) {
+        // 서버 이름(text)이 있으면 그것 — 화면 쪽에서 c.text 가 비었을 때만 이 이름을 쓴다.
+        com.muyeon.app.ui.chat.chips.ChatChipAction.LESSON_PROPOSAL -> proposalLabel
+        com.muyeon.app.ui.chat.chips.ChatChipAction.RESUME -> resumeLabel
+    }
+    /** 칩 누름 — 글 칩은 입력창에 채우기만(자동 전송 없음), 기능 칩은 그 기능을 기존 경로로 연다. */
+    fun onAiChip(c: com.muyeon.app.ui.chat.chips.ChatChip) {
+        val fill = chipsVm.pick(c)
+        if (fill != null) { vm.onInputChange(fill); return }
+        when (c.action) {
+            com.muyeon.app.ui.chat.chips.ChatChipAction.LESSON_PROPOSAL -> showProposal = true
+            // 지원자 이력서 — 공고 번호 · 지원 번호가 있으면 앱의 지원자 이력서 화면, 없으면 상대 프로필.
+            com.muyeon.app.ui.chat.chips.ChatChipAction.RESUME -> {
+                val pr = c.params
+                if (pr?.postingId != null && pr.applicationId != null) {
+                    com.muyeon.app.ui.resume.ResumeActivity.startApplicant(context, pr.postingId, pr.applicationId, "JOB")
+                } else openOpponentProfile()
+            }
+            null -> Unit
+        }
+    }
     val modalOpen = showMenu || confirmLeave || showAttach || showProposal || showSurveyPicker || showReport || confirmBlock ||
         showCyclesSheet || showLegacyTimeline || timelineCycle != null || showQuoteSummary || showAcceptConfirm ||
         teacherReviewInfo || showLessonComplete || externalLink != null || crossPosts != null || vm.chatLimit != null ||
@@ -648,54 +704,23 @@ fun ChatRoomScreen(
                         modifier = Modifier.align(Alignment.End).padding(end = 16.dp, bottom = 4.dp),
                     )
                 }
-                val chipBg = Modifier.fillMaxWidth().background(Color(0xFFF7F7F8).copy(alpha = 0.94f))
-                if (vm.aiReplies.isNotEmpty() && vm.input.isEmpty() && vm.editingMessage == null) {
-                    Row(
-                        chipBg.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("AI 추천", fontFamily = customFontFamily, fontSize = 12.sp, color = MuyeonColors.textSub)
-                        vm.aiReplies.forEach { t ->
-                            Text(
-                                t, fontFamily = customFontFamily, fontSize = 13.sp, lineHeight = 16.sp, color = MuyeonColors.textHead, maxLines = 1,
-                                modifier = Modifier.clip(RoundedCornerShape(50)).border(1.dp, MuyeonColors.border, RoundedCornerShape(50))
-                                    .clickable { vm.pickAiReply(t) }.padding(horizontal = 12.dp, vertical = 7.dp)
-                                    .testTag("chat.aiReply"),
-                            )
-                        }
-                    }
-                }
-
-                // 빠른 답변 칩 — 상대(강사)가 등록해둔 질문을 탭 한 번으로 전송.
-                //  내 첫 메시지 전·입력창 비어 있음·답장/수정 중 아님일 때만(iOS 와 같은 조건).
-                if (!vm.locked && vm.quickReplies.isNotEmpty() && !vm.hasMyMessage && vm.input.isEmpty() &&
-                    vm.editingMessage == null && vm.replyingTo == null
-                ) {
-                    Row(
-                        chipBg
-                            .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        vm.quickReplies.forEach { q ->
-                            Text(
-                                q.text,
-                                fontFamily = customFontFamily, fontSize = 13.sp, lineHeight = 16.sp,
-                                color = MuyeonColors.primary,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(MuyeonColors.primary.copy(alpha = 0.08f))
-                                    .clickable { vm.sendQuick(q.text) }
-                                    .padding(horizontal = 12.dp, vertical = 7.dp),
-                            )
-                        }
-                    }
-                }
                 if (showSurveyHint && !vm.locked && vm.editingMessage == null) {
                     ChatSurveyHintBubble(
                         onOpen = { showSurveyHint = false; showSurveyPicker = true },
                         onClose = { showSurveyHint = false },
+                    )
+                }
+                // ★ 2026-12-19 입력창 바로 위 칩 자리(빠른 답변 · AI 추천) — 칩이 생길 수 있는 방이면 늘 같은 높이로 자리를 차지하고
+                //  보였다 숨기기는 투명도(0.2초)만. 칩 없는 방 · 잠긴 방 · 요청 받은 방은 자리를 두지 않는다(방 성격이라 대화 중엔 안 바뀜).
+                if (chipSlotReserved && !vm.locked && !vm.isRequestPending) {
+                    com.muyeon.app.ui.chat.chips.ChatChipSlot(
+                        quickReplies = vm.quickReplies,
+                        quickVisible = quickVisible,
+                        onQuick = { vm.sendQuick(it) },
+                        aiChips = aiLine,
+                        aiVisible = aiVisible,
+                        actionLabel = { a -> chipActionLabel(a) },
+                        onAiChip = { c -> onAiChip(c) },
                     )
                 }
             }
@@ -704,23 +729,6 @@ fun ChatRoomScreen(
             vm.toast?.let { com.muyeon.app.ui.quote.ToastBubble(it, Modifier.align(Alignment.BottomCenter)) }
         }
 
-        // AI 답장 추천 칩(프로 · 강사/원장) — 상대의 마지막 메시지에 아직 답하지 않았을 때. 누르면 입력창에 채운다(바로 보내지 않음).
-        val ctx = androidx.compose.ui.platform.LocalContext.current
-        val lastOther = vm.messages.lastOrNull { it.type != "SYSTEM" }?.takeIf { it.senderId != vm.currentUserId }
-        LaunchedEffect(lastOther?.id) {
-            vm.onAiReplySent = { intent, text ->
-                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-                    com.muyeon.app.ui.assistant.AssistantApi.call(ctx, "POST", "/assistant/chat-replies/used",
-                        org.json.JSONObject().put("roomId", vm.roomId).put("intent", intent).put("text", text))
-                }
-            }
-            if (lastOther == null) { vm.aiReplies = emptyList(); return@LaunchedEffect }
-            kotlinx.coroutines.delay(600) // 연달아 오는 메시지를 묶어서 한 번만
-            val r = com.muyeon.app.ui.assistant.AssistantApi.call(ctx, "POST", "/assistant/chat-replies", org.json.JSONObject().put("roomId", vm.roomId))
-            val arr = r.json?.optJSONArray("replies")
-            vm.aiReplyIntent = r.json?.optString("intent")?.takeIf { it.isNotEmpty() && it != "null" }
-            vm.aiReplies = (0 until (arr?.length() ?: 0)).mapNotNull { arr!!.optJSONObject(it)?.optString("text")?.takeIf { t -> t.isNotBlank() } }
-        }
         // 수정 중이면 입력바 대신 수정 카드(iOS MessageEditCard), 아니면 답장 배너 + 입력바.
         val editing = vm.editingMessage
         if (vm.locked) {

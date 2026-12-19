@@ -464,6 +464,9 @@ data class ChatRoomDetail(
     val counterpartBrand: ChatBrand? = null,
     // ★ 2026-12-14 채팅 예약금 — 서버 스위치가 꺼져 있거나 옛 서버면 null(새 UI 전부 숨김).
     val deposit: com.muyeon.domain.model.deposit.RoomDeposit? = null,
+    // ★ 2026-12-19 서버가 미리 만들어 둔 채팅 추천 칩. [hintsSupported] = 응답에 hints 칸이 있었나(옛 서버는 false → 예전 방식으로 묻는다).
+    val hints: com.muyeon.app.ui.chat.chips.ChatHints? = null,
+    val hintsSupported: Boolean = false,
 ) {
     companion object {
         /**
@@ -518,6 +521,8 @@ data class ChatRoomDetail(
             origin = com.muyeon.app.ui.shopdm.ChatRoomOrigin.from(o.optJSONObject("origin")),
             counterpartBrand = ChatBrand.from(o.optJSONObject("counterpartBrand")),
             deposit = com.muyeon.app.ui.chat.deposit.DepositJson.room(o.optJSONObject("deposit")),
+            hints = com.muyeon.app.ui.chat.chips.ChatHints.from(o.optJSONObject("hints")),
+            hintsSupported = o.has("hints"),
         )
     }
 }
