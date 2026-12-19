@@ -121,3 +121,11 @@ object FixRequestRules {
     /** 줄 글 — "2024 호두까기인형 · 클라라 역". */
     fun lineText(p: PerfItem): String = listOf("${p.year} ${p.title}".trim(), p.role).filter { it.isNotBlank() }.joinToString(" · ")
 }
+
+/** 눌러 연 공연(형광펜 남길 줄) 기기 기록 — 쉼표로 이은 글, 최근 것이 뒤, 최대 500개. */
+object CareerSeenIds {
+    const val CAP = 500
+    fun decode(raw: String?): List<Int> = raw.orEmpty().split(',').mapNotNull { it.trim().toIntOrNull() }.distinct()
+    fun encode(ids: List<Int>): String = ids.joinToString(",")
+    fun add(ids: List<Int>, id: Int, cap: Int = CAP): List<Int> = (ids.filter { it != id } + id).takeLast(cap)
+}

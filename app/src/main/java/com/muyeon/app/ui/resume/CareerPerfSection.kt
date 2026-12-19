@@ -53,11 +53,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -87,25 +87,29 @@ import com.muyeon.app.ui.theme.AppColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val HL = Color(0xFFFFD9BC)
-private val ARROW = Color(0xFFC9B8AA)
-private val DOT = Color(0xFFF2B488)
-private val Ease = CubicBezierEasing(.2f, .8f, .2f, 1f)
+private val HL = Color(0xFFFBD3B4)
+private val BAR = Color(0xFFF58232)
+private val TINT = Color(0xFFFFF6EF)
+private val Ease = CubicBezierEasing(.3f, .7f, .3f, 1f)
 private val Gray = Color(0xFF9C8E84)
 private val Ink = Color(0xFF3A2A22)
+private const val BAR_MS = 450
+private const val BAR_GAP_MS = 80
 
-/** 형광펜 · 말풍선 기기 기록 — iOS 와 같은 키. */
+/** 막대 · 말풍선 · 연 줄 기기 기록 — iOS 와 같은 키. */
 private object CareerHintPrefs {
     private fun p(c: Context) = c.getSharedPreferences("muyeon.career", Context.MODE_PRIVATE)
     fun tipSeen(c: Context) = p(c).getBoolean("career_tip_seen", false)
     fun setTipSeen(c: Context) = p(c).edit().putBoolean("career_tip_seen", true).apply()
-    fun tapped(c: Context) = p(c).getBoolean("career_tapped", false)
-    fun setTapped(c: Context) = p(c).edit().putBoolean("career_tapped", true).apply()
+    fun barIntro(c: Context) = p(c).getBoolean("career_bar_intro", false)
+    fun setBarIntro(c: Context) = p(c).edit().putBoolean("career_bar_intro", true).apply()
+    fun seenIds(c: Context): List<Int> = CareerSeenIds.decode(p(c).getString("career_seen_perf_ids", null))
+    fun saveSeenIds(c: Context, ids: List<Int>) = p(c).edit().putString("career_seen_perf_ids", CareerSeenIds.encode(ids)).apply()
 }
 
 /**
  * ★ 2026-12-19 프로필 공연 이력 — 그 자리에서 펼쳐지는 줄(B) + 형광펜(C) + 정보 수정 요청 · 사진 올리기 · 작품 연결(본인).
- *   - 작품이 연결된 줄만 누를 수 있다(› · 점선 밑줄). 한 번에 한 줄, 0.3초 펼침. 예매 · 상연 상태 · 이동 없음.
+ *   - 작품이 연결된 줄만 누를 수 있다(왼쪽 주황 막대 + 연한 바탕 · 연 줄은 공연 이름에 형광펜). 한 번에 한 줄, 0.3초 펼침. 예매 · 상연 상태 · 이동 없음.
  *   - 연결 안 된 줄: 글만(남에게는 화살표 · 안내 없음). 본인에게만 작은 [사진 올리기] [작품 연결] · 보낸 요청이 기다리면 회색 "반영 대기".
  *   - 맨 아래 [정보 수정 요청] 하나.
  *   공연 정보가 하나도 연결 안 돼 있어도(지금 운영) 예전과 같은 글 줄로 그린다.
@@ -143,28 +147,40 @@ fun CareerPerfSection(
     var linkLine by remember { mutableStateOf<Int?>(null) }
     val reduce = rememberReduceMotion()
 
-    // 형광펜 — 이 칸이 화면에 60% 넘게 보이고 1.2초 멈추면 첫 누를 수 있는 줄에 한 번.
-    val tapped = remember { mutableStateOf(CareerHintPrefs.tapped(context)) }
-    val hl = remember(userId) { Animatable(if (tapped.value || reduce) 1f else 0f) }
-    var hlStarted by remember(userId) { mutableStateOf(tapped.value || reduce) }
+    // 왼쪽 막대 — 이 기기에서 처음 이 칸이 화면에 60% 넘게 보일 때 위→아래로 한 번(줄마다 0.08초 차이).
+    val linkedRank = perfs.map { lineWork(it, works, localLinks.value) != null }.runningFold(0) { a, b -> if (b) a + 1 else a }
+    val linkedCount = linkedRank.last()
+    val introDone = remember { CareerHintPrefs.barIntro(context) || reduce }
+    val barClock = remember(userId) { Animatable(if (introDone) Float.MAX_VALUE else 0f) }
+    var barStarted by remember(userId) { mutableStateOf(introDone) }
     var tip by remember { mutableStateOf(false) }
     var posKey by remember { mutableStateOf(0f to 0f) }
     val view = LocalView.current
     val firstLinked = perfs.indexOfFirst { lineWork(it, works, localLinks.value) != null }
-    LaunchedEffect(posKey, firstLinked) {
-        if (hlStarted || firstLinked < 0) return@LaunchedEffect
+    LaunchedEffect(posKey, linkedCount) {
+        if (barStarted || linkedCount == 0) return@LaunchedEffect
         val (top, h) = posKey
         if (h <= 0f) return@LaunchedEffect
         val visible = (minOf(top + h, view.height.toFloat()) - maxOf(top, 0f)).coerceAtLeast(0f) / h
         if (visible < .6f) return@LaunchedEffect
-        delay(1200)
-        hlStarted = true
-        hl.animateTo(1f, tween(520, easing = Ease))
+        barStarted = true
+        CareerHintPrefs.setBarIntro(context)
+        val total = BAR_MS + BAR_GAP_MS * (linkedCount - 1)
+        barClock.animateTo(total.toFloat(), tween(total, easing = androidx.compose.animation.core.LinearEasing))
         if (!CareerHintPrefs.tipSeen(context)) {
             CareerHintPrefs.setTipSeen(context)
             tip = true; delay(2400 + 200); tip = false
         }
     }
+    fun barFraction(rank: Int): Float {
+        val t = ((barClock.value - rank * BAR_GAP_MS) / BAR_MS).coerceIn(0f, 1f)
+        return Ease.transform(t)
+    }
+
+    // 연 줄만 형광펜 — 눌러 연 공연 이름에 0.6초 왼쪽→오른쪽, 접어도 · 다시 와도 남음(이 기기 기록).
+    var seenIds by remember { mutableStateOf(CareerHintPrefs.seenIds(context)) }
+    var sweepId by remember { mutableStateOf<Int?>(null) }
+    val sweep = remember { Animatable(1f) }
 
     Column(
         Modifier.fillMaxWidth().onGloballyPositioned { c -> val b = c.boundsInWindow(); posKey = b.top to b.height },
@@ -178,10 +194,23 @@ fun CareerPerfSection(
                 val open = openIndex == i
                 Box {
                     LinkedLine(
-                        text = text, open = open, highlight = if (i == firstLinked) hl.value else 0f,
+                        text = text, title = pf.title, open = open,
+                        bar = barFraction(linkedRank[i]),
+                        highlight = when {
+                            work.id == sweepId -> sweep.value
+                            work.id in seenIds -> 1f
+                            else -> 0f
+                        },
                         onClick = {
-                            if (!tapped.value) { tapped.value = true; CareerHintPrefs.setTapped(context) }
-                            scope.launch { hl.snapTo(1f) }; hlStarted = true; tip = false
+                            tip = false
+                            if (!open && work.id !in seenIds) {
+                                seenIds = CareerSeenIds.add(seenIds, work.id)
+                                CareerHintPrefs.saveSeenIds(context, seenIds)
+                                if (!reduce) {
+                                    sweepId = work.id
+                                    scope.launch { sweep.snapTo(0f); sweep.animateTo(1f, tween(600, easing = Ease)) }
+                                }
+                            }
                             openIndex = if (open) -1 else i
                         },
                     )
@@ -251,32 +280,57 @@ private fun SmallTextButton(text: String, enabled: Boolean, tag: String, onClick
     )
 }
 
-/** 누를 수 있는 줄 — 줄 전체 44 · 글 아래 점선(OR200) · 끝 ›(#C9B8AA) · 형광펜(글 아래 42%). */
+/**
+ * 누를 수 있는 줄 — 줄 전체 44 · 왼쪽 3dp 주황 막대(위아래 8 띄움) · 연주황→흰 바탕(80%) · 모서리 8.
+ * 연 줄은 공연 이름 글 아래 45%에 형광펜(#FBD3B4). 막대 · 형광펜은 그리기만 해서 크기는 그대로.
+ */
 @Composable
-private fun LinkedLine(text: String, open: Boolean, highlight: Float, onClick: () -> Unit) {
-    val rot by animateFloatAsState(if (open) 90f else 0f, tween(300), label = "arrow")
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(onClick = onClick)
-            .semantics { contentDescription = "$text, 자세히 보기"; role = Role.Button }
+private fun LinkedLine(text: String, title: String, open: Boolean, bar: Float, highlight: Float, onClick: () -> Unit) {
+    var layout by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(shape)
+            .background(Brush.horizontalGradient(0f to TINT, .8f to Color.White))
+            .drawBehind {
+                if (bar > 0f) {
+                    val inset = 8.dp.toPx()
+                    val h = (size.height - inset * 2).coerceAtLeast(0f)
+                    drawRoundRect(BAR, Offset(0f, inset), Size(3.dp.toPx(), h * bar), CornerRadius(2.dp.toPx()))
+                }
+            }
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = "$text, " + (if (open) "접기" else "자세히 보기"); role = Role.Button }
+            .padding(start = 12.dp, end = 8.dp)
             .testTag("career.line"),
-        verticalAlignment = Alignment.CenterVertically,
+        contentAlignment = Alignment.CenterStart,
     ) {
         Text(
             text,
             fontFamily = customFontFamily, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp, color = MuyeonColors.body,
-            modifier = Modifier.weight(1f, fill = false).drawBehind {
-                if (highlight > 0f) {
-                    val h = size.height * .42f
-                    drawRect(HL, Offset(0f, size.height - h), Size(size.width * highlight, h))
+            onTextLayout = { layout = it },
+            modifier = Modifier.drawBehind {
+                val l = layout ?: return@drawBehind
+                if (highlight <= 0f || title.isBlank()) return@drawBehind
+                val start = text.indexOf(title).takeIf { it >= 0 } ?: return@drawBehind
+                val end = start + title.length
+                val first = l.getLineForOffset(start)
+                val last = l.getLineForOffset(end - 1)
+                // 여러 줄이면 앞 줄부터 차례로 칠한다.
+                val spans = (first..last).map { ln ->
+                    val x0 = if (ln == first) l.getHorizontalPosition(start, true) else l.getLineLeft(ln)
+                    val x1 = if (ln == last) l.getHorizontalPosition(end, true) else l.getLineRight(ln)
+                    Triple(ln, minOf(x0, x1), maxOf(x0, x1))
                 }
-                val y = size.height - 1.dp.toPx()
-                drawLine(DOT, Offset(0f, y), Offset(size.width, y), 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx())))
+                val total = spans.sumOf { (it.third - it.second).toDouble() }.toFloat()
+                var budget = total * highlight
+                for ((ln, x0, x1) in spans) {
+                    if (budget <= 0f) break
+                    val w = minOf(x1 - x0, budget); budget -= w
+                    val top = l.getLineTop(ln); val bottom = l.getLineBottom(ln)
+                    val h = (bottom - top) * .45f
+                    drawRect(HL, Offset(x0, bottom - h), Size(w, h))
+                }
             },
-        )
-        Spacer(Modifier.weight(0.0001f))
-        Text(
-            "›", fontFamily = customFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = ARROW,
-            modifier = Modifier.padding(start = 8.dp).graphicsLayer { rotationZ = rot },
         )
     }
 }

@@ -51,4 +51,13 @@ class CareerWorksTest {
     }
 
     @Test fun lineText() = assertEquals("2024 호두까기인형 · 클라라 역", FixRequestRules.lineText(PerfItem("2024", "호두까기인형", "클라라 역")))
+
+    @Test fun seenIdsAddDedupAndCap() {
+        assertEquals(listOf(1, 2, 3), CareerSeenIds.decode("1,2,x,3,2"))
+        assertEquals(emptyList<Int>(), CareerSeenIds.decode(null))
+        assertEquals(listOf(2, 3, 1), CareerSeenIds.add(listOf(1, 2, 3), 1))
+        assertEquals(listOf(2, 3, 4), CareerSeenIds.add(listOf(1, 2, 3), 4, cap = 3))
+        assertEquals((2..501).toList(), CareerSeenIds.add((1..500).toList(), 501))
+        assertEquals("5,6", CareerSeenIds.encode(listOf(5, 6)))
+    }
 }
