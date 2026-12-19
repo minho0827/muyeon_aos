@@ -27,6 +27,8 @@ class MuyeonApplication : Application() {
                     com.muyeon.app.ui.earnloop.earnLoopModule,
                     // ★ 2026-12-19 채팅방 AI 추천 칩
                     com.muyeon.app.ui.chat.chips.chatChipsModule,
+                    // ★ 2026-12-19 레슨 견적 요청 이어쓰기(서버 초안)
+                    com.muyeon.app.ui.quote.draft.quoteDraftModule,
                 ),
             )
         }

@@ -193,6 +193,7 @@ object NativeActionRouter {
                 activity,
                 d.optString("category").ifEmpty { d.optString("categoryId") },
                 d.optString("targetTeacherId"),
+                resumeDraft = d.optString("draft") == "1",
             )
             // 받은/보낸 견적. iOS presentMyQuotes 분기 그대로:
             //  tab=sent → 강사이므로 isPro 강제 / 일반회원 기본 진입(탭 미지정)은 대시보드,
