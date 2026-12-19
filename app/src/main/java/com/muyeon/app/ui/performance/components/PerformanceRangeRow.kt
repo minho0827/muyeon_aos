@@ -1,5 +1,6 @@
 package com.muyeon.app.ui.performance.components
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -228,7 +229,7 @@ private fun RegionTitle(text: String, modifier: Modifier = Modifier) {
 
 @Composable
 private fun RegionList(content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().height(420.dp).verticalScroll(rememberScrollState())) { content() }
+    Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).animateContentSize(androidx.compose.animation.core.tween(200)).verticalScroll(rememberScrollState())) { content() }
 }
 
 @Composable

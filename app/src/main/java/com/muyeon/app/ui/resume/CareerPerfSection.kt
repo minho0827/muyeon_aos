@@ -1,5 +1,6 @@
 package com.muyeon.app.ui.resume
 
+import androidx.compose.animation.animateContentSize
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -715,9 +716,10 @@ private fun WorkLinkSheet(pf: PerfItem, api: ResumeApi, onDismiss: () -> Unit, o
             Text("작품 연결", fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color(0xFF161210))
             Text(FixRequestRules.lineText(pf), style = small(Gray))
             Field(q, { q = it.take(40) }, "작품명 검색", "career.link.q")
-            // ★ 12-19 결과 칸은 높이 고정 — 결과가 오고 가도 아래 [닫기]가 밀리지 않는다. "없음" 안내는 같은 자리에 겹쳐 0.2초 흐려짐.
+            // ★ 12-19 결과 칸 — 빈 360 자리를 미리 잡는 건 과해서(사용자: 말도 안 되게 큰 자리는 예외) 내용만큼, 최대 360.
+            //  크기 변화는 0.2초로 부드럽게. "없음" 안내는 같은 자리에 겹쳐 0.2초 흐려짐.
             val r = results
-            Box(Modifier.fillMaxWidth().height(360.dp)) {
+            Box(Modifier.fillMaxWidth().heightIn(min = 48.dp, max = 360.dp).animateContentSize(androidx.compose.animation.core.tween(200))) {
                 LinkResultList(r.orEmpty(), busy) { w ->
                     busy = true
                     scope.launch {
