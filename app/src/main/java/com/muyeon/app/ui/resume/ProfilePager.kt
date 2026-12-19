@@ -46,9 +46,9 @@ private val PeekEase = CubicBezierEasing(.2f, .8f, .2f, 1f)
 
 /**
  * ★ 2026-12-19 프로필 옆으로 넘기기 · 전체 화면(A) — 화면 한 장 = 강사 한 명, 들어온 목록 순서대로.
- *   - 처음 3번만(profile_peek_count) 600ms 뒤 왼쪽으로만 36dp 밀어 다음 강사 끝을 보였다가(280ms) 160ms 머물고 스프링(400 · .75)으로 제자리.
+ *   - 처음 3번만(profile_peek_count) 1.2초 뒤 왼쪽으로만 36dp 밀어 다음 강사 끝을 보였다가(280ms) 160ms 머물고 스프링(400 · .75)으로 제자리.
  *     오른쪽(이전 강사 쪽)으로는 움직이지 않음. 한 번이라도 직접 넘기면(profile_swiped) 다시 안 함. 움직이는 중 손이 닿으면 바로 멈춤.
- *   - 이름 알약(‹ 이전 · 다음 ›)이 같이 떴다가 2초 뒤 0.2초 흐려짐(겹쳐 뜨는 층). 애니메이션 끔이면 움직임 없이 알약만.
+ *   - 애니메이션 끔이면 움직임 없이 이름 알약(‹ 이전 · 다음 ›)만 2초 뒤 0.2초 흐려짐(겹쳐 뜨는 층).
  *   - 번호(3 / 24) 없음 · 넘긴 장은 뒤로 가기 기록에 쌓이지 않음 · 옆 ±1명은 미리 그림.
  */
 @Composable
@@ -82,11 +82,15 @@ fun ProfilePager(
     LaunchedEffect(Unit) {
         if (!ProfilePeekRules.shouldPeek(ProfilePeekRules.count(context), ProfilePeekRules.swiped(context), pages.size, start)) return@LaunchedEffect
         ProfilePeekRules.addCount(context)
-        delay(600)
+        // 화면이 다 그려지고(사진 · 글을 받는 시간) 나서 — 도는 표시 위에서 움직이지 않게.
+        delay(1200)
         if (userTouched) return@LaunchedEffect
-        pill = true
-        launch { pillAlpha.animateTo(1f, tween(200)); delay(2000); pillAlpha.animateTo(0f, tween(200)); pill = false }
-        if (reduce) return@LaunchedEffect
+        if (reduce) {
+            // 애니메이션 끔 — 움직임 없이 이름 알약만 2초.
+            pill = true
+            pillAlpha.animateTo(1f, tween(200)); delay(2000); pillAlpha.animateTo(0f, tween(200)); pill = false
+            return@LaunchedEffect
+        }
         val px = with(density) { 36.dp.toPx() }
         runCatching {
             pager.animateScrollBy(px, tween(280, easing = PeekEase))
