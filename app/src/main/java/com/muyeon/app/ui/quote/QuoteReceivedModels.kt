@@ -245,6 +245,8 @@ data class QuoteResponseItem(
     val depositAmount: Int? = null,
     val hallFee: String? = null,
     val terms: com.muyeon.app.ui.chat.proposal.LessonTerms = com.muyeon.app.ui.chat.proposal.LessonTerms(),
+    /** ★ 2026-12-20 보낸 강사의 내 레슨 스타일(코드, 최대 3) — 비면 줄 없음. */
+    val teacherLessonStyles: List<String> = emptyList(),
 ) {
     /** 강사가 쓴 금액 메모만(서버가 넣은 금액 표시 글자는 뺀다). */
     val priceMemo: String? get() = com.muyeon.app.ui.quote.price.QuotePriceMemo.of(price, priceAmount, priceUnit)
@@ -266,6 +268,7 @@ data class QuoteResponseItem(
             depositAmount = o.intOrNull("depositAmount"),
             hallFee = o.stringOrNull("hallFee"),
             terms = com.muyeon.app.ui.chat.proposal.LessonTerms.from(o) ?: com.muyeon.app.ui.chat.proposal.LessonTerms(),
+            teacherLessonStyles = com.muyeon.app.ui.lessonstyle.LessonStyles.parse(o, "teacherLessonStyles"),
         )
     }
 }

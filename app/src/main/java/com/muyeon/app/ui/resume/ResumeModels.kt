@@ -144,6 +144,8 @@ data class ResumeData(
     var videoUrl: String? = null,
     // 이력서 역할(TEACHER|DANCER) — 목록 필터/저장 태깅. 서버 정본 resumes.service.normalizeRole
     var roleIntent: String? = null,
+    /** ★ 2026-12-20 내 레슨 스타일(리뷰 칩 코드, 최대 3) — 강사 프로필만. null = 화면에 없던 값(보내지 않음). */
+    var lessonStyles: List<String>? = null,
 ) {
     /** 학력: 신규 배열 없으면 레거시 4필드에서 생성(iOS seededEducations). */
     fun seededEducations(): List<EduItem> {
@@ -179,6 +181,7 @@ data class ResumeData(
         o.putOpt("gender", gender); o.putOpt("height", height); o.putOpt("weight", weight)
         o.putOpt("companyCareer", companyCareer); o.putOpt("videoUrl", videoUrl)
         o.putOpt("roleIntent", roleIntent)
+        lessonStyles?.let { o.put("lessonStyles", JSONArray(it)) }
         return o
     }
 
@@ -220,6 +223,7 @@ data class ResumeData(
                 companyCareer = o.stringOrNull("companyCareer"),
                 videoUrl = o.stringOrNull("videoUrl"),
                 roleIntent = o.stringOrNull("roleIntent"),
+                lessonStyles = if (o.has("lessonStyles")) com.muyeon.app.ui.lessonstyle.LessonStyles.parse(o, "lessonStyles") else null,
             )
         }
     }
@@ -236,9 +240,12 @@ data class ResumeListItem(val id: Int, val title: String, val isDefault: Boolean
 
 data class ResumeDetail(val id: Int, var title: String, var data: ResumeData) {
     companion object {
-        fun from(o: JSONObject) = ResumeDetail(
-            o.optInt("id"), o.optString("title"), ResumeData.from(o.optJSONObject("data")),
-        )
+        fun from(o: JSONObject): ResumeDetail {
+            val data = ResumeData.from(o.optJSONObject("data"))
+            // ★ 2026-12-20 레슨 스타일 — 서버가 맨 위에 주면 그 값, 아니면 data 안의 값.
+            if (o.has("lessonStyles")) data.lessonStyles = com.muyeon.app.ui.lessonstyle.LessonStyles.parse(o, "lessonStyles")
+            return ResumeDetail(o.optInt("id"), o.optString("title"), data)
+        }
     }
 }
 
@@ -322,6 +329,8 @@ data class PublicProfile(
     val companyCareer: String? = null,
     val videoUrl: String? = null,   // ★ 2026-10-31 영상 포트폴리오 링크(카드 '영상 보유'와 같은 값)
     val careerYears: String? = null, // ★ 2026-11-04 기본 정보 '경력' 줄(웹 TeacherDetail careerLabel · careerYears)
+    /** ★ 2026-12-20 내 레슨 스타일(코드, 최대 3) — 없으면 빈 목록, 줄을 그리지 않는다. */
+    val lessonStyles: List<String> = emptyList(),
 ) {
     companion object {
         /**
@@ -352,6 +361,7 @@ data class PublicProfile(
                 myQuoteId = null, myQuoteHasResponse = null,
                 badges = applicant.applicantBadges,
                 profileMembershipActive = applicant.profileMembershipActive,   // 꾸민 레이아웃으로 끼워 넣을 때만 쓴다
+                lessonStyles = com.muyeon.app.ui.lessonstyle.LessonStyles.normalize(d.lessonStyles),
             )
         }
 
@@ -388,6 +398,7 @@ data class PublicProfile(
             companyCareer = o.stringOrNull("companyCareer"),
             videoUrl = o.stringOrNull("videoUrl"),
             careerYears = o.opt("careerYears")?.takeIf { it != org.json.JSONObject.NULL }?.toString()?.takeIf { it.isNotBlank() && it != "null" },
+            lessonStyles = com.muyeon.app.ui.lessonstyle.LessonStyles.parse(o, "lessonStyles"),
         )
     }
 }

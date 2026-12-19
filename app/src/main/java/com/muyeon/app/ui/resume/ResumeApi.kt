@@ -39,6 +39,24 @@ class MemberWithdrawnException(message: String) : IllegalStateException(message)
     companion object { const val CODE = "MEMBER_WITHDRAWN" }
 }
 
+/**
+ * 이력서 저장 body — { title, data, publishSeek, roleIntent }.
+ *  ★ 2026-12-20 레슨 스타일은 data.lessonStyles 로 간다(최대 3, 빈 배열 = 지움). 기본 이력서만 공개 프로필에 반영되므로
+ *   기본이 아닌 이력서면 [ResumeApi.setProfileLessonStyles] 로 프로필에 따로 보낸다.
+ */
+internal fun resumeSaveBody(title: String, data: ResumeData, mode: ResumeMode, publishSeek: Boolean): JSONObject {
+    val tagged = data.copy(roleIntent = mode.roleIntent)
+    return JSONObject()
+        .put("title", title)
+        .put("data", tagged.toJson())
+        .put("publishSeek", publishSeek)
+        .put("roleIntent", mode.roleIntent)
+}
+
+/** PATCH /auth/me/profile body — { lessonStyles: [...] }(서버 400 = 목록 밖 값·4개 이상이라 앱에서 먼저 정리). */
+internal fun profileLessonStylesBody(styles: List<String>): JSONObject =
+    JSONObject().put("lessonStyles", JSONArray(com.muyeon.app.ui.lessonstyle.LessonStyles.normalize(styles)))
+
 class ResumeApi(internal val token: String?) {
 
     private val client = com.muyeon.app.ui.common.AppHttp.client
@@ -86,12 +104,7 @@ class ResumeApi(internal val token: String?) {
     ): Result<ResumeSaved> {
         val path = if (id != null) "/resumes/$id" else "/resumes"
         val method = if (id != null) "PATCH" else "POST"
-        val tagged = data.copy(roleIntent = mode.roleIntent)
-        val body = JSONObject()
-            .put("title", title)
-            .put("data", tagged.toJson())
-            .put("publishSeek", publishSeek)
-            .put("roleIntent", mode.roleIntent)
+        val body = resumeSaveBody(title, data, mode, publishSeek)
         return call(path, method, body).map { text ->
             val o = JSONObject(text.ifBlank { "{}" })
             ResumeSaved(o.optInt("id", id ?: 0), com.muyeon.app.ui.points.reward.PointReward.from(o.optJSONObject("reward")))
@@ -128,6 +141,14 @@ class ResumeApi(internal val token: String?) {
         call("/auth/me/profile").getOrNull()
             ?.let { text -> runCatching { JSONObject(text).let { !it.isNull("seekPublishedAt") && it.optString("seekPublishedAt").isNotEmpty() } }.getOrNull() }
             ?: false
+
+    /** ★ 2026-12-20 공개 프로필의 내 레슨 스타일 — 기본이 아닌 이력서를 저장했을 때 프로필에 직접. */
+    suspend fun setProfileLessonStyles(styles: List<String>): Result<Unit> =
+        call("/auth/me/profile", "PATCH", profileLessonStylesBody(styles)).map { }
+
+    /** 이 이력서가 기본(공개 프로필 원본)인가 — 목록을 못 읽으면 null. */
+    suspend fun isDefaultResume(id: Int, mode: ResumeMode): Boolean? =
+        list(mode).getOrNull()?.let { l -> l.any { it.id == id && it.isDefault } }
 
     suspend fun setProfileViewAlert(enabled: Boolean): Result<Unit> =
         call("/auth/me/profile", "PATCH", JSONObject().put("profileViewAlert", enabled)).map { }

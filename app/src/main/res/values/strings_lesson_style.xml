@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ★ 2026-12-20 강사 내 레슨 스타일(리뷰 칩 8개 중 최대 3개) — 프로필 · 보내는 견적 · 받은 견적 -->
+<resources>
+    <string name="lesson_style_title">내 레슨 스타일</string>
+    <string name="lesson_style_count">(%1$d/%2$d)</string>
+    <string name="lesson_style_desc">고른 스타일은 프로필과 보내는 견적에 함께 보여요</string>
+    <string name="lesson_style_quote_title">견적서에 함께 보여요</string>
+    <string name="lesson_style_quote_sub">프로필에 등록한 내 레슨 스타일 · 따로 고를 것 없음</string>
+    <string name="lesson_style_quote_empty">프로필에 레슨 스타일을 등록하면 견적에도 보여요</string>
+    <string name="lesson_style_quote_register">등록하기</string>
+</resources>
