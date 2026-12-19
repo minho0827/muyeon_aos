@@ -214,7 +214,7 @@ fun CareerPerfSection(
                             openIndex = if (open) -1 else i
                         },
                     )
-                    if (tip && i == firstLinked) TipBubble()
+                    // ★ 12-19 사용자: "눌러서 자세히" 말풍선 없앰.
                 }
                 AnimatedVisibility(
                     open,
