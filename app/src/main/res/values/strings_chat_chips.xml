@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ★ 2026-12-19 채팅방 AI 추천 칩(기획안 5절 시안). 기능 칩 이름은 앱에 이미 있는 이름만. -->
+<resources>
+    <string name="chat_chips_ai_mark">AI</string>
+    <string name="chat_chips_action_lesson_proposal">레슨 약속 제안</string>
+    <string name="chat_chips_action_resume">이력서</string>
+</resources>

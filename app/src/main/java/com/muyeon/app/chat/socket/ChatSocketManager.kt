@@ -217,6 +217,13 @@ object ChatSocketManager {
             ChatEventBus.emit(ChatEvent.RoomRefresh(roomId))
         }
         s.on("notification") { ChatEventBus.emit(ChatEvent.ServerNotification) }
+        // ★ 2026-12-19 채팅 추천 칩 — 서버가 글 저장 때 받는 사람 쪽 칩을 계산해 밀어 준다.
+        s.on("chat:hints") { args ->
+            val json = asJson(args.firstOrNull()) ?: return@on
+            val roomId = json.optInt("roomId", 0).takeIf { it > 0 } ?: return@on
+            val hints = com.muyeon.app.ui.chat.chips.ChatHints.from(json.optJSONObject("hints") ?: json) ?: return@on
+            ChatEventBus.emit(ChatEvent.RoomHints(roomId, hints))
+        }
         // ★ 2026-12-05 메시지 요청 · 나만 삭제(STYLE_DM_BRIEF 6).
         s.on("chat-request") { args ->
             val json = asJson(args.firstOrNull()) ?: return@on

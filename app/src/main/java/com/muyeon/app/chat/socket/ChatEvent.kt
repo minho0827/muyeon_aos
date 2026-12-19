@@ -141,4 +141,10 @@ sealed class ChatEvent {
 
     /** ★ 2026-12-05 내가 나만 삭제한 메시지(내 다른 기기에도) — 목록에서 뺀다. */
     data class MessageHidden(val roomId: Int, val messageId: Int) : ChatEvent()
+
+    /**
+     * ★ 2026-12-19 서버가 미리 계산한 채팅 추천 칩(chat:hints {roomId, chips, lastMessageId, stage}) — 받는 사람에게만 온다.
+     *  앱은 칩을 따로 묻지 않는다.
+     */
+    data class RoomHints(val roomId: Int, val hints: com.muyeon.app.ui.chat.chips.ChatHints) : ChatEvent()
 }
