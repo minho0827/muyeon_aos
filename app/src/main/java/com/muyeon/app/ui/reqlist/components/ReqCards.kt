@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -182,10 +183,13 @@ fun ReqCompactCard(
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Dimensions.spacingXXS)) {
             SlotText(ReqLabels.ago(item, now), AppTypography.Caption12, AppColors.TextHint)
-            Box(Modifier.padding(top = Dimensions.spacingXS).alpha(if (showHide || hiddenList) 1f else 0f)) {
-                if (!showHide && !hiddenList) Box(Modifier.size(32.dp))
-                else if (hiddenList) UnhideButton(item, actions, Modifier.width(76.dp).height(32.dp))
-                else HideButton(item, actions, 32.dp)
+            // ★ 12-19 오른쪽 아래 칸 — 목록 종류마다 따로 만든 컴포넌트를 고르기만(숨기기 없는 목록은 같은 크기 빈 자리).
+            Box(Modifier.padding(top = Dimensions.spacingXS)) {
+                when {
+                    hiddenList -> UnhideButton(item, actions, Modifier.width(76.dp).height(32.dp))
+                    showHide -> HideButton(item, actions, 32.dp)
+                    else -> Spacer(Modifier.size(32.dp))
+                }
             }
         }
     }

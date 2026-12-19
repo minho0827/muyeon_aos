@@ -303,7 +303,8 @@ fun ReqListScreen(
                                     HiddenHead(s.total) { viewModel.showHidden(false) }
                                 }
                                 if (items.isEmpty()) item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                                    EmptyBlock(s.hiddenOnly, canReset = s.filter.count > 0) { viewModel.applyFilter(ReqListFilter()) }
+                                    if (s.hiddenOnly) HiddenEmptyBlock()
+                                    else ListEmptyBlock(canReset = s.filter.count > 0) { viewModel.applyFilter(ReqListFilter()) }
                                 }
                                 items(items, key = { it.id }) { item ->
                                     val m = Modifier.animateItem()
@@ -319,7 +320,8 @@ fun ReqListScreen(
                                     }
                                 }
                                 item(key = "foot", span = { GridItemSpan(maxLineSpan) }) {
-                                    HiddenFoot(s.hiddenOnly, s.hiddenCount ?: 0) { viewModel.showHidden(!s.hiddenOnly) }
+                                    // ★ 12-19 컴포넌트 분리 — 숨긴 목록 끝 · 보통 목록 끝은 따로 만든 컴포넌트.
+                                    if (s.hiddenOnly) HiddenListFoot() else HiddenCountFoot(s.hiddenCount ?: 0) { viewModel.showHidden(true) }
                                 }
                             }
                         }
@@ -559,16 +561,25 @@ private fun SortButton(sort: ReqSort, onSort: (ReqSort) -> Unit) {
     }
 }
 
-/** 비어 있음 — iOS ReqMessageView: 굵은 15 제목 · 12.5 안내 · 140×40 주황 테두리 버튼(없으면 자리만). */
+/** 목록이 비어 있음 — iOS ReqMessageView: 굵은 15 제목 · 12.5 안내 · [필터 초기화](고른 필터가 없으면 자리만). */
 @Composable
-private fun EmptyBlock(hiddenOnly: Boolean, canReset: Boolean, onReset: () -> Unit) {
+private fun ListEmptyBlock(canReset: Boolean, onReset: () -> Unit) {
     ReqMessageView(
-        title = stringResource(if (hiddenOnly) R.string.reqlist_hidden_empty else R.string.reqlist_empty),
-        sub = if (hiddenOnly) null else stringResource(R.string.reqlist_empty_sub),
-        button = if (!hiddenOnly && canReset) stringResource(R.string.reqlist_reset_filter) else null,
+        title = stringResource(R.string.reqlist_empty),
+        sub = stringResource(R.string.reqlist_empty_sub),
+        button = if (canReset) stringResource(R.string.reqlist_reset_filter) else null,
         tag = "reqlist.reset",
-        modifier = Modifier.padding(top = if (hiddenOnly) 60.dp else 80.dp),
+        modifier = Modifier.padding(top = 80.dp),
         onClick = onReset,
+    )
+}
+
+/** 숨긴 요청이 없음 — 제목만(안내 · 버튼 자리는 투명으로 지킨다). */
+@Composable
+private fun HiddenEmptyBlock() {
+    ReqMessageView(
+        title = stringResource(R.string.reqlist_hidden_empty), sub = null, button = null,
+        tag = "reqlist.reset", modifier = Modifier.padding(top = 60.dp), onClick = {},
     )
 }
 
@@ -606,43 +617,59 @@ private fun HiddenHead(count: Int, onBack: () -> Unit) {
     }
 }
 
-/** 목록 끝 — "숨긴 요청 n개 [보기]"(0개면 자리만) · 숨긴 목록에서는 빈 자리만(돌아가기는 위 머리에). */
+/** 보통 목록 끝 — "숨긴 요청 n개 [보기]"(0개면 자리만 · 투명). */
 @Composable
-private fun HiddenFoot(hiddenOnly: Boolean, count: Int, onToggle: () -> Unit) = Column(Modifier.fillMaxWidth()) {
-    if (hiddenOnly) {
-        Spacer(Modifier.height(90.dp))
-    } else {
-        Row(
-            Modifier.fillMaxWidth().height(56.dp).alpha(if (count > 0) 1f else 0f),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-        ) {
-            Text(stringResource(R.string.reqlist_hidden_foot, count), style = reqStyle(12f, 600, ReqPalette.Muted))
-            Text(
-                stringResource(R.string.reqlist_hidden_view), style = reqStyle(12f, 700, ReqPalette.Deadline).copy(textDecoration = TextDecoration.Underline),
-                modifier = Modifier.clickable(enabled = count > 0, onClick = onToggle).testTag("reqlist.hidden.view"),
-            )
-        }
-        Spacer(Modifier.height(70.dp))
+private fun HiddenCountFoot(count: Int, onView: () -> Unit) = Column(Modifier.fillMaxWidth()) {
+    Row(
+        Modifier.fillMaxWidth().height(56.dp).alpha(if (count > 0) 1f else 0f),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+    ) {
+        Text(stringResource(R.string.reqlist_hidden_foot, count), style = reqStyle(12f, 600, ReqPalette.Muted))
+        Text(
+            stringResource(R.string.reqlist_hidden_view), style = reqStyle(12f, 700, ReqPalette.Deadline).copy(textDecoration = TextDecoration.Underline),
+            modifier = Modifier.clickable(enabled = count > 0, onClick = onView).testTag("reqlist.hidden.view"),
+        )
     }
+    Spacer(Modifier.height(70.dp))
     Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
 }
 
-/** 불러오는 중 — 카드 자리 흐린 칸(보기 방식에 맞춘 모양 · iOS ReqLoadingView). */
+/** 숨긴 목록 끝 — 빈 자리만(돌아가기는 위 머리에). */
+@Composable
+private fun HiddenListFoot() = Column(Modifier.fillMaxWidth()) {
+    Spacer(Modifier.height(90.dp))
+    Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+}
+
+/** 불러오는 중 — 카드 자리 흐린 칸(보기 방식에 맞춘 모양 · iOS ReqLoadingView). 보기마다 따로 만든 컴포넌트를 고르기만. */
 @Composable
 private fun ReqLoadingView(view: ReqViewMode, modifier: Modifier) {
     Column(modifier.padding(horizontal = Dimensions.spacingL, vertical = Dimensions.spacingXS).clipToBounds().testTag("reqlist.loading"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val shape = RoundedCornerShape(Dimensions.cardRadius)
-        if (view == ReqViewMode.GRID) {
-            repeat(3) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    repeat(2) { Box(Modifier.weight(1f).height(300.dp).background(AppColors.SurfaceMuted, shape)) }
-                }
-            }
-        } else {
-            repeat(5) { Box(Modifier.fillMaxWidth().height(if (view == ReqViewMode.LARGE) 360.dp else 90.dp).background(AppColors.SurfaceMuted, shape)) }
+        when (view) {
+            ReqViewMode.GRID -> ReqGridSkeleton()
+            ReqViewMode.LARGE -> ReqRowSkeleton(360.dp)
+            ReqViewMode.COMPACT -> ReqRowSkeleton(90.dp)
         }
     }
+}
+
+/** 2칸 격자 흐린 칸 3줄. */
+@Composable
+private fun ReqGridSkeleton() {
+    val shape = RoundedCornerShape(Dimensions.cardRadius)
+    repeat(3) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            repeat(2) { Box(Modifier.weight(1f).height(300.dp).background(AppColors.SurfaceMuted, shape)) }
+        }
+    }
+}
+
+/** 한 줄 카드 흐린 칸 5개. */
+@Composable
+private fun ReqRowSkeleton(height: androidx.compose.ui.unit.Dp) {
+    val shape = RoundedCornerShape(Dimensions.cardRadius)
+    repeat(5) { Box(Modifier.fillMaxWidth().height(height).background(AppColors.SurfaceMuted, shape)) }
 }
 
 /** 위 알림 — 진한 회색 둥근 네모 · 흰 13 글(iOS toast). 2초 뒤 사라진다. */

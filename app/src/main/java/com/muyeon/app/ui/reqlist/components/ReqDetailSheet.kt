@@ -138,8 +138,13 @@ fun ReqDetailSheet(
                     Icon(painterResource(R.drawable.ic_req_back), stringResource(R.string.reqlist_back), tint = Color.Unspecified, modifier = Modifier.size(16.dp))
                 }
             }
-            if (viewer == ReqViewer.TEACHER) BottomBar(item, pal, balance, cost, busy, onAction)
-            else GeneralBottomBar(viewer, busy, closed, onGeneral)
+            // ★ 12-19 컴포넌트 분리 — 보는 사람마다 따로 만든 아래 줄을 고르기만.
+            when (viewer) {
+                ReqViewer.TEACHER -> BottomBar(item, pal, balance, cost, busy, onAction)
+                ReqViewer.GUEST -> GuestBottomBar(busy, onGeneral)
+                ReqViewer.MINE -> MineBottomBar(busy, closed, onGeneral)
+                ReqViewer.GENERAL -> MemberBottomBar(busy, onGeneral)
+            }
         }
     }
 }
@@ -283,45 +288,54 @@ private fun BottomBar(
  * ★ 2026-12-19 일반 회원 · 비회원 · 내 요청 아래 줄 — 강사 줄과 같은 78 높이 · 안내 한 줄 + 버튼.
  *   두 버튼은 같은 너비 · 높이(48). 색은 주황 하나(전공 색은 강사용 목록에만 — 12-19 색 규칙).
  */
+/** 비회원 — [로그인하고 견적 보내기] 하나. */
 @Composable
-private fun GeneralBottomBar(viewer: ReqViewer, busy: Boolean, closed: Boolean, onGeneral: (ReqGeneralAction) -> Unit) {
+private fun GuestBottomBar(busy: Boolean, onGeneral: (ReqGeneralAction) -> Unit) {
+    GeneralBarFrame(R.string.req_general_caption_guest) {
+        GeneralButton(R.string.req_general_login, primary = true, enabled = !busy, tag = "reqlist.detail.login", modifier = Modifier.weight(1f)) {
+            onGeneral(ReqGeneralAction.LOGIN)
+        }
+    }
+}
+
+/** 내 요청 — [요청 마감하기](마감했으면 흐리게 · 자리 유지) [받은 견적 보기]. */
+@Composable
+private fun MineBottomBar(busy: Boolean, closed: Boolean, onGeneral: (ReqGeneralAction) -> Unit) {
+    GeneralBarFrame(R.string.req_general_caption_mine) {
+        GeneralButton(R.string.req_general_close, primary = false, enabled = !busy && !closed, tag = "reqlist.detail.closeReq", modifier = Modifier.weight(1f)) {
+            onGeneral(ReqGeneralAction.CLOSE_REQUEST)
+        }
+        GeneralButton(R.string.req_general_received, primary = true, enabled = !busy, tag = "reqlist.detail.received", modifier = Modifier.weight(1f)) {
+            onGeneral(ReqGeneralAction.VIEW_RECEIVED)
+        }
+    }
+}
+
+/** 일반 회원 — [나도 요청하기] [강사로 전환하기]. */
+@Composable
+private fun MemberBottomBar(busy: Boolean, onGeneral: (ReqGeneralAction) -> Unit) {
+    GeneralBarFrame(R.string.req_general_caption_member) {
+        GeneralButton(R.string.req_general_request_too, primary = false, enabled = !busy, tag = "reqlist.detail.requestToo", modifier = Modifier.weight(1f)) {
+            onGeneral(ReqGeneralAction.REQUEST_TOO)
+        }
+        GeneralButton(R.string.req_general_switch, primary = true, enabled = !busy, tag = "reqlist.detail.switch", modifier = Modifier.weight(1f)) {
+            onGeneral(ReqGeneralAction.SWITCH_TEACHER)
+        }
+    }
+}
+
+/** 아래 줄 틀 — 선 · 안내 한 줄 · 48 높이 버튼 줄. */
+@Composable
+private fun GeneralBarFrame(caption: Int, buttons: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().background(Color.White).navigationBarsPadding()) {
         HorizontalDivider(color = Color(0xFFEEEEEE), thickness = 1.dp)
         Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                stringResource(
-                    when (viewer) {
-                        ReqViewer.GUEST -> R.string.req_general_caption_guest
-                        ReqViewer.MINE -> R.string.req_general_caption_mine
-                        else -> R.string.req_general_caption_member
-                    },
-                ),
+                stringResource(caption),
                 style = reqStyle(11.5f, 600, Color(0xFF8E8E8E)), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.testTag("reqlist.detail.caption"),
             )
-            Row(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                when (viewer) {
-                    ReqViewer.GUEST -> GeneralButton(R.string.req_general_login, primary = true, enabled = !busy, tag = "reqlist.detail.login", modifier = Modifier.weight(1f)) {
-                        onGeneral(ReqGeneralAction.LOGIN)
-                    }
-                    ReqViewer.MINE -> {
-                        GeneralButton(R.string.req_general_close, primary = false, enabled = !busy && !closed, tag = "reqlist.detail.closeReq", modifier = Modifier.weight(1f)) {
-                            onGeneral(ReqGeneralAction.CLOSE_REQUEST)
-                        }
-                        GeneralButton(R.string.req_general_received, primary = true, enabled = !busy, tag = "reqlist.detail.received", modifier = Modifier.weight(1f)) {
-                            onGeneral(ReqGeneralAction.VIEW_RECEIVED)
-                        }
-                    }
-                    else -> {
-                        GeneralButton(R.string.req_general_request_too, primary = false, enabled = !busy, tag = "reqlist.detail.requestToo", modifier = Modifier.weight(1f)) {
-                            onGeneral(ReqGeneralAction.REQUEST_TOO)
-                        }
-                        GeneralButton(R.string.req_general_switch, primary = true, enabled = !busy, tag = "reqlist.detail.switch", modifier = Modifier.weight(1f)) {
-                            onGeneral(ReqGeneralAction.SWITCH_TEACHER)
-                        }
-                    }
-                }
-            }
+            Row(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), content = buttons)
         }
     }
 }
