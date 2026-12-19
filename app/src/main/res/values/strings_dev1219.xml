@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ★ 2026-12-19 확정 기획(떠 있는 레슨 요청 버튼 · 요청 화면 · 이력 펼침 · 프로필 넘기기 · 공연 거르기) -->
+<resources>
+    <string name="lesson_request_float_line1">레슨</string>
+    <string name="lesson_request_float_line2">요청</string>
+    <string name="lesson_request_float_desc">레슨 요청하기</string>
+</resources>

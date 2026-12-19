@@ -69,7 +69,7 @@ internal fun HomeLessonPage(
     PullToRefreshBox(state.isRefreshing && isCurrent, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
         LazyVerticalGrid(
             GridCells.Fixed(2), Modifier.fillMaxSize(), grid,
-            contentPadding = PaddingValues(bottom = tabBarBottomPadding()),
+            contentPadding = PaddingValues(bottom = homeListBottomPadding()),
         ) {
             val category = genre?.let { LessonGenres.QUOTE_CATEGORY[it] }
             // ★ 11-16 비면 칸 자체를 넣지 않는다 — 높이 0 칸이 맨 앞에 있으면 목록이 그 칸을 건너뛰어

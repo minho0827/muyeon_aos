@@ -35,6 +35,9 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -138,6 +141,20 @@ fun HomeScreen(isLoggedIn: Boolean, actions: HomeActions, viewModel: HomeViewMod
         if (owner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) actions.openBenefits()
     }) else null
 
+    // ★ 2026-12-19 떠 있는 [레슨 / 요청] — 내리면 숨고 올리면 보임. 맨 위 8dp 안은 늘 보임.
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
+    val floatState = com.muyeon.app.ui.components.rememberLessonRequestFloatState {
+        val grid = if (s.mode == HomeMode.TEACHERS) teacherGrids[s.teacherGenre] else lessonGrids[s.lessonTab]
+        when {
+            grid == null -> 0f
+            grid.firstVisibleItemIndex == 0 -> grid.firstVisibleItemScrollOffset / density
+            else -> Float.MAX_VALUE
+        }
+    }
+    // 강사 ↔ 레슨 · 탭을 바꾸면 다시 보인다.
+    LaunchedEffect(s.mode, s.teacherGenre, s.lessonTab) { floatState.show() }
+
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().nestedScroll(floatState.connection)) {
     Column(Modifier.fillMaxSize().background(AppColors.Surface)) {
         HomeTopBar(
             s.mode, viewModel::setMode, s.unread, onBell = { if (s.isLoggedIn) actions.native("openNotifications", emptyMap()) else actions.login() }, // ★ 11-17 비회원 → 로그인(빈 알림 화면이 열렸다)
@@ -175,6 +192,14 @@ fun HomeScreen(isLoggedIn: Boolean, actions: HomeActions, viewModel: HomeViewMod
             }
         }
     }
+    // 탭바(72) 위 14 · 오른쪽 아래. 강사 · 일반 회원 · 비회원 모두(제출 때 로그인).
+    val nav = androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    com.muyeon.app.ui.components.LessonRequestFloatButton(
+        visible = floatState.visible,
+        onClick = { com.muyeon.app.ui.quote.QuoteWizardActivity.start(context, null, null) },
+        modifier = Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(end = 16.dp, bottom = nav + HOME_TAB_BAR_H + 14.dp),
+    )
+    }
     if (editOrder) com.muyeon.app.ui.home.components.GenreOrderEditor(
         s.genres,
         onSave = { viewModel.saveGenreOrder(it); editOrder = false },
@@ -184,6 +209,13 @@ fun HomeScreen(isLoggedIn: Boolean, actions: HomeActions, viewModel: HomeViewMod
 }
 
 internal const val BANNER_COUNT = 10
+
+/** 홈(1계층) 탭바 칸 높이 — MorphingTabBar BAR_HEIGHT. */
+private val HOME_TAB_BAR_H = 72.dp
+
+/** ★ 2026-12-19 홈 목록 맨 아래 여백 — 탭바 여백 + 떠 있는 버튼(58) 자리 — 마지막 카드를 가리지 않게. */
+@Composable
+internal fun homeListBottomPadding(): androidx.compose.ui.unit.Dp = tabBarBottomPadding() + 58.dp
 
 internal val FULL: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
 

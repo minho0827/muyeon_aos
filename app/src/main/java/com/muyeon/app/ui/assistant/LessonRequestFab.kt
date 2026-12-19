@@ -70,7 +70,9 @@ object FloatingPlacement {
         val path = route?.substringBefore('?')?.substringBefore('#')?.trimEnd('/') ?: return Kind.NONE
         return when (path) {
             MY -> Kind.ASSISTANT
-            HOME, LESSONS ->
+            // ★ 2026-12-19 홈은 화면 안의 [레슨 / 요청] 버튼(모든 회원 · 비회원)으로 바뀌었다 — 종이비행기는 레슨 목록에서만.
+            HOME -> Kind.NONE
+            LESSONS ->
                 if (FloatingButtonKind.isLessonRequester(loggedIn, activeType, held)) Kind.LESSON_REQUEST else Kind.NONE
             else -> Kind.NONE
         }

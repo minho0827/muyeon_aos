@@ -59,7 +59,7 @@ internal fun HomeTeacherPage(
     PullToRefreshBox(state.isRefreshing && isCurrent, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
         LazyVerticalGrid(
             GridCells.Fixed(2), Modifier.fillMaxSize(), grid,
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = tabBarBottomPadding()),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = homeListBottomPadding()),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (genre == HomeArtistsUseCase.ALL) item(key = "hero", span = FULL) {
