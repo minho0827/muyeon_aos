@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -64,7 +65,6 @@ fun ProfilePager(
     val pager = rememberPagerState(start) { pages.size }
     val reduce = rememberReduceMotion()
     val current by rememberUpdatedState(onCurrent)
-    var pill by remember { mutableStateOf(false) }
     val pillAlpha = remember { Animatable(0f) }
     var userTouched by remember { mutableStateOf(false) }
 
@@ -87,8 +87,7 @@ fun ProfilePager(
         if (userTouched) return@LaunchedEffect
         if (reduce) {
             // 애니메이션 끔 — 움직임 없이 이름 알약만 2초.
-            pill = true
-            pillAlpha.animateTo(1f, tween(200)); delay(2000); pillAlpha.animateTo(0f, tween(200)); pill = false
+            pillAlpha.animateTo(1f, tween(200)); delay(2000); pillAlpha.animateTo(0f, tween(200))
             return@LaunchedEffect
         }
         val px = with(density) { 36.dp.toPx() }
@@ -114,14 +113,20 @@ fun ProfilePager(
         HorizontalPager(pager, Modifier.fillMaxSize().testTag("profile.pager"), beyondViewportPageCount = 1, key = { pages[it].userId }) { i ->
             page(pages[i].userId)
         }
-        if (pill) {
-            Text(
-                listOfNotNull(prev?.let { "‹ $it" }, next?.let { "$it ›" }).joinToString(" · "),
-                fontFamily = customFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Color.White,
-                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 96.dp)
-                    .alpha(pillAlpha.value).clip(RoundedCornerShape(18.dp)).background(Color(0xCC1F1A17))
-                    .padding(horizontal = 14.dp, vertical = 8.dp).testTag("profile.pager.pill"),
-            )
-        }
+        // ★ 12-19 이름 알약은 늘 그 자리에 두고 투명도만(넣고 빼지 않는다).
+        PagerNamePill(prev, next, pillAlpha.value, Modifier.align(Alignment.BottomCenter))
     }
+}
+
+/** 이름 알약(‹ 이전 · 다음 ›) — 겹쳐 뜨는 층. 안 보일 때는 투명 · 읽기 화면에서도 숨김. */
+@Composable
+private fun PagerNamePill(prev: String?, next: String?, alpha: Float, modifier: Modifier) {
+    Text(
+        listOfNotNull(prev?.let { "‹ $it" }, next?.let { "$it ›" }).joinToString(" · "),
+        fontFamily = customFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Color.White,
+        modifier = modifier.navigationBarsPadding().padding(bottom = 96.dp)
+            .then(if (alpha > 0f) Modifier else Modifier.clearAndSetSemantics { })
+            .alpha(alpha).clip(RoundedCornerShape(18.dp)).background(Color(0xCC1F1A17))
+            .padding(horizontal = 14.dp, vertical = 8.dp).testTag("profile.pager.pill"),
+    )
 }
