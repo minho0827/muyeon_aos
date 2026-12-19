@@ -31,7 +31,12 @@ class QuoteWizardViewModel(
     private val repo: QuestionnaireRepository? = null,
     /** ★ 2026-11-16 지정 요청 대상 — 0단계를 그 회원 기준으로 받는다(무용수 ← 학원 요청 없음). */
     private val targetTeacherId: String? = null,
+    /** ★ 2026-12-19 서버에 둔 쓰던 내용 — 있으면 설문을 받은 뒤 맞는 답만 채우고 저장된 단계로 간다. */
+    draft: com.muyeon.app.ui.quote.draft.LessonQuoteDraft? = null,
 ) : ViewModel() {
+
+    /** 아직 채우지 않은 초안 — 설문(세트)을 받은 뒤 한 번 쓰고 비운다. */
+    private var pendingDraft = draft
 
     val answers = mutableStateMapOf<String, QuoteAnswer>()
 
@@ -51,7 +56,7 @@ class QuoteWizardViewModel(
         private set
     /** '수정'으로 돌아갔을 때 원래 있던 질문 id — 질문 목록이 바뀌어도 id 로 찾아 돌아간다. */
     private var editReturnId: String? = null
-    private var seedsApplied = false
+    private var seedsApplied = draft != null   // 초안으로 이어 쓰면 '같은 조건' 프리필은 쓰지 않는다
 
     init {
         if (repo == null) applyFallback() else viewModelScope.launch { loadEntry() }
@@ -62,16 +67,30 @@ class QuoteWizardViewModel(
     private suspend fun loadEntry() {
         loading = true
         val entry = repo?.entry(targetTeacherId)
-        if (entry == null) { applyFallback(); loading = false; return }
+        if (entry == null) { applyFallback(); restoreDraft(); loading = false; return }
         val q = entry.question
         if (entry.skip || q == null) {
             stepZero = null
             val set = repo?.set(REQUESTER_TYPE_GENERAL, category.id, isDirect)
             if (set == null) applyFallback() else applySet(set)
+            currentIndex = 0
+            restoreDraft()
+            loading = false
+            return
         } else {
             stepZero = q
             // 미리 '선택된 상태'로만 — 자동 진행 안 함.
             entry.preselect?.let { answers[REQUESTER_TYPE_QID] = QuoteAnswer(REQUESTER_TYPE_QID, selectedOptionIds = listOf(it)) }
+            // ★ 2026-12-19 이어 쓰기 — 저장된 신청자 유형이 지금 0단계 보기에 있으면 고르고 그 세트를 받는다(없으면 0단계부터).
+            val savedType = pendingDraft?.requesterType?.takeIf { t -> q.options.any { it.id == t } }
+            if (savedType != null) {
+                answers[REQUESTER_TYPE_QID] = QuoteAnswer(REQUESTER_TYPE_QID, selectedOptionIds = listOf(savedType))
+                setQuestions.clear(); setQuestions.addAll(QuoteQuestions.forCategory(category, isDirect))
+                loading = false
+                loadSetFor(savedType)
+                return
+            }
+            pendingDraft = null
             // 0단계에서 진행률 칸 수가 1/1 로 보이지 않게 — 고르기 전엔 하드코딩 목록을 자리만 채워 둔다(그려지지 않는다).
             setQuestions.clear(); setQuestions.addAll(QuoteQuestions.forCategory(category, isDirect))
         }
@@ -129,8 +148,41 @@ class QuoteWizardViewModel(
             // 현재 위치는 0단계 다음.
             editReturnId = null
             currentIndex = minOf(1, questions.lastIndex)
+            restoreDraft()
             loading = false
         }
+    }
+
+    /**
+     * ★ 2026-12-19 초안 채우기 — 지금 세트에 맞는 답만(설문이 바뀌었으면 맞지 않는 답은 버림), 저장된 단계로.
+     *  0단계가 있으면 0단계 다음보다 앞으로는 가지 않는다.
+     */
+    private fun restoreDraft() {
+        val d = pendingDraft ?: return
+        pendingDraft = null
+        val valid = com.muyeon.app.ui.quote.draft.QuoteDraftRules.validAnswers(d.answers, setQuestions)
+        answers.putAll(valid)
+        val list = questions
+        val idx = com.muyeon.app.ui.quote.draft.QuoteDraftRules.resumeIndex(list, answers, d.step, d.stepIndex)
+        currentIndex = if (stepZero != null) idx.coerceIn(minOf(1, list.lastIndex), list.lastIndex.coerceAtLeast(0)) else idx
+    }
+
+    /**
+     * ★ 2026-12-19 서버에 둘 쓰던 내용 — 답(0단계 제외) · 지금 질문 · 신청자 유형.
+     *  아직 아무것도 고르지 않았으면 null(저장할 것이 없음).
+     */
+    fun draftSnapshot(targetTeacherId: String?): com.muyeon.app.ui.quote.draft.LessonQuoteDraft? {
+        val saved = answers.filterKeys { it != REQUESTER_TYPE_QID }.filterValues { !it.isEmpty }
+        if (saved.isEmpty() && currentIndex == 0) return null
+        return com.muyeon.app.ui.quote.draft.LessonQuoteDraft(
+            answers = saved,
+            step = currentQuestionOrNull?.id,
+            stepIndex = currentIndex,
+            categoryId = category.id,
+            requesterType = answer(REQUESTER_TYPE_QID).selectedOptionIds.firstOrNull() ?: questionSet?.requesterType,
+            direct = isDirect,
+            target = targetTeacherId?.ifEmpty { null },
+        )
     }
 
     // MARK: - 질문 목록

@@ -101,7 +101,8 @@ object NativeRoutes {
             "/chat" -> return Target.Action("openChatList")
             // ★ 2026-11-08 서버 푸시·알림톡이 보내는 주소 중 웹으로 가던 것(링크·푸시 점검).
             "/quotes/sent" -> return Target.Action("openMyQuotes", mapOf("tab" to "sent"))
-            "/quoteRequest" -> return Target.Action("openQuoteWizard")
+            // ★ 2026-12-19 이어쓰기 알림(?draft=1) — 서버에 둔 쓰던 레슨 요청으로 바로 이어 쓴다.
+            "/quoteRequest" -> return Target.Action("openQuoteWizard", if (query["draft"] == "1") mapOf("draft" to "1") else emptyMap())
             "/quoteSettings" -> return Target.Action("openAutoQuoteTemplates")
             "/mySpaceReservations" -> return Target.Action("openMySpaceReservations")
             // ★ 2026-11-08 고객센터 — 공지사항(웹 /noticeDetail 은 state 로 id 를 받는다 — 링크는 ?id=)·FAQ.

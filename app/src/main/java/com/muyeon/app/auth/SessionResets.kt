@@ -48,6 +48,8 @@ object SessionResets {
                 com.muyeon.app.ui.assistant.AssistantRecent.clearAll(app)
                 // 마지막으로 보낸 기기 상태 — 다음 로그인은 꼭 다시 보낸다(DeviceSync).
                 runCatching { org.koin.java.KoinJavaComponent.get<com.muyeon.app.auth.DeviceSync>(com.muyeon.app.auth.DeviceSync::class.java).clear() }
+                // ★ 2026-12-19 레슨 요청 쓰던 내용 저장 예약 — 다른 회원 서버로 가지 않게 버린다.
+                runCatching { org.koin.java.KoinJavaComponent.get<com.muyeon.app.ui.quote.draft.QuoteDraftSaver>(com.muyeon.app.ui.quote.draft.QuoteDraftSaver::class.java).clear() }
             }
             main.post {
                 if (previous != null) {

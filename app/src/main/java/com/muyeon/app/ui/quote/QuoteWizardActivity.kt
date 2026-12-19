@@ -49,6 +49,8 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
         private const val EXTRA_PREFILL = "prefill"
         private const val EXTRA_REGION = "region"
         private const val EXTRA_REGION_CODE = "regionCode"
+        // ★ 2026-12-19 이어쓰기 알림 · 딥링크(/quoteRequest?draft=1) — 묻지 않고 서버 초안으로 바로 이어 쓴다.
+        private const val EXTRA_RESUME_DRAFT = "resumeDraft"
         // 인트로 최초 1회 노출 기록(기기 기준) — iOS UserDefaults "muyeon.quoteIntroSeen" 대응.
         private const val QUOTE_PREFS = "muyeon.quote"
         private const val KEY_INTRO_SEEN = "muyeon.quoteIntroSeen"
@@ -64,12 +66,14 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
             prefillJson: String? = null,
             region: String? = null,
             regionCode: String? = null,
+            resumeDraft: Boolean = false,
         ): Intent = Intent(context, QuoteWizardActivity::class.java)
             .putExtra(EXTRA_CATEGORY, categoryId ?: "")
             .putExtra(EXTRA_TARGET_TEACHER, targetTeacherId ?: "")
             .putExtra(EXTRA_PREFILL, prefillJson ?: "")
             .putExtra(EXTRA_REGION, region ?: "")
             .putExtra(EXTRA_REGION_CODE, regionCode ?: "")
+            .putExtra(EXTRA_RESUME_DRAFT, resumeDraft)
 
         fun start(
             context: Context,
@@ -78,7 +82,8 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
             prefillJson: String? = null,
             region: String? = null,
             regionCode: String? = null,
-        ) = context.launchScreen(intent(context, categoryId, targetTeacherId, prefillJson, region, regionCode))
+            resumeDraft: Boolean = false,
+        ) = context.launchScreen(intent(context, categoryId, targetTeacherId, prefillJson, region, regionCode, resumeDraft))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -93,7 +98,46 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
             intent.getStringExtra(EXTRA_REGION_CODE).orEmpty(),
         )
 
+        val resumeDraft = intent.getBooleanExtra(EXTRA_RESUME_DRAFT, false)
+
         setEdgeContent {
+            // ★ 2026-12-19 서버에 쓰던 레슨 요청이 있으면 — 알림 · 딥링크로 왔으면 바로 이어 쓰고, 그냥 열었으면 묻는다(기존 공용 팝업).
+            //  비로그인은 확인하지 않는다(초안은 회원 것).
+            val draftRepo = org.koin.compose.koinInject<com.muyeon.app.ui.quote.draft.QuoteDraftRepository>()
+            val draftSaver = org.koin.compose.koinInject<com.muyeon.app.ui.quote.draft.QuoteDraftSaver>()
+            val loggedIn = remember { !TokenManager.getAccessToken(this@QuoteWizardActivity).isNullOrEmpty() }
+            var draftGate by remember {
+                mutableStateOf(if (loggedIn) com.muyeon.app.ui.quote.draft.QuoteDraftGate.Checking else com.muyeon.app.ui.quote.draft.QuoteDraftGate.None)
+            }
+            LaunchedEffect(Unit) {
+                if (draftGate != com.muyeon.app.ui.quote.draft.QuoteDraftGate.Checking) return@LaunchedEffect
+                draftGate = com.muyeon.app.ui.quote.draft.QuoteDraftGate.decide(draftRepo.get().getOrNull(), fromPush = resumeDraft)
+            }
+            when (val g = draftGate) {
+                com.muyeon.app.ui.quote.draft.QuoteDraftGate.Checking -> Unit
+                is com.muyeon.app.ui.quote.draft.QuoteDraftGate.Ask -> com.muyeon.app.ui.quote.draft.QuoteDraftResumeDialog(
+                    onResume = { draftGate = com.muyeon.app.ui.quote.draft.QuoteDraftGate.Resume(g.draft) },
+                    onNew = { draftSaver.discard(); draftGate = com.muyeon.app.ui.quote.draft.QuoteDraftGate.None },
+                )
+                is com.muyeon.app.ui.quote.draft.QuoteDraftGate.Resume -> WizardEntry(
+                    categoryId = g.draft.categoryId ?: categoryId,
+                    targetTeacherId = if (g.draft.direct) g.draft.target.orEmpty() else "",
+                    seed = emptyMap(),
+                    draft = g.draft,
+                )
+                com.muyeon.app.ui.quote.draft.QuoteDraftGate.None -> WizardEntry(categoryId, targetTeacherId, seed, draft = null)
+            }
+        }
+    }
+
+    /** 문진 입구 — 학원 원장 여러 강사 막기 · 첫 안내 · 종류 고르기 · 문진. [draft] 가 있으면 첫 안내는 건너뛴다. */
+    @Composable
+    private fun WizardEntry(
+        categoryId: String,
+        targetTeacherId: String,
+        seed: Map<String, QuoteAnswer>,
+        draft: com.muyeon.app.ui.quote.draft.LessonQuoteDraft?,
+    ) {
             // ★ 2026-11-23 강사 없이 열면 서버 broadcastAllowed 확인 — false(학원 원장 회원)면 위저드 대신 1:1 안내.
             //  비로그인·확인 실패(예전 서버)는 막지 않는다 — 서버가 제출 때 403 QUOTE_DIRECT_ONLY 로 막는다.
             var broadcastGate by remember { mutableStateOf(if (targetTeacherId.isEmpty()) "checking" else "ok") }
@@ -103,10 +147,10 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
                 val allowed = token.isNullOrEmpty() || QuoteApi(token).requestQuota().getOrNull()?.broadcastAllowed != false
                 broadcastGate = if (allowed) "ok" else "blocked"
             }
-            if (broadcastGate == "checking") return@setEdgeContent
+            if (broadcastGate == "checking") return
             if (broadcastGate == "blocked") {
                 DirectOnlyDialog(message = null, onTeachers = { openHomeTeachersAndFinish() }, onDismiss = { finish() })
-                return@setEdgeContent
+                return
             }
             // 최초 1회 인트로("강사를 찾고 계신가요?") — 종류 선택으로 바로 떨어지는 갑작스러움 해소.
             //  강사 지정(1:1) 요청은 프로필 맥락이 있어 스킵(iOS presentQuoteWizard 규칙 동일).
@@ -116,7 +160,7 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
             val token = remember { TokenManager.getAccessToken(this@QuoteWizardActivity) }
             val acct = remember(token) { TokenManager.accountKey(token) }
             var showIntro by remember { mutableStateOf(false) }
-            var introChecked by remember { mutableStateOf(targetTeacherId.isNotEmpty()) }
+            var introChecked by remember { mutableStateOf(targetTeacherId.isNotEmpty() || draft != null) }
             LaunchedEffect(Unit) {
                 if (introChecked) return@LaunchedEffect
                 val loggedIn = !token.isNullOrEmpty()
@@ -142,7 +186,7 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
                 }
                 e.apply()
             }
-            if (!introChecked) return@setEdgeContent
+            if (!introChecked) return
             // 카테고리 미지정(웹 "새 견적 요청하기")이면 종류 선택부터 — iOS presentQuoteCategory 대응.
             var selected by remember { mutableStateOf(QuoteCategory.find(categoryId)) }
             val cat = selected
@@ -156,9 +200,8 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
                     )
                 }
                 cat == null -> QuoteCategoryScreen(onSelect = { selected = it }, onClose = { finish() })
-                else -> WizardFlow(cat, targetTeacherId, seed)
+                else -> WizardFlow(cat, targetTeacherId, seed, draft)
             }
-        }
     }
 
     /** 종류가 정해진 뒤의 문진 → 로딩 → 완료 흐름. */
@@ -167,14 +210,23 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
         category: QuoteCategory,
         targetTeacherId: String,
         seedAnswers: Map<String, QuoteAnswer>,
+        draft: com.muyeon.app.ui.quote.draft.LessonQuoteDraft? = null,
     ) {
             // ★ 2026-11-10 '설문이 바뀌었어요'(QUESTION_SET_INVALID 등) 뒤 처음부터 다시 — 키가 바뀌면 설문을 새로 받는다.
             var restartKey by remember { mutableStateOf(0) }
             val repo = remember { QuestionnaireRepository(this@QuoteWizardActivity, TokenManager.getAccessToken(this@QuoteWizardActivity)) }
             val vm = remember(category.id, restartKey) {
-                QuoteWizardViewModel(category, seedAnswers, isDirect = targetTeacherId.isNotEmpty(), repo = repo, targetTeacherId = targetTeacherId.ifEmpty { null })
+                // ★ 2026-12-19 초안은 처음 연 문진에만(설문이 바뀌어 처음부터 다시 하면 쓰지 않는다).
+                QuoteWizardViewModel(
+                    category, seedAnswers, isDirect = targetTeacherId.isNotEmpty(), repo = repo,
+                    targetTeacherId = targetTeacherId.ifEmpty { null }, draft = draft.takeIf { restartKey == 0 && it?.categoryId.let { c -> c == null || c == category.id } },
+                )
             }
             var showExit by remember { mutableStateOf(false) }
+            // ★ 2026-12-19 쓰던 내용 서버 저장 — 단계가 바뀔 때 0.8초 묶어서, 나갈 때 · 앱이 뒤로 갈 때는 바로(로그인 회원만).
+            val draftSaver = org.koin.compose.koinInject<com.muyeon.app.ui.quote.draft.QuoteDraftSaver>()
+            val canSaveDraft = !TokenManager.getAccessToken(this@QuoteWizardActivity).isNullOrEmpty()
+            fun saveDraftNow() { if (canSaveDraft) vm.draftSnapshot(targetTeacherId)?.let(draftSaver::flush) }
 
             // ★ 2026-12-15 비트 — 추가 작성 칸 힌트 칩(풀은 네트워크 한 번, 새로고침은 기기 안에서) · 비트 다듬기 화면.
             val bitRepo = org.koin.compose.koinInject<com.muyeon.app.ui.bit.BitRefineRepository>()
@@ -223,6 +275,18 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
             )
             // 단계: wizard → loading(매칭 로딩) → done(완료 안내). iOS 흐름 동일.
             var phase by remember { mutableStateOf("wizard") }
+            LaunchedEffect(vm, vm.currentIndex, vm.loading) {
+                if (canSaveDraft && phase == "wizard" && !vm.loading) vm.draftSnapshot(targetTeacherId)?.let(draftSaver::schedule)
+            }
+            val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+            val phaseNow by rememberUpdatedState(phase)
+            DisposableEffect(lifecycleOwner, vm) {
+                val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+                    if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP && phaseNow == "wizard" && !vm.loading) saveDraftNow()
+                }
+                lifecycleOwner.lifecycle.addObserver(obs)
+                onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+            }
             // 제출 결과(null=진행중)와 로딩 애니메이션 종료를 둘 다 기다린 뒤에만 완료/실패를 판정한다.
             //  (예전엔 애니메이션이 먼저 끝나면 결과 미도착(null)을 성공으로 처리해 403 도 완료 화면이 떴다.)
             var submitResult by remember { mutableStateOf<Result<CreatedQuote>?>(null) }
@@ -331,6 +395,8 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
                 }
                 if (!loadingDone) return@LaunchedEffect
                 r.onSuccess { created ->
+                    // ★ 2026-12-19 보냈으면 쓰던 내용을 지운다(서버도 스스로 지운다).
+                    draftSaver.discard()
                     crossResults = created.crossPosts
                     completion = vm.questionSet?.completion
                     // 웹이 받은견적 목록으로 라우팅한다(iOS notifyWebQuoteSubmitted).
@@ -361,7 +427,7 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
                 when {
                     showExit -> showExit = false
                     vm.currentIndex > 0 -> showExit = true
-                    else -> finish()
+                    else -> { saveDraftNow(); finish() }
                 }
             }
 
@@ -410,7 +476,7 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
                     token = TokenManager.getAccessToken(this@QuoteWizardActivity),
                     onClose = {
                         // 문진 진행 중이면 이탈 방지 시트, 첫 질문이면 바로 닫기(iOS 동일).
-                        if (vm.currentIndex > 0) showExit = true else finish()
+                        if (vm.currentIndex > 0) showExit = true else { saveDraftNow(); finish() }
                     },
                     onComplete = { answers -> startSubmit(answers) },
                     isDirect = targetTeacherId.isNotEmpty(),
@@ -421,7 +487,7 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
                     QuoteExitSheet(
                         lessons = exitLessons,
                         isDirect = targetTeacherId.isNotEmpty(),
-                        onStop = { finish() },
+                        onStop = { saveDraftNow(); finish() },
                         onContinue = { showExit = false },
                         // 둘러보기·콘텐츠 상세 네이티브(iOS presentLessonBrowse / presentLessonContentDetail).
                         onSeeAll = {

@@ -248,7 +248,10 @@ class MainActivity : ComponentActivity(), ResultHost {
             //  lessonId(레슨 일정·변경·취소·리마인더) → 그 레슨 상세, reviewTeacherId(후기 도착) → 받은 후기.
             val lessonId = intent.getStringExtra("lessonId")?.toIntOrNull()?.also { intent.removeExtra("lessonId") }
             val reviewTeacherId = intent.getStringExtra("reviewTeacherId")?.toIntOrNull()?.also { intent.removeExtra("reviewTeacherId") }
+            // ★ 2026-12-19 레슨 요청 이어쓰기 알림(type QUOTE_DRAFT_REMIND · screen quoteDraft) — 서버 초안으로 바로 이어 쓴다.
+            val quoteDraft = intent.getStringExtra("type") == "QUOTE_DRAFT_REMIND" || intent.getStringExtra("screen") == "quoteDraft"
             when {
+                quoteDraft -> com.muyeon.app.ui.quote.QuoteWizardActivity.start(this, null, null, resumeDraft = true)
                 lessonId != null && lessonId > 0 -> com.muyeon.app.ui.lesson.LessonActivity.startDetail(this, lessonId)
                 reviewTeacherId != null && reviewTeacherId > 0 -> com.muyeon.app.ui.resume.ResumeActivity.startReviewList(this, reviewTeacherId)
                 else -> openPath(url, viaLink = false)

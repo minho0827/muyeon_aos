@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ★ 2026-12-19 레슨 견적 요청 이어쓰기 — 사용자 문구("작성 중인 레슨 요청글이 있어요. 이어서 견적 요청을 해보세요.")를 두 줄로. -->
+<resources>
+    <string name="quote_draft_resume_title">작성 중인 레슨 요청글이 있어요.</string>
+    <string name="quote_draft_resume_message">이어서 견적 요청을 해보세요.</string>
+</resources>
