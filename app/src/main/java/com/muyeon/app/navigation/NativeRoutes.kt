@@ -44,6 +44,12 @@ object NativeRoutes {
     // 묶음 5 — 견적 응답(웹 /availableQuotes/:id, ?sent=1 은 제목 힌트라 무시 · ?compose=1 은 로그인 뒤 작성 시트).
     private val AVAILABLE_QUOTE = Regex("^/availableQuotes/(\\d+)/?$")
 
+    /**
+     * ★ 2026-12-19 강사 · 학원(레슨 제공 중)인가 — 그러면 요청 링크(/availableQuotes/:id)를 새 목록 + 상세 시트로 연다.
+     *   앱 시작 때 QuoteFeedUseCase.canBrowseAll 로 채운다(MuyeonApplication). 일반 회원 · 비회원은 예전 요청 화면.
+     */
+    @Volatile var opensReqList: () -> Boolean = { false }
+
     fun resolve(path: String?): Target? {
         val clean = path?.substringBefore('#') ?: return null
         val p = clean.substringBefore('?')
@@ -197,6 +203,10 @@ object NativeRoutes {
         SUB.find(p)?.let { return Target.Route(Screen.SubDetail.build(it.groupValues[1].toLong())) }
         PERFORMANCE.find(p)?.let { return Target.Route(Screen.PerformanceDetail.build(it.groupValues[1].toLong())) }
         // 묶음 5 — 견적 응답(요청 하나 보고 견적 보내기).
+        //   ★ 12-19 강사 · 학원은 새 목록에서 그 요청 상세 시트(작성 시트 ?compose=1 은 예전 길 그대로).
+        AVAILABLE_QUOTE.find(p)?.let { m ->
+            if (query["compose"] != "1" && opensReqList()) return Target.Route(Screen.QuoteFeed.link(m.groupValues[1].toLong()), auth = true)
+        }
         AVAILABLE_QUOTE.find(p)?.let { m -> return Target.Action("openQuoteRespond", buildMap { put("quoteId", m.groupValues[1]); if (query["compose"] == "1") put("compose", "1") }) }
         // 탭 루트는 쿼리가 없을 때만(쿼리 = 웹 화면 상태 지정 — 웹이 그린다).
         //   ★ 12-09 단, /style?chip=… 은 앱 스타일 탭(그 칸으로) — [스타일 둘러보기].

@@ -153,12 +153,17 @@ sealed class Screen(val route: String) {
             "lessonList?title=${android.net.Uri.encode(title.orEmpty())}&type=${android.net.Uri.encode(type.orEmpty())}&genre=${android.net.Uri.encode(genre.orEmpty())}"
     }
     /** ★ 2026-11-08 홈 [레슨] '레슨을 찾는 회원들' 전체보기(앱 주소 /quoteFeed — 웹에는 없다). ★ 2026-11-09 category = 처음 고른 장르 칩. */
-    data object QuoteFeed : Screen("quoteFeed?category={category}&open={open}") {
+    data object QuoteFeed : Screen("quoteFeed?category={category}&open={open}&from={from}") {
         const val ARG_CATEGORY = "category"
         /** ★ 12-18 홈 카드에서 왔을 때 바로 상세 시트를 열 요청 번호(강사 · 학원 새 목록). */
         const val ARG_OPEN = "open"
+        /** ★ 12-19 어디서 왔나 — [FROM_LINK] 면 푸시 · 알림톡 링크(목록에 없으면 찾아보고, 없으면 짧은 알림). */
+        const val ARG_FROM = "from"
+        const val FROM_LINK = "link"
         fun build(category: String?, open: String? = null) =
             "quoteFeed?category=${android.net.Uri.encode(category.orEmpty())}&open=${android.net.Uri.encode(open.orEmpty())}"
+        /** ★ 12-19 푸시 · 알림톡 요청 링크(/availableQuotes/:id) → 강사 · 학원 새 목록 + 그 요청 상세 시트. 번호만 넣어 인코딩이 필요 없다. */
+        fun link(id: Long) = "quoteFeed?category=&open=$id&from=$FROM_LINK"
     }
 
     // ★ 2026-11-08 (b4) 약관·서비스 소개·관심 지역·관심 조건 알림

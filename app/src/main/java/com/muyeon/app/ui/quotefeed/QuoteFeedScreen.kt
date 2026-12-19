@@ -32,7 +32,7 @@ import com.muyeon.app.ui.components.CursorLoadMoreEffect
 import com.muyeon.app.ui.components.EmptyView
 import com.muyeon.app.ui.components.MainTopBar
 import com.muyeon.app.ui.components.ViewModeToggle
-import com.muyeon.app.ui.quotefeed.components.QuoteFeedCard
+import com.muyeon.app.ui.quotefeed.components.QuoteFeedReqCard
 import com.muyeon.app.ui.theme.AppColors
 import com.muyeon.app.ui.theme.Dimensions
 
@@ -59,6 +59,8 @@ fun QuoteFeedScreen(
     val all = stringResource(R.string.common_all)
     val chips = viewModel.categoryOptions.map { id -> ChipOption(id, if (id == QuoteFeedViewModel.ALL) all else QuoteFeedLabels.genre(id) ?: id) }
     val open: (com.muyeon.domain.model.quotefeed.QuoteFeedItem) -> Unit = { onOpenPath(QuoteFeedLabels.path(it, viewModel.sent(it))) }
+    // [신규] 기준 시각 — 목록이 바뀔 때만 다시 잰다.
+    val now = androidx.compose.runtime.remember(s.items) { System.currentTimeMillis() }
 
     Column(Modifier.fillMaxSize().background(AppColors.Surface).navigationBarsPadding()) {
         MainTopBar(title = stringResource(R.string.quote_feed_title), onBack = onBack)
@@ -92,14 +94,19 @@ fun QuoteFeedScreen(
                     s.grid -> itemsIndexed(s.items, key = { _, q -> q.id }) { i, q ->
                         // 2열 — 바깥 20 · 가운데 10(레슨 전체보기와 같은 간격).
                         val left = i % 2 == 0
-                        QuoteFeedCard(
-                            q, viewModel.sent(q), onClick = { open(q) },
+                        // ★ 2026-12-19 홈 가로 줄과 같은 새 카드(숨기기 없음 · '요청 보기'). 누르면 예전과 같은 곳.
+                        QuoteFeedReqCard(
+                            q, viewModel.sent(q), s.canBrowseAll, now, onOpen = { open(q) },
                             modifier = Modifier.padding(start = if (left) 20.dp else 5.dp, end = if (left) 5.dp else 20.dp, bottom = 22.dp),
                         )
                     }
                     else -> itemsIndexed(s.items, key = { _, q -> q.id }) { _, q ->
                         // ★ 11-09 1열도 장르 사진 줄 대신 요청서 카드(사용자 결정) — 폭만 넓다.
-                        QuoteFeedCard(q, viewModel.sent(q), onClick = { open(q) }, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp))
+                        // ★ 2026-12-19 한 줄 보기는 새 목록 '크게' 카드(위 색 칸 2:1).
+                        QuoteFeedReqCard(
+                            q, viewModel.sent(q), s.canBrowseAll, now, onOpen = { open(q) }, big = true,
+                            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
+                        )
                     }
                 }
                 item(key = "more", span = { GridItemSpan(maxLineSpan) }) {

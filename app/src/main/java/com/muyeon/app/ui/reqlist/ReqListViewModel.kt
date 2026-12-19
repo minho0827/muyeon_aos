@@ -70,6 +70,10 @@ sealed interface ReqListEvent {
     data object Failed : ReqListEvent
     data object Sent : ReqListEvent
     data object Declined : ReqListEvent
+    /** ★ 12-19 링크(푸시 · 알림톡)로 온 요청을 찾았다 — 그 상세 시트를 연다. */
+    data class OpenLink(val item: ReqListItem) : ReqListEvent
+    /** ★ 12-19 링크로 온 요청이 마감 · 삭제돼 없다 — 목록에 짧은 알림. */
+    data object LinkGone : ReqListEvent
 }
 
 /**
@@ -168,6 +172,17 @@ class ReqListViewModel(
                 }
                 is ApiResult.Error -> _state.update { it.copy(loadingMore = false) }
             }
+        }
+    }
+
+    /**
+     * ★ 12-19 푸시 · 알림톡(/availableQuotes/:id)으로 왔을 때 — 지금 목록에 있으면 그것, 없으면 필터 없이 찾아본다.
+     *   찾으면 [ReqListEvent.OpenLink](상세 시트), 없으면 [ReqListEvent.LinkGone](짧은 알림 · 목록은 그대로).
+     */
+    fun openLink(id: Long) {
+        viewModelScope.launch {
+            val item = _state.value.items.firstOrNull { it.id == id } ?: useCase.find(id)
+            _events.emit(if (item != null) ReqListEvent.OpenLink(item) else ReqListEvent.LinkGone)
         }
     }
 

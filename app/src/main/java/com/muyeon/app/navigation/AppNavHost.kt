@@ -510,6 +510,7 @@ fun AppNavHost(
             arguments = listOf(
                 navArgument(Screen.QuoteFeed.ARG_CATEGORY) { type = NavType.StringType; nullable = true; defaultValue = null },
                 navArgument(Screen.QuoteFeed.ARG_OPEN) { type = NavType.StringType; nullable = true; defaultValue = null },
+                navArgument(Screen.QuoteFeed.ARG_FROM) { type = NavType.StringType; nullable = true; defaultValue = null },
             ),
         ) { e ->
             val category = e.arguments?.getString(Screen.QuoteFeed.ARG_CATEGORY)?.takeIf { it.isNotBlank() }
@@ -521,6 +522,7 @@ fun AppNavHost(
                     viewModel = org.koin.androidx.compose.koinViewModel(),
                     onBack = { navController.popBackStack() },
                     openId = openId,
+                    fromLink = e.arguments?.getString(Screen.QuoteFeed.ARG_FROM) == Screen.QuoteFeed.FROM_LINK,
                 )
             } else com.muyeon.app.ui.quotefeed.QuoteFeedScreen(
                 viewModel = org.koin.androidx.compose.koinViewModel(parameters = { org.koin.core.parameter.parametersOf(category) }),

@@ -133,7 +133,13 @@ private val Ease = CubicBezierEasing(.2f, .8f, .2f, 1f)
  *   카드 · 카드의 [견적 보내기]는 같은 상세 시트 하나를 연다. 시트의 [견적 보내기] → 견적 작성 전체 화면(결과를 돌려받음).
  */
 @Composable
-fun ReqListScreen(viewModel: ReqListViewModel, onBack: () -> Unit, openId: Long? = null) {
+fun ReqListScreen(
+    viewModel: ReqListViewModel,
+    onBack: () -> Unit,
+    openId: Long? = null,
+    /** ★ 12-19 푸시 · 알림톡 링크로 왔다 — 목록에 없으면 찾아보고, 그래도 없으면 예전 화면 대신 짧은 알림. */
+    fromLink: Boolean = false,
+) {
     val s by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -165,6 +171,7 @@ fun ReqListScreen(viewModel: ReqListViewModel, onBack: () -> Unit, openId: Long?
         when {
             found != null -> detailId = found.id
             pending != null -> { extraDetail = pending; detailId = pending.id }
+            fromLink -> viewModel.openLink(openId)
             else -> context.launchScreen(QuoteBrowseActivity.requestIntent(context, openId.toInt()))
         }
     }
@@ -190,6 +197,7 @@ fun ReqListScreen(viewModel: ReqListViewModel, onBack: () -> Unit, openId: Long?
     val tFailed = stringResource(R.string.reqlist_toast_failed)
     val tDeclined = stringResource(R.string.reqlist_toast_declined)
     val tUndo = stringResource(R.string.reqlist_undo)
+    val tLinkGone = stringResource(R.string.reqlist_toast_link_gone)
     LaunchedEffect(Unit) {
         viewModel.events.collect { e ->
             val seq = System.nanoTime()
@@ -199,6 +207,8 @@ fun ReqListScreen(viewModel: ReqListViewModel, onBack: () -> Unit, openId: Long?
                 ReqListEvent.Failed -> toast = MuyeonToastData(seq, tFailed, stayMs = 2_000)
                 ReqListEvent.Sent -> toast = MuyeonToastData(seq, tSent, stayMs = 2_000)
                 ReqListEvent.Declined -> toast = MuyeonToastData(seq, tDeclined, stayMs = 2_000)
+                is ReqListEvent.OpenLink -> { extraDetail = e.item; detailId = e.item.id }
+                ReqListEvent.LinkGone -> toast = MuyeonToastData(seq, tLinkGone, stayMs = 2_000)
             }
         }
     }

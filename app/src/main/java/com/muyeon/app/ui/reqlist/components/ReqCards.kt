@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -118,8 +119,12 @@ fun ReqJobCard(
                 )
             }
             // [신규] — 자리를 지키고 투명도로만(GONE 금지).
+            //   ★ 12-19 바뀔 때는 0.2초에 걸쳐 흐려지거나 나타난다.
             val isNew = ReqCardRules.isNew(item, now, newIds)
-            JobNewBadge(Modifier.align(Alignment.TopStart).padding(10.dp).alpha(if (isNew) 1f else 0f))
+            val newAlpha by androidx.compose.animation.core.animateFloatAsState(
+                if (isNew) 1f else 0f, androidx.compose.animation.core.tween(200), label = "reqNew",
+            )
+            JobNewBadge(Modifier.align(Alignment.TopStart).padding(10.dp).alpha(newAlpha))
         }
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             SlotText(ReqLabels.title(item), AppTypography.CardTitle16, AppColors.TextHead)
