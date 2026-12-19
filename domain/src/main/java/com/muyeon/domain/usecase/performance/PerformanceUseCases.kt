@@ -10,13 +10,23 @@ import com.muyeon.domain.model.search.SearchPage
 import com.muyeon.domain.repository.PerformanceRepository
 
 class GetPerformancePageUseCase(private val repo: PerformanceRepository) {
-    suspend operator fun invoke(genre: String?, detail: PerformanceDetailFilter, cursor: String?): ApiResult<CursorPage<PerformanceSummary>> =
-        repo.page(
-            genre = genre,
-            subGenre = (detail as? PerformanceDetailFilter.Sub)?.code,
-            tag = (detail as? PerformanceDetailFilter.Tag)?.code,
-            cursor = cursor,
+    suspend operator fun invoke(
+        genre: String?, detail: PerformanceDetailFilter, cursor: String?,
+        range: com.muyeon.domain.model.performance.PerformanceRangeFilter = com.muyeon.domain.model.performance.PerformanceRangeFilter(),
+        today: java.time.LocalDate = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul")),
+    ): ApiResult<CursorPage<PerformanceSummary>> {
+        val sub = (detail as? PerformanceDetailFilter.Sub)?.code
+        val tag = (detail as? PerformanceDetailFilter.Tag)?.code
+        if (range.isEmpty) return repo.page(genre = genre, subGenre = sub, tag = tag, cursor = cursor)
+        val r = range.range(today)
+        return repo.pageFiltered(
+            genre, sub, tag, cursor,
+            from = r?.first?.toString(), to = r?.second?.toString(),
+            sidos = range.sido, gu = range.gu?.takeIf { range.sido != null },
         )
+    }
+
+    suspend fun regions() = repo.regions()
 }
 
 class GetPerformanceDetailUseCase(private val repo: PerformanceRepository) {

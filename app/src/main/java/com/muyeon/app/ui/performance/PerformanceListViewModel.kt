@@ -41,6 +41,12 @@ data class PerformanceListUiState(
     /** 다음 페이지 실패 문구. */
     val moreError: String? = null,
     val likedIds: Set<Long> = emptySet(),
+    /** ★ 2026-12-19 날짜 · 지역 거르기. */
+    val range: com.muyeon.domain.model.performance.PerformanceRangeFilter = com.muyeon.domain.model.performance.PerformanceRangeFilter(),
+    /** 거르기 결과 전체 수 — 서버가 안 주면 null(받은 수로 대신). */
+    val total: Int? = null,
+    /** 지역 시트 목록(처음 열 때 받는다). */
+    val regions: List<com.muyeon.domain.model.performance.PerformanceRegion> = emptyList(),
 ) {
     /** 두 번째 줄 — 고른 장르의 세부 분류만. ★ 11-09 태그(축제·가족) 칩은 뺐다(쓰는 공연이 거의 없음, 사용자 결정) —
      *  [전체]면 [전체] 하나뿐이라 줄이 안 보인다(size > 1 일 때만 그림). 예전에 고른 TAG 는 [전체]로 돌아간다. */
@@ -123,6 +129,25 @@ class PerformanceListViewModel(
         refresh()
     }
 
+    /** ★ 2026-12-19 날짜 · 지역 거르기를 바꾼다 — 목록은 처음부터. */
+    fun setRange(range: com.muyeon.domain.model.performance.PerformanceRangeFilter) {
+        if (range == _state.value.range) return
+        _state.update { it.copy(range = range, items = emptyList(), cursor = CursorState.Initial) }
+        refresh()
+    }
+
+    fun toggleQuick(q: com.muyeon.domain.model.performance.PerformanceRangeFilter.Quick) {
+        val r = _state.value.range
+        setRange(if (r.quick == q) r.copy(quick = null) else r.copy(quick = q, from = null, to = null))
+    }
+
+    fun loadRegions() {
+        if (_state.value.regions.isNotEmpty()) return
+        viewModelScope.launch {
+            (getPage.regions() as? ApiResult.Success)?.data?.let { list -> _state.update { it.copy(regions = list) } }
+        }
+    }
+
     /** 탭 다시 누르기 — 다음 장르 칩(끝이면 처음), 맨 위로(웹 useTabReselect + nextChipValue). */
     fun onTabReselect() {
         val i = genreOptions.indexOf(_state.value.genre)
@@ -135,10 +160,14 @@ class PerformanceListViewModel(
         _state.update { it.copy(isInitialLoading = !pull && it.items.isEmpty(), isRefreshing = pull, errorMessage = null, moreError = null) }
         loadJob = viewModelScope.launch {
             val s = _state.value
-            val fetch = fetchCursorPages(null, emptySet<Long>(), { it.id }) { c -> getPage(s.genre.takeIf { it != ALL }, s.detail, c) }
+            var total: Int? = null
+            val fetch = fetchCursorPages(null, emptySet<Long>(), { it.id }) { c ->
+                getPage(s.genre.takeIf { it != ALL }, s.detail, c, s.range).also { r -> if (total == null) total = (r as? ApiResult.Success)?.data?.total }
+            }
             _state.update {
                 it.copy(
                     items = mergeCursorPage(it.items, fetch.items, replace = fetch.pages > 0) { p -> p.id },
+                    total = total,
                     cursor = it.cursor.applied(fetch),
                     isInitialLoading = false,
                     isRefreshing = false,
@@ -155,7 +184,7 @@ class PerformanceListViewModel(
         _state.update { it.copy(isLoadingMore = true, moreError = null, cursor = it.cursor.retrying()) }
         viewModelScope.launch {
             val fetch = fetchCursorPages(s.cursor.nextCursor, s.items.mapTo(HashSet()) { it.id }, { it.id }) { c ->
-                getPage(s.genre.takeIf { it != ALL }, s.detail, c)
+                getPage(s.genre.takeIf { it != ALL }, s.detail, c, s.range)
             }
             _state.update {
                 it.copy(

@@ -57,6 +57,10 @@ fun LazyListScope.performanceRows(
 ) {
     when {
         state.items.isEmpty() && state.isInitialLoading -> Unit
+        // ★ 2026-12-19 날짜 · 지역으로 걸러 0개 — 조건 안내 + [필터 초기화].
+        state.items.isEmpty() && state.errorMessage == null && !state.range.isEmpty -> item(key = "empty.range") {
+            PerformanceRangeEmpty(onReset = { viewModel.setRange(com.muyeon.domain.model.performance.PerformanceRangeFilter()) })
+        }
         state.items.isEmpty() -> item(key = "empty") {
             EmptyView(
                 title = stringResource(if (state.errorMessage != null) R.string.common_list_failed else R.string.performance_list_empty),

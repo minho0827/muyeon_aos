@@ -22,6 +22,24 @@ class PerformanceRepositoryImpl(
         safeApiCall(moshi) { api.page(genre, subGenre, tag, cursor, CursorPaging.DEFAULT_LIMIT) }
             .map { CursorPage(it.items.orEmpty().mapNotNull { d -> d.toSummary() }, it.next) }
 
+    override suspend fun pageFiltered(
+        genre: String?, subGenre: String?, tag: String?, cursor: String?,
+        from: String?, to: String?, sidos: String?, gu: String?,
+    ): ApiResult<CursorPage<PerformanceSummary>> =
+        safeApiCall(moshi) { api.pageFiltered(genre, subGenre, tag, cursor, CursorPaging.DEFAULT_LIMIT, from, to, sidos, gu) }
+            .map { CursorPage(it.items.orEmpty().mapNotNull { d -> d.toSummary() }, it.next, it.total) }
+
+    override suspend fun regions(): ApiResult<List<com.muyeon.domain.model.performance.PerformanceRegion>> =
+        safeApiCall(moshi) { api.regions() }.map { dto ->
+            dto.items.orEmpty().mapNotNull { r ->
+                val code = r.sido?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                com.muyeon.domain.model.performance.PerformanceRegion(
+                    code, r.name ?: code, r.count ?: 0,
+                    r.gus.orEmpty().mapNotNull { g -> g.name?.takeIf { it.isNotBlank() }?.let { it to (g.count ?: 0) } },
+                )
+            }
+        }
+
     override suspend fun detail(id: Long): ApiResult<PerformanceDetail> =
         when (val r = safeApiCall(moshi) { api.detail(id) }) {
             is ApiResult.Error -> r

@@ -46,6 +46,11 @@ fun CastingHomeScreen(
             selected = body.current,
             onSelect = body::jump,
         )
+        // ★ 2026-12-19 공연 칸 거르기 줄 — 캐스팅에서는 자리 그대로 흐리게(누를 수 없음, 칸 바꿀 때 밀림 없게).
+        com.muyeon.app.ui.performance.components.PerformanceRangeRow(
+            range = com.muyeon.domain.model.performance.PerformanceRangeFilter(),
+            onChange = {}, onQuick = {}, onOpenDate = {}, onOpenRegion = {}, enabled = false,
+        )
         CastingStageBody(
             api = api,
             state = body,

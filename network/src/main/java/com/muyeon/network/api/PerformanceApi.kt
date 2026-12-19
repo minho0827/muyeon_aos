@@ -21,6 +21,24 @@ interface PerformanceApi {
         @Query("limit") limit: Int,
     ): Response<CursorPageDto<PerformanceDto>>
 
+    /** ★ 2026-12-19 날짜 · 지역 거르기(dev-1219-api 5절) — from · to 한국 날짜, sidos 2자리 코드, gu 이름. */
+    @GET(ApiEndpoints.Performances.PAGE)
+    suspend fun pageFiltered(
+        @Query("genre") genre: String? = null,
+        @Query("subGenre") subGenre: String? = null,
+        @Query("tag") tag: String? = null,
+        @Query("cursor") cursor: String? = null,
+        @Query("limit") limit: Int,
+        @Query("from") from: String? = null,
+        @Query("to") to: String? = null,
+        @Query("sidos") sidos: String? = null,
+        @Query("gu") gu: String? = null,
+    ): Response<CursorPageDto<PerformanceDto>>
+
+    /** ★ 2026-12-19 지역 시트 — GET /performances/regions. */
+    @GET("${ApiEndpoints.API}/performances/regions")
+    suspend fun regions(): Response<com.muyeon.network.dto.performance.PerformanceRegionsDto>
+
     @GET(ApiEndpoints.Performances.DETAIL)
     suspend fun detail(@Path("id") id: Long): Response<PerformanceDto>
 

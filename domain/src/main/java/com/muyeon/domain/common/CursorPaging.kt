@@ -16,7 +16,8 @@ object CursorPaging {
 }
 
 /** 서버 한 페이지 — 목록과 다음 커서. */
-data class CursorPage<T>(val items: List<T>, val nextCursor: String?)
+/** [total] — 서버가 전체 수를 줄 때만(12-19 공연 거르기 "공연 n개"). */
+data class CursorPage<T>(val items: List<T>, val nextCursor: String?, val total: Int? = null)
 
 /**
  * 커서 목록 진행 상태 — 화면 상태(UiState)에 그대로 넣어 쓴다.
