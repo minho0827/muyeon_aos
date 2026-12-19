@@ -31,6 +31,8 @@ val networkModule = module {
             .addInterceptor(ForceLogoutInterceptor { koin.get() })
             // 연결 실패·타임아웃 → '다시 시도' 팝업(웹 GlobalNetworkOverlay). 구현(:app)은 늦게 꺼낸다.
             .addInterceptor(com.muyeon.network.interceptor.NetworkRetryInterceptor { koin.get() })
+            // ★ 2026-12-19 포인트를 쓰거나 받은 응답 → 앱 잔액 저장소 다시 받기(받는 쪽은 :app 이 바인딩, 없으면 무시).
+            .addInterceptor(com.muyeon.network.interceptor.PointsChangeInterceptor { koin.getOrNull<com.muyeon.domain.common.PointsChangeSink>() })
             .apply {
                 if (BuildConfig.LOG_HTTP) addInterceptor(HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.BASIC })
             }

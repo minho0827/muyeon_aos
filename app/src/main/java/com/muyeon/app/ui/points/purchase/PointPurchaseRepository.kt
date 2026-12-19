@@ -12,12 +12,19 @@ interface PointPurchaseRepository {
     suspend fun balance(): Result<Long>
 }
 
-class PointPurchaseApi(private val http: NativeHttp) : PointPurchaseRepository {
+/**
+ * ★ 2026-12-19 잔액은 따로 /points/me 를 읽지 않고 앱 한 벌 잔액 저장소([com.muyeon.app.ui.points.PointBalanceStore])로.
+ *  충전 확인 응답의 잔액도 저장소에 넣는다(홈 P 동전 · 혜택 · MY 가 바로 같은 숫자).
+ */
+class PointPurchaseApi(private val http: NativeHttp, private val balances: com.muyeon.app.ui.points.PointBalanceStore) : PointPurchaseRepository {
     override val isLoggedIn: Boolean get() = http.isLoggedIn
     override suspend fun catalog() = http.get("/points/purchase/products").mapCatching { PurchaseCatalog.parse(it) }
     override suspend fun submitGoogle(p: StorePurchase) = http.call(
         "/points/purchase/google", "POST",
         JSONObject().put("productId", p.productId).put("purchaseToken", p.token).apply { p.orderId?.let { put("orderId", it) } },
-    ).mapCatching { PurchaseReceipt.parse(it) }
-    override suspend fun balance() = http.get("/points/me").mapCatching { JSONObject(it).optLong("balance") }
+    ).mapCatching { PurchaseReceipt.parse(it) }.onSuccess { balances.put(it.balance) }
+    override suspend fun balance(): Result<Long> = when (val r = balances.refresh()) {
+        is com.muyeon.domain.common.ApiResult.Success -> Result.success(r.data.balance)
+        is com.muyeon.domain.common.ApiResult.Error -> Result.failure(IllegalStateException(r.message))
+    }
 }

@@ -41,6 +41,8 @@ object SessionResets {
     fun install(context: Context, store: KeyValueStore) {
         val app = context.applicationContext
         SessionEvents.register { previous, _ ->
+            // ★ 2026-12-19 포인트 잔액 저장소(앱 한 벌) — 계정이 바뀌면 앞 계정 잔액을 버린다.
+            runCatching { org.koin.java.KoinJavaComponent.get<com.muyeon.app.ui.points.PointBalanceStore>(com.muyeon.app.ui.points.PointBalanceStore::class.java).clear() }
             if (previous != null) {
                 SessionKeys.clearPerUser(store)
                 app.getSharedPreferences("muyeon.calendar", Context.MODE_PRIVATE).edit().clear().apply()

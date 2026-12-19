@@ -52,7 +52,8 @@ val dataModule = module {
     // ★ 2026-12-05 스타일 탭
     single<com.muyeon.domain.repository.StyleRepository> { com.muyeon.data.repository.StyleRepositoryImpl(get(), get(), get()) }
     // ★ 2026-12-08 포인트
-    single<com.muyeon.domain.repository.PointsRepository> { com.muyeon.data.repository.PointsRepositoryImpl(get(), get()) }
+    // ★ 2026-12-19 PointsRepository 자리는 앱의 잔액 저장소(PointBalanceStore)가 맡는다 — 여기는 서버 호출 본체만.
+    single { com.muyeon.data.repository.PointsRepositoryImpl(get(), get()) }
     single<com.muyeon.domain.repository.LessonDepositRepository> { com.muyeon.data.repository.LessonDepositRepositoryImpl(get(), get()) } // ★ 12-14 채팅 예약금
     single<com.muyeon.domain.repository.BenefitsRepository> { com.muyeon.data.repository.BenefitsRepositoryImpl(get(), get()) }
     // ★ 2026-12-08 스타일탭 오픈 이벤트(좋아요 10개 → 기프티콘)

@@ -79,8 +79,6 @@ import com.muyeon.app.ui.reqlist.ReqPalette
 import com.muyeon.app.ui.reqlist.points
 import com.muyeon.app.ui.reqlist.reqShine
 import com.muyeon.app.ui.reqlist.reqStyle
-import com.muyeon.domain.common.ApiResult
-import com.muyeon.domain.repository.PointsRepository
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -162,13 +160,12 @@ private fun ComposeForm(
     val scope = rememberCoroutineScope()
     val gate = rememberQuoteProfileGate()
     val shortage = rememberPointShortage()
-    val pointsRepo: PointsRepository = koinInject()
+    // ★ 2026-12-19 잔액은 앱 한 벌 저장소(PointBalanceStore)를 구독 — 열 때 한 번 다시 받는다.
+    val balances: com.muyeon.app.ui.points.PointBalanceStore = koinInject()
     val costs by PointCosts.state.collectAsState()
     val cost = costs.cost(PointCostTable.QUOTE_SEND)
-    var balance by remember { mutableStateOf<Long?>(null) }
-    LaunchedEffect(Unit) {
-        (pointsRepo.me() as? ApiResult.Success)?.data?.let { balance = it.balance }
-    }
+    val balance by balances.balance.collectAsState()
+    LaunchedEffect(Unit) { balances.refresh() }
 
     val price = rememberSaveable(saver = com.muyeon.app.ui.quote.price.components.QuotePriceFormState.Saver) {
         com.muyeon.app.ui.quote.price.components.QuotePriceFormState(com.muyeon.app.ui.quote.price.QuotePriceInput(null))

@@ -77,6 +77,10 @@ class NativeHttp(context: Context) {
                         com.muyeon.app.chat.socket.ForceLogout.checkResponse(app, res.code, text)
                         throw ApiMessageError(messageOf(text, res.code), res.code, codeOf(text), dataOf(text), shortageOf(text))
                     }
+                    // ★ 2026-12-19 포인트를 쓰거나 받은 응답 → 앱 잔액 저장소(PointBalanceStore) 다시 받기.
+                    if (com.muyeon.domain.common.PointsChangeSink.looksLikePointsChange(method, path, text)) {
+                        runCatching { org.koin.java.KoinJavaComponent.getOrNull<com.muyeon.domain.common.PointsChangeSink>(com.muyeon.domain.common.PointsChangeSink::class.java)?.pointsMayHaveChanged() }
+                    }
                     text
                 }
             }

@@ -120,6 +120,10 @@ val viewModelModule = module {
     // ★ 2026-12-16 AI 레슨 만들기 흐름 하나(SavedStateHandle + 임시 저장).
     viewModel { com.muyeon.app.ui.ailesson.AiLessonViewModel(get(), get(), get(), covers = get()) }
     // ★ 2026-12-08 포인트 2단계 혜택 — 진입점(MY·스타일 탭·스타일 상세)이 함께 보는 값은 앱에 하나.
+    // ★★ 2026-12-19 포인트 잔액은 앱 한 벌(PointBalanceStore) — PointsRepository 를 받는 모든 곳이 같은 객체를 본다.
+    single { com.muyeon.app.ui.points.PointBalanceStore(get<com.muyeon.data.repository.PointsRepositoryImpl>(), get()) }
+    single<com.muyeon.domain.repository.PointsRepository> { get<com.muyeon.app.ui.points.PointBalanceStore>() }
+    single<com.muyeon.domain.common.PointsChangeSink> { get<com.muyeon.app.ui.points.PointBalanceStore>() }
     single { com.muyeon.app.ui.benefits.BenefitsAccess(get(), get(), get()) }
     // ★ 2026-12-08 MY '친구 초대' 줄 — 이벤트 켜짐(open)일 때만.
     single { com.muyeon.app.ui.invite.FriendInviteAccess(get()) }
@@ -138,7 +142,7 @@ val viewModelModule = module {
     // ★ 2026-12-17 대표 사진 기본 이미지(비트) — 쓰기 화면마다 koinViewModel(key = "cover.<화면>").
     single<com.muyeon.app.ui.cover.DefaultCoverRepository> { com.muyeon.app.ui.cover.DefaultCoverApi(com.muyeon.app.ui.common.NativeHttp(androidContext())) }
     // ★ 2026-12-17 포인트 구매(인앱 결제) — 서버 · 스토어 창구 · 미완료 마무리.
-    single<com.muyeon.app.ui.points.purchase.PointPurchaseRepository> { com.muyeon.app.ui.points.purchase.PointPurchaseApi(com.muyeon.app.ui.common.NativeHttp(androidContext())) }
+    single<com.muyeon.app.ui.points.purchase.PointPurchaseRepository> { com.muyeon.app.ui.points.purchase.PointPurchaseApi(com.muyeon.app.ui.common.NativeHttp(androidContext()), get()) }
     single<com.muyeon.app.ui.points.purchase.PointBilling> { com.muyeon.app.ui.points.purchase.GooglePointBilling(androidContext() as android.app.Application) }
     single { com.muyeon.app.ui.points.purchase.PointPurchaseSync(get(), get()) }
     viewModel { com.muyeon.app.ui.cover.DefaultCoverViewModel(get(), get()) }
