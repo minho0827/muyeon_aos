@@ -228,8 +228,14 @@ internal fun Modifier.bleed(side: androidx.compose.ui.unit.Dp) = layout { m, c -
 
 internal fun openProfile(actions: HomeActions, id: Long) = actions.native("openPublicProfile", mapOf("userId" to id.toString()))
 /** ★ 2026-11-15 홈 그리드의 무용수 카드는 무용수 상세로(구직 목록 SeekScreen 과 같은 길). */
-internal fun openArtist(actions: HomeActions, t: TeacherCard) =
-    if (t.isDancer) actions.openPath("/dancers/${t.id}") else openProfile(actions, t.id)
+internal fun openArtist(actions: HomeActions, t: TeacherCard, list: List<TeacherCard> = emptyList()) =
+    if (t.isDancer) actions.openPath("/dancers/${t.id}") else {
+        // ★ 2026-12-19 프로필 넘기기 — 이 그리드의 강사 순서를 맡긴다(무용수는 다른 화면이라 뺀다).
+        com.muyeon.app.ui.resume.ProfilePagerList.offer(
+            list.filter { !it.isDancer }.map { com.muyeon.app.ui.resume.ProfilePage(it.id.toInt(), it.name) }, t.id.toInt(),
+        )
+        openProfile(actions, t.id)
+    }
 
 /** 맨 아래 — 사업자 정보(법적 고지, 두 모드 공통). 공지는 홈에서 뺐다(사용자 결정 2026-11-08 — 나중에 MY). */
 internal fun LazyGridScope.footer(s: HomeUiState, actions: HomeActions) {

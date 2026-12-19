@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -144,7 +145,9 @@ class ResumeActivity : ResultActivity() {
         val route = intent.getStringExtra(EXTRA_ROUTE) ?: "list"
         val mode = ResumeMode.from(intent.getStringExtra(EXTRA_MODE)?.ifEmpty { null })
         val resumeIdExtra = intent.getIntExtra(EXTRA_RESUME_ID, 0)
-        val userId = intent.getIntExtra(EXTRA_USER_ID, 0)
+        val startUserId = intent.getIntExtra(EXTRA_USER_ID, 0)
+        // ★ 2026-12-19 프로필 넘기기 — 목록이 맡긴 순서(없으면 한 명만).
+        val pagerPages = if (route == "profile") ProfilePagerList.take(startUserId) else null
         val src = intent.getStringExtra(EXTRA_SRC)?.ifEmpty { null }
         val recruit = intent.getBooleanExtra(EXTRA_RECRUIT, false)
         val postingId = intent.getIntExtra(EXTRA_JOB_ID, 0)
@@ -166,6 +169,8 @@ class ResumeActivity : ResultActivity() {
             val prefs = remember { getSharedPreferences("muyeon.resume", MODE_PRIVATE) }
 
             fun back() { if (!nav.popBackStack()) finish() }
+            // 지금 보는 강사 — 넘기면 바뀐다(후기 · 레슨 문의가 이 강사를 따른다).
+            var userId by remember { androidx.compose.runtime.mutableIntStateOf(startUserId) }
 
             NavHost(nav, startDestination = route, popEnterTransition = com.muyeon.app.ui.common.nav.MuyeonNav.popEnter, popExitTransition = com.muyeon.app.ui.common.nav.MuyeonNav.popExit) {
                 composable("list") {
@@ -230,8 +235,9 @@ class ResumeActivity : ResultActivity() {
                     val gate = com.muyeon.app.ui.common.rememberTypeGate()
                     // ★ 2026-11-19 원장·공연팀 유형이면 넘겨받지 않아도 채용 모드(웹과 같은 규칙, RecruitMode).
                     val recruitNow = RecruitMode.of(recruit, com.muyeon.app.ui.common.rememberActiveType())
+                    val page: @Composable (Int) -> Unit = { pageUid ->
                     PublicProfileScreen(
-                        api = api, reviewApi = reviewApi, userId = userId, src = src,
+                        api = api, reviewApi = reviewApi, userId = pageUid, src = src,
                         recruitMode = recruitNow,
                         // 채팅방에서 연 프로필은 열람 전용 — 하단 CTA 숨김(iOS src:"chat", hideCta:true)
                         hideCta = src == "chat",
@@ -262,7 +268,7 @@ class ResumeActivity : ResultActivity() {
                         //  확인에 실패하면 그대로 위저드 — 서버가 판정한다.
                         //  ★ 2026-11-16 흐름은 공용 함수(LessonInquiry) — 무용수 상세도 같이 쓴다.
                         onRequestQuote = { category ->
-                            scope.launch { com.muyeon.app.ui.quote.LessonInquiry.start(this@ResumeActivity, userId, category) }
+                            scope.launch { com.muyeon.app.ui.quote.LessonInquiry.start(this@ResumeActivity, pageUid, category) }
                         },
                         onOpenReviews = { nav.navigate("reviews") },
                         onEditMyReview = { nav.navigate("myReviewEdit") },
@@ -270,6 +276,9 @@ class ResumeActivity : ResultActivity() {
                         // 이미 요청·응답 존재 → 받은 견적 상세(iOS presentReceivedQuotes)
                         onOpenReceivedQuotes = { qid -> com.muyeon.app.ui.quote.LessonInquiry.openReceived(this@ResumeActivity, qid) },
                     )
+                    }
+                    if (pagerPages == null) page(startUserId)
+                    else ProfilePager(pagerPages, startUserId, onCurrent = { userId = it; ProfilePagerList.lastViewed = it }, page = page)
                     com.muyeon.app.ui.common.TypeGateHost(gate)
                     chatLimit?.let { e ->
                         RecruitChatLimitDialog(

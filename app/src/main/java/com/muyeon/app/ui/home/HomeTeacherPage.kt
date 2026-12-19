@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -56,6 +57,20 @@ internal fun HomeTeacherPage(
     val a = state.artistsOf(genre)
     CursorLoadMoreEffect(grid, canLoad = isCurrent && state.mode == HomeMode.TEACHERS && a.cursor.canAutoLoad && !a.isLoadingMore, onLoadMore = { onLoadMore(genre) })
 
+    // ★ 2026-12-19 프로필을 넘기다 돌아오면 마지막에 본 강사 카드가 보이게(머리 칸 수만큼 밀어 맞춘다).
+    val backScope = androidx.compose.runtime.rememberCoroutineScope()
+    androidx.lifecycle.compose.LifecycleResumeEffect(isCurrent) {
+        val last = com.muyeon.app.ui.resume.ProfilePagerList.lastViewed
+        if (isCurrent && last != null) {
+            com.muyeon.app.ui.resume.ProfilePagerList.lastViewed = null
+            val i = a.items.indexOfFirst { it.id.toInt() == last }
+            val head = if (genre == HomeArtistsUseCase.ALL) 2 else 1
+            if (i >= 0 && grid.layoutInfo.visibleItemsInfo.none { it.key == a.items[i].id }) {
+                backScope.launch { grid.scrollToItem(i + head) }
+            }
+        }
+        onPauseOrDispose { }
+    }
     PullToRefreshBox(state.isRefreshing && isCurrent, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
         LazyVerticalGrid(
             GridCells.Fixed(2), Modifier.fillMaxSize(), grid,
@@ -67,7 +82,7 @@ internal fun HomeTeacherPage(
                 // 맨 위 넘기는 배너 — 사진 있는 강사(부스트 먼저, 서버 순서) 최대 10명.
                 HomeBannerPager(
                     a.items.filter { it.image != null }.take(BANNER_COUNT).map { t ->
-                        HomeBanner(t.id, t.image!!, t.name, t.genres.joinToString(" · ").ifBlank { null }) { openArtist(actions, t) }
+                        HomeBanner(t.id, t.image!!, t.name, t.genres.joinToString(" · ").ifBlank { null }) { openArtist(actions, t, a.items) }
                     },
                     onAll = null, modifier = Modifier.bleed(16.dp),
                 )
@@ -79,7 +94,7 @@ internal fun HomeTeacherPage(
                     EmptyView(stringResource(if (a.errorMessage != null) R.string.home_artists_failed else R.string.home_artists_empty),
                         buttonText = a.errorMessage?.let { stringResource(R.string.common_retry) }, onButton = { onRetry(genre) })
                 }
-                else -> items(a.items, key = { it.id }) { t -> ArtistCard(t, onClick = { openArtist(actions, t) }) }
+                else -> items(a.items, key = { it.id }) { t -> ArtistCard(t, onClick = { openArtist(actions, t, a.items) }) }
             }
             if (!(a.items.isEmpty() && a.isInitialLoading)) item(key = "more", span = FULL) { CursorListFooter(a.isLoadingMore, a.moreError, a.cursor.needsTap || a.moreError != null, onLoadMore = { onLoadMore(genre) }) }
             if (!a.cursor.hasMore && a.items.isNotEmpty()) footer()
