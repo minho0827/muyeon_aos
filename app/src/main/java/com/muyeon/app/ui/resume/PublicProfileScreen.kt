@@ -468,6 +468,9 @@ private fun ProfileSections(
     p: PublicProfile, reviews: ReviewList?, isSelf: Boolean, onOpenReviews: () -> Unit,
     mineActions: @Composable () -> Unit = {},
 ) {
+    val ctx = LocalContext.current
+    val careerApi = remember { ResumeApi(com.muyeon.app.utils.TokenManager.getAccessToken(ctx)) }
+    val onOpenFellow: (Int) -> Unit = { uid -> (ctx as? android.app.Activity)?.let { a -> com.muyeon.app.webview.NativeActionRouter.open(a, "openPublicProfile", org.json.JSONObject().put("userId", uid)) } }
     Column(Modifier.fillMaxWidth()) {
         p.intro?.replace("\r", "")?.takeIf { it.isNotEmpty() }?.let {
             ProfileSection("소개글") {
@@ -527,13 +530,9 @@ private fun ProfileSections(
             }
         }
         p.performances?.takeIf { it.isNotEmpty() }?.let { perfs ->
+            // ★ 2026-12-19 그 자리에서 펼쳐지는 줄 + 형광펜 + 정보 수정 요청(본인: 사진 올리기 · 작품 연결).
             ProfileSection("공연 이력") {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    perfs.forEach { pf ->
-                        val line = listOf("${pf.year} ${pf.title}", pf.role).filter { it.isNotBlank() }.joinToString(" · ")
-                        BodyText(line.trim())
-                    }
-                }
+                CareerPerfSection(perfs, p.id, p.name, isOwner = isSelf, api = careerApi, onOpenProfile = onOpenFellow)
             }
         }
         p.awards?.takeIf { it.isNotEmpty() }?.let { ProfileSection("수상 이력") { LineList(it) } }

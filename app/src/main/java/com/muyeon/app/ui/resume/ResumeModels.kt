@@ -39,11 +39,21 @@ data class CareerItem(
         .put("academy", academy).put("position", position).put("classes", classes).put("period", period)
 }
 
-data class PerfItem(var year: String = "", var title: String = "", var role: String = "") {
+data class PerfItem(
+    var year: String = "", var title: String = "", var role: String = "",
+    /** ★ 2026-12-19 연결된 작품(공연 표 id) — 없으면 글만 보이는 줄. */
+    var performanceId: Int? = null,
+) {
     companion object {
-        fun from(o: JSONObject) = PerfItem(o.optString("year"), o.optString("title"), o.optString("role"))
+        fun from(o: JSONObject) = PerfItem(
+            o.optString("year"), o.optString("title"), o.optString("role"),
+            if (o.isNull("performanceId")) null else o.optInt("performanceId").takeIf { it > 0 },
+        )
     }
-    fun toJson(): JSONObject = JSONObject().put("year", year).put("title", title).put("role", role)
+    /** 저장 — 연결이 있으면 그대로 보낸다. 없으면 키를 빼서 서버가 같은 줄(연도 + 제목)의 연결을 이어 붙이게 한다(null 은 끊기라 보내지 않는다). */
+    fun toJson(): JSONObject = JSONObject().put("year", year).put("title", title).put("role", role).also { j ->
+        performanceId?.let { j.put("performanceId", it) }
+    }
 }
 
 data class ResumeBasic(

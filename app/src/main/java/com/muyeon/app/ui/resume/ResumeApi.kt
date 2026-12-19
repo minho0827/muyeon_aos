@@ -171,6 +171,28 @@ class ResumeApi(internal val token: String?) {
 
     suspend fun markUiFlag(key: String) { call("/auth/me/ui-flags", "PATCH", JSONObject().put(key, true)) }
 
+    // ── ★ 2026-12-19 공연 이력 펼침 · 정보 수정 요청(dev-1219-api 4절) ──
+
+    /** GET /performances/works?ids=&userId= — 연결된 작품 요약(없는 id 는 빠진다 · 최대 30). */
+    suspend fun careerWorks(ids: List<Int>, userId: Int): Result<List<CareerWork>> {
+        if (ids.isEmpty()) return Result.success(emptyList())
+        return call("/performances/works?ids=${ids.distinct().take(30).joinToString(",")}&userId=$userId").map(CareerWork::list)
+    }
+
+    /** GET /me/profile-fix-requests — 내가 보낸 요청(최근 50). */
+    suspend fun myFixRequests(): Result<List<FixRequest>> = call("/me/profile-fix-requests").map(FixRequest::list)
+
+    /** POST /me/profile-fix-requests — 429 FIX_REQUEST_DAILY_LIMIT 는 같은 줄 하루 한 번. */
+    suspend fun sendFixRequest(d: FixRequestDraft): Result<Unit> = call("/me/profile-fix-requests", "POST", d.toJson()).map { }
+
+    /** GET /performances/link-search?q= — 강사 본인 [작품 연결] 검색(2자 이상). */
+    suspend fun linkSearch(q: String): Result<List<CareerWork>> =
+        call("/performances/link-search?q=" + URLEncoder.encode(q.trim(), "UTF-8")).map(CareerWork::list)
+
+    /** PUT /me/performance-links — 내 이력 줄(연도 + 제목)에 작품 연결 · null 이면 끊기. */
+    suspend fun linkPerformance(year: String, title: String, performanceId: Int?): Result<Unit> =
+        call("/me/performance-links", "PUT", JSONObject().put("year", year).put("title", title).put("performanceId", performanceId ?: JSONObject.NULL)).map { }
+
     // ── 공개 프로필 ──
 
     /** GET /teachers/:id (preview=본인이 일반회원 시점으로 확인). */
