@@ -16,8 +16,8 @@ class FloatingPlacementTest {
     @Test fun mySubPageHasNone() = assertEquals(Kind.NONE, kind("/my/credentials"))
 
     @Test fun homeHasNoPlaneSince1219() = assertEquals(Kind.NONE, kind("/home"))
-    @Test fun lessonsShowsLessonForHobby() = assertEquals(Kind.LESSON_REQUEST, kind("/lessons?genre=ballet", type = "HOBBY", held = null))
-    @Test fun lessonsShowsLessonForAcademy() = assertEquals(Kind.LESSON_REQUEST, kind("/lessons", type = "ACADEMY", held = listOf("GENERAL", "ACADEMY")))
+    @Test fun lessonsNoPlaneForHobby() = assertEquals(Kind.NONE, kind("/lessons?genre=ballet", type = "HOBBY", held = null))
+    @Test fun lessonsNoPlaneForAcademy() = assertEquals(Kind.NONE, kind("/lessons", type = "ACADEMY", held = listOf("GENERAL", "ACADEMY")))
     @Test fun homeNoneForGuest() = assertEquals(Kind.NONE, kind("/home", loggedIn = false, type = null, held = null))
     @Test fun lessonsNoneForTeacher() = assertEquals(Kind.NONE, kind("/lessons", type = "TEACHER", held = listOf("TEACHER")))
     @Test fun lessonDetailNone() = assertEquals(Kind.NONE, kind("/lessons/123"))
