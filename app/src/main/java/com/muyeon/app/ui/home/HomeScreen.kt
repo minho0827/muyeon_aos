@@ -198,7 +198,7 @@ fun HomeScreen(isLoggedIn: Boolean, actions: HomeActions, viewModel: HomeViewMod
     com.muyeon.app.ui.components.LessonRequestFloatButton(
         visible = floatState.visible && s.mode == HomeMode.LESSONS,
         onClick = { com.muyeon.app.ui.quote.QuoteWizardActivity.start(context, null, null) },
-        modifier = Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(end = 16.dp, bottom = nav + HOME_TAB_BAR_H + 14.dp),
+        modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = nav + HOME_TAB_BAR_H + 10.dp),
     )
     }
     if (editOrder) com.muyeon.app.ui.home.components.GenreOrderEditor(

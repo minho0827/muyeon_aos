@@ -341,11 +341,7 @@ fun ReqListScreen(
         }
         ReqUndoBar(undo, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
         // ★ 2026-12-19 떠 있는 [레슨 / 요청] — 강사도 배우는 쪽으로 요청할 수 있다. 되돌리기 줄(아래 66) 위에 둔다.
-        com.muyeon.app.ui.components.LessonRequestFloatButton(
-            visible = floatState.visible && detailId == null && hideId == null && !filterOpen,
-            onClick = { com.muyeon.app.ui.quote.QuoteWizardActivity.start(context, null, null) },
-            modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = 76.dp),
-        )
+        // ★ 12-19 사용자: 강사가 요청을 보는 목록이라 [레슨 요청] 떠 있는 카드 없음.
 
         // 필터 시트.
         ReqOverlay(filterOpen, onDismiss = { filterOpen = false }) {

@@ -9,6 +9,13 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -89,9 +96,11 @@ fun rememberLessonRequestFloatState(offsetFromTopDp: () -> Float?): LessonReques
 }
 
 /**
- * ★ 2026-12-19 홈 · 레슨 요청 목록의 떠 있는 [레슨 / 요청] 버튼(확정 시안 1번).
- *   지름 58 흰 원 + 주황 테두리 2.5 · 주황 글자(12-19 바꿈) · Pretendard 800 14sp 두 줄. 숨을 때 0.2초 동안 24dp 내려가며 흐려짐(자리 유지 — 그리기만 바뀐다).
- *   동작 줄이기(애니메이션 끔)면 움직임 없이 바로. 누르면 0.1초 눌림 뒤 [onClick].
+ * ★ 2026-12-19 홈 · 레슨 요청 목록의 떠 있는 레슨 요청 카드(사용자 선택 시안 8번 · 아래 띠).
+ *   좌우 16 여백 꽉 찬 폭 · 높이 60 · 흰 바탕 · 모서리 14 · 연한 테두리 + 그림자.
+ *   왼쪽 "찾는 레슨이 없나요?"(800 14) / "요청하면 강사가 견적"(500 12 회색) · 오른쪽 주황 [요청하기] 80×40.
+ *   숨을 때 0.2초 동안 24dp 내려가며 흐려짐(자리 유지 — 그리기만 바뀐다). 동작 줄이기면 바로. 카드 어디를 눌러도 [onClick].
+ *   글자 크기는 앱 설정을 따르지 않고 고정(한 줄씩, 자동 축소 없음).
  */
 @Composable
 fun LessonRequestFloatButton(visible: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -99,21 +108,24 @@ fun LessonRequestFloatButton(visible: Boolean, onClick: () -> Unit, modifier: Mo
     val spec = if (still) snap<Float>() else tween(200)
     val a by animateFloatAsState(if (visible) 1f else 0f, spec, label = "lrfAlpha")
     var pressed by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (pressed && !still) 0.92f else 1f, tween(100), label = "lrfPress")
+    val scale by animateFloatAsState(if (pressed && !still) 0.98f else 1f, tween(100), label = "lrfPress")
     var last by remember { mutableLongStateOf(0L) }
     val density = LocalDensity.current
     val desc = stringResource(R.string.lesson_request_float_desc)
-    Column(
+    val shape = RoundedCornerShape(14.dp)
+    Row(
         modifier
-            .size(58.dp)
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .height(60.dp)
             .graphicsLayer {
                 alpha = a
                 translationY = (1f - a) * with(density) { 24.dp.toPx() }
                 scaleX = scale; scaleY = scale
             }
-            .shadow(if (a > 0f) 8.dp else 0.dp, CircleShape)
-            .background(AppColors.Surface, CircleShape)
-            .border(2.5.dp, AppColors.Primary, CircleShape)
+            .shadow(if (a > 0f) 10.dp else 0.dp, shape)
+            .background(AppColors.Surface, shape)
+            .border(1.dp, AppColors.ChipBorder, shape)
             .pointerInput(visible) {
                 if (!visible) return@pointerInput
                 detectTapGestures(
@@ -124,17 +136,23 @@ fun LessonRequestFloatButton(visible: Boolean, onClick: () -> Unit, modifier: Mo
                     },
                 )
             }
-            .semantics { contentDescription = desc; role = Role.Button }
-            .testTag("home.lessonRequestFloat"),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .semantics(mergeDescendants = true) { contentDescription = desc; role = Role.Button }
+            .testTag("home.lessonRequestFloat")
+            .padding(start = 16.dp, end = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        val style = androidx.compose.ui.text.TextStyle(
-            fontFamily = AppFonts.Pretendard, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, lineHeight = 16.sp,
-            color = AppColors.Primary, textAlign = TextAlign.Center,
-        )
-        // 글자 크기는 앱 설정을 따르지 않고 고정(원 안 두 줄이 넘치지 않게).
-        Text(stringResource(R.string.lesson_request_float_line1), style = style, maxLines = 1, softWrap = false)
-        Text(stringResource(R.string.lesson_request_float_line2), style = style, maxLines = 1, softWrap = false)
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.lesson_request_card_title), maxLines = 1, softWrap = false,
+                style = TextStyle(fontFamily = AppFonts.Pretendard, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, lineHeight = 18.sp, color = AppColors.TextHead))
+            Text(stringResource(R.string.lesson_request_card_sub), maxLines = 1, softWrap = false,
+                style = TextStyle(fontFamily = AppFonts.Pretendard, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, color = AppColors.TextSub))
+        }
+        Box(
+            Modifier.size(width = 80.dp, height = 40.dp).background(AppColors.Primary, RoundedCornerShape(10.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(stringResource(R.string.lesson_request_card_go), maxLines = 1, softWrap = false,
+                style = TextStyle(fontFamily = AppFonts.Pretendard, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, lineHeight = 18.sp, color = AppColors.Surface, textAlign = TextAlign.Center))
+        }
     }
 }

@@ -158,11 +158,7 @@ fun QuoteFeedScreen(
             }
         }
     }
-    com.muyeon.app.ui.components.LessonRequestFloatButton(
-        visible = floatState.visible && sheetId == null,
-        onClick = { com.muyeon.app.ui.quote.QuoteWizardActivity.start(context, null, null) },
-        modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = 20.dp),
-    )
+        // ★ 12-19 사용자: 강사가 요청을 보는 목록이라 [레슨 요청] 떠 있는 카드 없음.
 
     // 요청서 상세 시트 — 일반 회원 · 비회원 · 내 요청.
     val sheetItem = s.items.firstOrNull { it.id == sheetId }
