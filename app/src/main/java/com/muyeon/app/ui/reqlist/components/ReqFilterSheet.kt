@@ -252,15 +252,14 @@ private fun RegionGroup(draft: ReqListFilter, onDraft: (ReqListFilter) -> Unit, 
             val focusName = names[focus] ?: ""
             val allOn = focus in draft.regionCodes
             Column(Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(AppColors.SurfaceMuted).padding(10.dp)) {
-                Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(focusName, style = AppTypography.Body14SemiBold, color = AppColors.TextHead, modifier = Modifier.weight(1f))
-                    Chip(stringResource(R.string.reqlist_f_sido_all, focusName), allOn, tag = "reqlist.f.sidoAll") { onDraft(draft.toggleSido(focus)) }
-                }
+                // ★ 12-19 사용자: '인천 전체'를 제목 줄 오른쪽 끝이 아니라 구 칩들 맨 앞 칩으로.
+                Text(focusName, style = AppTypography.Body14SemiBold, color = AppColors.TextHead, modifier = Modifier.padding(bottom = 8.dp))
                 val gus = guOf(focus)
                 FlowRow(
                     Modifier.heightIn(max = 150.dp).verticalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    Chip(stringResource(R.string.reqlist_f_sido_all, focusName), allOn, tag = "reqlist.f.sidoAll") { onDraft(draft.toggleSido(focus)) }
                     gus.forEach { g -> Chip(g.name, g.code in draft.regionCodes, dim = allOn, tag = "reqlist.f.gu.${g.code}") { onDraft(draft.toggleGu(g.code)) } }
                 }
             }
