@@ -593,27 +593,46 @@ private fun ResponseCard(
                     // ★ 2026-12-19 받은 견적 카드 A안 — 접힌 카드는 한마디 두 줄 미리 보기, [견적 보기]로 펼침.
                     maxLines = if (expanded) Int.MAX_VALUE else 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.animateContentSize(),
+                    modifier = Modifier.animateContentSize(androidx.compose.animation.core.tween(200)),
                 )
             }
         }
 
         // 카드 액션 — 강사 프로필 / 채팅 / 채택. 철회한 제안은 채택·채팅 대신 안내(서버도 막는다).
+        // ★ 12-19 컴포넌트 분리 — 철회 안내 · 버튼 칸은 따로 만든 컴포넌트를 고르기만.
         if (mark is QuoteResponseMark.Withdrawn) WithdrawnResponseNotice(mark, Modifier.padding(top = 12.dp))
-        else Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            // ★ 2026-12-19 A안 — 늘 [견적 보기 / 접기] [채팅] 두 칸(같은 크기). 펼치면 아래 [강사프로필] [채택하기].
+        else ResponseCardActions(
+            expanded = expanded, busy = busy, anyBusy = anyBusy, isClosed = isClosed, hasAccepted = hasAccepted,
+            hasProfile = pro?.id != null, onToggleExpand = onToggleExpand, onChat = onChat, onProfile = onProfile, onAccept = onAccept,
+        )
+    }
+}
+
+/**
+ * ★ 2026-12-19 A안 — 늘 [견적 보기 / 접기] [채팅] 두 칸(같은 크기). 펼치면 아래 [강사프로필] [채택하기].
+ *   사용자가 눌러 여는 펼침이라 아래 줄은 0.2초 높이 · 투명도로 부드럽게.
+ */
+@Composable
+private fun ResponseCardActions(
+    expanded: Boolean, busy: Boolean, anyBusy: Boolean, isClosed: Boolean, hasAccepted: Boolean, hasProfile: Boolean,
+    onToggleExpand: () -> Unit, onChat: () -> Unit, onProfile: () -> Unit, onAccept: () -> Unit,
+) {
+    Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CardButton(if (expanded) "접기" else "견적 보기", filled = false, modifier = Modifier.weight(1f).testTag("quote.response.expand"), onClick = onToggleExpand)
+            CardButton(
+                if (busy) "연결 중…" else "채팅",
+                filled = !isClosed, enabled = !anyBusy && !isClosed, modifier = Modifier.weight(1f), onClick = onChat,
+            )
+        }
+        androidx.compose.animation.AnimatedVisibility(
+            expanded,
+            enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(200)) + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200)),
+            exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(200)) + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(200)),
+        ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CardButton(if (expanded) "접기" else "견적 보기", filled = false, modifier = Modifier.weight(1f).testTag("quote.response.expand"), onClick = onToggleExpand)
-                CardButton(
-                    if (busy) "연결 중…" else "채팅",
-                    filled = !isClosed, enabled = !anyBusy && !isClosed, modifier = Modifier.weight(1f), onClick = onChat,
-                )
-            }
-            androidx.compose.animation.AnimatedVisibility(expanded) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CardButton("강사프로필", filled = false, enabled = pro?.id != null, modifier = Modifier.weight(1f), onClick = onProfile)
-                    CardButton("채택하기", filled = false, enabled = !anyBusy && !hasAccepted, modifier = Modifier.weight(1f), onClick = onAccept)
-                }
+                CardButton("강사프로필", filled = false, enabled = hasProfile, modifier = Modifier.weight(1f), onClick = onProfile)
+                CardButton("채택하기", filled = false, enabled = !anyBusy && !hasAccepted, modifier = Modifier.weight(1f), onClick = onAccept)
             }
         }
     }

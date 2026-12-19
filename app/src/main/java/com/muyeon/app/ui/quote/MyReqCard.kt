@@ -96,31 +96,64 @@ fun MyReqCard(q: MyQuoteSummary, done: Boolean, onOpen: () -> Unit, onAgain: () 
                 Cell("형태", MyReqCardText.format(q))
             }
         }
-        Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (count > 0 && !done) {
-                QuoteAvatarStack(q.avatarImages, "강사", 26.dp)
-                Spacer(Modifier.width(8.dp))
-            }
-            Text(
-                if (count > 0) "받은 견적 ${count}건" else if (done) "받은 견적 없음" else "견적 기다리는 중",
-                style = reqStyle(13f, 700, if (count > 0) Color(0xFF3A2A22) else Color(0xFF9C8E84), 1f),
-                modifier = Modifier.weight(1f), maxLines = 1,
-            )
-            val primary = !done && count > 0
-            Box(
-                Modifier.width(104.dp).height(40.dp).clip(RoundedCornerShape(10.dp))
-                    .background(if (primary) AppColors.Primary else Color.White)
-                    .then(if (primary) Modifier else Modifier.border(1.dp, Color(0xFFE6DDD6), RoundedCornerShape(10.dp)))
-                    .clickable(onClick = if (done) onAgain else onOpen)
-                    .testTag("myreq.go.${q.id}"),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    when { done -> "다시 요청"; count > 0 -> "견적 보기"; else -> "요청 보기" },
-                    style = reqStyle(13f, 700, if (primary) Color.White else Color(0xFF3A2A22), 1f), maxLines = 1, softWrap = false,
-                )
-            }
+        // ★ 12-19 컴포넌트 분리 — 아래 견적 줄은 상태마다 따로 만든 컴포넌트(높이 40 고정)를 고르기만.
+        when {
+            done -> DoneQuoteFooter(count, onAgain, q.id)
+            count > 0 -> ReceivedQuoteFooter(q.avatarImages, count, onOpen, q.id)
+            else -> WaitingQuoteFooter(onOpen, q.id)
         }
+    }
+}
+
+/** 진행 중 · 받은 견적 있음 — 강사 얼굴 겹침 · "받은 견적 n건" · 주황 [견적 보기]. */
+@Composable
+private fun ReceivedQuoteFooter(avatars: List<String?>, count: Int, onOpen: () -> Unit, id: Int) {
+    Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+        QuoteAvatarStack(avatars, "강사", 26.dp)
+        Spacer(Modifier.width(8.dp))
+        FooterLabel("받은 견적 ${count}건", strong = true)
+        FooterButton("견적 보기", primary = true, id = id, onClick = onOpen)
+    }
+}
+
+/** 진행 중 · 아직 견적 없음 — "견적 기다리는 중" · [요청 보기]. */
+@Composable
+private fun WaitingQuoteFooter(onOpen: () -> Unit, id: Int) {
+    Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+        FooterLabel("견적 기다리는 중", strong = false)
+        FooterButton("요청 보기", primary = false, id = id, onClick = onOpen)
+    }
+}
+
+/** 마감 — "받은 견적 n건 / 없음" · [다시 요청]. */
+@Composable
+private fun DoneQuoteFooter(count: Int, onAgain: () -> Unit, id: Int) {
+    Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+        FooterLabel(if (count > 0) "받은 견적 ${count}건" else "받은 견적 없음", strong = count > 0)
+        FooterButton("다시 요청", primary = false, id = id, onClick = onAgain)
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.FooterLabel(text: String, strong: Boolean) {
+    Text(
+        text, style = reqStyle(13f, 700, if (strong) Color(0xFF3A2A22) else Color(0xFF9C8E84), 1f),
+        modifier = Modifier.weight(1f), maxLines = 1,
+    )
+}
+
+/** 아래 버튼 — 104×40 고정. */
+@Composable
+private fun FooterButton(text: String, primary: Boolean, id: Int, onClick: () -> Unit) {
+    Box(
+        Modifier.width(104.dp).height(40.dp).clip(RoundedCornerShape(10.dp))
+            .background(if (primary) AppColors.Primary else Color.White)
+            .then(if (primary) Modifier else Modifier.border(1.dp, Color(0xFFE6DDD6), RoundedCornerShape(10.dp)))
+            .clickable(onClick = onClick)
+            .testTag("myreq.go.$id"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = reqStyle(13f, 700, if (primary) Color.White else Color(0xFF3A2A22), 1f), maxLines = 1, softWrap = false)
     }
 }
 
