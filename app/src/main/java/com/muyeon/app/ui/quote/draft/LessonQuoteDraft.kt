@@ -138,7 +138,8 @@ object QuoteDraftRules {
 
 /**
  * 마법사를 열 때 — 초안 확인 중 / 묻기([이어서 작성하기] · [새로 작성하기]) / 바로 이어 쓰기(푸시 · 딥링크) / 초안 없음.
- *  그냥 열었을 때는 같은 레슨 종류 · 같은 지정 강사(둘 다 없음 포함)의 초안일 때만 묻는다(iOS 와 같음).
+ *  그냥 열었을 때 — 종류 없이(종류 고르기부터) 열었으면 초안이 있으면 묻는다([이어서 작성하기] = 초안의 종류 · 단계로).
+ *  종류가 정해진 채 열었으면 같은 레슨 종류 · 같은 지정 강사(둘 다 없음 포함)의 초안일 때만 묻는다(iOS 와 같음).
  *  '같은 조건으로 요청'처럼 미리 채워 온 마법사([prefilled])는 묻지 않는다.
  */
 sealed interface QuoteDraftGate {
@@ -158,6 +159,7 @@ sealed interface QuoteDraftGate {
             draft == null -> None
             fromPush -> Resume(draft)
             prefilled -> None
+            categoryId.isNullOrBlank() -> Ask(draft)
             sameRequest(draft, categoryId, targetTeacherId) -> Ask(draft)
             else -> None
         }

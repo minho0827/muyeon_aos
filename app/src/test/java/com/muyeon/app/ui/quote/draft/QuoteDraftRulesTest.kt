@@ -88,7 +88,9 @@ class QuoteDraftRulesTest {
         val open = LessonQuoteDraft(a, null, 1, "ballet", null, direct = false, target = null)
         val direct = LessonQuoteDraft(a, null, 1, "ballet", null, direct = true, target = "42")
         assertEquals(QuoteDraftGate.None, QuoteDraftGate.decide(open, false, categoryId = "jazz"))
-        assertEquals(QuoteDraftGate.None, QuoteDraftGate.decide(open, false, categoryId = ""))
+        // 종류 없이(종류 고르기부터) 열면 초안이 있으면 묻는다
+        assertEquals(QuoteDraftGate.Ask(open), QuoteDraftGate.decide(open, false, categoryId = ""))
+        assertEquals(QuoteDraftGate.Ask(direct), QuoteDraftGate.decide(direct, false, categoryId = null))
         assertEquals(QuoteDraftGate.None, QuoteDraftGate.decide(open, false, categoryId = "ballet", targetTeacherId = "42"))
         assertEquals(QuoteDraftGate.Ask(direct), QuoteDraftGate.decide(direct, false, categoryId = "ballet", targetTeacherId = "42"))
         assertEquals(QuoteDraftGate.None, QuoteDraftGate.decide(direct, false, categoryId = "ballet", targetTeacherId = "7"))
