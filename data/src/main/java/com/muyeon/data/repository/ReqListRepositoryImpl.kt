@@ -13,6 +13,9 @@ class ReqListRepositoryImpl(private val api: ReqListApi, private val moshi: Mosh
     override suspend fun page(query: ReqListQuery): ApiResult<ReqListPage> =
         safeApiCall(moshi) { api.page(query.params()) }.map { it.toDomain(query.page) }
 
+    override suspend fun card(id: Long): ApiResult<com.muyeon.domain.model.reqlist.ReqListItem?> =
+        safeApiCall(moshi) { api.card(id) }.map { dto -> if (dto.open == false) null else dto.toCard(dto.dayCodes.orEmpty()) }
+
     override suspend fun hideQuote(quoteId: Long): ApiResult<Unit> = safeApiCall(moshi) { api.hideQuote(quoteId) }.map { }
     override suspend fun unhideQuote(quoteId: Long): ApiResult<Unit> = safeApiCall(moshi) { api.unhideQuote(quoteId) }.map { }
     override suspend fun hideRequester(userId: Long): ApiResult<Unit> = safeApiCall(moshi) { api.hideRequester(userId) }.map { }

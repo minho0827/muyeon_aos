@@ -11,6 +11,10 @@ import retrofit2.http.QueryMap
 
 /** 출처: ApiEndpoints.ReqList 주석. */
 interface ReqListApi {
+    /** ★ 2026-12-19 요청 카드 하나(알림 · 링크로 연 옛 요청) — GET /quotes/home/card/:id · 볼 수 없거나 취소됨이면 404. */
+    @GET("${ApiEndpoints.API}/quotes/home/card/{id}")
+    suspend fun card(@Path("id") id: Long): Response<com.muyeon.network.dto.quotefeed.QuoteFeedItemDto>
+
     @GET(ApiEndpoints.ReqList.AVAILABLE)
     suspend fun page(@QueryMap(encoded = false) query: Map<String, String>): Response<ReqListPageDto>
 

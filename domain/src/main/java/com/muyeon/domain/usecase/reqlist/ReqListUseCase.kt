@@ -36,6 +36,8 @@ class ReqListUseCase(private val repo: ReqListRepository) {
      *   못 찾으면 null(마감 · 삭제 · 숨김 · 오래된 요청). 단건 카드 API 가 없어 목록에서 찾는다.
      */
     suspend fun find(id: Long, pages: Int = LINK_PAGES): ReqListItem? {
+        // ★ 12-19 단건 카드 API 먼저(어떤 알림으로 열어도 같은 카드) — 예전 서버 · 실패면 목록에서 찾는다.
+        (repo.card(id) as? ApiResult.Success)?.data?.let { return it }
         for (tab in ReqRequesterType.entries) {
             for (page in 0 until pages) {
                 val r = repo.page(ReqListQuery(tab = tab, sort = ReqSort.NEW, page = page)) as? ApiResult.Success ?: break

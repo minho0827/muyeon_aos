@@ -45,6 +45,9 @@ data class QuoteFeedItemDto(
     val expiresAt: String? = null,
     val targetTeacherId: Long? = null,
     val placeOwner: String? = null,
+    // ★ 2026-12-19 카드 하나(GET /quotes/home/card/:id) — 지금 견적을 받는 중인지 · 상태.
+    val open: Boolean? = null,
+    val status: String? = null,
 ) {
     /** 새 카드 칸 — cardTitle 이 없으면(예전 서버) null. */
     fun toCard(dayCodes: List<String>): com.muyeon.domain.model.reqlist.ReqListItem? {

@@ -25,8 +25,9 @@ private fun item(id: Long) = ReqListItem(
 class ReqListUseCaseFindTest {
 
     /** 탭마다 쪽 목록(쪽 번호 = 순서). 실패로 둘 탭은 [fail]. */
-    private class Repo(val pages: Map<ReqRequesterType, List<List<Long>>>, val fail: Set<ReqRequesterType> = emptySet()) : ReqListRepository {
+    private class Repo(val pages: Map<ReqRequesterType, List<List<Long>>>, val fail: Set<ReqRequesterType> = emptySet(), val cards: Set<Long> = emptySet()) : ReqListRepository {
         val calls = mutableListOf<ReqListQuery>()
+        override suspend fun card(id: Long): ApiResult<ReqListItem?> = ApiResult.Success(if (id in cards) item(id) else null)
         override suspend fun page(query: ReqListQuery): ApiResult<ReqListPage> {
             calls += query
             if (query.tab in fail) return ApiResult.Error(RuntimeException("x"))
@@ -74,5 +75,11 @@ class ReqListUseCaseFindTest {
     @Test fun `한 탭이 실패해도 다른 탭에서 찾는다`() = runTest {
         val repo = Repo(mapOf(ReqRequesterType.ACADEMY to listOf(listOf(3L))), fail = setOf(ReqRequesterType.GENERAL))
         assertEquals(3L, ReqListUseCase(repo).find(3)?.id)
+    }
+
+    @Test fun `12-19 단건 카드 API 가 주면 목록을 부르지 않는다`() = runTest {
+        val repo = Repo(emptyMap(), cards = setOf(42L))
+        assertEquals(42L, ReqListUseCase(repo).find(42)?.id)
+        assertEquals(0, repo.calls.size)
     }
 }
