@@ -86,6 +86,8 @@ class ResumeEditForm(defaultTitle: String, loading: Boolean) : androidx.lifecycl
     var genres by mutableStateOf(listOf<String>())
     // 가르칠 수 있는 수업 대상(코드). 강사 이력서에만 쓴다.
     var targets by mutableStateOf(listOf<String>())
+    // ★ 2026-12-20 내 레슨 스타일(리뷰 칩 코드, 최대 3) — 레슨 항목을 보이는 이력서만.
+    var lessonStyles by mutableStateOf(listOf<String>())
     // 이름+코드 쌍으로 들고 있는다 — iOS 와 동일. 이름만 두면 첫 지역을 지웠을 때
     //  대표 코드(activeRegionCode)가 사라진 지역을 계속 가리킨다.
     var activeRegions by mutableStateOf(listOf<Pair<String, String?>>())   // 최대 3
@@ -160,6 +162,7 @@ fun ResumeEditScreen(
     var genres by form::genres
     // 가르칠 수 있는 수업 대상(코드). 강사 이력서에만 쓴다.
     var targets by form::targets
+    var lessonStyles by form::lessonStyles
     // 이름+코드 쌍으로 들고 있는다 — iOS 와 동일. 이름만 두면 첫 지역을 지웠을 때
     //  대표 코드(activeRegionCode)가 사라진 지역을 계속 가리킨다.
     var activeRegions by form::activeRegions   // 최대 3
@@ -253,6 +256,7 @@ fun ResumeEditScreen(
             companyCareer = d.companyCareer.orEmpty(); videoUrl = d.videoUrl.orEmpty()
             genres = d.genres ?: emptyList()
             targets = d.targets ?: emptyList()
+            lessonStyles = com.muyeon.app.ui.lessonstyle.LessonStyles.normalize(d.lessonStyles)
             // 다중 지역: activeRegions[] 우선, 없으면 activeRegion 을 콤마 분해(최대 3).
             //  서버가 주는 코드는 단일이라 iOS 처럼 첫 지역에만 붙인다.
             val names = d.activeRegions?.takeIf { it.isNotEmpty() }
@@ -354,6 +358,7 @@ fun ResumeEditScreen(
                 oneLiner = oneLiner, intro = intro,
                 image = image ?: "", images = images, genres = genres,
                 targets = if (mode.showsLessonFields) targets else loadedData.targets,
+                lessonStyles = if (mode.showsLessonFields) lessonStyles else loadedData.lessonStyles,
                 gender = if (mode.isDancer) gender else loadedData.gender,
                 height = if (mode.isDancer) height else loadedData.height,
                 weight = if (mode.isDancer) weight else loadedData.weight,
@@ -386,6 +391,12 @@ fun ResumeEditScreen(
                         // 유형은 인증 절차에서만 부여한다 — 이력서 저장이 유형 인증을 우회하면 안 된다.
                         //  (iOS `ResumeEditVM.save` 와 동일. 신규는 기본이력서 지정만 한다)
                         if (resumeId == null) api.setDefault(newId)
+                    }
+                    // ★ 2026-12-20 레슨 스타일 — 공개 프로필은 기본 이력서만 반영된다. 바꾼 값을 기본이 아닌 이력서에 저장했으면
+                    //  프로필(PATCH /auth/me/profile)에도 보낸다. 바꾸지 않았으면 다른 이력서 값을 덮지 않게 보내지 않는다.
+                    if (mode.showsLessonFields && lessonStyles != com.muyeon.app.ui.lessonstyle.LessonStyles.normalize(loadedData.lessonStyles)) {
+                        val madeDefault = resumeId == null && (isSeekProfile || mode.isDancer)
+                        if (!madeDefault && api.isDefaultResume(newId, mode) != true) api.setProfileLessonStyles(lessonStyles)
                     }
                     com.muyeon.app.ui.assistant.AssistantDraft.saved(context, aiDraftId, "RESUME", newId, intro) // AI 초안 채택 기록
                     // ★ 2026-12-16 프로필 첫 저장 적립(+500P) — 팝업 [확인] 뒤에 닫는다.
@@ -713,6 +724,11 @@ fun ResumeEditScreen(
                             }
                         }
                     }
+                }
+
+                // ★ 2026-12-20 내 레슨 스타일 — 건너뛸 수 있다(안 고르면 빈 배열로 저장).
+                if (mode.showsLessonFields) {
+                    com.muyeon.app.ui.lessonstyle.LessonStylePicker(lessonStyles, { lessonStyles = it })
                 }
 
                 if (mode.showsLessonFields) {
@@ -1136,6 +1152,7 @@ private fun ResumeDraftPreview(form: ResumeEditForm, mode: ResumeMode, onClose: 
             PreviewSection("활동 지역", listOf(form.activeRegions.joinToString(", ") { it.first }))
             if (mode.showsLessonFields) {
                 PreviewSection("수업 대상", listOf(form.targets.joinToString(", ") { ResumeOptions.targetLabel(it) }))
+                PreviewSection("내 레슨 스타일", listOf(form.lessonStyles.joinToString(", ") { com.muyeon.app.ui.lessonstyle.LessonStyles.label(it) }))
                 PreviewSection(
                     "레슨 가능 시간",
                     listOf(form.days.joinToString("·"), form.slots.joinToString(", ") { ResumeOptions.timeSlotLabel(it) }),

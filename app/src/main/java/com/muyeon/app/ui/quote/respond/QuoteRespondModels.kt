@@ -58,14 +58,23 @@ data class MyQuoteResponse(
 }
 
 /** 강사·학원 상세 — GET /quotes/:id → { quote(+expired), responses }. */
-data class QuoteRespondDetail(val quote: QuoteFull, val expired: Boolean, val myResponse: MyQuoteResponse?) {
+data class QuoteRespondDetail(
+    val quote: QuoteFull,
+    val expired: Boolean,
+    val myResponse: MyQuoteResponse?,
+    /** ★ 2026-12-20 강사 본인 프로필의 내 레슨 스타일(맨 위 myLessonStyles) — 견적 쓰기 화면에 읽기 전용으로. */
+    val myLessonStyles: List<String> = emptyList(),
+) {
     companion object {
         fun from(o: JSONObject, myUserId: Int?): QuoteRespondDetail? {
             val q = o.optJSONObject("quote") ?: return null
             if (q.jInt("id") == null) return null
             val mine = o.optJSONArray("responses")?.jObjects()
                 ?.firstOrNull { myUserId != null && it.jInt("responderId") == myUserId }
-            return QuoteRespondDetail(QuoteFull.from(q), q.jBool("expired"), mine?.let(MyQuoteResponse::from))
+            return QuoteRespondDetail(
+                QuoteFull.from(q), q.jBool("expired"), mine?.let(MyQuoteResponse::from),
+                com.muyeon.app.ui.lessonstyle.LessonStyles.parse(o, "myLessonStyles"),
+            )
         }
     }
 }
