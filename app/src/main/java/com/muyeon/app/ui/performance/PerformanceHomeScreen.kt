@@ -75,13 +75,17 @@ fun PerformanceHomeScreen(
             onOpenRegion = { viewModel.loadRegions(); regionSheet = true },
         )
         val count = state.total ?: state.items.size.takeIf { !state.cursor.hasMore }
+        // 자리는 늘 두고 투명도만 0.2초로 바꿈(밀림 없음).
+        val countAlpha by androidx.compose.animation.core.animateFloatAsState(
+            if (state.range.isEmpty || state.isInitialLoading) 0f else 1f, androidx.compose.animation.core.tween(200), label = "perfRangeCount",
+        )
         androidx.compose.material3.Text(
             if (count != null) "공연 ${count}개" else "공연 ${state.items.size}개 이상",
             style = androidx.compose.ui.text.TextStyle(
                 fontFamily = com.muyeon.app.theme.customFontFamily, fontSize = 12.5.sp, color = androidx.compose.ui.graphics.Color(0xFF9C8E84),
             ),
             modifier = Modifier.padding(start = 20.dp, bottom = 4.dp)
-                .alpha(if (state.range.isEmpty || state.isInitialLoading) 0f else 1f).testTag("perf.range.count"),
+                .alpha(countAlpha).testTag("perf.range.count"),
         )
         PullToRefreshBox(
             isRefreshing = state.isRefreshing,

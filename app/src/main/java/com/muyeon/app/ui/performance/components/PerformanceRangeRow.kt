@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.performance.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -111,8 +113,9 @@ private fun RangeChip(text: String, selected: Boolean, enabled: Boolean, tag: St
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(text, style = chipText(if (selected) AppColors.Primary else Ink, selected), maxLines = 1, softWrap = false)
-        // ✕ — 고른 칩만 보임(자리는 늘 같은 폭이 아니라 글 폭이 바뀌므로 칩 안에서만).
-        if (selected) Text("✕", style = chipText(AppColors.Primary).copy(fontSize = 11.sp))
+        // ✕ — 자리는 늘 두고(밀림 없음) 고른 칩만 보임(0.2초 흐려짐). 따로 누르는 곳이 아니라 칩 전체가 [onClear].
+        val xAlpha by animateFloatAsState(if (selected) 1f else 0f, tween(200), label = "rangeChipX")
+        Text("✕", style = chipText(AppColors.Primary).copy(fontSize = 11.sp), modifier = Modifier.alpha(xAlpha))
     }
 }
 
@@ -163,7 +166,11 @@ fun PerformanceDateSheet(range: PerformanceRangeFilter, onApply: (LocalDate, Loc
     }
 }
 
-/** [지역] 시트 — 시 · 도 → 구 · 시 두 단계. 숫자는 지금 보이는 공연 수. */
+/**
+ * [지역] 시트 — 시 · 도 → 구 · 시 두 단계. 숫자는 지금 보이는 공연 수.
+ *   시트는 지금 단계의 컴포넌트 하나만 담음 — [RegionSidoEmptyStep] · [RegionSidoStep] · [RegionGuStep].
+ *   목록 칸은 높이 고정 — 단계가 바뀌어도 시트 높이 · [닫기][적용] 자리가 밀리지 않음.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PerformanceRegionSheet(regions: List<PerformanceRegion>, range: PerformanceRangeFilter, onApply: (PerformanceRegion?, String?) -> Unit, onDismiss: () -> Unit) {
@@ -171,21 +178,57 @@ fun PerformanceRegionSheet(regions: List<PerformanceRegion>, range: PerformanceR
     var gu by remember { mutableStateOf(range.gu) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Color.White) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp).testTag("perf.regionSheet")) {
-            Text(if (sido == null) "지역" else "‹ ${sido!!.name}", style = chipText(Color(0xFF161210), true).copy(fontSize = 18.sp),
-                modifier = Modifier.clickable(enabled = sido != null) { sido = null; gu = null }.padding(vertical = 8.dp))
-            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                if (regions.isEmpty()) Text("지역 목록 준비 중", style = chipText(Gray), modifier = Modifier.padding(vertical = 24.dp))
-                val cur = sido
-                if (cur == null) regions.forEach { r ->
-                    RegionLine(r.name, r.count, selected = range.sido == r.sido, tag = "perf.region.${r.sido}") { sido = r; gu = null }
-                } else {
-                    RegionLine("${cur.name} 전체", cur.count, selected = gu == null, tag = "perf.region.all") { gu = null }
-                    cur.gus.forEach { (name, n) -> RegionLine(name, n, selected = gu == name, tag = "perf.gu.$name") { gu = name } }
-                }
+            val cur = sido
+            when {
+                cur != null -> RegionGuStep(sido = cur, gu = gu, onBack = { sido = null; gu = null }, onPick = { gu = it })
+                regions.isEmpty() -> RegionSidoEmptyStep()
+                else -> RegionSidoStep(regions = regions, selectedSido = range.sido, onPick = { sido = it; gu = null })
             }
             SheetButtons(enabled = sido != null, onCancel = onDismiss) { onApply(sido, gu) }
         }
     }
+}
+
+/** 1단계 — 제목 "지역" + 시 · 도 줄. */
+@Composable
+private fun RegionSidoStep(regions: List<PerformanceRegion>, selectedSido: String?, onPick: (PerformanceRegion) -> Unit) {
+    Column {
+        RegionTitle("지역")
+        RegionList {
+            regions.forEach { r -> RegionLine(r.name, r.count, selected = selectedSido == r.sido, tag = "perf.region.${r.sido}") { onPick(r) } }
+        }
+    }
+}
+
+/** 1단계 · 목록 아직 없음 — 제목 "지역" + "지역 목록 준비 중". */
+@Composable
+private fun RegionSidoEmptyStep() {
+    Column {
+        RegionTitle("지역")
+        RegionList { Text("지역 목록 준비 중", style = chipText(Gray), modifier = Modifier.padding(vertical = 24.dp)) }
+    }
+}
+
+/** 2단계 — "‹ 인천"(누르면 1단계로) + "인천 전체" + 구 · 시 줄. */
+@Composable
+private fun RegionGuStep(sido: PerformanceRegion, gu: String?, onBack: () -> Unit, onPick: (String?) -> Unit) {
+    Column {
+        RegionTitle("‹ ${sido.name}", modifier = Modifier.clickable(onClick = onBack))
+        RegionList {
+            RegionLine("${sido.name} 전체", sido.count, selected = gu == null, tag = "perf.region.all") { onPick(null) }
+            sido.gus.forEach { (name, n) -> RegionLine(name, n, selected = gu == name, tag = "perf.gu.$name") { onPick(name) } }
+        }
+    }
+}
+
+@Composable
+private fun RegionTitle(text: String, modifier: Modifier = Modifier) {
+    Text(text, style = chipText(Color(0xFF161210), true).copy(fontSize = 18.sp), modifier = modifier.padding(vertical = 8.dp))
+}
+
+@Composable
+private fun RegionList(content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().height(420.dp).verticalScroll(rememberScrollState())) { content() }
 }
 
 @Composable
