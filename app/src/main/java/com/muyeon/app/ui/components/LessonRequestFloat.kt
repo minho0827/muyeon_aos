@@ -90,7 +90,7 @@ fun rememberLessonRequestFloatState(offsetFromTopDp: () -> Float?): LessonReques
 
 /**
  * ★ 2026-12-19 홈 · 레슨 요청 목록의 떠 있는 [레슨 / 요청] 버튼(확정 시안 1번).
- *   지름 58 흰 원 + 주황 테두리 2.5 · 검은 글자(12-19 바꿈) · Pretendard 800 14sp 두 줄. 숨을 때 0.2초 동안 24dp 내려가며 흐려짐(자리 유지 — 그리기만 바뀐다).
+ *   지름 58 흰 원 + 주황 테두리 2.5 · 주황 글자(12-19 바꿈) · Pretendard 800 14sp 두 줄. 숨을 때 0.2초 동안 24dp 내려가며 흐려짐(자리 유지 — 그리기만 바뀐다).
  *   동작 줄이기(애니메이션 끔)면 움직임 없이 바로. 누르면 0.1초 눌림 뒤 [onClick].
  */
 @Composable
@@ -131,7 +131,7 @@ fun LessonRequestFloatButton(visible: Boolean, onClick: () -> Unit, modifier: Mo
     ) {
         val style = androidx.compose.ui.text.TextStyle(
             fontFamily = AppFonts.Pretendard, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, lineHeight = 16.sp,
-            color = AppColors.TextHead, textAlign = TextAlign.Center,
+            color = AppColors.Primary, textAlign = TextAlign.Center,
         )
         // 글자 크기는 앱 설정을 따르지 않고 고정(원 안 두 줄이 넘치지 않게).
         Text(stringResource(R.string.lesson_request_float_line1), style = style, maxLines = 1, softWrap = false)

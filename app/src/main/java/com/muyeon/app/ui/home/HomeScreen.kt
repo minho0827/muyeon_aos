@@ -193,9 +193,10 @@ fun HomeScreen(isLoggedIn: Boolean, actions: HomeActions, viewModel: HomeViewMod
         }
     }
     // 탭바(72) 위 14 · 오른쪽 아래. 강사 · 일반 회원 · 비회원 모두(제출 때 로그인).
+    // ★ 12-19 홈 위 [레슨] 쪽에서만 보임 — [강사] 쪽은 흐려져 숨음(자리 유지 · 누를 수 없음).
     val nav = androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     com.muyeon.app.ui.components.LessonRequestFloatButton(
-        visible = floatState.visible,
+        visible = floatState.visible && s.mode == HomeMode.LESSONS,
         onClick = { com.muyeon.app.ui.quote.QuoteWizardActivity.start(context, null, null) },
         modifier = Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(end = 16.dp, bottom = nav + HOME_TAB_BAR_H + 14.dp),
     )

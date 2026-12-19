@@ -30,7 +30,7 @@ object ProfilePagerList {
 
 /** 처음 들어올 때 살짝 보여 주기 — 기기 기록(profile_peek_count · profile_swiped). iOS 와 같은 키. */
 object ProfilePeekRules {
-    const val MAX_PEEKS = 3
+    const val MAX_PEEKS = 1 // ★ 12-19 사용자: 최초 한 번만
 
     /** 보여 줄까 — 직접 넘긴 적 없음 · 3번 미만 · 다음 장이 있음 · 시트 없음. */
     fun shouldPeek(peekCount: Int, swiped: Boolean, pages: Int, index: Int): Boolean =
