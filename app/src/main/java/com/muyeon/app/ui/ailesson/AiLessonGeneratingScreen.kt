@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.ailesson
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -91,7 +93,7 @@ private fun ScanCard() {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         listOf(0.6f, 0.85f, 0.45f, 0.7f).forEach { w ->
-            Box(Modifier.fillMaxWidth(w).height(8.dp).clip(RoundedCornerShape(4.dp)).background(AiInk.or200).alpha(a))
+            Box(Modifier.fillMaxWidth(w).height(8.dp).clip(RoundedCornerShape(4.dp)).background(AiInk.or200).fadeAlpha(a))
         }
     }
 }

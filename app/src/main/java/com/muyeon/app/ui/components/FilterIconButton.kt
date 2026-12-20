@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.components
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -24,6 +26,6 @@ import com.muyeon.app.ui.theme.AppColors
 fun FilterIconButton(filterOn: Boolean, contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(modifier.size(40.dp).clickable(onClickLabel = contentDescription, onClick = onClick), contentAlignment = Alignment.Center) {
         Icon(painterResource(R.drawable.ic_web_filter), contentDescription = contentDescription, tint = AppColors.TextSub, modifier = Modifier.size(24.dp))
-        Box(Modifier.align(Alignment.TopEnd).padding(5.dp).size(7.dp).alpha(if (filterOn) 1f else 0f).background(AppColors.Primary, CircleShape))
+        Box(Modifier.align(Alignment.TopEnd).padding(5.dp).size(7.dp).fadeAlpha(if (filterOn) 1f else 0f).background(AppColors.Primary, CircleShape))
     }
 }

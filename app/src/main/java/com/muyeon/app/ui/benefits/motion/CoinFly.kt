@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.benefits.motion
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -97,7 +99,7 @@ fun CoinFlyLayer(id: Long?, from: String?, anchors: RewardAnchors, onDone: (Long
             Image(
                 painterResource(R.drawable.ic_point_coin), contentDescription = null,
                 modifier = Modifier.offset { IntOffset((x - half).roundToInt(), (y - half).roundToInt()) }
-                    .size(COIN).scale(1f - 0.4f * p).alpha(if (p > 0.95f) (1f - p) * 20f else 1f),
+                    .size(COIN).scale(1f - 0.4f * p).fadeAlpha(if (p > 0.95f) (1f - p) * 20f else 1f),
             )
         }
     }

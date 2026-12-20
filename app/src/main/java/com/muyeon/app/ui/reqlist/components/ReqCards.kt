@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.reqlist.components
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -97,7 +99,7 @@ fun ReqJobCard(
     Column(
         modifier
             .fillMaxWidth()
-            .alpha(if (hiddenList) .55f else 1f)
+            .fadeAlpha(if (hiddenList) .55f else 1f)
             .clip(CardShape)
             .border(1.dp, AppColors.Divider, CardShape)
             .background(AppColors.Surface)
@@ -125,7 +127,7 @@ fun ReqJobCard(
             val newAlpha by androidx.compose.animation.core.animateFloatAsState(
                 if (isNew) 1f else 0f, androidx.compose.animation.core.tween(200), label = "reqNew",
             )
-            JobNewBadge(Modifier.align(Alignment.TopStart).padding(10.dp).alpha(newAlpha))
+            JobNewBadge(Modifier.align(Alignment.TopStart).padding(10.dp).fadeAlpha(newAlpha))
         }
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             SlotText(ReqLabels.title(item), AppTypography.CardTitle16, AppColors.TextHead)
@@ -159,7 +161,7 @@ fun ReqCompactCard(
     Row(
         modifier
             .fillMaxWidth()
-            .alpha(if (hiddenList) .55f else 1f)
+            .fadeAlpha(if (hiddenList) .55f else 1f)
             .clip(CardShape)
             .border(1.dp, AppColors.Divider, CardShape)
             .background(AppColors.Surface)

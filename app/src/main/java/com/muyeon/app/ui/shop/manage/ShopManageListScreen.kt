@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.shop.manage
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -199,7 +201,7 @@ private fun ManageRow(r: ShopManageRow, busy: Boolean, onOpen: () -> Unit, onMor
         Modifier.fillMaxWidth().clickable(onClick = onOpen).testTag("shop.manage.row.${r.id}").padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.size(64.dp).clip(RoundedCornerShape(6.dp)).background(AppColors.ImagePlaceholder).alpha(if (r.status == ShopManageStatus.HIDDEN) 0.5f else 1f)) {
+        Box(Modifier.size(64.dp).clip(RoundedCornerShape(6.dp)).background(AppColors.ImagePlaceholder).fadeAlpha(if (r.status == ShopManageStatus.HIDDEN) 0.5f else 1f)) {
             RemoteImage(r.thumbnailUrl, Modifier.fillMaxSize(), thumbnail = true, crossfadeMillis = 250)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {

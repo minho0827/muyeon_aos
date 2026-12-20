@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.style
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -136,7 +138,7 @@ fun StyleProductChipRow(
             contentPadding = PaddingValues(horizontal = GridSide),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().height(ChipRowHeight).alpha(if (visible) 1f else 0f),
+            modifier = Modifier.fillMaxWidth().height(ChipRowHeight).fadeAlpha(if (visible) 1f else 0f),
         ) {
             itemsIndexed(keys, key = { _, k -> k }) { i, k ->
                 val on = k == selected

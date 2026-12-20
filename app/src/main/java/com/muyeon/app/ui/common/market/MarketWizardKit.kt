@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.common.market
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import android.content.Context
 import android.os.Bundle
 import androidx.compose.ui.draw.alpha
@@ -131,7 +133,7 @@ fun WizardTopBar(title: String, onClose: () -> Unit) {
 @Composable
 fun WizardHeader(title: String, steps: List<String>, step: Int, onClose: () -> Unit, showProgress: Boolean = true) {
     WizardTopBar(title, onClose)
-    Box(Modifier.alpha(if (showProgress) 1f else 0f)) { WizardProgress(steps, step) }
+    Box(Modifier.fadeAlpha(if (showProgress) 1f else 0f)) { WizardProgress(steps, step) }
     Box(Modifier.fillMaxWidth().height(1.dp).background(MuyeonColors.border))
 }
 

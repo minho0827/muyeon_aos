@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.reqlist.components
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -234,7 +236,7 @@ private fun Feat(icon: Int, title: String, sub: String?) {
         Icon(painterResource(icon), null, tint = Color.Unspecified, modifier = Modifier.padding(top = 1.dp).size(16.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = reqStyle(13f, 700, Color(0xFF101116), 1.35f))
-            Text(sub ?: "", style = reqStyle(11.5f, 500, Color(0xFF8E8E8E), 1.45f), modifier = Modifier.alpha(if (sub.isNullOrBlank()) 0f else 1f))
+            Text(sub ?: "", style = reqStyle(11.5f, 500, Color(0xFF8E8E8E), 1.45f), modifier = Modifier.fadeAlpha(if (sub.isNullOrBlank()) 0f else 1f))
         }
     }
 }
@@ -266,7 +268,7 @@ private fun BottomBar(
                     .clip(RoundedCornerShape(12.dp))
                     .background(pal.buttonBrush)
                     .reqShine(enabled = action == ReqDetailAction.SEND && !busy)
-                    .alpha(if (busy) .6f else 1f)
+                    .fadeAlpha(if (busy) .6f else 1f)
                     .clickable(enabled = !busy) { onAction(action) }
                     .testTag("reqlist.detail.go"),
                 contentAlignment = Alignment.Center,
@@ -349,7 +351,7 @@ private fun GeneralButton(text: Int, primary: Boolean, enabled: Boolean, tag: St
         modifier.fillMaxSize().clip(shape)
             .background(if (primary) com.muyeon.app.ui.theme.AppColors.Primary else Color.White)
             .then(if (primary) Modifier else Modifier.border(1.dp, Color(0xFFE6DDD6), shape))
-            .alpha(if (enabled) 1f else .4f)
+            .fadeAlpha(if (enabled) 1f else .4f)
             .clickable(enabled = enabled, onClick = onClick)
             .testTag(tag),
         contentAlignment = Alignment.Center,

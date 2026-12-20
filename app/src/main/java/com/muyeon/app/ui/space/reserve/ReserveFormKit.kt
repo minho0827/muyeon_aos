@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.space.reserve
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -99,7 +101,7 @@ internal fun ChipFlow(chips: List<Triple<String, Boolean, Boolean>>, mode: ChipM
             Text(
                 label, fontFamily = customFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, style = TabularNums, maxLines = 1,
                 color = when { !live -> Color.Transparent; on -> Color.White; else -> SpaceDesign.ink900 },
-                modifier = Modifier.alpha(if (!live || enabled) 1f else 0.35f).clip(RoundedCornerShape(50))
+                modifier = Modifier.fadeAlpha(if (!live || enabled) 1f else 0.35f).clip(RoundedCornerShape(50))
                     .background(
                         when (mode) {
                             ChipMode.Live -> if (on) SpaceDesign.primary else SpaceDesign.ink100
@@ -116,7 +118,7 @@ internal fun ChipFlow(chips: List<Triple<String, Boolean, Boolean>>, mode: ChipM
 @Composable
 internal fun StepButton(icon: androidx.compose.ui.graphics.vector.ImageVector, enabled: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.size(36.dp).alpha(if (enabled) 1f else 0.35f).clip(CircleShape).border(1.dp, SpaceDesign.ink300, CircleShape)
+        Modifier.size(36.dp).fadeAlpha(if (enabled) 1f else 0.35f).clip(CircleShape).border(1.dp, SpaceDesign.ink300, CircleShape)
             .clickable(enabled = enabled, onClick = onClick),
         Alignment.Center,
     ) { Icon(icon, null, tint = SpaceDesign.ink900, modifier = Modifier.size(18.dp)) }

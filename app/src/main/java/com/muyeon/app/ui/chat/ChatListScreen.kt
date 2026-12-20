@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.chat
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.draggable
@@ -242,7 +244,7 @@ fun ChatRoomRow(room: ChatRoomSummary, onClick: () -> Unit) {
             .fillMaxWidth()
             .background(MuyeonColors.surface)
             // 대화 종료 방은 흐리게 — 바탕(불투명 surface)은 그대로 두고 내용만(뒤의 빨간 [나가기]가 비치지 않게).
-            .alpha(if (room.locked) LOCKED_ROW_ALPHA else 1f)
+            .fadeAlpha(if (room.locked) LOCKED_ROW_ALPHA else 1f)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -326,7 +328,7 @@ fun ChatRoomRow(room: ChatRoomSummary, onClick: () -> Unit) {
         // 안읽음 점 — 음소거 방은 회색(카톡식).
         //  ★ 2026-12-04 자리는 늘 차지한다(0 이면 투명) — 소켓으로 점이 붙고 빠져도 미리보기·시간이 옆으로 밀리지 않게.
         Box(
-            Modifier.size(8.dp).alpha(if (room.unreadCount > 0) 1f else 0f).clip(CircleShape)
+            Modifier.size(8.dp).fadeAlpha(if (room.unreadCount > 0) 1f else 0f).clip(CircleShape)
                 .background(if (room.muted == true) Color.Gray else Color(0xFF007AFF)),
         )
     }

@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.lesson
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import com.muyeon.app.ui.common.rememberMuyeonSheetState
 
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -632,7 +634,7 @@ private fun DepositSheet(
                     )
                 }
                 Box(
-                    Modifier.weight(1f).fillMaxHeight().alpha(if (canConfirm) 1f else 0.45f).clip(RoundedCornerShape(14.dp))
+                    Modifier.weight(1f).fillMaxHeight().fadeAlpha(if (canConfirm) 1f else 0.45f).clip(RoundedCornerShape(14.dp))
                         .background(MuyeonColors.primary).clickable(enabled = canConfirm, onClick = onConfirm).padding(vertical = 15.dp),
                     contentAlignment = Alignment.Center,
                 ) {

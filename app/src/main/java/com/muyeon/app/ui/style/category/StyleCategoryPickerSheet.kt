@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.style.category
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -74,7 +76,7 @@ private fun PickerHeader(canClear: Boolean, onClear: () -> Unit, onClose: () -> 
         Text(stringResource(R.string.style_tag_category), style = AppTypography.Section16, color = AppColors.TextHead, modifier = Modifier.weight(1f))
         Text(
             stringResource(R.string.style_category_clear), style = AppTypography.Sub13, color = AppColors.TextSub,
-            modifier = Modifier.alpha(if (canClear) 1f else 0f).clip(RoundedCornerShape(8.dp)).clickable(enabled = canClear, onClick = onClear)
+            modifier = Modifier.fadeAlpha(if (canClear) 1f else 0f).clip(RoundedCornerShape(8.dp)).clickable(enabled = canClear, onClick = onClear)
                 .padding(horizontal = 10.dp, vertical = 12.dp).testTag("style.categoryPicker.clear"),
         )
         Box(Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onClose).testTag("style.categoryPicker.close"), contentAlignment = Alignment.Center) {

@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.resume
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.spring
@@ -126,7 +128,7 @@ private fun PagerNamePill(prev: String?, next: String?, alpha: Float, modifier: 
         fontFamily = customFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Color.White,
         modifier = modifier.navigationBarsPadding().padding(bottom = 96.dp)
             .then(if (alpha > 0f) Modifier else Modifier.clearAndSetSemantics { })
-            .alpha(alpha).clip(RoundedCornerShape(18.dp)).background(Color(0xCC1F1A17))
+            .fadeAlpha(alpha).clip(RoundedCornerShape(18.dp)).background(Color(0xCC1F1A17))
             .padding(horizontal = 14.dp, vertical = 8.dp).testTag("profile.pager.pill"),
     )
 }

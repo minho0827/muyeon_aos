@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.chat.community
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.alpha
@@ -234,7 +236,7 @@ fun CommunityMineRow(room: CommunityRoomCard, onClick: () -> Unit) {
                 // 알림 끔 아이콘 자리는 늘 차지한다(켜고 꺼도 옆이 밀리지 않게 — 투명도만).
                 Icon(
                     painterResource(R.drawable.ic_chat_bell_off), null, tint = MuyeonColors.textSub,
-                    modifier = Modifier.size(12.dp).alpha(if (room.muted) 1f else 0f),
+                    modifier = Modifier.size(12.dp).fadeAlpha(if (room.muted) 1f else 0f),
                 )
                 Spacer(Modifier.weight(1f))
                 Text(chatListTime(room.lastMessageAt), fontFamily = customFontFamily, fontSize = 12.sp, color = MuyeonColors.textSub, maxLines = 1)
@@ -251,7 +253,7 @@ fun CommunityMineRow(room: CommunityRoomCard, onClick: () -> Unit) {
                     if (room.unreadCount > 999) "999+" else "${room.unreadCount}",
                     fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = Color.White,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    modifier = Modifier.padding(start = 6.dp).alpha(if (unread) 1f else 0f).defaultMinSize(minWidth = 20.dp).clip(CircleShape)
+                    modifier = Modifier.padding(start = 6.dp).fadeAlpha(if (unread) 1f else 0f).defaultMinSize(minWidth = 20.dp).clip(CircleShape)
                         .background(if (room.muted) MuyeonList.ink300 else MuyeonColors.primary)
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                         .then(if (unread) Modifier else Modifier.clearAndSetSemantics {}),

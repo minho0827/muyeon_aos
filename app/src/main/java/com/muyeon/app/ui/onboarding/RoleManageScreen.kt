@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.onboarding
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -566,7 +568,7 @@ private fun RoleCtaButton(
         RoleCtaStyle.GHOST -> MuyeonColors.textSub
     }
     Box(
-        Modifier.fillMaxWidth().height(56.dp).alpha(if (enabled) 1f else 0.4f)
+        Modifier.fillMaxWidth().height(56.dp).fadeAlpha(if (enabled) 1f else 0.4f)
             .clip(shape)
             .then(
                 when (style) {

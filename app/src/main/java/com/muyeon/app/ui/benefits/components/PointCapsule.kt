@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.benefits.components
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,7 +34,7 @@ fun PointCapsule(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
             .clip(CircleShape)
             .background(AppColors.SurfaceMuted)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .alpha(if (enabled) 1f else 0.5f)
+            .fadeAlpha(if (enabled) 1f else 0.5f)
             .padding(start = Dimensions.spacingS, end = Dimensions.spacingM, top = Dimensions.spacingXS, bottom = Dimensions.spacingXS),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingXS),

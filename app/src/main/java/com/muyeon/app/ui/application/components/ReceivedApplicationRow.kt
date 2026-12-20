@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.application.components
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -53,7 +55,7 @@ fun ReceivedApplicationRow(
         Row(
             Modifier.fillMaxWidth().let { if (onClick != null) it.clickable(onClick = onClick) else it }
                 // ★ 2026-11-10 잠긴 지원자(학원 인증 전)는 흐리게 — 이름('지원자 N')·장르·경력만.
-                .alpha(if (a.locked) 0.5f else 1f)
+                .fadeAlpha(if (a.locked) 0.5f else 1f)
                 .padding(horizontal = Dimensions.gutter, vertical = Dimensions.spacingL),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Dimensions.spacingM),

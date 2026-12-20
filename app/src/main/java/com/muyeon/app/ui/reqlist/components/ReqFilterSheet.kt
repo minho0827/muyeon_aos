@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.reqlist.components
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -187,7 +189,7 @@ private fun Group(title: String, sub: String? = null, content: @Composable () ->
 @Composable
 private fun Chip(text: String, on: Boolean, modifier: Modifier = Modifier.height(36.dp), dim: Boolean = false, tag: String? = null, onClick: () -> Unit) {
     Box(
-        modifier.alpha(if (dim) .35f else 1f).clip(RoundedCornerShape(50))
+        modifier.fadeAlpha(if (dim) .35f else 1f).clip(RoundedCornerShape(50))
             .background(if (on) AppColors.ChipSelectedBg else AppColors.Surface)
             .border(1.dp, if (on) AppColors.ChipSelectedBg else AppColors.ChipBorder, RoundedCornerShape(50))
             .clickable(onClick = onClick)
@@ -239,7 +241,7 @@ private fun RegionGroup(draft: ReqListFilter, onDraft: (ReqListFilter) -> Unit, 
                             }
                             // 요청 수 — iOS 처럼 숫자 그대로 · 최소 16×16 알약.
                             Box(
-                                Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-6).dp).alpha(if (n > 0) 1f else 0f)
+                                Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-6).dp).fadeAlpha(if (n > 0) 1f else 0f)
                                     .heightIn(min = 16.dp).widthIn(min = 16.dp)
                                     .clip(RoundedCornerShape(50)).background(AppColors.Primary).padding(horizontal = 4.dp),
                                 contentAlignment = Alignment.Center,

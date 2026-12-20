@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.lessonstyle
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -46,7 +48,7 @@ fun LessonStylePicker(
     loaded: Boolean = true,
 ) {
     val shown by animateFloatAsState(if (loaded) 1f else 0f, tween(200), label = "lessonStyle.picker.alpha")
-    Column(modifier.alpha(shown).testTag("lessonStyle.picker"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier.fadeAlpha(shown).testTag("lessonStyle.picker"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 stringResource(R.string.lesson_style_title),
@@ -88,7 +90,7 @@ private fun PickerChip(label: String, on: Boolean, locked: Boolean, enabled: Boo
     val shape = RoundedCornerShape(18.dp)
     Box(
         modifier
-            .alpha(if (locked) LOCKED_ALPHA else 1f)
+            .fadeAlpha(if (locked) LOCKED_ALPHA else 1f)
             .height(PICKER_CHIP_HEIGHT)
             .clip(shape)
             .background(if (on) SELECTED_BG else Color.White)

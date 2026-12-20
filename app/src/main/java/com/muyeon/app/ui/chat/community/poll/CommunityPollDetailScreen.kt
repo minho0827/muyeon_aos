@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.chat.community.poll
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -254,7 +256,7 @@ private fun PollTopBar(poll: CommunityPoll?, amOwner: Boolean, busy: Boolean, on
             stringResource(R.string.community_poll_title), fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 18.sp,
             color = MuyeonColors.textHead, textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
         )
-        Box(Modifier.size(44.dp).alpha(if (canClose || canNotice) 1f else 0f)) {
+        Box(Modifier.size(44.dp).fadeAlpha(if (canClose || canNotice) 1f else 0f)) {
             Box(
                 Modifier.fillMaxSize().clickable(enabled = (canClose || canNotice) && !busy) { menu = true }.testTag("community.pollDetail.menu"),
                 Alignment.Center,
@@ -369,7 +371,7 @@ private fun PollOptionRow(
             Text(
                 stringResource(R.string.community_poll_option_count, percent, option.voteCount),
                 fontFamily = customFontFamily, fontSize = 14.sp, color = MuyeonColors.textSub,
-                modifier = Modifier.alpha(if (showResult) 1f else 0f).clickable(enabled = showResult && option.voteCount > 0, onClick = onCount)
+                modifier = Modifier.fadeAlpha(if (showResult) 1f else 0f).clickable(enabled = showResult && option.voteCount > 0, onClick = onCount)
                     .testTag("community.poll.count.${option.id}"),
             )
         }
@@ -383,7 +385,7 @@ private fun PollCheckCircle(on: Boolean) {
             .border(1.5.dp, if (on) MuyeonColors.primary else MuyeonColors.hint, CircleShape),
         Alignment.Center,
     ) {
-        Text("✓", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.alpha(if (on) 1f else 0f))
+        Text("✓", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.fadeAlpha(if (on) 1f else 0f))
     }
 }
 

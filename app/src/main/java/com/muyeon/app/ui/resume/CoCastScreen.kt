@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.resume
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
@@ -215,12 +217,12 @@ private fun FellowCard(f: WorkFellow, w: Dp, index: Int, reduce: Boolean, onClic
             Text(f.name, fontFamily = customFontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = CcInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 f.genres.joinToString(" · ").ifEmpty { " " }, fontFamily = customFontFamily, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = CcGray,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.alpha(if (f.genres.isNotEmpty()) 1f else 0f),
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fadeAlpha(if (f.genres.isNotEmpty()) 1f else 0f),
             )
             Text(
                 f.role ?: " ", fontFamily = customFontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, color = MuyeonTone.OR700,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 3.dp).alpha(if (f.role != null) 1f else 0f)
+                modifier = Modifier.padding(top = 3.dp).fadeAlpha(if (f.role != null) 1f else 0f)
                     .clip(RoundedCornerShape(4.dp)).background(MuyeonTone.OR100).padding(horizontal = 6.dp, vertical = 2.dp),
             )
         }

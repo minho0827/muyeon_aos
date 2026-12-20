@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.chat.community
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -146,7 +148,7 @@ fun DrawerContentCard(
 @Composable
 private fun DrawerCardRow(@DrawableRes icon: Int, iconTint: Color, title: String, trailing: String?, enabled: Boolean, tag: String, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.4f).clickable(enabled = enabled, onClick = onClick)
+        Modifier.fillMaxWidth().fadeAlpha(if (enabled) 1f else 0.4f).clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 13.dp).testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
     ) {

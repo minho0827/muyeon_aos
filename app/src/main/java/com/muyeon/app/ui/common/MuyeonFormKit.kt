@@ -268,7 +268,7 @@ fun FormDateRow(text: String?, placeholder: String, modifier: Modifier = Modifie
     Row(
         modifier.clip(RoundedCornerShape(10.dp)).background(FormInk100)
             .clickable(enabled = enabled, onClick = onClick)
-            .alpha(if (enabled) 1f else 0.5f)
+            .fadeAlpha(if (enabled) 1f else 0.5f)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

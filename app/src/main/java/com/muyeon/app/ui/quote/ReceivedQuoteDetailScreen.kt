@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.quote
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.alpha
@@ -819,7 +821,7 @@ private fun CardButton(
             .clip(RoundedCornerShape(10.dp))
             .background(if (filled) MuyeonColors.primary else Color.Transparent)
             .then(if (filled) Modifier else Modifier.border(1.dp, MuyeonColors.border, RoundedCornerShape(10.dp)))
-            .alpha(if (enabled) 1f else .4f)
+            .fadeAlpha(if (enabled) 1f else .4f)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(vertical = 10.dp),
         contentAlignment = Alignment.Center,

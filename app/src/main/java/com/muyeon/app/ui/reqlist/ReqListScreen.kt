@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.reqlist
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -451,7 +453,7 @@ private fun Header(
         val myCat = s.myCategoryIds.firstOrNull()
         // 숨긴 목록을 보는 동안은 빠른 칩을 흐리게 · 누를 수 없게(iOS 와 같다).
         Row(
-            Modifier.fillMaxWidth().padding(top = Dimensions.spacingS).alpha(if (s.hiddenOnly) .35f else 1f)
+            Modifier.fillMaxWidth().padding(top = Dimensions.spacingS).fadeAlpha(if (s.hiddenOnly) .35f else 1f)
                 .horizontalScroll(rememberScrollState(), enabled = !s.hiddenOnly)
                 .padding(start = Dimensions.gutter, end = Dimensions.gutter),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -496,7 +498,7 @@ private fun Header(
                     append(stringResource(R.string.reqlist_count_suffix))
                 },
                 style = AppTypography.Sub13, color = AppColors.TextSub,
-                modifier = Modifier.alpha(if (s.list is ReqListUiState.Loading) 0f else 1f).testTag("reqlist.count"),
+                modifier = Modifier.fadeAlpha(if (s.list is ReqListUiState.Loading) 0f else 1f).testTag("reqlist.count"),
             )
             SortButton(s.sort, onSort)
             ReqFilterButton(s.filter.count > 0, stringResource(R.string.reqlist_filter), onFilter, Modifier.testTag("reqlist.q.filter"))
@@ -510,7 +512,7 @@ private fun ReqFilterButton(on: Boolean, cd: String, onClick: () -> Unit, modifi
     Box(modifier.size(32.dp).clickable(onClickLabel = cd, onClick = onClick), contentAlignment = Alignment.Center) {
         Icon(painterResource(R.drawable.ic_web_filter), cd, tint = AppColors.TextHead, modifier = Modifier.size(Dimensions.iconL))
         Box(
-            Modifier.align(Alignment.TopEnd).offset(x = (-2).dp, y = 3.dp).size(7.dp).alpha(if (on) 1f else 0f)
+            Modifier.align(Alignment.TopEnd).offset(x = (-2).dp, y = 3.dp).size(7.dp).fadeAlpha(if (on) 1f else 0f)
                 .background(AppColors.Primary, androidx.compose.foundation.shape.CircleShape),
         )
     }
@@ -518,7 +520,7 @@ private fun ReqFilterButton(on: Boolean, cd: String, onClick: () -> Unit, modifi
 
 @Composable
 private fun QuickChip(text: String, on: Boolean, enabled: Boolean = true, locked: Boolean = false, tag: String, onClick: () -> Unit) {
-    Chip(text, on, onClick = { if (enabled && !locked) onClick() }, modifier = Modifier.alpha(if (enabled) 1f else .35f).testTag(tag))
+    Chip(text, on, onClick = { if (enabled && !locked) onClick() }, modifier = Modifier.fadeAlpha(if (enabled) 1f else .35f).testTag(tag))
 }
 
 @Composable
@@ -591,10 +593,10 @@ private fun ReqMessageView(title: String, sub: String?, button: String?, tag: St
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(title, style = reqStyle(15f, 700, Color(0xFF101116)))
-        Text(sub ?: " ", style = reqStyle(12.5f, 500, ReqPalette.Muted), modifier = Modifier.alpha(if (sub == null) 0f else 1f))
+        Text(sub ?: " ", style = reqStyle(12.5f, 500, ReqPalette.Muted), modifier = Modifier.fadeAlpha(if (sub == null) 0f else 1f))
         val shape = RoundedCornerShape(10.dp)
         Box(
-            Modifier.padding(top = 6.dp).size(140.dp, 40.dp).alpha(if (button == null) 0f else 1f)
+            Modifier.padding(top = 6.dp).size(140.dp, 40.dp).fadeAlpha(if (button == null) 0f else 1f)
                 .clip(shape).border(1.5.dp, Color(0xFFF58232), shape)
                 .clickable(enabled = button != null, onClick = onClick).testTag(tag),
             contentAlignment = Alignment.Center,
@@ -621,7 +623,7 @@ private fun HiddenHead(count: Int, onBack: () -> Unit) {
 @Composable
 private fun HiddenCountFoot(count: Int, onView: () -> Unit) = Column(Modifier.fillMaxWidth()) {
     Row(
-        Modifier.fillMaxWidth().height(56.dp).alpha(if (count > 0) 1f else 0f),
+        Modifier.fillMaxWidth().height(56.dp).fadeAlpha(if (count > 0) 1f else 0f),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
     ) {

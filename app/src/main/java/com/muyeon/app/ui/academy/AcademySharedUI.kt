@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.academy
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import com.muyeon.app.ui.common.muyeonCardBorder
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -120,7 +122,7 @@ fun RowScope.AcademyActionButton(
         lineHeight = 17.sp, color = fg, textAlign = TextAlign.Center,
         modifier = Modifier
             .weight(1f)
-            .alpha(if (enabled) 1f else 0.5f)
+            .fadeAlpha(if (enabled) 1f else 0.5f)
             .clip(RoundedCornerShape(10.dp))
             .then(
                 if (filled) Modifier.background(MuyeonColors.primary)

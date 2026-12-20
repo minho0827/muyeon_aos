@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.chat.community.poll
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -73,7 +75,7 @@ fun CommunityPollCard(poll: CommunityPoll?, onOpen: () -> Unit, onLongPress: () 
                         // 내 표 표시는 늘 자리를 잡고 투명도만(말줄임이 바뀌지 않게).
                         Text(
                             "✓", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MuyeonColors.primary,
-                            modifier = Modifier.alpha(if (o.id in poll.myOptionIds) 1f else 0f),
+                            modifier = Modifier.fadeAlpha(if (o.id in poll.myOptionIds) 1f else 0f),
                         )
                     }
                 }

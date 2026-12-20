@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.space.components
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import com.muyeon.app.ui.common.rememberMuyeonSheetState
 
 import androidx.compose.foundation.background
@@ -112,7 +114,7 @@ private fun FilterSheet(title: String, onDismiss: () -> Unit, content: @Composab
 @Composable
 private fun CircleStep(icon: androidx.compose.ui.graphics.vector.ImageVector, enabled: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.size(44.dp).alpha(if (enabled) 1f else 0.35f).clip(CircleShape).border(1.dp, MuyeonList.ink300, CircleShape)
+        Modifier.size(44.dp).fadeAlpha(if (enabled) 1f else 0.35f).clip(CircleShape).border(1.dp, MuyeonList.ink300, CircleShape)
             .clickable(enabled = enabled, onClick = onClick),
         Alignment.Center,
     ) { Icon(icon, null, tint = MuyeonColors.textHead) }

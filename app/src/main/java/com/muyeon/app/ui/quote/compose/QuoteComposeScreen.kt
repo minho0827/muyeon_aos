@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.quote.compose
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -371,7 +373,7 @@ private fun ComposeForm(
                         .fillMaxWidth().height(52.dp)
                         .shadow(if (!sending) 7.dp else 0.dp, RoundedCornerShape(14.dp), ambientColor = pal.acc.copy(alpha = .3f), spotColor = pal.acc.copy(alpha = .3f))
                         // ★ 12-20 B안 — 늘 전공 색(빠진 칸이 있어도). 보내는 중만 흐리게.
-                        .alpha(if (sending) .6f else 1f)
+                        .fadeAlpha(if (sending) .6f else 1f)
                         .clip(RoundedCornerShape(14.dp))
                         .background(pal.buttonBrush)
                         .reqShine(enabled = !sending)

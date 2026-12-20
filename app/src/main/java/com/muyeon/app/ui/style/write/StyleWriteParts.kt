@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.style.write
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 
@@ -76,7 +78,7 @@ fun StyleFlowPill(text: String, dark: Boolean, enabled: Boolean, loading: Boolea
     val bg = if (dark) AppColors.ChipSelectedBg else AppColors.SurfaceMuted
     val fg = if (dark) AppColors.TextOnPrimary else AppColors.TextHead
     Box(
-        Modifier.height(34.dp).clip(RoundedCornerShape(17.dp)).background(bg).alpha(if (enabled || loading) 1f else 0.5f)
+        Modifier.height(34.dp).clip(RoundedCornerShape(17.dp)).background(bg).fadeAlpha(if (enabled || loading) 1f else 0.5f)
             .clickable(enabled = enabled && !loading, onClick = onClick).padding(horizontal = 16.dp).testTag(tag),
         contentAlignment = Alignment.Center,
     ) {

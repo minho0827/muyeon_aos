@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.chat.dealbar
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -83,7 +85,7 @@ fun DealBarActionButton(
                 .clip(shape)
                 .background(bg)
                 .then(border)
-                .alpha(if (enabled) 1f else 0.5f)
+                .fadeAlpha(if (enabled) 1f else 0.5f)
                 .clickable(enabled = enabled, onClick = onClick)
                 .padding(horizontal = if (sized) MuyeonSize.dealButtonPadH else 12.dp)
                 .testTag("dealbar.${action.name}"),

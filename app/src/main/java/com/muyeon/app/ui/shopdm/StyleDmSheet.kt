@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.shopdm
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -94,7 +96,7 @@ fun StyleDmSheet(
             // 응답 라벨이 없어도 자리는 지킨다(invisible).
             Text(
                 target.responseLabel ?: " ", fontFamily = customFontFamily, fontSize = 13.sp, lineHeight = 17.sp,
-                color = MuyeonColors.textSub, modifier = Modifier.alpha(if (target.responseLabel == null) 0f else 1f),
+                color = MuyeonColors.textSub, modifier = Modifier.fadeAlpha(if (target.responseLabel == null) 0f else 1f),
             )
             Spacer(Modifier.height(20.dp))
             Text(
@@ -116,7 +118,7 @@ fun StyleDmSheet(
                             .border(1.dp, MuyeonColors.primary.copy(alpha = 0.5f), shape)
                             .clickable(enabled = !state.sending) { onSuggestion(s) }
                             .padding(horizontal = 14.dp, vertical = 9.dp)
-                            .alpha(if (state.sending) 0.5f else 1f)
+                            .fadeAlpha(if (state.sending) 0.5f else 1f)
                             .testTag("styleDmSheet.suggestion$i"),
                     )
                 }

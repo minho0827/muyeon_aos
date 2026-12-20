@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.components
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -23,7 +25,7 @@ fun DmButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolea
     Box(
         modifier
             .size(Dimensions.dmButton)
-            .alpha(if (enabled) 1f else 0.45f)
+            .fadeAlpha(if (enabled) 1f else 0.45f)
             .background(CategoryColors.Dm.bg, CircleShape)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,

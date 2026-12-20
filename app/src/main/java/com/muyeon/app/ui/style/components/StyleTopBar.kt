@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.style.components
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -118,7 +120,7 @@ fun StyleTopBar(
             Box(Modifier.width(rightWidth).height(PillHeight).pill()) {
                 // 아이콘 묶음 — 검색 모드에서는 누르지 못한다
                 Row(
-                    Modifier.fillMaxSize().alpha(actionsAlpha).blur(BlurMax * (1f - actionsAlpha)),
+                    Modifier.fillMaxSize().fadeAlpha(actionsAlpha).blur(BlurMax * (1f - actionsAlpha)),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceEvenly,
                 ) {
@@ -143,7 +145,7 @@ fun StyleTopBar(
                 }
                 if (cancelAlpha > 0.01f) {
                     Box(
-                        Modifier.fillMaxSize().alpha(cancelAlpha).blur(BlurMax * (1f - cancelAlpha))
+                        Modifier.fillMaxSize().fadeAlpha(cancelAlpha).blur(BlurMax * (1f - cancelAlpha))
                             .clip(CircleShape).clickable(enabled = searchMode, onClick = onCancel).testTag("style.bar.cancel"),
                         contentAlignment = Alignment.Center,
                     ) { Text(stringResource(R.string.style_search_cancel), style = AppTypography.Body15, color = AppColors.TextHead, maxLines = 1) }
@@ -203,7 +205,7 @@ private fun SearchPill(
         // 지우기 x 자리는 늘 잡는다(글자가 생겨도 칸이 흔들리지 않게)
         val showClear = searchMode && query.isNotEmpty()
         Box(
-            Modifier.size(32.dp).alpha(if (showClear) 1f else 0f).clip(CircleShape)
+            Modifier.size(32.dp).fadeAlpha(if (showClear) 1f else 0f).clip(CircleShape)
                 .clickable(enabled = showClear) { onQuery(""); runCatching { focus.requestFocus() } }
                 .testTag("style.search.clear"),
             contentAlignment = Alignment.Center,

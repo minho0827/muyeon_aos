@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.chat.chips
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -79,7 +81,7 @@ private fun ChipRowFrame(visible: Boolean, tag: String, content: @Composable () 
     val a by animateFloatAsState(if (visible) 1f else 0f, tween(ChipBarSize.fade), label = "chipRowAlpha")
     Box(
         // 보이는 줄을 위로 — 투명한 줄이 옆으로 밀기 · 누르기를 가로채지 않게.
-        Modifier.fillMaxSize().zIndex(if (visible) 1f else 0f).alpha(a).background(MuyeonColors.surface)
+        Modifier.fillMaxSize().zIndex(if (visible) 1f else 0f).fadeAlpha(a).background(MuyeonColors.surface)
             .testTag(if (visible) tag else "$tag.hidden"),
     ) {
         HorizontalDivider(Modifier.align(Alignment.TopCenter), thickness = 1.dp, color = MuyeonTone.WARM100)

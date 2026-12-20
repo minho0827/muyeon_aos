@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.space.wizard
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -57,7 +59,7 @@ internal fun HourStepper(value: Int, min: Int, max: Int, onChange: (Int) -> Unit
         listOf(Icons.Filled.Remove to (value > min), Icons.Filled.Add to (value < max)).forEachIndexed { i, (icon, en) ->
             if (i == 1) Text(String.format(java.util.Locale.KOREA, "%02d시", value), fontFamily = customFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = MuyeonColors.textHead)
             Box(
-                Modifier.size(32.dp).alpha(if (en) 1f else 0.35f).clip(CircleShape).border(1.dp, MuyeonList.ink300, CircleShape)
+                Modifier.size(32.dp).fadeAlpha(if (en) 1f else 0.35f).clip(CircleShape).border(1.dp, MuyeonList.ink300, CircleShape)
                     .clickable(enabled = en) { onChange(if (i == 0) value - 1 else value + 1) },
                 Alignment.Center,
             ) { Icon(icon, null, tint = MuyeonColors.textHead, modifier = Modifier.size(16.dp)) }

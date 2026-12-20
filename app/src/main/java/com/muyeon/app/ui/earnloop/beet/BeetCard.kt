@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.earnloop.beet
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -109,7 +111,7 @@ fun BeetCard(
                 if (anim?.kind == BenefitsViewModel.BEET_HARVEST && float.value in 0.001f..0.999f) {
                     Text(
                         stringResource(R.string.earn_beet_float, PointsFormat.number(anim.amount)), style = AppTypography.Section16, color = MuyeonTone.OR700,
-                        modifier = Modifier.offset { IntOffset(0, -(float.value * 60.dp.toPx()).roundToInt()) }.alpha(1f - float.value).testTag("beet.float"),
+                        modifier = Modifier.offset { IntOffset(0, -(float.value * 60.dp.toPx()).roundToInt()) }.fadeAlpha(1f - float.value).testTag("beet.float"),
                     )
                 }
             }

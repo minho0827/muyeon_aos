@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.chat.community
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import com.muyeon.app.ui.common.rememberMuyeonSheetState
 
 import android.content.Context
@@ -324,7 +326,7 @@ private fun CommunityRoomHeader(vm: CommunityRoomViewModel, onBack: () -> Unit, 
     Column {
         Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(44.dp).clickable(onClick = onBack).testTag("community.room.back"), Alignment.Center) { CommunityBackIcon() }
-            Row(Modifier.weight(1f).alpha(alpha), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).fadeAlpha(alpha), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     vm.room?.name ?: vm.title, fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 17.sp,
                     color = MuyeonColors.textHead, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
@@ -340,7 +342,7 @@ private fun CommunityRoomHeader(vm: CommunityRoomViewModel, onBack: () -> Unit, 
                 }
             }
             Box(
-                Modifier.size(44.dp).alpha(alpha).clickable(enabled = ready, onClick = onMenu).testTag("community.room.menu"),
+                Modifier.size(44.dp).fadeAlpha(alpha).clickable(enabled = ready, onClick = onMenu).testTag("community.room.menu"),
                 Alignment.Center,
             ) {
                 Icon(painterResource(R.drawable.ic_chat_more), stringResource(R.string.community_menu), tint = MuyeonColors.textHead, modifier = Modifier.size(20.dp))
@@ -726,7 +728,7 @@ private fun CommunityTimeSlot(iso: String?, showTime: Boolean, failed: Boolean, 
             modifier = Modifier.graphicsLayer { alpha = timeAlpha }.then(if (showTime) Modifier else Modifier.clearAndSetSemantics {}),
         )
         Box(
-            Modifier.size(20.dp).alpha(if (failed) 1f else 0f).clip(CircleShape).background(Color(0xFFFF3B30))
+            Modifier.size(20.dp).fadeAlpha(if (failed) 1f else 0f).clip(CircleShape).background(Color(0xFFFF3B30))
                 .clickable(enabled = failed, onClick = onFailedTap)
                 .then(if (failed) Modifier.testTag("community.failed") else Modifier.clearAndSetSemantics {}),
             Alignment.Center,

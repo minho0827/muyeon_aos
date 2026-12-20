@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.resume
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.animation.animateContentSize
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -284,8 +286,8 @@ private fun OwnerPlainPerfRow(text: String, index: Int, pending: Boolean, onLink
     Row(Modifier.fillMaxWidth().heightIn(min = 28.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) { BodyText(text) }
         Box(contentAlignment = Alignment.CenterEnd) {
-            Text("반영 대기", style = small(Gray), modifier = Modifier.alpha(a).testTag("career.pending.$index"))
-            Row(Modifier.alpha(1f - a), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("반영 대기", style = small(Gray), modifier = Modifier.fadeAlpha(a).testTag("career.pending.$index"))
+            Row(Modifier.fadeAlpha(1f - a), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SmallTextButton("작품 연결", enabled = !pending, tag = "career.link.$index", onClick = onLink)
                 SmallTextButton("사진 올리기", enabled = !pending, tag = "career.photo.$index", onClick = onPhoto)
             }
@@ -369,7 +371,7 @@ private fun TipBubble() {
     Popup(alignment = Alignment.TopEnd, offset = androidx.compose.ui.unit.IntOffset(0, -60)) {
         Text(
             "눌러서 자세히", style = small(Color.White),
-            modifier = Modifier.alpha(a.value).clip(RoundedCornerShape(10.dp)).background(Ink).padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.fadeAlpha(a.value).clip(RoundedCornerShape(10.dp)).background(Ink).padding(horizontal = 10.dp, vertical = 6.dp),
         )
     }
 }
@@ -591,7 +593,7 @@ private fun OwnerPhotoRow(images: MutableList<String>, uploading: Boolean, onAdd
             }
             val full = images.size >= FixRequestRules.MAX_IMAGES
             Box(
-                Modifier.size(64.dp).alpha(if (full) .35f else 1f).clip(RoundedCornerShape(8.dp)).border(1.dp, Color(0xFFE6DDD6), RoundedCornerShape(8.dp))
+                Modifier.size(64.dp).fadeAlpha(if (full) .35f else 1f).clip(RoundedCornerShape(8.dp)).border(1.dp, Color(0xFFE6DDD6), RoundedCornerShape(8.dp))
                     .clickable(enabled = !full && !uploading, onClick = onAdd)
                     .testTag("career.fix.addImage"),
                 contentAlignment = Alignment.Center,
@@ -653,7 +655,7 @@ private fun FixRequestSheetFrame(
                     Text(
                         FixRequestRules.lineText(p) + if (pend) " · 반영 대기" else "",
                         style = small(if (sel) Color.White else Ink), maxLines = 1,
-                        modifier = Modifier.alpha(if (pend && !sel) .5f else 1f).clip(RoundedCornerShape(16.dp))
+                        modifier = Modifier.fadeAlpha(if (pend && !sel) .5f else 1f).clip(RoundedCornerShape(16.dp))
                             .background(if (sel) Ink else Color(0xFFF4EFEA)).clickable { line = i }
                             .padding(horizontal = 12.dp, vertical = 8.dp).testTag("career.fix.line.$i"),
                     )
@@ -664,7 +666,7 @@ private fun FixRequestSheetFrame(
             Field(msg, { msg = it.take(FixRequestRules.MAX_MSG) }, msgHint, "career.fix.msg", minHeight = 88)
             Text("${msg.trim().length} / ${FixRequestRules.MAX_MSG}", style = small(Gray).copy(fontSize = 11.sp))
             afterMemo()
-            Text(error ?: (if (blocked) "이 줄은 반영 대기 중" else " "), style = small(Gray), modifier = Modifier.alpha(if (error != null || blocked) 1f else 0f))
+            Text(error ?: (if (blocked) "이 줄은 반영 대기 중" else " "), style = small(Gray), modifier = Modifier.fadeAlpha(if (error != null || blocked) 1f else 0f))
             Row(Modifier.fillMaxWidth().height(50.dp).padding(bottom = 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SheetButton("닫기", primary = false, enabled = true, tag = "career.fix.close", modifier = Modifier.weight(1f), onClick = onDismiss)
                 SheetButton(if (sending) "보내는 중" else "보내기", primary = true, enabled = canSend, tag = "career.fix.send", modifier = Modifier.weight(1f)) {
@@ -741,7 +743,7 @@ private fun WorkLinkSheet(pf: PerfItem, api: ResumeApi, onDismiss: () -> Unit, o
 @Composable
 private fun LinkEmptyNote(visible: Boolean) {
     val a by animateFloatAsState(if (visible) 1f else 0f, tween(200), label = "linkEmpty")
-    Text("찾는 작품 없음 · [사진 올리기]로 요청", style = small(Gray), modifier = Modifier.alpha(a).padding(vertical = 12.dp))
+    Text("찾는 작품 없음 · [사진 올리기]로 요청", style = small(Gray), modifier = Modifier.fadeAlpha(a).padding(vertical = 12.dp))
 }
 
 /** 작품 검색 결과 목록. */
@@ -772,7 +774,7 @@ private fun Field(value: String, onChange: (String) -> Unit, hint: String, tag: 
             .padding(horizontal = 12.dp, vertical = 12.dp),
     ) {
         // 안내 글은 늘 그 자리에 두고 투명도만(넣고 빼지 않는다).
-        Text(hint, fontFamily = customFontFamily, fontSize = 14.sp, color = Color(0xFFBFB3AA), modifier = Modifier.alpha(if (value.isEmpty()) 1f else 0f))
+        Text(hint, fontFamily = customFontFamily, fontSize = 14.sp, color = Color(0xFFBFB3AA), modifier = Modifier.fadeAlpha(if (value.isEmpty()) 1f else 0f))
         BasicTextField(
             value, onChange,
             textStyle = TextStyle(fontFamily = customFontFamily, fontSize = 14.sp, lineHeight = 20.sp, color = Ink),
@@ -788,7 +790,7 @@ private fun SheetButton(text: String, primary: Boolean, enabled: Boolean, tag: S
         modifier.fillMaxWidth().height(50.dp).clip(shape)
             .background(if (primary) AppColors.Primary else Color.White)
             .then(if (primary) Modifier else Modifier.border(1.dp, Color(0xFFE6DDD6), shape))
-            .alpha(if (enabled) 1f else .4f)
+            .fadeAlpha(if (enabled) 1f else .4f)
             .clickable(enabled = enabled, onClick = onClick).testTag(tag),
         contentAlignment = Alignment.Center,
     ) {

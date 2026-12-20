@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.ailesson.components
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -189,7 +191,7 @@ fun AiScheduleCard(
 @Composable
 private fun RepeatLine(title: String, value: String, enabled: Boolean, tag: String, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().height(46.dp).alpha(if (enabled) 1f else 0.45f).aiClick(onClick = onClick).testTag(tag),
+        Modifier.fillMaxWidth().height(46.dp).fadeAlpha(if (enabled) 1f else 0.45f).aiClick(onClick = onClick).testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(title, style = aiText(13, FontWeight.SemiBold), color = AiInk.head, modifier = Modifier.weight(1f))

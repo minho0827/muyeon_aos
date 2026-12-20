@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.chat.community
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import com.muyeon.app.ui.common.rememberMuyeonSheetState
 
 import androidx.compose.foundation.background
@@ -151,7 +153,7 @@ fun CommunityCoverSheet(
             Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 // 뒤로 칸은 늘 자리를 차지한다(커버 단계에서는 투명·누름 없음).
                 Box(
-                    Modifier.size(44.dp).alpha(if (joinStep) 1f else 0f).clickable(enabled = joinStep) { joinStep = false }
+                    Modifier.size(44.dp).fadeAlpha(if (joinStep) 1f else 0f).clickable(enabled = joinStep) { joinStep = false }
                         .then(if (joinStep) Modifier.semantics { contentDescription = "community.cover.back" } else Modifier.clearAndSetSemantics {}),
                     Alignment.Center,
                 ) { CommunityBackIcon() }
@@ -316,7 +318,7 @@ fun CommunityIdentityPicker(
         Box {
             // 익명 — 캐릭터 + 닉네임 + 캐릭터 고르기.
             Column(
-                Modifier.alpha(if (anon) 1f else 0f).then(if (anon) Modifier else Modifier.clearAndSetSemantics {}),
+                Modifier.fadeAlpha(if (anon) 1f else 0f).then(if (anon) Modifier else Modifier.clearAndSetSemantics {}),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -381,7 +383,7 @@ fun CommunityIdentityPicker(
             // 내 프로필 — 안내 한 줄(같은 자리 위에 겹침).
             Text(
                 "• " + stringResource(R.string.community_profile_note), fontFamily = customFontFamily, fontSize = 13.sp, color = MuyeonColors.textSub,
-                modifier = Modifier.alpha(if (anon) 0f else 1f).then(if (anon) Modifier.clearAndSetSemantics {} else Modifier),
+                modifier = Modifier.fadeAlpha(if (anon) 0f else 1f).then(if (anon) Modifier.clearAndSetSemantics {} else Modifier),
             )
         }
     }

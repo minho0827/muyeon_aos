@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.shop
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import android.content.Intent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -176,7 +178,7 @@ private fun ShopBrandDetailContent(d: ShopBrandDetail, ui: ShopBrandDetailUi, vm
     Column(Modifier.fillMaxSize()) {
         ShopTopBar(
             onBack = actions.back,
-            center = { TextEllipsis(d.row.name, AppTypography.Section16, AppColors.TextHead, modifier = Modifier.alpha(titleAlpha).testTag("shop.brand.barTitle")) },
+            center = { TextEllipsis(d.row.name, AppTypography.Section16, AppColors.TextHead, modifier = Modifier.fadeAlpha(titleAlpha).testTag("shop.brand.barTitle")) },
             right = {
                 ShopIconButton(stringResource(R.string.shop_brand_share), { shareBrand(context, d) }, tag = "shop.brand.shareTop") {
                     Icon(painterResource(R.drawable.ic_shop_share), null, tint = AppColors.TextHead, modifier = Modifier.size(22.dp))

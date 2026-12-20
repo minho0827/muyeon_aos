@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.studio
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -300,7 +302,7 @@ fun StudioMemberDetailScreen(api: StudioApi, memberId: Int, onClose: () -> Unit)
                     Column(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
                             .border(1.dp, MuyeonColors.border, RoundedCornerShape(10.dp)).padding(12.dp)
-                            .alpha(if (inactive) 0.6f else 1f),
+                            .fadeAlpha(if (inactive) 0.6f else 1f),
                         verticalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {

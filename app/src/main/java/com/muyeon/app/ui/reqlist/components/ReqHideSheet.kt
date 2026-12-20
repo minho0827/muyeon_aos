@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.reqlist.components
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -83,7 +85,7 @@ fun ReqHideSheet(item: ReqListItem, canHideRequester: Boolean, onPick: (ReqHideM
 private fun Option(icon: Int, title: String, sub: String, enabled: Boolean, tag: String, onClick: () -> Unit) {
     Row(
         Modifier.padding(bottom = 8.dp).fillMaxWidth().height(60.dp)
-            .alpha(if (enabled) 1f else .35f)
+            .fadeAlpha(if (enabled) 1f else .35f)
             .clip(RoundedCornerShape(10.dp)).border(1.dp, AppColors.ChipBorder, RoundedCornerShape(10.dp)).background(AppColors.Surface)
             .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 14.dp).testTag(tag),
         verticalAlignment = Alignment.CenterVertically,

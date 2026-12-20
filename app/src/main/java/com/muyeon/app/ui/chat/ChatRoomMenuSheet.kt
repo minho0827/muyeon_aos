@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.chat
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import com.muyeon.app.ui.common.rememberMuyeonSheetState
 
 import androidx.annotation.DrawableRes
@@ -130,7 +132,7 @@ fun ChatMenuRow(
             .fillMaxWidth()
             .height(52.dp)
             .clickable(enabled = enabled, onClick = onClick)
-            .alpha(if (enabled) 1f else 0.4f)
+            .fadeAlpha(if (enabled) 1f else 0.4f)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

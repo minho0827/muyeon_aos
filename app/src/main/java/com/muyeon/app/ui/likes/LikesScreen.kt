@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.likes
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -116,7 +118,7 @@ fun LikesScreen(onBack: () -> Unit, onOpenPath: (String) -> Unit, onOpenUrl: (St
                                 // ★ 2026-11-19 탈퇴한 강사·무용수는 '마감' 자리에 '탈퇴' 배지 + 흐리게
                                 closedLabel = when { i.withdrawn -> withdrawn; i.closed -> closed; else -> null },
                                 onClick = { open(i) }, onUnlike = { viewModel.unlike(i) },
-                                modifier = cellPad.alpha(if (i.withdrawn) 0.5f else 1f),
+                                modifier = cellPad.fadeAlpha(if (i.withdrawn) 0.5f else 1f),
                             )
                         }
                     }
@@ -126,7 +128,7 @@ fun LikesScreen(onBack: () -> Unit, onOpenPath: (String) -> Unit, onOpenUrl: (St
                             title = i.title.ifBlank { deleted }, onClick = { open(i) },
                             sub = listOfNotNull(withdrawn.takeIf { i.withdrawn }, i.region, LikesLabels.corner(i, context).ifBlank { null }).joinToString(" · "),
                             thumbUrl = i.image.takeUnless { i.withdrawn }, thumbFallbackRes = fallback(i),
-                            modifier = Modifier.alpha(if (i.withdrawn) 0.5f else 1f),
+                            modifier = Modifier.fadeAlpha(if (i.withdrawn) 0.5f else 1f),
                             trailing = { HeartButton(true, { viewModel.unlike(i) }) },
                             showDivider = idx < s.items.lastIndex,
                         )

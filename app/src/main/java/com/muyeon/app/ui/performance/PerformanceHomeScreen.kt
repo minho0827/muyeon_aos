@@ -1,5 +1,6 @@
 package com.muyeon.app.ui.performance
 
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -74,25 +75,25 @@ fun PerformanceHomeScreen(
             onOpenDate = { dateSheet = true },
             onOpenRegion = { viewModel.loadRegions(); regionSheet = true },
         )
-        val count = state.total ?: state.items.size.takeIf { !state.cursor.hasMore }
-        // 자리는 늘 두고 투명도만 0.2초로 바꿈(밀림 없음).
-        val countAlpha by androidx.compose.animation.core.animateFloatAsState(
-            if (state.range.isEmpty || state.isInitialLoading) 0f else 1f, androidx.compose.animation.core.tween(200), label = "perfRangeCount",
-        )
-        androidx.compose.material3.Text(
-            if (count != null) "공연 ${count}개" else "공연 ${state.items.size}개 이상",
-            style = androidx.compose.ui.text.TextStyle(
-                fontFamily = com.muyeon.app.theme.customFontFamily, fontSize = 12.5.sp, color = androidx.compose.ui.graphics.Color(0xFF9C8E84),
-            ),
-            modifier = Modifier.padding(start = 20.dp, bottom = 4.dp)
-                .alpha(countAlpha).testTag("perf.range.count"),
-        )
         PullToRefreshBox(
             isRefreshing = state.isRefreshing,
             onRefresh = { viewModel.refresh(pull = true) },
             modifier = Modifier.fillMaxSize(),
         ) {
             LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = tabBarBottomPadding())) {
+                // ★ 12-20 "공연 n개" — 거르기를 켰을 때만 목록 맨 위 한 줄(빈 자리 미리 잡지 않음 · 목록과 함께 바뀜).
+                if (!state.range.isEmpty && !state.isInitialLoading) {
+                    item(key = "range.count") {
+                        val count = state.total ?: state.items.size.takeIf { !state.cursor.hasMore }
+                        androidx.compose.material3.Text(
+                            if (count != null) "공연 ${count}개" else "공연 ${state.items.size}개 이상",
+                            style = androidx.compose.ui.text.TextStyle(
+                                fontFamily = com.muyeon.app.theme.customFontFamily, fontSize = 12.5.sp, color = androidx.compose.ui.graphics.Color(0xFF9C8E84),
+                            ),
+                            modifier = Modifier.padding(start = 20.dp, bottom = 4.dp).testTag("perf.range.count"),
+                        )
+                    }
+                }
                 // 장르는 위 줄 — 세부 분류·태그(전막 발레·축제 등)만 칩 한 줄로.
                 if (state.detailOptions.size > 1) {
                     item(key = "chips.detail") { PerformanceDetailChips(state.detailOptions, state.detail, viewModel::selectDetail) }

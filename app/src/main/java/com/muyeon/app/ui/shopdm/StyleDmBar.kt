@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.shopdm
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -119,7 +121,7 @@ private fun ReadyBar(t: StyleDmTarget, onSend: () -> Unit) {
             Text(
                 sub ?: " ", fontFamily = customFontFamily, fontSize = 12.sp, lineHeight = 15.sp,
                 color = BarSub, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.alpha(if (sub == null) 0f else 1f),
+                modifier = Modifier.fadeAlpha(if (sub == null) 0f else 1f),
             )
         }
         Spacer(Modifier.width(8.dp))

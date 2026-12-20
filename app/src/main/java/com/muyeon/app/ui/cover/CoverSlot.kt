@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.cover
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -158,7 +160,7 @@ fun CoverPhotoSheet(
             contentAlignment = Alignment.Center,
         ) {
             Column(
-                Modifier.padding(horizontal = 32.dp).widthIn(max = 320.dp).fillMaxWidth().alpha(a.value)
+                Modifier.padding(horizontal = 32.dp).widthIn(max = 320.dp).fillMaxWidth().fadeAlpha(a.value)
                     .clip(RoundedCornerShape(20.dp)).background(AppColors.Surface)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                     .testTag("cover.sheet"),

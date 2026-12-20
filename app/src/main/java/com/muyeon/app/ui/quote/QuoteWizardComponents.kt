@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.quote
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -244,7 +246,7 @@ fun QuoteTypingBubble() {
                     Modifier
                         .size(8.dp)
                         .scale(0.6f + 0.4f * anim)
-                        .alpha(0.3f + 0.7f * anim)
+                        .fadeAlpha(0.3f + 0.7f * anim)
                         .clip(CircleShape)
                         .background(QuoteColors.c8E8E8E),
                 )

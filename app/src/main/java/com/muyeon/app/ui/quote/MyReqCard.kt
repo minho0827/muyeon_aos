@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.quote
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -73,13 +75,15 @@ fun MyReqCard(q: MyQuoteSummary, done: Boolean, onOpen: () -> Unit, onAgain: () 
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFFF4EFEA)).padding(horizontal = 8.dp, vertical = 4.dp),
             )
             Spacer(Modifier.weight(1f))
-            // 새 견적 — 자리는 늘 두고 투명도만.
-            Text(
-                "새 견적 $unread", style = reqStyle(11f, 700, Color.White, 1f),
-                modifier = Modifier.alpha(if (unread > 0 && !done) 1f else 0f).clip(RoundedCornerShape(8.dp))
-                    .background(AppColors.Primary).padding(horizontal = 7.dp, vertical = 3.dp),
-            )
-            Spacer(Modifier.width(8.dp))
+            // 새 견적 — 있을 때만(오른쪽 끝 묶음이라 왼쪽 칸은 밀리지 않음 · 빈 자리 남기지 않음).
+            if (unread > 0 && !done) {
+                Text(
+                    "새 견적 $unread", style = reqStyle(11f, 700, Color.White, 1f),
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                        .background(AppColors.Primary).padding(horizontal = 7.dp, vertical = 3.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+            }
             val meta = if (done) "마감됨 ${MyReqCardText.md(q.expiresAt ?: q.lastResponseAt) ?: ""}".trim()
             else listOfNotNull(
                 MyReqCardText.md(q.createdAt)?.let { "$it 올림" },
@@ -87,9 +91,9 @@ fun MyReqCard(q: MyQuoteSummary, done: Boolean, onOpen: () -> Unit, onAgain: () 
             ).joinToString(" · ")
             Text(meta, style = reqStyle(11.5f, 600, Color(0xFF9C8E84), 1f), maxLines = 1)
         }
-        Column(Modifier.alpha(if (done) .6f else 1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.fadeAlpha(if (done) .6f else 1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(MyReqCardText.title(q), style = reqStyle(16f, 700, Color(0xFF161210), 1.3f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(q.targetSummary ?: " ", style = reqStyle(12.5f, 500, Color(0xFF8E8076)), maxLines = 1, modifier = Modifier.alpha(if (q.targetSummary == null) 0f else 1f))
+            Text(q.targetSummary ?: " ", style = reqStyle(12.5f, 500, Color(0xFF8E8076)), maxLines = 1, modifier = Modifier.fadeAlpha(if (q.targetSummary == null) 0f else 1f))
             Row(Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFFAF7F4)).padding(vertical = 10.dp)) {
                 Cell("지역", MyReqCardText.region(q))
                 Cell("요일 · 시간", MyReqCardText.dayTime(q))

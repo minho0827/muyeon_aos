@@ -1,7 +1,8 @@
 package com.muyeon.app.ui.performance.components
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -41,6 +42,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -56,6 +59,9 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 
 private val KST = ZoneId.of("Asia/Seoul")
+private fun utcDay(ms: Long): LocalDate = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate()
+/** [적용] 꺼짐 — 주황 40% 를 흰 바탕에 섞은 색(투명도 층을 쓰지 않음). */
+private val ApplyOff = Color(0xFFFBCDAD)
 private val Ink = Color(0xFF3A2A22)
 private val Gray = Color(0xFF9C8E84)
 private fun chipText(c: Color, bold: Boolean = false) = TextStyle(fontFamily = customFontFamily, fontWeight = if (bold) FontWeight.Bold else FontWeight.SemiBold, fontSize = 13.sp, color = c)
@@ -68,6 +74,12 @@ object PerformanceRangeText {
         val f = r.from ?: r.to ?: return null
         val t = r.to ?: f
         return if (f == t) md(f) else "${md(f)}~${md(t)}"
+    }
+    /** 날짜 시트 안내 줄 — iOS PerformanceDateSheet.hint 와 같은 문구. */
+    fun hint(s: LocalDate?, e: LocalDate?): String = when {
+        s == null -> "시작 날짜 고르기"
+        e == null || e == s -> "${md(s)} · 끝 날짜 고르기"
+        else -> "${md(s)}~${md(e)}"
     }
     fun region(r: PerformanceRangeFilter): String? = r.sido?.let { listOfNotNull(r.sidoName ?: it, r.gu).joinToString(" ") }
 }
@@ -87,7 +99,7 @@ fun PerformanceRangeRow(
     enabled: Boolean = true,
 ) {
     Row(
-        modifier.fillMaxWidth().alpha(if (enabled) 1f else .35f).horizontalScroll(rememberScrollState(), enabled = enabled)
+        modifier.fillMaxWidth().fadeAlpha(if (enabled) 1f else .35f).horizontalScroll(rememberScrollState(), enabled = enabled)
             .padding(horizontal = 20.dp, vertical = 8.dp).testTag("perf.range"),
         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -114,9 +126,8 @@ private fun RangeChip(text: String, selected: Boolean, enabled: Boolean, tag: St
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(text, style = chipText(if (selected) AppColors.Primary else Ink, selected), maxLines = 1, softWrap = false)
-        // ✕ — 자리는 늘 두고(밀림 없음) 고른 칩만 보임(0.2초 흐려짐). 따로 누르는 곳이 아니라 칩 전체가 [onClear].
-        val xAlpha by animateFloatAsState(if (selected) 1f else 0f, tween(200), label = "rangeChipX")
-        Text("✕", style = chipText(AppColors.Primary).copy(fontSize = 11.sp), modifier = Modifier.alpha(xAlpha))
+        // ✕ 는 고른 칩에만 — 안 고른 칩에 빈 ✕ 자리를 남기지 않음(칩 너비 = 글자만큼).
+        if (selected) Text("✕", style = chipText(AppColors.Primary).copy(fontSize = 11.sp))
     }
 }
 
@@ -149,10 +160,18 @@ fun PerformanceDateSheet(range: PerformanceRangeFilter, onApply: (LocalDate, Loc
         },
     )
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Color.White) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().testTag("perf.dateSheet")) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().semantics { testTagsAsResourceId = true }.testTag("perf.dateSheet")) {
             DateRangePicker(
                 state = st, modifier = Modifier.heightIn(max = 520.dp), showModeToggle = false,
                 title = { Text("날짜", style = chipText(Color(0xFF161210), true).copy(fontSize = 18.sp), modifier = Modifier.padding(start = 24.dp, top = 8.dp)) },
+                // 고른 날짜 줄 — 한 줄 고정(iOS 와 같은 문구). 기본 "2026년 12월 22일 - 2026년 12월 24일" 은 두 줄로 늘어 달력이 밀렸다.
+                headline = {
+                    Text(
+                        PerformanceRangeText.hint(st.selectedStartDateMillis?.let(::utcDay), st.selectedEndDateMillis?.let(::utcDay)),
+                        style = chipText(Gray).copy(fontSize = 15.sp), maxLines = 1,
+                        modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp).testTag("perf.date.hint"),
+                    )
+                },
                 colors = DatePickerDefaults.colors(
                     containerColor = Color.White,
                     selectedDayContainerColor = AppColors.Primary,
@@ -160,9 +179,9 @@ fun PerformanceDateSheet(range: PerformanceRangeFilter, onApply: (LocalDate, Loc
                     todayDateBorderColor = AppColors.Primary,
                 ),
             )
-            val s = st.selectedStartDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
-            val e = st.selectedEndDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
-            SheetButtons(enabled = s != null, onCancel = onDismiss) { s?.let { onApply(it, e ?: it) } }
+            val s = st.selectedStartDateMillis?.let(::utcDay)
+            val e = st.selectedEndDateMillis?.let(::utcDay)
+            Box(Modifier.padding(horizontal = 20.dp)) { SheetButtons(enabled = s != null, onCancel = onDismiss) { s?.let { onApply(it, e ?: it) } } }
         }
     }
 }
@@ -178,7 +197,7 @@ fun PerformanceRegionSheet(regions: List<PerformanceRegion>, range: PerformanceR
     var sido by remember { mutableStateOf(regions.firstOrNull { it.sido == range.sido }) }
     var gu by remember { mutableStateOf(range.gu) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Color.White) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp).testTag("perf.regionSheet")) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp).semantics { testTagsAsResourceId = true }.testTag("perf.regionSheet")) {
             val cur = sido
             when {
                 cur != null -> RegionGuStep(sido = cur, gu = gu, onBack = { sido = null; gu = null }, onPick = { gu = it })
@@ -248,7 +267,7 @@ private fun SheetButtons(enabled: Boolean, onCancel: () -> Unit, onApply: () -> 
             contentAlignment = Alignment.Center,
         ) { Text("닫기", style = chipText(Ink, true).copy(fontSize = 15.sp)) }
         Box(
-            Modifier.weight(1f).height(50.dp).clip(RoundedCornerShape(12.dp)).background(AppColors.Primary).alpha(if (enabled) 1f else .4f)
+            Modifier.weight(1f).height(50.dp).clip(RoundedCornerShape(12.dp)).background(if (enabled) AppColors.Primary else ApplyOff)
                 .clickable(enabled = enabled, onClick = onApply).testTag("perf.sheet.apply"),
             contentAlignment = Alignment.Center,
         ) { Text("적용", style = chipText(Color.White, true).copy(fontSize = 15.sp)) }

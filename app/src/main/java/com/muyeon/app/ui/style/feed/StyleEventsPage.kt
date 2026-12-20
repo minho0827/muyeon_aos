@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.style.feed
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -107,7 +109,7 @@ fun StyleEventCard(card: GiftEventCard, onClick: () -> Unit, modifier: Modifier 
         Box(Modifier.fillMaxWidth().aspectRatio(CARD_RATIO).clip(ImageShape).background(AppColors.ImagePlaceholder)) {
             RemoteImage(
                 url = card.imageUrl,
-                modifier = Modifier.fillMaxSize().alpha(if (card.state == GiftEventCardState.ENDED) 0.5f else 1f),
+                modifier = Modifier.fillMaxSize().fadeAlpha(if (card.state == GiftEventCardState.ENDED) 0.5f else 1f),
                 contentScale = ContentScale.Crop,
                 crossfadeMillis = 200,
             )

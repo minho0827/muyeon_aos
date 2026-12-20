@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.points.reward
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.keyframes
@@ -71,7 +73,7 @@ fun PointRewardDialog(reward: PointReward, label: String, onOk: () -> Unit) {
                     Image(
                         painterResource(R.drawable.ic_point_coin), contentDescription = null,
                         modifier = Modifier.offset { IntOffset((dx * p * density).roundToInt(), (dy * p * density).roundToInt()) }
-                            .size(18.dp).alpha(1f - p),
+                            .size(18.dp).fadeAlpha(1f - p),
                     )
                 }
                 Image(painterResource(R.drawable.ic_point_coin), contentDescription = null, modifier = Modifier.size(64.dp).scale(pop.value))

@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.quote.ai
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -79,7 +81,7 @@ fun QuoteAiChip(ui: QuoteAiUiState, onClick: () -> Unit) {
         QuoteAi.ChipLabel.MakeFree -> stringResource(R.string.quote_ai_chip)
     }
     Box(
-        Modifier.height(32.dp).alpha(if (shown) 1f else 0f).clip(RoundedCornerShape(16.dp))
+        Modifier.height(32.dp).fadeAlpha(if (shown) 1f else 0f).clip(RoundedCornerShape(16.dp))
             .background(MuyeonTone.OR100)
             .clickable(enabled = shown, onClick = onClick)
             .padding(horizontal = 12.dp)
@@ -271,7 +273,7 @@ private fun ToneTabs(value: QuoteAiTone, onChange: (QuoteAiTone) -> Unit) {
 @Composable
 internal fun QaiButton(text: String, filled: Boolean, enabled: Boolean, onClick: () -> Unit, tag: String, modifier: Modifier = Modifier) {
     Box(
-        modifier.fillMaxWidth().height(48.dp).alpha(if (enabled) 1f else .35f).clip(RoundedCornerShape(12.dp))
+        modifier.fillMaxWidth().height(48.dp).fadeAlpha(if (enabled) 1f else .35f).clip(RoundedCornerShape(12.dp))
             .background(if (filled) MuyeonTone.OR500 else Color.White)
             .then(if (filled) Modifier else Modifier.border(BorderStroke(1.dp, MuyeonTone.OR200), RoundedCornerShape(12.dp)))
             .clickable(enabled = enabled, onClick = onClick).testTag(tag),

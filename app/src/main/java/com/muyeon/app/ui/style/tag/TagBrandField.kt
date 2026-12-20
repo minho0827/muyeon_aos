@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.style.tag
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -104,7 +106,7 @@ private fun BrandPicker(
         )
         // ★ 12-05 지우기 x 자리는 늘 잡고, 고른 게 없으면 보이지만 않게(invisible)
         Box(
-            Modifier.size(Dimensions.iconM).alpha(if (label != null) 1f else 0f).clip(CircleShape)
+            Modifier.size(Dimensions.iconM).fadeAlpha(if (label != null) 1f else 0f).clip(CircleShape)
                 .clickable(enabled = label != null, onClick = onClear).testTag("style.tag.brandClear"),
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.Filled.Close, stringResource(R.string.style_brand_clear), tint = AppColors.TextSub, modifier = Modifier.size(16.dp)) }
@@ -133,7 +135,7 @@ private fun BrandLogoSlot(slot: StyleLogoSlot, uploading: Boolean, onPick: () ->
     val on = slot.visible
     val shown = if (on) slot.shown else null
     val fixedLogo = shown != null && !slot.canRemove
-    Column(Modifier.alpha(if (on) 1f else 0f), verticalArrangement = Arrangement.spacedBy(Dimensions.spacingXS)) {
+    Column(Modifier.fadeAlpha(if (on) 1f else 0f), verticalArrangement = Arrangement.spacedBy(Dimensions.spacingXS)) {
         OptionalHeader(stringResource(R.string.style_logo_label))
         if (fixedLogo) {
             Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {

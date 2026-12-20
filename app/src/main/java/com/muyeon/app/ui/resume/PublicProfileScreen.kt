@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.resume
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -270,14 +272,14 @@ fun PublicProfileScreen(
                         } else {
                             CtaButton(
                                 "레슨요청", filled = true, modifier = Modifier.weight(1f)
-                                    .alpha(if (p.isDemoProfile == true) 0.45f else 1f),
+                                    .fadeAlpha(if (p.isDemoProfile == true) 0.45f else 1f),
                                 enabled = p.isDemoProfile != true, keepFilledWhenDisabled = true,
                             ) { onRequestQuote(quoteCategoryOf(p)) }
                         }
                     } else if (recruitMode) {
                         CtaButton(
                             "채팅하기", filled = true, modifier = Modifier.weight(1f)
-                                .alpha(if (p.isDemoProfile == true) 0.45f else 1f),
+                                .fadeAlpha(if (p.isDemoProfile == true) 0.45f else 1f),
                             enabled = p.isDemoProfile != true, keepFilledWhenDisabled = true,
                         ) { onOpenChat(p.id) }
                     } else {

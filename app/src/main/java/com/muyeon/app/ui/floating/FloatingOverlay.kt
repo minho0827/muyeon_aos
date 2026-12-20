@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.floating
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -186,7 +188,7 @@ fun FloatingOverlay(
                     .navigationBarsPadding()
                     .padding(end = 16.dp, bottom = 216.dp)
                     .absoluteOffset(x = offset.dp)
-                    .alpha(if (hide) 0f else 1f),
+                    .fadeAlpha(if (hide) 0f else 1f),
             ) {
                 Box(
                     Modifier.size(48.dp)

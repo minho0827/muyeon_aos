@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.resume
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import com.muyeon.app.ui.common.rememberMuyeonSheetState
 
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -188,7 +190,7 @@ private fun WheelRow(
     onYear: (Int) -> Unit, onMonth: (Int) -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().height(96.dp).alpha(if (enabled) 1f else 0.3f),
+        Modifier.fillMaxWidth().height(96.dp).fadeAlpha(if (enabled) 1f else 0.3f),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(

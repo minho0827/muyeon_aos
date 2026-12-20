@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.resume
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
@@ -1496,7 +1498,7 @@ private fun <T> RepeatSection(
                 fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp,
                 lineHeight = 17.sp, color = MuyeonColors.primary,
                 // 한도에 닿으면 자리는 두고 흐리게(레이아웃 밀림 없음).
-                modifier = Modifier.alpha(if (canAdd) 1f else 0.35f)
+                modifier = Modifier.fadeAlpha(if (canAdd) 1f else 0.35f)
                     .clickable(enabled = canAdd, onClick = onAdd).padding(vertical = 2.dp),
             )
         }

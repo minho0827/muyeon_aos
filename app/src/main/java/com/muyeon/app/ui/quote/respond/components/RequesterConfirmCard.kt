@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.quote.respond.components
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -77,7 +79,7 @@ private fun RequesterConfirmLoading(modifier: Modifier) {
 private fun RequesterConfirmShown(data: RequesterConfirm, modifier: Modifier) {
     val appear = remember { Animatable(0f) }
     LaunchedEffect(Unit) { appear.animateTo(1f, tween(APPEAR_MS)) }
-    RequesterConfirmCard(data, modifier.alpha(appear.value))
+    RequesterConfirmCard(data, modifier.fadeAlpha(appear.value))
 }
 
 /** 카드 몸통 — 값이 이미 있을 때(GET /quotes/:id 와 함께 온 화면은 이것을 바로 쓴다). */
@@ -118,7 +120,7 @@ fun RequesterConfirmCard(data: RequesterConfirm, modifier: Modifier = Modifier, 
             StatCell(stringResource(R.string.quote_confirm_count_value, data.thisRequest), R.string.quote_confirm_stat_received)
         }
         Spacer(Modifier.height(12.dp))
-        TimeBars(data.bars, Modifier.alpha(if (data.hasRecord) 1f else SPARSE_ALPHA))
+        TimeBars(data.bars, Modifier.fadeAlpha(if (data.hasRecord) 1f else SPARSE_ALPHA))
     }
 }
 

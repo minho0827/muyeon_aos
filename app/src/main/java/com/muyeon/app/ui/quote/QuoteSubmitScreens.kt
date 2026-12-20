@@ -1,5 +1,7 @@
 package com.muyeon.app.ui.quote
 
+import com.muyeon.app.ui.common.fadeAlpha
+
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -125,7 +127,7 @@ fun QuoteSubmitLoadingScreen(
             label = "alpha",
         )
         Column(
-            Modifier.fillMaxWidth().alpha(alpha),
+            Modifier.fillMaxWidth().fadeAlpha(alpha),
             verticalArrangement = Arrangement.spacedBy(22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
