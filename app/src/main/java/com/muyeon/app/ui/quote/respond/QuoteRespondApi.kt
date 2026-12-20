@@ -46,8 +46,11 @@ class QuoteRespondApi(context: Context) {
     suspend fun sendResponse(
         quoteId: Int, price: QuotePriceInput, depositAmount: Int?, message: String, attachmentType: String,
         terms: QuoteLessonTermsInput? = null,
+        /** ★ 2026-12-20 [메시지에 넣기] 한 AI 글이면 그 runId(서버가 고쳐서 보낸 글 · 수정 비율을 남긴다). */
+        aiRunId: Int? = null,
     ): Result<Int?> {
         val body = responseBody(price, depositAmount, message, attachmentType, terms)
+        if (aiRunId != null) body.put("aiRunId", aiRunId)
         return http.call("/quotes/$quoteId/responses", "POST", body).map { text ->
             runCatching { JSONObject(text).jInt("roomId") }.getOrNull()?.takeIf { it > 0 }
         }

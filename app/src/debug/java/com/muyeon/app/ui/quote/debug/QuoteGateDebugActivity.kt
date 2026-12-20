@@ -34,6 +34,9 @@ import java.lang.ref.WeakReference
  *     --ez direct false      나를 지정하지 않은 요청(상담 목록에는 안 나온다)
  *     --ez compose true      respond 를 열자마자 작성 시트
  *     --es requester GENERAL 일반 요청(회당 수업 길이 필수) · 기본 ACADEMY
+ *     --es ai fail           ★ 12-20 견적 메시지 AI: ok(기본) | fail(503 AI_FAILED) | short(402 부족) | off(꺼짐)
+ *     --el balance 50        GET /points/me 잔액(없으면 404 — 잔액 모름)
+ *     --es send short        전송이 402 포인트 부족
  *
  *   요청 기록: adb logcat -s QuoteGateStub   · 앱을 완전히 끄면(-S 로 다시 열면) 평소 앱으로 돌아온다.
  */
@@ -78,5 +81,7 @@ class QuoteGateDebugActivity : ResultActivity() {
         direct = i.getBooleanExtra("direct", true),
         outside = i.getBooleanExtra("outside", false),
         requester = i.getStringExtra("requester") ?: "ACADEMY",
+        ai = i.getStringExtra("ai") ?: "ok",
+        balance = i.getLongExtra("balance", -1L).takeIf { it >= 0 },
     )
 }

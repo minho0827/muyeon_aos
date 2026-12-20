@@ -81,12 +81,17 @@ internal fun QuoteDepositField(
  *  [highlight] = 비운 채 [견적 보내기]를 눌렀다 → 주황 테두리.
  */
 @Composable
-internal fun QuoteMessageField(message: String, highlight: Boolean = false, modifier: Modifier = Modifier, onChange: (String) -> Unit) {
+internal fun QuoteMessageField(
+    message: String, highlight: Boolean = false, modifier: Modifier = Modifier,
+    /** ★ 2026-12-20 제목 줄 오른쪽 — 견적 보내기 화면은 [AI로 쓰기] 칩(없으면 예시 버튼). */
+    trailing: (@Composable () -> Unit)? = null,
+    onChange: (String) -> Unit,
+) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             QuoteFieldLabel("견적 메시지", Modifier.weight(1f))
             // 예시 시트 — 열고 닫아도 쓰던 메시지는 그대로.
-            QuoteMessageExamplesButton()
+            if (trailing != null) trailing() else QuoteMessageExamplesButton()
         }
         OutlinedTextField(
             value = message, onValueChange = onChange,

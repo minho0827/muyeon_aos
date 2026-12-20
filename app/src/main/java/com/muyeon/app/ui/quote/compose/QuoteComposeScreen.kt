@@ -66,7 +66,15 @@ import com.muyeon.app.ui.components.MuyeonToastHost
 import com.muyeon.app.ui.lesson.LessonRefundPolicyRepo
 import com.muyeon.app.ui.points.PointCostTable
 import com.muyeon.app.ui.points.PointCosts
-import com.muyeon.app.ui.points.shortage.PointShortageHost
+import com.muyeon.app.ui.quote.ai.QuoteAi
+import com.muyeon.app.ui.quote.ai.QuoteAiApi
+import com.muyeon.app.ui.quote.ai.QuoteAiChip
+import com.muyeon.app.ui.quote.ai.QuoteAiEffect
+import com.muyeon.app.ui.quote.ai.QuoteAiSheet
+import com.muyeon.app.ui.quote.ai.QuoteAiSheetActions
+import com.muyeon.app.ui.quote.ai.QuoteAiState
+import com.muyeon.app.ui.quote.ai.QuoteAiView
+import com.muyeon.app.ui.quote.ai.QuotePointsLackPopup
 import com.muyeon.app.ui.points.shortage.rememberPointShortage
 import com.muyeon.app.ui.quote.GUEST_REQUEST_TAG
 import com.muyeon.app.ui.quote.QuoteDepositField
@@ -203,6 +211,36 @@ private fun ComposeForm(
     }
     var sending by remember { mutableStateOf(false) }
     var toast by remember { mutableStateOf<MuyeonToastData?>(null) }
+    // ★ 2026-12-20 견적 메시지 AI로 쓰기 — [메시지에 넣기] 한 AI 글이면 보낼 때 aiRunId.
+    val ai = remember(quote.id) { QuoteAiState(quote.id, QuoteAiApi(context), scope) }
+    LaunchedEffect(quote.id) { ai.load() }
+    val aiUi by ai.state.collectAsState()
+    var aiRunId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var sheetToast by remember { mutableStateOf<MuyeonToastData?>(null) }
+    val aiFailedFirst = stringResource(R.string.quote_ai_failed_first)
+    val aiFailedAgain = stringResource(R.string.quote_ai_failed_again)
+    val aiPutToast = stringResource(R.string.quote_ai_put_toast)
+    fun showToast(text: String) {
+        val t = MuyeonToastData(System.nanoTime(), text)
+        // 시트가 떠 있으면 시트 위에(시트는 다른 창이라 화면 알림이 가려진다).
+        if (ai.state.value.view != QuoteAiView.CLOSED) sheetToast = t else toast = t
+    }
+    LaunchedEffect(ai) {
+        ai.effects.collect { e ->
+            when (e) {
+                is QuoteAiEffect.Failed -> showToast(e.message ?: if (e.again) aiFailedAgain else aiFailedFirst)
+                is QuoteAiEffect.Toast -> showToast(e.message)
+                is QuoteAiEffect.Fill -> {
+                    message = e.text
+                    aiRunId = e.runId
+                    toast = MuyeonToastData(System.nanoTime(), aiPutToast)
+                }
+                is QuoteAiEffect.Shortage -> shortage.show(e.shortage)
+                is QuoteAiEffect.Profile -> gate.blockOnSend(e.error)
+                is QuoteAiEffect.Balance -> balances.put(e.balance)
+            }
+        }
+    }
     val attachmentRole = QuoteRespondRoles.attachmentRole(com.muyeon.app.webview.ActiveRole.current(context))
     val isAcademy = attachmentRole == "ACADEMY"
     val depositProblem = if (takesDeposit) price.amount?.let { refundPolicy.depositError(depositAmount, it) } else null
@@ -226,12 +264,19 @@ private fun ComposeForm(
             api.sendResponse(
                 quote.id, price.input(), if (takesDeposit) depositAmount else null, message.trim(), attachmentType,
                 QuoteLessonTermsInput(durationMin, place.takeIf { asksPlace }),
+                aiRunId = QuoteAi.aiRunIdFor(aiRunId, message),
             ).onSuccess { roomId ->
                 PointCosts.refresh()
                 onDone(QuoteComposeOutcome(quote.id, roomId, quote.guestRequest, declined = false))
             }.onFailure { e ->
                 sending = false
-                if (!shortage.handle(e) && !gate.blockOnSend(e)) {
+                // ★ 12-20 포인트 부족은 가운데 팝업 — 서버 본문이 없으면 화면이 아는 금액 · 잔액으로.
+                val short = com.muyeon.app.ui.points.shortage.PointShortageState.shortageOf(e)
+                    ?: if ((e as? ApiMessageError)?.status == 402) com.muyeon.domain.model.points.PointShortage(
+                        "QUOTE_SEND", cost, balance ?: 0, (cost - (balance ?: 0)).coerceAtLeast(0), emptyList(),
+                    ) else null
+                if (short != null) shortage.show(if (short.feature.isNullOrBlank()) short.copy(feature = "QUOTE_SEND") else short)
+                else if (!gate.blockOnSend(e)) {
                     toast = MuyeonToastData(System.nanoTime(), (e as? ApiMessageError)?.message?.ifBlank { null } ?: failed)
                 }
             }
@@ -299,6 +344,7 @@ private fun ComposeForm(
                 QuoteMessageField(
                     message, highlight = highlight == QuoteComposeMissing.MESSAGE,
                     modifier = Modifier.bringIntoViewRequester(messageView).onSizeChanged { fieldHeights[QuoteComposeMissing.MESSAGE] = it.height },
+                    trailing = { QuoteAiChip(aiUi) { ai.open(balance) } },
                 ) { message = it }
                 ProfileRow(includeProfile, isAcademy, pal) { includeProfile = !includeProfile }
                 // ★ 2026-12-20 견적서에 함께 보이는 내 레슨 스타일(강사 이력서로 보낼 때만 · 학원 정보엔 없음).
@@ -354,7 +400,19 @@ private fun ComposeForm(
     }
     // 보낼 때 프로필이 비었다(서버가 막음) — 안내창 · 프로필 작성(쓰던 글은 그대로).
     QuoteProfileGateHost(gate) { }
-    PointShortageHost(shortage, stringResource(R.string.points_feature_quote))
+    QuoteAiSheet(
+        aiUi, balance, sheetToast,
+        QuoteAiSheetActions(
+            onClose = ai::close, onTone = ai::setTone, onToggle = ai::toggleProfile,
+            onMake = ai::make, onRemake = ai::remake, onPut = { ai.put(message) },
+            onConfirmReplace = ai::fill, onCancelReplace = ai::cancelReplace,
+        ),
+    )
+    // ★ 2026-12-20 포인트 부족(AI 만들기 · 견적 보내기) — 가운데 팝업 → [포인트 모으기] = 혜택 화면(돌아오면 쓰던 견적 그대로).
+    shortage.shortage?.let { s ->
+        val label = if (s.feature == QuoteAi.FEATURE) stringResource(R.string.quote_ai_result_title) else stringResource(R.string.points_feature_quote)
+        QuotePointsLackPopup(s, onCancel = { shortage.dismiss(); scope.launch { balances.refresh() } }, onCollect = { shortage.collect(label) })
+    }
 }
 
 /** 빠진 칸으로 데려갈 때 칸 아래로 비워 둘 높이 — 알림(아래 96dp 위) 한 줄 자리. 아래 고정 버튼은 스크롤 영역 밖이라 빼고 계산. */

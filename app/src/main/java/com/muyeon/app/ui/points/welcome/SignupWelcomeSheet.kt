@@ -2,6 +2,9 @@ package com.muyeon.app.ui.points.welcome
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,8 +33,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.muyeon.app.R
 import com.muyeon.app.ui.common.MuyeonTone
 import com.muyeon.app.ui.common.rememberMuyeonSheetState
-import com.muyeon.app.ui.components.SheetAction
-import com.muyeon.app.ui.components.SheetButton
 import com.muyeon.app.ui.gift.GiftGoalObserver
 import com.muyeon.app.ui.gift.GiftPopupUiState
 import com.muyeon.app.ui.points.PointsFormat
@@ -108,10 +109,27 @@ fun SignupWelcomeSheet(amount: Long, quoteCost: Long?, onOk: () -> Unit, onHisto
                     )
                 }
             }
-            Column(Modifier.padding(top = 18.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SheetButton(SheetAction(stringResource(R.string.signup_welcome_ok), true, onOk), Modifier.fillMaxWidth().testTag("signupWelcome.ok"))
-                SheetButton(SheetAction(stringResource(R.string.signup_welcome_history), false, onHistory), Modifier.fillMaxWidth().testTag("signupWelcome.history"))
+            // ★ 12-20 iOS 처럼 한 줄 두 칸 — 같은 너비 · 높이 52. [확인] = 주황 채움, [포인트 내역] = 옅은 주황 바탕 + 주황 글자.
+            Row(Modifier.padding(top = 18.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WelcomeButton(stringResource(R.string.signup_welcome_ok), filled = true, onClick = onOk, modifier = Modifier.weight(1f).testTag("signupWelcome.ok"))
+                WelcomeButton(stringResource(R.string.signup_welcome_history), filled = false, onClick = onHistory, modifier = Modifier.weight(1f).testTag("signupWelcome.history"))
             }
         }
+    }
+}
+
+/** 시트 아래 버튼 한 칸 — 높이 52 · 둥글기 12. 글자는 한 줄(줄지 않음). */
+@Composable
+private fun WelcomeButton(text: String, filled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier.height(52.dp).clip(RoundedCornerShape(12.dp))
+            .background(if (filled) MuyeonTone.OR500 else MuyeonTone.OR100)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text, style = AppTypography.CardTitle16.copy(fontWeight = FontWeight.Bold),
+            color = if (filled) androidx.compose.ui.graphics.Color.White else MuyeonTone.OR700, maxLines = 1,
+        )
     }
 }
