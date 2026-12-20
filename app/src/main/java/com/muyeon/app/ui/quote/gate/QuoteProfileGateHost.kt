@@ -3,7 +3,24 @@ package com.muyeon.app.ui.quote.gate
 import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.muyeon.app.theme.customFontFamily
+import com.muyeon.app.ui.common.MuyeonTone
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -70,19 +87,50 @@ private fun ComposingSheet(gate: QuoteProfileGate, sheet: @Composable (QuoteFull
     gate.quote?.let { key(it.id) { sheet(it) } }
 }
 
-/** 프로필을 먼저 작성해 주세요 — [프로필 작성하기] / [나중에]. */
+/**
+ * ★ 2026-12-20 B안 — "강사·무용수는 이력서 작성 후 견적 보내기 가능" · 남은 칸은 작은 주황 칩 · [이력서 작성하기] / [나중에].
+ *  보내기 전 확인(GET /quotes/respond-gate)과 보낼 때 막힘(403 PROFILE_REQUIRED) 둘 다 이 팝업.
+ */
 @Composable
 fun QuoteProfileRequiredDialog(missing: List<String>, onWrite: () -> Unit, onLater: () -> Unit, decline: (@Composable () -> Unit)? = null) {
-    val left = missing.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.quote_gate_missing, it.joinToString(", ")) }
+    val chips: (@Composable () -> Unit)? = missing.filter { it.isNotBlank() }.takeIf { it.isNotEmpty() }?.let { items -> { MissingChips(items) } }
     MuyeonDialog(
         title = stringResource(R.string.quote_gate_title),
-        message = listOfNotNull(stringResource(R.string.quote_gate_body), left).joinToString("\n"),
         actions = listOf(
             MuyeonDialogAction(stringResource(R.string.quote_gate_write), MuyeonDialogKind.PRIMARY, onWrite),
             MuyeonDialogAction(stringResource(R.string.quote_gate_later), MuyeonDialogKind.CANCEL, onLater),
         ),
         dismissOnAction = false,
-        content = decline,
+        content = if (chips == null && decline == null) null else ({
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                chips?.invoke()
+                decline?.invoke()
+            }
+        }),
         onDismiss = onLater,
     )
+}
+
+/** 남은 칸 — 작은 주황 칩(바탕 OR50 · 테두리 OR200 · 글자 OR800). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MissingChips(items: List<String>) {
+    FlowRow(
+        Modifier.padding(top = 4.dp).testTag("quoteGate.missing"),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        items.forEach { label ->
+            Text(
+                label,
+                fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp, lineHeight = 15.sp,
+                color = MuyeonTone.OR800, maxLines = 1,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MuyeonTone.OR50)
+                    .border(1.dp, MuyeonTone.OR200, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 9.dp, vertical = 5.dp),
+            )
+        }
+    }
 }

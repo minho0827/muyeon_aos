@@ -54,6 +54,8 @@ class MainActivity : ComponentActivity(), ResultHost {
     private val viewModel: MainViewModel by viewModel()
     /** ★ 2026-12-09 친구 초대 이벤트 팝업(앱 하나). */
     private val invitePopup: com.muyeon.app.ui.invite.InvitePopupObserver by inject()
+    /** ★ 2026-12-20 가입 축하 시트(앱 하나). */
+    private val signupWelcome: com.muyeon.app.ui.points.welcome.SignupWelcomeObserver by inject()
 
     private val nativeResultLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val keys = result.data.resultKeys()
@@ -98,6 +100,10 @@ class MainActivity : ComponentActivity(), ResultHost {
                     AppNavHost(mainViewModel = viewModel, onMyLongPress = ::showTypeSheet, onOpenWeb = ::openWeb, onOpenPath = { path -> openPath(path, viaLink = false) })
                     // ★ 2026-12-08 스타일탭 오픈 이벤트 — 좋아요 10개 달성 팝업·요청 알림(어느 화면 위에든).
                     com.muyeon.app.ui.gift.GiftGoalHost()
+                    // ★ 2026-12-20 가입 축하 시트 — 기프티콘 팝업 뒤 · 친구 초대 팝업 앞. [포인트 내역] = 기존 포인트 화면.
+                    com.muyeon.app.ui.points.welcome.SignupWelcomeHost(
+                        onPointsHistory = { viewModel.openRoute(com.muyeon.app.navigation.Screen.Points.route) },
+                    )
                     // ★ 2026-12-09 친구 초대 이벤트 팝업 — 기프티콘 팝업이 떠 있으면 그 뒤로.
                     com.muyeon.app.ui.invite.InvitePopupHost(onOpenPath = ::openWeb)
                     FloatingOverlay(
@@ -168,6 +174,7 @@ class MainActivity : ComponentActivity(), ResultHost {
         com.muyeon.app.ui.shop.ShopDataSwitch.applyFromIntent(com.muyeon.app.BuildConfig.DEBUG, intent?.getBooleanExtra(com.muyeon.app.ui.shop.ShopDataSwitch.EXTRA_FAKE, false) == true)
         if (savedInstanceState == null) handleEntry(intent)
         applyDebugInvitePopup(intent)
+        applyDebugSignupWelcome(intent)
     }
 
     /**
@@ -181,11 +188,20 @@ class MainActivity : ComponentActivity(), ResultHost {
         if (n < 0) invitePopup.debugReset() else invitePopup.debugShow(n)
     }
 
+    /** ★ 2026-12-20 디버그 빌드 실기기 확인용 — `--ei debugSignupWelcome n` 이면 가입 축하 시트를 nP · 견적 200P 로 띄운다. */
+    private fun applyDebugSignupWelcome(intent: Intent?) {
+        if (!com.muyeon.app.BuildConfig.DEBUG || intent?.hasExtra(EXTRA_DEBUG_SIGNUP_WELCOME) != true) return
+        val n = intent.getIntExtra(EXTRA_DEBUG_SIGNUP_WELCOME, 1000)
+        intent.removeExtra(EXTRA_DEBUG_SIGNUP_WELCOME)
+        signupWelcome.debugShow(n.toLong(), 200)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         handleEntry(intent)
         applyDebugInvitePopup(intent)
+        applyDebugSignupWelcome(intent)
     }
 
     override fun onStart() {
@@ -209,6 +225,8 @@ class MainActivity : ComponentActivity(), ResultHost {
         viewModel.detectRegionIfNeeded { DeviceLocation.lastKnown(this) }
         FloatingState.requestRefresh()
         ActiveRole.syncFromServer(this)
+        // ★ 2026-12-20 가입 축하 — 로그인하고 돌아온 첫 화면에서 한 번(서버가 show 일 때만).
+        signupWelcome.check()
         FloatingState.syncShellRoute(MainTab.fromKey(viewModel.state.value.selectedKey)?.webPath)
     }
 
@@ -357,6 +375,7 @@ class MainActivity : ComponentActivity(), ResultHost {
         const val EXTRA_RETURN_NOTI = "muyeon.main.returnNoti"
         /** ★ 2026-12-09 디버그 빌드 전용 — 친구 초대 팝업 강제 표시(applyDebugInvitePopup). */
         const val EXTRA_DEBUG_INVITE_POPUP = "debugInvitePopup"
+        const val EXTRA_DEBUG_SIGNUP_WELCOME = "debugSignupWelcome"
         /** 푸시·링크 목적지(기존 WebViewActivity 와 같은 키 — SplashActivity·FCM 이 이 키로 싣는다). */
         const val EXTRA_NOTIFICATION_URL = "notification_url"
         /** ★ 2026-12-05 스타일 알림 data.type(서버 style.service notifySafe). */

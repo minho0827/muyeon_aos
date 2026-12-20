@@ -3,6 +3,8 @@ package com.muyeon.app.ui.quote.compose
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
@@ -201,7 +204,13 @@ private fun ComposeForm(
     val attachmentRole = QuoteRespondRoles.attachmentRole(com.muyeon.app.webview.ActiveRole.current(context))
     val isAcademy = attachmentRole == "ACADEMY"
     val depositProblem = if (takesDeposit) price.amount?.let { refundPolicy.depositError(depositAmount, it) } else null
-    val canSend = message.trim().isNotEmpty() && !sending && depositProblem == null && (!durationRequired || durationMin != null)
+    // ★ 2026-12-20 B안 — 버튼은 늘 켜 둔다(보내는 중만 막음). 누르면 빠진 칸으로 올라가 주황 테두리 + 알림 한 줄.
+    val missingNow = QuoteComposeCheck.missing(message, durationRequired, durationMin, depositProblem)
+    var pointed by remember { mutableStateOf<QuoteComposeMissing?>(null) }
+    val highlight = pointed?.takeIf { it in missingNow }
+    val durationView = remember { BringIntoViewRequester() }
+    val depositView = remember { BringIntoViewRequester() }
+    val messageView = remember { BringIntoViewRequester() }
     val failed = stringResource(R.string.quote_compose_failed)
 
     fun send() {
@@ -221,6 +230,25 @@ private fun ComposeForm(
                     toast = MuyeonToastData(System.nanoTime(), (e as? ApiMessageError)?.message?.ifBlank { null } ?: failed)
                 }
             }
+        }
+    }
+
+    fun onSendTap() {
+        if (sending) return
+        val first = missingNow.firstOrNull()
+        if (first == null) {
+            pointed = null
+            if (price.amount == null) askEmptyPrice = true else send()
+            return
+        }
+        pointed = first
+        toast = MuyeonToastData(System.nanoTime(), QuoteComposeCheck.toast(first, depositProblem))
+        scope.launch {
+            when (first) {
+                QuoteComposeMissing.DURATION -> durationView
+                QuoteComposeMissing.DEPOSIT -> depositView
+                QuoteComposeMissing.MESSAGE -> messageView
+            }.bringIntoView()
         }
     }
 
@@ -247,20 +275,24 @@ private fun ComposeForm(
                     }
                 }
                 com.muyeon.app.ui.quote.price.components.QuotePriceSection(price, priceHint, amountFocus)
-                com.muyeon.app.ui.chat.proposal.ProposalDurationChips(
-                    durationMin, label = stringResource(R.string.quote_respond_duration_label), required = durationRequired,
-                ) { durationMin = it }
+                Box(Modifier.fillMaxWidth().bringIntoViewRequester(durationView).missingOutline(highlight == QuoteComposeMissing.DURATION).testTag("quoteCompose.duration")) {
+                    com.muyeon.app.ui.chat.proposal.ProposalDurationChips(
+                        durationMin, label = stringResource(R.string.quote_respond_duration_label), required = durationRequired,
+                    ) { durationMin = it }
+                }
                 if (asksPlace) {
                     com.muyeon.app.ui.chat.proposal.ProposalPlaceField(place, label = stringResource(R.string.quote_respond_place_label)) { place = it }
                 }
-                QuoteDepositField(takesDeposit, { takesDeposit = it }, depositAmount, { depositAmount = it }, refundPolicy, depositProblem)
-                QuoteMessageField(message) { message = it }
+                Box(Modifier.fillMaxWidth().bringIntoViewRequester(depositView).missingOutline(highlight == QuoteComposeMissing.DEPOSIT).testTag("quoteCompose.deposit")) {
+                    QuoteDepositField(takesDeposit, { takesDeposit = it }, depositAmount, { depositAmount = it }, refundPolicy, depositProblem)
+                }
+                QuoteMessageField(
+                    message, highlight = highlight == QuoteComposeMissing.MESSAGE,
+                    modifier = Modifier.bringIntoViewRequester(messageView),
+                ) { message = it }
                 ProfileRow(includeProfile, isAcademy, pal) { includeProfile = !includeProfile }
                 // ★ 2026-12-20 견적서에 함께 보이는 내 레슨 스타일(강사 이력서로 보낼 때만 · 학원 정보엔 없음).
-                if (!isAcademy) {
-                    if (lessonStyles.isNotEmpty()) QuoteComposeLessonStyles(lessonStyles)
-                    else QuoteComposeLessonStylesEmpty(registerLessonStyles)
-                }
+                if (!isAcademy) QuoteComposeLessonStyleRow(lessonStyles, registerLessonStyles)
                 if (request.allowDecline && quote.isDirect) {
                     com.muyeon.app.ui.quote.respond.decline.QuoteDeclineAction(
                         quote, onDeclined = { onDone(QuoteComposeOutcome(quote.id, null, quote.guestRequest, declined = true)) },
@@ -281,12 +313,13 @@ private fun ComposeForm(
                     Modifier
                         .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
                         .fillMaxWidth().height(52.dp)
-                        .shadow(if (canSend) 7.dp else 0.dp, RoundedCornerShape(14.dp), ambientColor = pal.acc.copy(alpha = .3f), spotColor = pal.acc.copy(alpha = .3f))
+                        .shadow(if (!sending) 7.dp else 0.dp, RoundedCornerShape(14.dp), ambientColor = pal.acc.copy(alpha = .3f), spotColor = pal.acc.copy(alpha = .3f))
+                        // ★ 12-20 B안 — 늘 전공 색(빠진 칸이 있어도). 보내는 중만 흐리게.
+                        .alpha(if (sending) .6f else 1f)
                         .clip(RoundedCornerShape(14.dp))
-                        // 못 보낼 땐 iOS 처럼 회색(전공 색을 흐리게 하지 않는다).
-                        .then(if (canSend) Modifier.background(pal.buttonBrush) else Modifier.background(Color(0x668E8E93)))
-                        .reqShine(enabled = canSend)
-                        .clickable(enabled = canSend) { if (price.amount == null) askEmptyPrice = true else send() }
+                        .background(pal.buttonBrush)
+                        .reqShine(enabled = !sending)
+                        .clickable(enabled = !sending, onClick = ::onSendTap)
                         .testTag("quoteCompose.send"),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -312,6 +345,21 @@ private fun ComposeForm(
     // 보낼 때 프로필이 비었다(서버가 막음) — 안내창 · 프로필 작성(쓰던 글은 그대로).
     QuoteProfileGateHost(gate) { }
     PointShortageHost(shortage, stringResource(R.string.points_feature_quote))
+}
+
+/** 빠진 칸 주황 테두리 — 칸 바깥 6dp 에 그려 자리(배치)는 그대로(나타나도 밀림 없음). */
+private fun Modifier.missingOutline(on: Boolean): Modifier = drawWithContent {
+    drawContent()
+    if (on) {
+        val out = 6.dp.toPx()
+        drawRoundRect(
+            color = com.muyeon.app.ui.common.MuyeonTone.OR500,
+            topLeft = Offset(-out, -out),
+            size = androidx.compose.ui.geometry.Size(size.width + out * 2, size.height + out * 2),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()),
+            style = Stroke(width = 1.5.dp.toPx()),
+        )
+    }
 }
 
 /** 내 이력서(학원 정보) 넣기 — 동그라미 체크는 그림으로 그린다(시스템 아이콘 대신). */

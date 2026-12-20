@@ -152,6 +152,9 @@ val viewModelModule = module {
     viewModel { com.muyeon.app.ui.points.purchase.PointPurchaseViewModel(get(), get(), get(), get()) }
     // ★ 2026-12-09 친구 초대 이벤트 팝업(메인 화면이 앞으로 올 때 확인)
     single { com.muyeon.app.ui.invite.InvitePopupObserver(get(), get(), get(), get()) }
+    // ★ 2026-12-20 가입 축하 시트(B안 · 메인 화면이 앞으로 올 때 확인)
+    single<com.muyeon.app.ui.points.welcome.SignupWelcomeRepository> { com.muyeon.app.ui.points.welcome.SignupWelcomeApi(androidContext()) }
+    single { com.muyeon.app.ui.points.welcome.SignupWelcomeObserver(get(), get()) }
     // ★ 2026-11-08 경력·자격 확인
     viewModel { com.muyeon.app.ui.credential.CredentialsViewModel(get()) }
     // ★ 2026-11-08 비밀번호 변경 · 대타 신뢰도

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ★ 2026-12-20 B안 가입 축하 시트 -->
+<resources>
+    <string name="signup_welcome_title">첫 가입을 축하드립니다</string>
+    <string name="signup_welcome_amount">%1$sP 지급</string>
+    <string name="signup_welcome_quote">견적 보내기</string>
+    <string name="signup_welcome_quote_cost">%1$sP</string>
+    <string name="signup_welcome_ok">확인</string>
+    <string name="signup_welcome_history">포인트 내역</string>
+</resources>

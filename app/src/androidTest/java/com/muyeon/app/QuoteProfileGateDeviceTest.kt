@@ -30,8 +30,8 @@ class QuoteProfileGateDeviceTest {
     private val device = UiDevice.getInstance(instr)
     private val timeout = 10_000L
 
-    private val dialog = By.text("프로필을 먼저 작성해 주세요")
-    private val write = By.text("프로필 작성하기")
+    private val dialog = has("이력서 작성 후 견적 보내기 가능")
+    private val write = By.text("이력서 작성하기")
     private val later = By.text("나중에")
     private val sheet = By.text("발레 제안 보내기")
     private val teacherEditor = By.text("강사 이력서 등록/수정")
@@ -97,7 +97,7 @@ class QuoteProfileGateDeviceTest {
     @Test fun 세_화면_모두_막고_저장하면_시트() {
         for (s in listOf("browse", "respond", "consult")) {
             open(s); press(s)
-            find(dialog); find(has("남은 항목: 희망 근무 지역, 학력")); settle(); shot("dialog_$s")
+            find(dialog); find(By.text("희망 근무 지역")); find(By.text("학력")); settle(); shot("dialog_$s")
             assertNull(s, device.findObject(sheet))
             tap(write); find(teacherEditor); settle()
             // 빈 칸(학력)이면 저장이 막힌다
@@ -154,10 +154,10 @@ class QuoteProfileGateDeviceTest {
         find(dialog)
     }
 
-    @Test fun 남은_항목이_없으면_한_줄() {
+    @Test fun 남은_항목이_없으면_칩_없음() {
         open("browse", QuoteGateStub.Config(missing = emptyList())); press("browse"); find(dialog)
-        assertNull(device.findObject(has("남은 항목")))
-        assertNotNull(device.findObject(By.text("고객이 어떤 선생님인지 알 수 있어야 견적을 보낼 수 있어요.")))
+        assertNull(device.findObject(By.text("희망 근무 지역")))
+        assertNull(device.findObject(By.text("학력")))
         shot("dialog_nomissing")
     }
 
@@ -178,7 +178,7 @@ class QuoteProfileGateDeviceTest {
 
     @Test fun 무용수는_학력_필수_새로_작성() {
         open("respond", QuoteGateStub.Config(role = "DANCER", missing = listOf("학력"), resumeId = null)); press("respond")
-        find(has("남은 항목: 학력")); tap(write); find(By.text("무용수 이력서 등록/수정")); settle()
+        find(By.text("학력")); tap(write); find(By.text("무용수 이력서 등록/수정")); settle()
         tap(By.text("저장")); find(By.text("학력을 입력해 주세요.")); shot("dancer_missing"); tap(By.text("확인"))
         assertEquals(0, count("POST /resumes"))
         fillSchool(); tap(By.text("저장")); find(sheet)

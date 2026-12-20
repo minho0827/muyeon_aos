@@ -7,11 +7,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -20,11 +20,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.muyeon.app.theme.customFontFamily
 import com.muyeon.app.ui.common.MuyeonColors
+import com.muyeon.app.ui.common.MuyeonTone
 import com.muyeon.app.ui.lesson.LessonRefundPolicy
 
 /**
@@ -61,24 +63,44 @@ internal fun QuoteDepositField(
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 policy.depositChoices.forEach { v -> DepositChip(v, depositAmount == v) { onPick(v) } }
             }
-            Text(policy.deposit.hint, fontFamily = customFontFamily, fontSize = 12.sp, lineHeight = 16.sp, color = MuyeonColors.secondary)
-            problem?.let { Text(it, fontFamily = customFontFamily, fontSize = 12.sp, lineHeight = 16.sp, color = Color.Red) }
+            // ★ 2026-12-20 안내는 한 번만 — 문제가 있으면 같은 문장을 주황 굵게(회색 · 빨간 글로 두 번 나오던 것).
+            Text(
+                problem ?: policy.deposit.hint,
+                fontFamily = customFontFamily, fontSize = 12.sp, lineHeight = 16.sp,
+                fontWeight = if (problem != null) FontWeight.Bold else FontWeight.Normal,
+                color = if (problem != null) MuyeonTone.OR700 else MuyeonColors.secondary,
+                modifier = Modifier.testTag("quote.depositNotice"),
+            )
         }
     }
 }
 
-/** 견적 메시지 — 제목줄 오른쪽 [예시] + 여러 줄 입력. */
+/**
+ * 견적 메시지 — 제목줄 오른쪽 [예시] + 여러 줄 입력.
+ *  ★ 2026-12-20 글이 길어지면 칸이 늘어난다(최소 3줄 · 최대 [MESSAGE_MAX_LINES]줄, 넘으면 칸 안에서 스크롤).
+ *  [highlight] = 비운 채 [견적 보내기]를 눌렀다 → 주황 테두리.
+ */
 @Composable
-internal fun QuoteMessageField(message: String, onChange: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+internal fun QuoteMessageField(message: String, highlight: Boolean = false, modifier: Modifier = Modifier, onChange: (String) -> Unit) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             QuoteFieldLabel("견적 메시지", Modifier.weight(1f))
             // 예시 시트 — 열고 닫아도 쓰던 메시지는 그대로.
             QuoteMessageExamplesButton()
         }
-        OutlinedTextField(value = message, onValueChange = onChange, modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp))
+        OutlinedTextField(
+            value = message, onValueChange = onChange,
+            minLines = MESSAGE_MIN_LINES, maxLines = MESSAGE_MAX_LINES,
+            colors = if (highlight) OutlinedTextFieldDefaults.colors(
+                unfocusedBorderColor = MuyeonTone.OR500, focusedBorderColor = MuyeonTone.OR500,
+            ) else OutlinedTextFieldDefaults.colors(),
+            modifier = Modifier.fillMaxWidth().testTag("quote.message"),
+        )
     }
 }
+
+internal const val MESSAGE_MIN_LINES = 3
+internal const val MESSAGE_MAX_LINES = 10
 
 /** 칸 제목 — 13 medium · 보조 글자색. 금액 칸 부품(quote.price)도 쓴다. */
 @Composable
