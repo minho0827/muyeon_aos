@@ -108,7 +108,7 @@ fun PerformanceHomeScreen(
         onDismiss = { dateSheet = false },
     )
     if (regionSheet) com.muyeon.app.ui.performance.components.PerformanceRegionSheet(
-        regions = state.regions, range = state.range,
+        regions = state.regions, regionsLoaded = state.regionsLoaded, range = state.range,
         onApply = { r, g -> regionSheet = false; viewModel.setRange(state.range.copy(sido = r?.sido, sidoName = r?.name, gu = g)) },
         onDismiss = { regionSheet = false },
     )

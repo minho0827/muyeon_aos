@@ -47,6 +47,8 @@ data class PerformanceListUiState(
     val total: Int? = null,
     /** 지역 시트 목록(처음 열 때 받는다). */
     val regions: List<com.muyeon.domain.model.performance.PerformanceRegion> = emptyList(),
+    /** ★ 12-20 지역 숫자를 한 번이라도 받았는가 — 받기 전엔 '조건에 맞는 지역 없음'을 띄우지 않는다. */
+    val regionsLoaded: Boolean = false,
 ) {
     /** 두 번째 줄 — 고른 장르의 세부 분류만. ★ 11-09 태그(축제·가족) 칩은 뺐다(쓰는 공연이 거의 없음, 사용자 결정) —
      *  [전체]면 [전체] 하나뿐이라 줄이 안 보인다(size > 1 일 때만 그림). 예전에 고른 TAG 는 [전체]로 돌아간다. */
@@ -159,7 +161,7 @@ class PerformanceListViewModel(
         regionsJob = viewModelScope.launch {
             (getPage.regions(genre, s.detail, dates) as? ApiResult.Success)?.data?.let { list ->
                 regionsKey = key
-                _state.update { it.copy(regions = list) }
+                _state.update { it.copy(regions = list, regionsLoaded = true) }
             }
         }
     }

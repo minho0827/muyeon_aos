@@ -193,7 +193,7 @@ fun PerformanceDateSheet(range: PerformanceRangeFilter, onApply: (LocalDate, Loc
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PerformanceRegionSheet(regions: List<PerformanceRegion>, range: PerformanceRangeFilter, onApply: (PerformanceRegion?, String?) -> Unit, onDismiss: () -> Unit) {
+fun PerformanceRegionSheet(regions: List<PerformanceRegion>, range: PerformanceRangeFilter, onApply: (PerformanceRegion?, String?) -> Unit, onDismiss: () -> Unit, regionsLoaded: Boolean = true) {
     // ★ 12-20 고른 시 · 도는 코드로 들고 숫자는 지금 받은 목록에서 — 시트를 연 뒤 장르 · 날짜 조건 숫자가 새로 와도 맞게.
     var sidoCode by remember { mutableStateOf(range.sido) }
     val sido = regions.firstOrNull { it.sido == sidoCode }
@@ -203,6 +203,7 @@ fun PerformanceRegionSheet(regions: List<PerformanceRegion>, range: PerformanceR
             val cur = sido
             when {
                 cur != null -> RegionGuStep(sido = cur, gu = gu, onBack = { sidoCode = null; gu = null }, onPick = { gu = it })
+                regions.isEmpty() && !regionsLoaded -> RegionSidoLoadingStep()
                 regions.isEmpty() -> RegionSidoEmptyStep()
                 else -> RegionSidoStep(regions = regions, selectedSido = range.sido, onPick = { sidoCode = it.sido; gu = null })
             }
@@ -219,6 +220,15 @@ private fun RegionSidoStep(regions: List<PerformanceRegion>, selectedSido: Strin
         RegionList {
             regions.forEach { r -> RegionLine(r.name, r.count, selected = selectedSido == r.sido, tag = "perf.region.${r.sido}") { onPick(r) } }
         }
+    }
+}
+
+/** 1단계 · 받기 전 — 제목만, 같은 높이 빈 줄(문구 없음). */
+@Composable
+private fun RegionSidoLoadingStep() {
+    Column {
+        RegionTitle("지역")
+        RegionList { Text(" ", style = chipText(Gray), modifier = Modifier.padding(vertical = 24.dp)) }
     }
 }
 
