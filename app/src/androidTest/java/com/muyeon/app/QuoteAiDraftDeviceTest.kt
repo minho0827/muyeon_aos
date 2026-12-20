@@ -75,6 +75,17 @@ class QuoteAiDraftDeviceTest {
         error("메시지 칸 없음")
     }
 
+    /** 혜택 화면 → 작성 화면. 팝업이 있으면 [나중에], 그다음 뒤로가기 — 제목이 보일 때까지(전환이 늦으면 한 번 더). */
+    private fun backToCompose() {
+        repeat(3) {
+            device.wait(Until.findObject(By.text("나중에")), 1_500)?.let { it.click(); settle() }
+            device.pressBack()
+            if (device.wait(Until.hasObject(composeTitle), 4_000)) { settle(); return }
+            fresh()
+        }
+        find(composeTitle); settle()
+    }
+
     private fun openSheet() { messageField(); tap(chip); find(pickTitle); settle() }
 
     private fun makeDraft() {
@@ -92,7 +103,8 @@ class QuoteAiDraftDeviceTest {
         find(By.text("회원 요청")); find(By.text("대상 · 초등")); find(has("자세가 구부정해서"))
         find(By.text("정중하게")); find(By.text("친근하게")); find(By.text("짧게"))
         find(By.text("내 프로필 · 눌러서 빼기"))
-        find(By.text("총 2번(다시 만들기 1번 포함)"))
+        // 잔액을 알면 "내 포인트 …P → …P · 총 2번(…)" 한 줄로 합쳐진다(기기 계정 잔액 · 앞 시험의 잔액이 앱 저장소에 남는다) — 둘 다 통과.
+        find(has("총 2번(다시 만들기 1번 포함)"))
         shot("1_pick")
         tap(By.text("바른 자세부터")); tap(By.text("친근하게")); settle(); shot("2_pick_toggled")
         tap(make)
@@ -159,7 +171,8 @@ class QuoteAiDraftDeviceTest {
         val benefits = instr.waitForMonitorWithTimeout(monitor, timeout)
         assertNotNull("혜택 화면 열림", benefits)
         settle(); shot("9_benefits")
-        device.pressBack(); find(composeTitle); settle()
+        // 기기 계정 잔액이 이미 200P 이상이면 혜택 화면이 [이동]/[나중에] 팝업을 띄운다 — 뒤로가기가 팝업만 닫지 않게 먼저 [나중에].
+        backToCompose()
         assertEquals("돌아오면 쓰던 글 그대로", "쓰던 글", messageField().text)
     }
 
