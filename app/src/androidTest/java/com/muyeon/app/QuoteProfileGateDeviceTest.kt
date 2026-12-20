@@ -20,6 +20,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
+ * ★ 2026-12-20 B안 맞춤 — 작성은 전체 화면(제목 "발레 견적 보내기"), 확인 창 없이 [견적 보내기 · nP] 한 번에 보낸다.
+ *   빈 칸 누름 → 그 칸으로 올라가 주황 테두리 + 알림 한 줄 · 레슨 스타일 한 줄 · 예약금 안내 한 번 · 메시지 칸 3→10줄.
  * ★ 2026-12-10 견적 보내기 전 프로필 확인 — 로그인·운영 서버 없이(디버그 화면 QuoteGateDebugActivity + 가짜 서버 QuoteGateStub).
  *  진짜 세 화면(모아보기 · 요청 하나 · 상담)과 진짜 이력서 편집 화면을 오간다.
  */
@@ -33,7 +35,10 @@ class QuoteProfileGateDeviceTest {
     private val dialog = has("이력서 작성 후 견적 보내기 가능")
     private val write = By.text("이력서 작성하기")
     private val later = By.text("나중에")
-    private val sheet = By.text("발레 제안 보내기")
+    /** ★ 12-18 작성은 전체 화면(QuoteComposeActivity) — 머리 제목 "{전공} 견적 보내기". */
+    private val sheet = By.text("발레 견적 보내기")
+    /** 아래 고정 [견적 보내기 · 200P]. */
+    private val sendButton = By.textStartsWith("견적 보내기 ·")
     private val teacherEditor = By.text("강사 이력서 등록/수정")
 
     /** 여러 줄 글의 일부. */
@@ -55,7 +60,7 @@ class QuoteProfileGateDeviceTest {
             Intent(ctx, QuoteGateDebugActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
                 .putExtra("screen", screen).putExtra("compose", compose).putExtra("gate", config.gate).putExtra("role", config.role)
                 .putExtra("missing", config.missing.joinToString(",")).putExtra("resume", config.resumeId ?: 0).putExtra("send", config.send)
-                .putExtra("direct", config.direct).putExtra("outside", config.outside),
+                .putExtra("direct", config.direct).putExtra("outside", config.outside).putExtra("requester", config.requester),
         )
         QuoteGateStub.calls.clear()
     }
@@ -209,6 +214,118 @@ class QuoteProfileGateDeviceTest {
 
     private fun saveAfter(before: () -> Unit) { before(); tap(By.text("저장")) }
 
+    /** 이력서 편집 뒤에 있는 작성 화면(QuoteComposeActivity)을 다시 만든다 — 쓰던 글이 저장 상태로 돌아오는지. */
+    private fun composeActivity(): android.app.Activity? {
+        var a: android.app.Activity? = null
+        instr.runOnMainSync {
+            val reg = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+            a = androidx.test.runner.lifecycle.Stage.values().flatMap { reg.getActivitiesInStage(it) }
+                .firstOrNull { it is com.muyeon.app.ui.quote.compose.QuoteComposeActivity && !it.isFinishing }
+        }
+        return a
+    }
+
+    private fun recreateCompose() {
+        val old = checkNotNull(composeActivity()) { "작성 화면 없음" }
+        instr.runOnMainSync { old.recreate() }
+        val end = System.currentTimeMillis() + timeout
+        while (composeActivity().let { it == null || it === old } && System.currentTimeMillis() < end) Thread.sleep(100)
+        assertTrue("작성 화면이 다시 만들어졌다", composeActivity().let { it != null && it !== old })
+        settle()
+    }
+
+    // ───────────── ★ 12-20 B안 작성 화면 ─────────────
+
+    private fun png(name: String) { shot(name) }
+
+    /** 지금 화면 비트맵에서 [r] 의 왼쪽 가장자리 근처(바깥 10px ~ 안쪽 6px)에 주황(OR500 #F58232) 점이 있나. */
+    private fun orangeEdge(r: android.graphics.Rect): Boolean {
+        val bmp = instr.uiAutomation.takeScreenshot() ?: return false
+        try {
+            val y0 = (r.top + 8).coerceIn(0, bmp.height - 1); val y1 = (r.bottom - 8).coerceIn(0, bmp.height - 1)
+            for (y in y0..y1 step 4) for (x in (r.left - 24).coerceAtLeast(0)..(r.left + 8).coerceAtMost(bmp.width - 1)) {
+                val c = bmp.getPixel(x, y)
+                val red = android.graphics.Color.red(c); val g = android.graphics.Color.green(c); val b = android.graphics.Color.blue(c)
+                if (red > 220 && g in 100..160 && b < 90) return true
+            }
+            return false
+        } finally { bmp.recycle() }
+    }
+
+    private fun messageField(): UiObject2 {
+        repeat(8) {
+            fresh()
+            val label = device.findObject(By.text("견적 메시지"))
+            val f = label?.let { l -> device.findObjects(By.clazz("android.widget.EditText")).firstOrNull { it.visibleBounds.top >= l.visibleBounds.bottom - 4 } }
+            if (f != null && f.visibleBounds.bottom < device.displayHeight * 4 / 5) return f
+            device.swipe(device.displayWidth / 2, device.displayHeight * 2 / 3, device.displayWidth / 2, device.displayHeight / 3, 30); Thread.sleep(400)
+        }
+        error("메시지 칸 없음")
+    }
+
+    private fun openCompose(requester: String = "ACADEMY") {
+        open("respond", QuoteGateStub.Config(gate = "pass", requester = requester)); press("respond"); find(sheet); settle()
+    }
+
+    /** 빈 채로 누르면 회당 수업 길이 → 견적 메시지 순서로 데려간다. 버튼은 늘 켜져 있고 서버로는 아무것도 안 보낸다. */
+    @Test fun B_빈칸_누르면_그칸으로_주황테두리_알림() {
+        openCompose("GENERAL")
+        val btn = find(sendButton)
+        assertTrue("버튼 켜짐", btn.isEnabled)
+        tap(sendButton)
+        val toastBox = find(By.text("회당 수업 길이를 골라 주세요")).visibleBounds
+        Thread.sleep(500); fresh()
+        // 알림이 데려간 칸(길이 칩)을 가리면 안 된다
+        val chip = find(By.text("60분")).visibleBounds
+        assertTrue("알림이 길이 칸을 가림 chip=$chip toast=$toastBox", chip.bottom <= toastBox.top)
+        png("compose_empty_duration")
+        assertEquals("보내지 않는다", 0, count("POST /quotes/101/responses"))
+        // 길이를 고르면 다음 빈 칸(견적 메시지)
+        scrollTo(By.text("60분")).click(); settle()
+        tap(sendButton)
+        find(By.text("견적 메시지를 입력해 주세요"))
+        Thread.sleep(600); fresh()
+        val f = messageField()
+        val r = f.visibleBounds
+        assertTrue("메시지 칸이 화면 안으로 올라왔다 $r", r.top >= 0 && r.bottom <= device.displayHeight)
+        assertTrue("주황 테두리", orangeEdge(r))
+        png("compose_empty_message")
+        assertEquals(0, count("POST /quotes/101/responses"))
+        // 글을 쓰면 테두리가 사라지고 보낼 수 있다(금액 비움 → 금액 확인 시트)
+        f.text = DRAFT; settle()
+        assertTrue("쓰고 나면 테두리 없음", !orangeEdge(messageField().visibleBounds))
+    }
+
+    @Test fun B_레슨스타일_한줄과_예약금_안내_한번() {
+        openCompose()
+        scrollTo(By.text("내 레슨 스타일 · 없음"))
+        val row = find(By.text("내 레슨 스타일 · 없음")).visibleBounds
+        val pick = find(By.text("고르기")).visibleBounds
+        assertTrue("[고르기]는 같은 줄 오른쪽", Math.abs(pick.centerY() - row.centerY()) < 30 && pick.left > row.left)
+        png("compose_lesson_style")
+        // 예약금 켜기 → 안내 한 번만
+        val hint = com.muyeon.app.ui.lesson.LessonRefundPolicyRepo.current().deposit.hint
+        scrollTo(By.text("예약금 결제 후 확정")).click(); settle()
+        scrollTo(By.text(hint))
+        assertEquals("예약금 안내는 한 번", 1, device.findObjects(By.text(hint)).size)
+        png("compose_deposit_once")
+    }
+
+    @Test fun B_메시지칸_3줄에서_10줄까지_늘어남() {
+        openCompose()
+        fun h(text: String): Int { val f = messageField(); f.text = text; settle(); return messageField().visibleBounds.height() }
+        val one = h("한 줄")
+        val five = h((1..5).joinToString("\n") { "줄 $it" })
+        val ten = h((1..10).joinToString("\n") { "줄 $it" })
+        val twenty = h((1..20).joinToString("\n") { "줄 $it" })
+        assertTrue("5줄이면 늘어남 $one → $five", five > one)
+        assertTrue("10줄이면 더 늘어남 $five → $ten", ten > five)
+        assertTrue("10줄 넘으면 그대로 $ten → $twenty", Math.abs(twenty - ten) <= 4)
+        // 3줄 이하는 처음 크기 그대로
+        assertTrue("1줄 = 최소 3줄 높이 $one", Math.abs(h("가\n나") - one) <= 4)
+        h((1..12).joinToString("\n") { "줄 $it" }); png("compose_message_grown")
+    }
+
     /** 자동견적 화면의 막힌 이유(nativeAction openSeekProfile)가 부르는 길 — 목록이 아니라 그 이력서 편집으로. */
     @Test fun 자동견적에서_프로필_작성으로() {
         for (id in listOf(7, null)) {
@@ -248,11 +365,8 @@ class QuoteProfileGateDeviceTest {
         error("메시지 칸 없음")
     }
 
-    private fun send() {
-        device.findObjects(By.text("제안 보내기")).last().click()
-        find(By.text("제안을 보내시겠습니까?")); settle()
-        device.findObjects(By.text("제안 보내기")).last().click()
-    }
+    /** ★ 12-18 확인 창 없이 바로 보낸다. */
+    private fun send() { tap(sendButton); settle() }
 
     @Test fun 전송이_막혀도_쓰던_글은_그대로_그리고_재생성() {
         for (s in listOf("browse", "respond", "consult")) for (recreate in listOf(false, true)) {
@@ -260,7 +374,7 @@ class QuoteProfileGateDeviceTest {
             find(dialog); settle(); if (!recreate) shot("send_blocked_$s")
             tap(later); gone(dialog); message()
             send(); tap(write); find(teacherEditor); settle()
-            fillSchool(); saveAfter { if (recreate) recreateBehind() }
+            fillSchool(); saveAfter { if (recreate) recreateCompose() }
             find(sheet); message()
             assertNotNull("$s 금액", run { device.swipe(device.displayWidth / 2, device.displayHeight / 3, device.displayWidth / 2, device.displayHeight * 3 / 4, 10); settle(); device.findObject(By.textContains("55")) })
             if (recreate) shot("recreated_$s")

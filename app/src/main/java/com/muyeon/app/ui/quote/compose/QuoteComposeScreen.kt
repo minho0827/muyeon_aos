@@ -34,6 +34,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -211,6 +213,9 @@ private fun ComposeForm(
     val durationView = remember { BringIntoViewRequester() }
     val depositView = remember { BringIntoViewRequester() }
     val messageView = remember { BringIntoViewRequester() }
+    // 칸 높이 — 데려갈 때 아래 알림 자리만큼 더 올린다(알림이 그 칸을 가리지 않게).
+    val fieldHeights = remember { mutableStateMapOf<QuoteComposeMissing, Int>() }
+    val density = androidx.compose.ui.platform.LocalDensity.current
     val failed = stringResource(R.string.quote_compose_failed)
 
     fun send() {
@@ -244,11 +249,16 @@ private fun ComposeForm(
         pointed = first
         toast = MuyeonToastData(System.nanoTime(), QuoteComposeCheck.toast(first, depositProblem))
         scope.launch {
-            when (first) {
+            val req = when (first) {
                 QuoteComposeMissing.DURATION -> durationView
                 QuoteComposeMissing.DEPOSIT -> depositView
                 QuoteComposeMissing.MESSAGE -> messageView
-            }.bringIntoView()
+            }
+            // ★ 12-20 실기기 — 칸이 화면 맨 아래에 붙으면 알림 한 줄이 그 칸을 덮었다. 위 16dp · 아래 알림 자리만큼 여유를 두고 올린다.
+            val h = fieldHeights[first]
+            if (h == null) req.bringIntoView() else with(density) {
+                req.bringIntoView(androidx.compose.ui.geometry.Rect(0f, -16.dp.toPx(), 1f, h + TOAST_CLEARANCE.toPx()))
+            }
         }
     }
 
@@ -275,7 +285,7 @@ private fun ComposeForm(
                     }
                 }
                 com.muyeon.app.ui.quote.price.components.QuotePriceSection(price, priceHint, amountFocus)
-                Box(Modifier.fillMaxWidth().bringIntoViewRequester(durationView).missingOutline(highlight == QuoteComposeMissing.DURATION).testTag("quoteCompose.duration")) {
+                Box(Modifier.fillMaxWidth().bringIntoViewRequester(durationView).onSizeChanged { fieldHeights[QuoteComposeMissing.DURATION] = it.height }.missingOutline(highlight == QuoteComposeMissing.DURATION).testTag("quoteCompose.duration")) {
                     com.muyeon.app.ui.chat.proposal.ProposalDurationChips(
                         durationMin, label = stringResource(R.string.quote_respond_duration_label), required = durationRequired,
                     ) { durationMin = it }
@@ -283,12 +293,12 @@ private fun ComposeForm(
                 if (asksPlace) {
                     com.muyeon.app.ui.chat.proposal.ProposalPlaceField(place, label = stringResource(R.string.quote_respond_place_label)) { place = it }
                 }
-                Box(Modifier.fillMaxWidth().bringIntoViewRequester(depositView).missingOutline(highlight == QuoteComposeMissing.DEPOSIT).testTag("quoteCompose.deposit")) {
+                Box(Modifier.fillMaxWidth().bringIntoViewRequester(depositView).onSizeChanged { fieldHeights[QuoteComposeMissing.DEPOSIT] = it.height }.missingOutline(highlight == QuoteComposeMissing.DEPOSIT).testTag("quoteCompose.deposit")) {
                     QuoteDepositField(takesDeposit, { takesDeposit = it }, depositAmount, { depositAmount = it }, refundPolicy, depositProblem)
                 }
                 QuoteMessageField(
                     message, highlight = highlight == QuoteComposeMissing.MESSAGE,
-                    modifier = Modifier.bringIntoViewRequester(messageView),
+                    modifier = Modifier.bringIntoViewRequester(messageView).onSizeChanged { fieldHeights[QuoteComposeMissing.MESSAGE] = it.height },
                 ) { message = it }
                 ProfileRow(includeProfile, isAcademy, pal) { includeProfile = !includeProfile }
                 // ★ 2026-12-20 견적서에 함께 보이는 내 레슨 스타일(강사 이력서로 보낼 때만 · 학원 정보엔 없음).
@@ -346,6 +356,9 @@ private fun ComposeForm(
     QuoteProfileGateHost(gate) { }
     PointShortageHost(shortage, stringResource(R.string.points_feature_quote))
 }
+
+/** 빠진 칸으로 데려갈 때 칸 아래로 비워 둘 높이 — 알림(아래 96dp 위) 한 줄 자리. 아래 고정 버튼은 스크롤 영역 밖이라 빼고 계산. */
+private val TOAST_CLEARANCE = 96.dp
 
 /** 빠진 칸 주황 테두리 — 칸 바깥 6dp 에 그려 자리(배치)는 그대로(나타나도 밀림 없음). */
 private fun Modifier.missingOutline(on: Boolean): Modifier = drawWithContent {

@@ -26,6 +26,7 @@ object QuoteGateStub {
         val send: String = "ok",             // ok | blocked
         val direct: Boolean = true,
         val outside: Boolean = false,        // 전공 외 요청
+        val requester: String = "ACADEMY",   // ACADEMY | GENERAL(일반 요청 — 회당 수업 길이 필수)
     )
 
     @Volatile var config = Config()
@@ -91,7 +92,7 @@ object QuoteGateStub {
         .put("missing", JSONArray(c.missing)).put("resumeId", c.resumeId ?: JSONObject.NULL).toString()
 
     private fun quote(id: Int, c: Config) = JSONObject().put("id", id).put("categoryId", "ballet").put("region", "서울 강남구")
-        .put("status", "OPEN").put("createdAt", "2026-12-10T00:00:00.000Z").put("requesterType", "ACADEMY")
+        .put("status", "OPEN").put("createdAt", "2026-12-10T00:00:00.000Z").put("requesterType", c.requester)
         .put("requesterBadge", "학원 요청").put("placeOwner", "MEMBER")
         .put("describedAnswers", JSONArray().put(JSONObject().put("questionId", "goal").put("label", "수업 목적").put("value", "성인 취미 발레 $id")))
         .apply { if (c.direct) put("targetTeacherId", 1) }

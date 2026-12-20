@@ -33,6 +33,7 @@ import java.lang.ref.WeakReference
  *     --ez outside true      전공 외 요청
  *     --ez direct false      나를 지정하지 않은 요청(상담 목록에는 안 나온다)
  *     --ez compose true      respond 를 열자마자 작성 시트
+ *     --es requester GENERAL 일반 요청(회당 수업 길이 필수) · 기본 ACADEMY
  *
  *   요청 기록: adb logcat -s QuoteGateStub   · 앱을 완전히 끄면(-S 로 다시 열면) 평소 앱으로 돌아온다.
  */
@@ -76,5 +77,6 @@ class QuoteGateDebugActivity : ResultActivity() {
         send = i.getStringExtra("send") ?: "ok",
         direct = i.getBooleanExtra("direct", true),
         outside = i.getBooleanExtra("outside", false),
+        requester = i.getStringExtra("requester") ?: "ACADEMY",
     )
 }
