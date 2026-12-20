@@ -10,11 +10,13 @@ import com.muyeon.domain.model.points.MissionGo
 object MissionTargets {
     /** 스타일 탭 — 혜택 화면은 경로 대신 탭 이동(onStyle)으로 연다. */
     const val STYLE_TAB = "/style"
+    /** 스타일 탭 + 올리기 시트 — 앱 경로 규칙(NativeRoutesStyle sheet=1 → 탭 · MainActivity openStyleUpload). */
+    const val STYLE_UPLOAD = "/style/write?sheet=1"
 
     private val NATIVE = mapOf(
         "StyleFeed" to STYLE_TAB,
-        // ★ 12-18 스타일 글 올리기 [참여] — 올리기 시트를 늦게 띄우지 않고 스타일 탭으로 바로 간다(사용자 결정).
-        "StyleCompose" to STYLE_TAB,
+        // ★ 12-20 스타일 글 올리기 [참여] — 스타일 탭으로 옮기고 스타일 올리기 바닥 시트까지 띄운다(사용자 결정, 12-18 '탭만'을 바꿈).
+        "StyleCompose" to STYLE_UPLOAD,
         "LessonTemplates" to "/lessons/create/ai", // ★ 12-18 AI 레슨 화면(꺼짐이면 일반 개설) — 예전엔 일반 개설로 바로 갔다.
         "MyLessons" to "/myLessons",
         "MyLessonsDone" to "/myQuotes",
