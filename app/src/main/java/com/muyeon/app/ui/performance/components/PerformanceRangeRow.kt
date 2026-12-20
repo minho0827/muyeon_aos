@@ -194,15 +194,17 @@ fun PerformanceDateSheet(range: PerformanceRangeFilter, onApply: (LocalDate, Loc
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PerformanceRegionSheet(regions: List<PerformanceRegion>, range: PerformanceRangeFilter, onApply: (PerformanceRegion?, String?) -> Unit, onDismiss: () -> Unit) {
-    var sido by remember { mutableStateOf(regions.firstOrNull { it.sido == range.sido }) }
+    // ★ 12-20 고른 시 · 도는 코드로 들고 숫자는 지금 받은 목록에서 — 시트를 연 뒤 장르 · 날짜 조건 숫자가 새로 와도 맞게.
+    var sidoCode by remember { mutableStateOf(range.sido) }
+    val sido = regions.firstOrNull { it.sido == sidoCode }
     var gu by remember { mutableStateOf(range.gu) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Color.White) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp).semantics { testTagsAsResourceId = true }.testTag("perf.regionSheet")) {
             val cur = sido
             when {
-                cur != null -> RegionGuStep(sido = cur, gu = gu, onBack = { sido = null; gu = null }, onPick = { gu = it })
+                cur != null -> RegionGuStep(sido = cur, gu = gu, onBack = { sidoCode = null; gu = null }, onPick = { gu = it })
                 regions.isEmpty() -> RegionSidoEmptyStep()
-                else -> RegionSidoStep(regions = regions, selectedSido = range.sido, onPick = { sido = it; gu = null })
+                else -> RegionSidoStep(regions = regions, selectedSido = range.sido, onPick = { sidoCode = it.sido; gu = null })
             }
             SheetButtons(enabled = sido != null, onCancel = onDismiss) { onApply(sido, gu) }
         }

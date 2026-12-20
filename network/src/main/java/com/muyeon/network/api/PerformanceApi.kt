@@ -35,9 +35,15 @@ interface PerformanceApi {
         @Query("gu") gu: String? = null,
     ): Response<CursorPageDto<PerformanceDto>>
 
-    /** ★ 2026-12-19 지역 시트 — GET /performances/regions. */
+    /** ★ 2026-12-19 지역 시트 — GET /performances/regions. ★ 12-20 목록과 같은 장르 · 세부 · 날짜로 센다(지역은 빼고). */
     @GET("${ApiEndpoints.API}/performances/regions")
-    suspend fun regions(): Response<com.muyeon.network.dto.performance.PerformanceRegionsDto>
+    suspend fun regions(
+        @Query("genre") genre: String? = null,
+        @Query("subGenre") subGenre: String? = null,
+        @Query("tag") tag: String? = null,
+        @Query("from") from: String? = null,
+        @Query("to") to: String? = null,
+    ): Response<com.muyeon.network.dto.performance.PerformanceRegionsDto>
 
     @GET(ApiEndpoints.Performances.DETAIL)
     suspend fun detail(@Path("id") id: Long): Response<PerformanceDto>

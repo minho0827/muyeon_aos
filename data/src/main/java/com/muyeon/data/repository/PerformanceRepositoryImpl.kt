@@ -29,8 +29,10 @@ class PerformanceRepositoryImpl(
         safeApiCall(moshi) { api.pageFiltered(genre, subGenre, tag, cursor, CursorPaging.DEFAULT_LIMIT, from, to, sidos, gu) }
             .map { CursorPage(it.items.orEmpty().mapNotNull { d -> d.toSummary() }, it.next, it.total) }
 
-    override suspend fun regions(): ApiResult<List<com.muyeon.domain.model.performance.PerformanceRegion>> =
-        safeApiCall(moshi) { api.regions() }.map { dto ->
+    override suspend fun regions(
+        genre: String?, subGenre: String?, tag: String?, from: String?, to: String?,
+    ): ApiResult<List<com.muyeon.domain.model.performance.PerformanceRegion>> =
+        safeApiCall(moshi) { api.regions(genre, subGenre, tag, from, to) }.map { dto ->
             dto.items.orEmpty().mapNotNull { r ->
                 val code = r.sido?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
                 com.muyeon.domain.model.performance.PerformanceRegion(

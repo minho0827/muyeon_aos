@@ -15,8 +15,10 @@ interface PerformanceRepository {
         genre: String?, subGenre: String?, tag: String?, cursor: String?,
         from: String?, to: String?, sidos: String?, gu: String?,
     ): ApiResult<CursorPage<PerformanceSummary>> = page(genre, subGenre, tag, cursor)
-    /** ★ 2026-12-19 지역 시트 — 시 · 도 · 구 공연 수. 예전 서버면 오류. */
-    suspend fun regions(): ApiResult<List<com.muyeon.domain.model.performance.PerformanceRegion>> =
+    /** ★ 2026-12-19 지역 시트 — 시 · 도 · 구 공연 수. 예전 서버면 오류. ★ 12-20 목록과 같은 장르 · 세부 · 날짜 조건(지역은 빼고). */
+    suspend fun regions(
+        genre: String? = null, subGenre: String? = null, tag: String? = null, from: String? = null, to: String? = null,
+    ): ApiResult<List<com.muyeon.domain.model.performance.PerformanceRegion>> =
         ApiResult.Success(emptyList())
     suspend fun detail(id: Long): ApiResult<PerformanceDetail>
     /** 검색 — `GET /performances/search`. */

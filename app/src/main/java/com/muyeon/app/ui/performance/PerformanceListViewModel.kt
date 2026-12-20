@@ -141,10 +141,26 @@ class PerformanceListViewModel(
         setRange(if (r.quick == q) r.copy(quick = null) else r.copy(quick = q, from = null, to = null))
     }
 
+    /** 지역 시트 숫자를 받은 조건(장르 · 세부 · 날짜). 같은 조건이면 다시 받지 않는다. */
+    private var regionsKey: String? = null
+    private var regionsJob: Job? = null
+
+    /**
+     * ★ 12-20 지역 시트 숫자 — 지금 목록과 같은 장르 · 세부 · 날짜로 센다(한국무용인데 "인천 2" → 적용하면 0개 이던 것).
+     *  조건이 바뀌었으면 다시 받는다. 받는 동안은 보이던 숫자를 그대로 둔다(시트가 비었다가 채워지며 밀리지 않게).
+     */
     fun loadRegions() {
-        if (_state.value.regions.isNotEmpty()) return
-        viewModelScope.launch {
-            (getPage.regions() as? ApiResult.Success)?.data?.let { list -> _state.update { it.copy(regions = list) } }
+        val s = _state.value
+        val genre = s.genre.takeIf { it != ALL }
+        val dates = s.range.copy(sido = null, sidoName = null, gu = null)
+        val key = listOf(genre, s.detail.key, dates.range(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul")))).toString()
+        if (key == regionsKey && s.regions.isNotEmpty()) return
+        regionsJob?.cancel()
+        regionsJob = viewModelScope.launch {
+            (getPage.regions(genre, s.detail, dates) as? ApiResult.Success)?.data?.let { list ->
+                regionsKey = key
+                _state.update { it.copy(regions = list) }
+            }
         }
     }
 

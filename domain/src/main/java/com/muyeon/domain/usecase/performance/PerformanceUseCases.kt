@@ -26,7 +26,17 @@ class GetPerformancePageUseCase(private val repo: PerformanceRepository) {
         )
     }
 
-    suspend fun regions() = repo.regions()
+    /** ★ 12-20 지역 시트 숫자 — 목록([invoke])과 같은 장르 · 세부 · 날짜로 센다(지역은 시트가 고르는 값이라 뺀다). */
+    suspend fun regions(
+        genre: String?, detail: PerformanceDetailFilter,
+        range: com.muyeon.domain.model.performance.PerformanceRangeFilter = com.muyeon.domain.model.performance.PerformanceRangeFilter(),
+        today: java.time.LocalDate = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul")),
+    ) = range.range(today).let { r ->
+        repo.regions(
+            genre, (detail as? PerformanceDetailFilter.Sub)?.code, (detail as? PerformanceDetailFilter.Tag)?.code,
+            from = r?.first?.toString(), to = r?.second?.toString(),
+        )
+    }
 }
 
 class GetPerformanceDetailUseCase(private val repo: PerformanceRepository) {
