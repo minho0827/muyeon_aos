@@ -222,12 +222,12 @@ private fun RegionSidoStep(regions: List<PerformanceRegion>, selectedSido: Strin
     }
 }
 
-/** 1단계 · 목록 아직 없음 — 제목 "지역" + "지역 목록 준비 중". */
+/** 1단계 · 맞는 지역 없음 — 제목 "지역" + "조건에 맞는 지역 없음". */
 @Composable
 private fun RegionSidoEmptyStep() {
     Column {
         RegionTitle("지역")
-        RegionList { Text("지역 목록 준비 중", style = chipText(Gray), modifier = Modifier.padding(vertical = 24.dp)) }
+        RegionList { Text("조건에 맞는 지역 없음", style = chipText(Gray), modifier = Modifier.padding(vertical = 24.dp)) }
     }
 }
 
