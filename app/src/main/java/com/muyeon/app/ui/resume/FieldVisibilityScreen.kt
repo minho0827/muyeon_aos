@@ -98,12 +98,13 @@ fun FieldVisibilityScreen(
                     modifier = Modifier.padding(top = 22.dp, bottom = 4.dp),
                 )
 
-                // 문서 단위 전체 비공개(강사 목록 숨김) — 개별 토글보다 우선한다.
+                // 문서 단위 전체 공개(끄면 목록·검색에서 숨김) — 개별 토글보다 우선한다. iOS profileHiddenRow 와 같은 이름·방향.
                 VisibilityRow(
-                    title = if (mode.isDancer) "무용수 목록에서 숨기기" else "강사 목록에서 숨기기",
-                    caption = "켜면 검색·목록·견적 매칭에서 모두 빠져요",
-                    on = profileHidden,
-                    onChange = { profileHidden = it; persist() },
+                    title = "프로필 전체 공개",
+                    caption = if (mode.isDancer) "끄면 공연팀·기획자의 무용수 목록·검색에서 완전히 숨겨져요"
+                    else "끄면 강사 목록·검색에서 내 프로필이 완전히 숨겨져요",
+                    on = !profileHidden,
+                    onChange = { profileHidden = !it; persist() },
                 )
                 HorizontalDivider(Modifier.padding(vertical = 6.dp), color = Color(0xFFF7F7F7))
 
@@ -125,9 +126,12 @@ fun FieldVisibilityScreen(
                     if (mode.isDancer) "전공·장르" else "전문 분야", "fields",
                     caption = if (mode.isDancer) "끄면 무용수 검색·필터에서도 제외돼요" else "끄면 강사 검색·필터에서도 제외돼요",
                 )
-                toggle("활동 지역", "region", caption = "끄면 지역 견적 매칭에서도 제외돼요")
+                toggle(
+                    "활동 지역", "region",
+                    caption = if (mode.isDancer) "끄면 무용수 지역 검색에서도 제외돼요" else "끄면 지역 견적 매칭에서도 제외돼요",
+                )
                 if (mode.isDancer) {
-                    toggle("신체정보 (성별·키)", "body", caption = "끄면 무용수 검색·필터에서도 제외돼요")
+                    toggle("신체정보 (성별·키·몸무게)", "body", caption = "끄면 무용수 검색·필터에서도 제외돼요")
                 }
                 // ★ 2026-11-16 레슨 항목은 한 규칙(ResumeMode.showsLessonFields) — 레슨 받는 무용수도 강사와 같다.
                 if (mode.showsLessonFields) {
@@ -139,9 +143,9 @@ fun FieldVisibilityScreen(
                 toggle("공연 이력", "performance", detail = if (performances.isEmpty()) null else ({ detailSheet = "performance" }))
                 toggle("수상 이력", "award")
                 toggle("SNS 링크", "sns")
-                toggle("연락처", "contact", sub = "직접 문의만 가능")
+                // ★ 2026-12-20 '연락처' 토글 삭제 — 서버 공개 키에 없어 꺼도 숨겨지지 않았다(iOS·웹에도 없음).
 
-                WarnBox(Modifier.padding(top = 18.dp))
+                WarnBox(mode.isDancer, Modifier.padding(top = 18.dp))
                 Spacer(Modifier.height(12.dp))
             }
 
@@ -172,7 +176,7 @@ fun FieldVisibilityScreen(
         ModalBottomSheet(onDismissRequest = { detailSheet = null }, containerColor = Color.White) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
                 Text(
-                    if (kind == "career") "공개할 경력 선택" else "공개할 공연 선택",
+                    if (kind == "career") "공개할 경력 선택" else "공개할 공연 이력 선택",
                     fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 17.sp,
                     lineHeight = 20.sp, color = MuyeonColors.textHead,
                     modifier = Modifier.padding(bottom = 8.dp),
@@ -300,9 +304,11 @@ private fun GuideBox(isDancer: Boolean) {
 }
 
 @Composable
-private fun WarnBox(modifier: Modifier = Modifier) {
+private fun WarnBox(isDancer: Boolean, modifier: Modifier = Modifier) {
+    // iOS warnBox 와 같은 문구.
     Text(
-        "전공·활동지역을 끄면 검색·필터와 견적 매칭에서도 제외돼요. 문의를 받고 싶다면 켜 두세요.",
+        if (isDancer) "비공개 항목은 공연팀·기획자에게 보이지 않고, 지원할 때 제출한 이력서에서만 확인할 수 있어요.\n활동 지역·전공을 끄면 무용수 검색에서도 제외되니 주의하세요."
+        else "비공개 항목은 일반회원에게 보이지 않고, 이력서를 제출할 때만 쓰여요.\n활동 지역·전문 분야를 끄면 견적 매칭과 검색에서도 제외되니 주의하세요.",
         fontFamily = customFontFamily, fontWeight = FontWeight.Medium, fontSize = 12.sp,
         lineHeight = 17.sp, color = MuyeonColors.textSub,
         modifier = modifier

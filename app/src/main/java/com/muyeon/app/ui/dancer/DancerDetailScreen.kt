@@ -311,6 +311,7 @@ private fun DancerSections(d: DancerProfile, isSelf: Boolean, onReviews: () -> U
         }
         d.performances?.let { ProfileSection("공연 이력") { Lines(it) } }
         d.awards?.let { ProfileSection("수상 이력") { LineList(it) } }
+        com.muyeon.app.ui.resume.ProfileSnsSection(d.sns)
         d.images.drop(1).takeIf { it.isNotEmpty() }?.let { imgs ->
             ProfileSection("포트폴리오") { PortfolioGrid(imgs, allowSave = isSelf) }
         }

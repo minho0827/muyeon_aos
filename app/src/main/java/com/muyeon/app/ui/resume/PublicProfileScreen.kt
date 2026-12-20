@@ -458,6 +458,7 @@ private fun ProfileBody(
                 }
             }
             VideoSection(p)
+            ProfileSnsSection(p.sns)
             ReviewsSection(reviews, onOpenReviews, mineActions)
         }
     } else {
@@ -540,6 +541,7 @@ private fun ProfileSections(
             }
         }
         p.awards?.takeIf { it.isNotEmpty() }?.let { ProfileSection("수상 이력") { LineList(it) } }
+        ProfileSnsSection(p.sns)
         p.images?.takeIf { it.isNotEmpty() }?.let { imgs ->
             ProfileSection("포트폴리오") { PortfolioGrid(imgs, allowSave = isSelf) }
         }

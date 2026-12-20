@@ -57,6 +57,8 @@ data class DancerProfile(
      *  소개만 받은 응답(limited)에도 온다. true 면 상세 아래에 [레슨 문의]/[받은 견적 보기]를 그린다.
      */
     val lessonProvider: Boolean = false,
+    /** ★ 2026-12-20 SNS 링크(이력서 sns) — 공개 범위에서 끄면 서버가 빼고 보낸다. */
+    val sns: List<String> = emptyList(),
     /** 무용수가 레슨 받기를 켜 두었나(서버 원문, 표시용). */
     val lessonEnabled: Boolean = false,
     /** 내가 이 무용수에게 보낸 레슨 요청(없으면 null). */

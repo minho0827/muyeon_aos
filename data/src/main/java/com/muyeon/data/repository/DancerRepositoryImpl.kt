@@ -71,6 +71,7 @@ class DancerRepositoryImpl(private val api: DancerApi, private val moshi: Moshi)
             }.filter { it.isNotBlank() }.joinToString("\n").takeIf { it.isNotBlank() },
             badgesJson = d.optJSONObject("badges")?.toString(),
             lessonProvider = d.optBoolean("lessonProvider", false),
+            sns = d.strings("sns"),
             lessonEnabled = d.optBoolean("lessonEnabled", false),
             myQuote = d.optJSONObject("myQuote")?.let { q ->
                 q.optLong("quoteId").takeIf { it > 0 }?.let { DancerMyQuote(it, q.optBoolean("hasResponse", false)) }

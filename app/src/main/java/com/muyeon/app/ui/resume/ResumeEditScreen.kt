@@ -41,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -103,6 +104,8 @@ class ResumeEditForm(defaultTitle: String, loading: Boolean) : androidx.lifecycl
     var performances by mutableStateOf(listOf<PerfItem>())
     var certificates by mutableStateOf("")
     var awards by mutableStateOf("")
+    /** ★ 2026-12-20 SNS 링크(최대 [SNS_MAX]개) — 공개 범위 'SNS 링크' 토글과 짝. 저장 때 빈 줄은 뺀다. */
+    var sns by mutableStateOf(listOf<String>())
     var desired by mutableStateOf(DesiredCond())
     var desiredRegionCode by mutableStateOf<String?>(null)
     // 무용수 전용
@@ -178,6 +181,7 @@ fun ResumeEditScreen(
     var performances by form::performances
     var certificates by form::certificates
     var awards by form::awards
+    var sns by form::sns
     var desired by form::desired
     var desiredRegionCode by form::desiredRegionCode
     // 무용수 전용
@@ -260,6 +264,7 @@ fun ResumeEditScreen(
             image = d.image; images = d.images ?: emptyList()
             gender = d.gender.orEmpty(); height = d.height.orEmpty(); weight = d.weight.orEmpty()
             companyCareer = d.companyCareer.orEmpty(); videoUrl = d.videoUrl.orEmpty()
+            sns = d.sns.orEmpty().take(SNS_MAX)
             genres = d.genres ?: emptyList()
             targets = d.targets ?: emptyList()
             // 다중 지역: activeRegions[] 우선, 없으면 activeRegion 을 콤마 분해(최대 3).
@@ -390,6 +395,7 @@ fun ResumeEditScreen(
                 careers = careers.filter { it.academy.isNotEmpty() || it.position.isNotEmpty() },
                 performances = performances.filter { it.title.isNotEmpty() },
                 certificates = certificates, awards = awards,
+                sns = cleanSnsLinks(sns),
                 desired = desired,
                 desiredRegion = desired.region ?: "",
                 desiredRegionCode = desiredRegionCode ?: "",
@@ -823,6 +829,19 @@ fun ResumeEditScreen(
                 }
                 LinesSection("수상 이력", awards, "한 줄에 하나씩 입력\n예) 2018 서울국제무용콩쿠르 발레 시니어 1위") { awards = it }
 
+                // ★ 2026-12-20 SNS 링크(반복, 최대 5) — 공개 범위 'SNS 링크' 토글과 짝(강사·무용수 공통).
+                RepeatSection(
+                    title = "SNS 링크",
+                    items = sns,
+                    onAdd = { if (sns.size < SNS_MAX) sns = sns + "" },
+                    onRemove = { i -> sns = sns.filterIndexed { idx, _ -> idx != i } },
+                    canAdd = sns.size < SNS_MAX,
+                ) { i, link ->
+                    BareField(link, "https://instagram.com/아이디", Modifier.fillMaxWidth(), keyboard = KeyboardType.Uri) { v ->
+                        sns = sns.replaced(i) { v }
+                    }
+                }
+
                 if (mode.isDancer) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         SectionTitle("영상 포트폴리오")
@@ -1204,6 +1223,7 @@ private fun ResumeDraftPreview(form: ResumeEditForm, mode: ResumeMode, onClose: 
             }
             if (mode.showsLessonFields) PreviewSection("자격증", form.certificates.lines())
             PreviewSection("수상 경력", form.awards.lines())
+            PreviewSection("SNS 링크", cleanSnsLinks(form.sns))
             if (mode.showsLessonFields) {
                 PreviewSection(
                     "희망 조건",
@@ -1464,6 +1484,7 @@ private fun <T> RepeatSection(
     items: List<T>,
     onAdd: () -> Unit,
     onRemove: (Int) -> Unit,
+    canAdd: Boolean = true,
     itemContent: @Composable ColumnScope.(Int, T) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1474,7 +1495,9 @@ private fun <T> RepeatSection(
                 "+ 추가",
                 fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp,
                 lineHeight = 17.sp, color = MuyeonColors.primary,
-                modifier = Modifier.clickable(onClick = onAdd).padding(vertical = 2.dp),
+                // 한도에 닿으면 자리는 두고 흐리게(레이아웃 밀림 없음).
+                modifier = Modifier.alpha(if (canAdd) 1f else 0.35f)
+                    .clickable(enabled = canAdd, onClick = onAdd).padding(vertical = 2.dp),
             )
         }
         items.forEachIndexed { i, item ->
@@ -1505,3 +1528,10 @@ private fun <T> RepeatSection(
         }
     }
 }
+
+/** SNS 링크 최대 개수. */
+internal const val SNS_MAX = 5
+
+/** SNS 링크 저장 값 — 앞뒤 공백을 지우고 빈 줄을 뺀 뒤 최대 [SNS_MAX]개. */
+internal fun cleanSnsLinks(links: List<String>): List<String> =
+    links.map { it.trim() }.filter { it.isNotEmpty() }.take(SNS_MAX)

@@ -133,6 +133,53 @@ internal fun ProfileVideoSection(videoUrl: String?) {
     }
 }
 
+/** 공개 프로필에 보여 줄 SNS 링크 — http(s) 로 시작하는 것만, 최대 5개(서버가 공개 범위를 끄면 빼고 보낸다). */
+internal fun openableSnsLinks(links: List<String>?): List<String> =
+    links.orEmpty().map { it.trim() }
+        .filter { it.startsWith("http://", true) || it.startsWith("https://", true) }
+        .distinct().take(SNS_MAX)
+
+/** 링크 표시 글 — 앞의 https://·www. 와 끝의 / 를 뗀다. */
+internal fun snsLinkLabel(url: String): String =
+    url.trim().replace(Regex("^https?://", RegexOption.IGNORE_CASE), "")
+        .removePrefix("www.").trimEnd('/')
+
+/**
+ * ★ 2026-12-20 SNS 링크 — 이력서에서 입력한 링크를 강사·무용수 상세에 보여 준다. 누르면 앱·브라우저로 연다(영상 칸과 같은 방식).
+ */
+@Composable
+internal fun ProfileSnsSection(links: List<String>?) {
+    val ctx = LocalContext.current
+    val urls = openableSnsLinks(links)
+    if (urls.isEmpty()) return
+    ProfileSection("SNS 링크") {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            urls.forEach { url ->
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 24.dp).clickable {
+                        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                    },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        snsLinkLabel(url),
+                        fontFamily = customFontFamily, fontWeight = FontWeight.Medium, fontSize = 14.sp,
+                        lineHeight = 18.sp, color = MuyeonColors.textHead, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "열기",
+                        fontFamily = customFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
+                        lineHeight = 16.sp, color = MuyeonColors.primary,
+                    )
+                }
+            }
+        }
+    }
+}
+
 /**
  * 레슨 가능 시간 — 월~일 × 오전/오후/저녁 도트 그리드(iOS lessonTimeGrid 와 같은 규칙).
  *  행(시간대) 켜짐 = 그 행 버킷 중 하나라도 선택 || 시간대 미선택,

@@ -267,12 +267,15 @@ data class FieldVisibilityFlags(
     }
 
     companion object {
-        /** 화면에 노출하는 토글 키 순서(iOS FieldVisibilityView 순서). */
+        /**
+         * 서버가 받는 공개 키(profile-mirror.ts VISIBILITY_KEYS)와 강사 기준 이름(iOS FieldVisibilityView 순서).
+         *  ★ 2026-12-20 서버에 없는 "contact" 를 뺐다 — 토글을 꺼도 아무것도 숨겨지지 않았다.
+         */
         val KEYS = listOf(
-            "photo" to "사진", "name" to "이름", "oneLiner" to "한 줄 소개", "fields" to "수업 분야",
-            "region" to "활동 지역", "lessonTime" to "수업 가능 시간", "career" to "경력",
-            "education" to "학력", "certificate" to "자격증", "performance" to "공연 경력",
-            "award" to "수상", "sns" to "SNS", "contact" to "연락처", "body" to "신체 정보",
+            "photo" to "프로필 사진", "name" to "이름", "oneLiner" to "한줄 소개", "fields" to "전문 분야",
+            "region" to "활동 지역", "body" to "신체정보 (성별·키·몸무게)", "lessonTime" to "레슨 가능 시간",
+            "career" to "경력", "education" to "학력", "certificate" to "자격증", "performance" to "공연 이력",
+            "award" to "수상 이력", "sns" to "SNS 링크",
         )
 
         fun from(o: JSONObject?): FieldVisibilityFlags {
