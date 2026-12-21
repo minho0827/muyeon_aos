@@ -40,7 +40,13 @@ data class WithdrawalInfo(
     /** 삭제 대상 건수(posts·comments·chatRooms·reviews·resumes·postings·spaces). */
     val summary: Map<String, Int>,
     val reasonGroups: List<WithdrawalReasonGroup>,
+    /** ★ 2026-12-21 남은 포인트(모은 것·구매한 것 나눔). 서버가 못 읽었거나 옛 서버면 null. */
+    val points: WithdrawalPoints? = null,
+    /** ★ 2026-12-21 이번 탈퇴에 받을 동의 키(서버 판정). 옛 서버(배열 없음)면 null — 그땐 기존 규칙(기본 3개 + 자동 취소)으로. */
+    val requiredAgreements: List<String>? = null,
 )
+
+data class WithdrawalPoints(val balance: Int, val earned: Int, val purchased: Int)
 
 data class WithdrawalNotice(val code: String, val label: String, val detail: String?, val action: String?)
 data class WithdrawalReasonGroup(val key: String, val title: String, val items: List<Pair<String, String>>)
@@ -49,4 +55,6 @@ data class WithdrawalReasonGroup(val key: String, val title: String, val items: 
 sealed interface WithdrawResult {
     data class Done(val rejoinableFrom: String?) : WithdrawResult
     data object Blocked : WithdrawResult
+    /** ★ 2026-12-21 동의가 빠졌다(화면을 연 뒤 포인트가 생겨 pointsForfeit 가 새로 필요해진 경우 등) — 안내 단계로 돌아가 다시 받는다. */
+    data class AgreementRequired(val message: String?) : WithdrawResult
 }

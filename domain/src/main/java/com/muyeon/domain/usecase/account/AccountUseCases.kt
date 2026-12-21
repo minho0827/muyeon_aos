@@ -61,18 +61,18 @@ class GetSubTrustUseCase(private val repo: AccountRepository) {
 class WithdrawUseCase(private val repo: AccountRepository) {
     suspend fun info() = repo.withdrawalInfo()
 
-    fun agreementKeys(autoCancel: Boolean) = if (autoCancel) AGREEMENTS + AUTO_CANCEL else AGREEMENTS
-
     suspend operator fun invoke(
         info: com.muyeon.domain.model.account.WithdrawalInfo, reasonCode: String, reasonText: String, secret: String,
     ): ApiResult<com.muyeon.domain.model.account.WithdrawResult> {
         val r = repo.withdraw(
             reasonCode, if (reasonCode == ETC) reasonText.trim() else null,
-            agreementKeys(info.autoCancel.isNotEmpty()), info.requiresPassword, secret,
+            agreementKeys(info), info.requiresPassword, secret,
         )
         return when {
             r is ApiResult.Success -> ApiResult.Success(com.muyeon.domain.model.account.WithdrawResult.Done(r.data ?: info.rejoinableFrom))
             r is ApiResult.Error && r.code == "WITHDRAW_BLOCKED" -> ApiResult.Success(com.muyeon.domain.model.account.WithdrawResult.Blocked)
+            r is ApiResult.Error && r.code == AGREEMENT_REQUIRED ->
+                ApiResult.Success(com.muyeon.domain.model.account.WithdrawResult.AgreementRequired(r.message.takeIf { it.isNotBlank() }))
             else -> r as ApiResult.Error
         }
     }
@@ -81,6 +81,18 @@ class WithdrawUseCase(private val repo: AccountRepository) {
         const val ETC = "ETC"
         val AGREEMENTS = listOf("dataDeleted", "retention", "rejoinBlocked")
         const val AUTO_CANCEL = "autoCancel"
+        /** ★ 2026-12-21 남은 포인트가 있을 때만 서버가 요구하는 소멸 동의(백엔드 WITHDRAW_AGREEMENT_POINTS). */
+        const val POINTS_FORFEIT = "pointsForfeit"
+        const val AGREEMENT_REQUIRED = "WITHDRAW_AGREEMENT_REQUIRED"
+
+        /**
+         * 이번 탈퇴에 받을 동의 키 — 서버가 requiredAgreements 를 주면 그대로(빠뜨리면 탈퇴가 막힌다),
+         *  옛 서버(배열 없음)면 기본 3개 + 자동 취소가 있으면 autoCancel. 웹 Withdraw.js buildAgreements 와 같다.
+         */
+        fun agreementKeys(info: com.muyeon.domain.model.account.WithdrawalInfo?): List<String> {
+            info?.requiredAgreements?.let { return it.distinct() }
+            return if (info?.autoCancel?.isNotEmpty() == true) AGREEMENTS + AUTO_CANCEL else AGREEMENTS
+        }
     }
 }
 

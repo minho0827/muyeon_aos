@@ -33,7 +33,8 @@ data class WithdrawUiState(
     /** 완료 팝업 — 값은 재가입 가능일(없으면 빈 글자). null 이면 팝업 없음. */
     val doneRejoin: String? = null,
 ) {
-    val agreementKeys: List<String> get() = WithdrawUseCase.AGREEMENTS + if (info?.autoCancel?.isNotEmpty() == true) listOf(WithdrawUseCase.AUTO_CANCEL) else emptyList()
+    /** ★ 2026-12-21 서버 requiredAgreements 를 따른다(옛 서버면 기본 3개 + 자동 취소). 포인트가 남아 있으면 pointsForfeit 가 붙는다. */
+    val agreementKeys: List<String> get() = WithdrawUseCase.agreementKeys(info)
     val allChecked: Boolean get() = agreementKeys.all { it in checked }
     val canProceed: Boolean get() = info != null && info.blockers.isEmpty() && allChecked
 }
@@ -52,18 +53,23 @@ class WithdrawViewModel(private val withdraw: WithdrawUseCase, private val logou
 
     init { load() }
 
-    fun load() {
-        _state.update { it.copy(isLoading = true, errorMessage = null) }
+    /** [keepScreen] 이면 화면을 비우지 않고 다시 읽는다(탈퇴가 막혀 안내 단계로 돌아왔을 때 — 안내 문구가 보이게). */
+    fun load(keepScreen: Boolean = false) {
+        _state.update { it.copy(isLoading = !keepScreen || it.info == null, errorMessage = null) }
         viewModelScope.launch {
             when (val r = withdraw.info()) {
-                is ApiResult.Success -> _state.update { it.copy(info = r.data, isLoading = false) }
+                // 새로 필요해진 동의(예: pointsForfeit)는 체크가 풀린 채로 — 이미 받은 동의 중 지금도 필요한 것만 남긴다.
+                is ApiResult.Success -> _state.update { s ->
+                    val keys = WithdrawUseCase.agreementKeys(r.data).toSet()
+                    s.copy(info = r.data, isLoading = false, checked = s.checked.filter { it in keys }.toSet())
+                }
                 is ApiResult.Error -> _state.update { it.copy(isLoading = false, errorMessage = r.message) }
             }
         }
     }
 
-    fun toggleAll(on: Boolean) = _state.update { it.copy(checked = if (on) it.agreementKeys.toSet() else emptySet()) }
-    fun toggle(key: String) = _state.update { it.copy(checked = if (key in it.checked) it.checked - key else it.checked + key) }
+    fun toggleAll(on: Boolean) = _state.update { it.copy(checked = if (on) it.agreementKeys.toSet() else emptySet(), message = null) }
+    fun toggle(key: String) = _state.update { it.copy(checked = if (key in it.checked) it.checked - key else it.checked + key, message = null) }
 
     fun toReason() { if (_state.value.canProceed) _state.update { it.copy(step = WithdrawStep.REASON, message = null) } }
     fun back() = _state.update {
@@ -84,7 +90,8 @@ class WithdrawViewModel(private val withdraw: WithdrawUseCase, private val logou
         _state.update { it.copy(step = WithdrawStep.CONFIRM, secret = "", message = null) }
     }
 
-    fun submit() {
+    /** @param agreementMissing 서버가 문구 없이 WITHDRAW_AGREEMENT_REQUIRED 를 줄 때의 안내. */
+    fun submit(agreementMissing: String) {
         val s = _state.value
         val info = s.info ?: return
         if (s.busy || s.secret.isBlank()) return
@@ -94,6 +101,11 @@ class WithdrawViewModel(private val withdraw: WithdrawUseCase, private val logou
                 is ApiResult.Success -> when (val w = r.data) {
                     is WithdrawResult.Done -> _state.update { it.copy(busy = false, doneRejoin = w.rejoinableFrom.orEmpty()) }
                     WithdrawResult.Blocked -> { _state.update { it.copy(busy = false, step = WithdrawStep.INFO) }; load() }
+                    // ★ 2026-12-21 동의가 빠졌다(화면을 연 뒤 포인트가 생김 등) — 안내 단계로 돌아가 문구를 보이고 다시 읽는다.
+                    is WithdrawResult.AgreementRequired -> {
+                        _state.update { it.copy(busy = false, step = WithdrawStep.INFO, message = w.message ?: agreementMissing) }
+                        load(keepScreen = true)
+                    }
                 }
                 is ApiResult.Error -> _state.update { it.copy(busy = false, message = r.message) }
             }

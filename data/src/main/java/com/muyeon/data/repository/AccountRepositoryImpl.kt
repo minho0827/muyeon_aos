@@ -49,6 +49,13 @@ class AccountRepositoryImpl(private val api: AccountApi, private val moshi: Mosh
                         if (items == null) emptyList() else (0 until items.length()).mapNotNull { items.optJSONObject(it) }.map { it.optString("code") to it.optString("label") },
                     )
                 },
+                // ★ 2026-12-21 남은 포인트 · 이번 탈퇴에 받을 동의 키. 옛 서버는 둘 다 없다(null → 기존 규칙).
+                points = o.optJSONObject("points")?.let { p ->
+                    com.muyeon.domain.model.account.WithdrawalPoints(p.optInt("balance"), p.optInt("earned"), p.optInt("purchased"))
+                },
+                requiredAgreements = o.optJSONArray("requiredAgreements")?.let { a ->
+                    (0 until a.length()).mapNotNull { a.optString(it).ifBlank { null } }
+                },
             )
         }
 
