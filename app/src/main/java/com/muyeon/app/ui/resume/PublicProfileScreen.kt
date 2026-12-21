@@ -437,7 +437,7 @@ private fun ChipRow(p: PublicProfile, onOpenReviews: () -> Unit) {
 
 /**
  * 본문 — 레이아웃 분기(웹 TeacherDetail 4e39a91 와 같은 규칙).
- *  · 멤버십 + 이미지형(detailType=IMAGE) + 상세컷 있음 → 상세컷 전체폭 세로 스택(멤버십 혜택)
+ *  · 이미지형(detailType=IMAGE) + 상세컷 있음 → 상세컷 전체폭 세로 스택(★ 2026-12-21 멤버십 조건 뺌 — 서버도 늘 true)
  *  · 그 외 모든 강사 → 꾸민 레이아웃(ProfileSections — 레슨 가능 시간 점 표·영상·후기)
  *  ★ 2026-11-04 멤버십 없는 강사에게 보이던 기본 폼(라벨 + 읽기전용 박스)은 없앴다.
  */
@@ -447,7 +447,7 @@ private fun ProfileBody(
     mineActions: @Composable () -> Unit = {},
 ) {
     val detailImages = p.detailImages.orEmpty().filter { it.isNotBlank() }
-    if (p.profileMembershipActive == true && p.detailType == "IMAGE" && detailImages.isNotEmpty()) {
+    if (p.detailType == "IMAGE" && detailImages.isNotEmpty()) {
         Column(Modifier.fillMaxWidth()) {
             ContactSection(p)
             Column(Modifier.fillMaxWidth().padding(top = 18.dp)) {

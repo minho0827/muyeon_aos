@@ -318,14 +318,12 @@ data class PublicProfile(
     val phone: String?,         // 원장+이용권(full) 열람 시에만 서버가 내려줌
     val email: String?,
     val full: Boolean?,         // 전체 이력서 열람됨(이용권/본인)
-    val recruiterLocked: Boolean?,  // 채용 뷰어인데 이용권 없음 → 멤버십 유도
     val selfView: Boolean?,     // 본인 열람(서버 키는 "self")
     val isDemoProfile: Boolean?, // 무용연 공식 프로필 예시 — 거래 CTA 비활성
     val myQuoteId: Int?,
     val myQuoteHasResponse: Boolean?,
     val badges: CredentialBadges? = null, // ★ 2026-10-12 본인 인증·전문 정보 확인 배지
-    // ★ 2026-10-19 멤버십 규칙 레이아웃(웹 TeacherDetail 과 동일) — 소유자 멤버십이 없으면 기본 폼.
-    val profileMembershipActive: Boolean? = null,
+    // ★ 2026-12-21 멤버십 정리 — 사진형 상세컷은 detailType=IMAGE + 상세컷이 있으면 보인다(멤버십 여부를 읽지 않는다).
     val detailType: String? = null,          // TEXT | IMAGE(상세컷 세로 스택)
     val detailImages: List<String>? = null,
     val desiredRegion: String? = null,
@@ -360,11 +358,10 @@ data class PublicProfile(
                 contactVisible = false, contactPhone = null,
                 scrapped = false, chatRoomId = null,
                 phone = null, email = null,
-                full = true, recruiterLocked = false, selfView = false,
+                full = true, selfView = false,
                 isDemoProfile = false,
                 myQuoteId = null, myQuoteHasResponse = null,
                 badges = applicant.applicantBadges,
-                profileMembershipActive = applicant.profileMembershipActive,   // 꾸민 레이아웃으로 끼워 넣을 때만 쓴다
                 lessonStyles = com.muyeon.app.ui.lessonstyle.LessonStyles.normalize(d.lessonStyles),
             )
         }
@@ -388,13 +385,12 @@ data class PublicProfile(
             scrapped = o.boolOrNull("scrapped"),
             chatRoomId = o.intOrNull("chatRoomId"),
             phone = o.stringOrNull("phone"), email = o.stringOrNull("email"),
-            full = o.boolOrNull("full"), recruiterLocked = o.boolOrNull("recruiterLocked"),
+            full = o.boolOrNull("full"),
             selfView = o.boolOrNull("self"),
             isDemoProfile = o.boolOrNull("isDemoProfile"),
             myQuoteId = o.optJSONObject("myQuote")?.intOrNull("quoteId"),
             myQuoteHasResponse = o.optJSONObject("myQuote")?.boolOrNull("hasResponse"),
             badges = CredentialBadges.from(o.optJSONObject("badges")),
-            profileMembershipActive = o.boolOrNull("profileMembershipActive"),
             detailType = o.stringOrNull("detailType"),
             detailImages = o.stringList("detailImages"),
             desiredRegion = o.stringOrNull("desiredRegion"),

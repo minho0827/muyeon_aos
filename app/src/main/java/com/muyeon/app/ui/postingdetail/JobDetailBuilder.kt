@@ -43,7 +43,8 @@ internal object JobDetailBuilder {
                 R.string.posting_deadline_end, det.jStr("applyMethod"), showStat = true),
             body = when {
                 blocks != null -> JobBody.Blocks(items(d, det, withDesc = false), blocks, membership)
-                membership && d.jStr("detailType") == "IMAGE" && detailImages.isNotEmpty() -> JobBody.Images(detailImages)
+                // ★ 2026-12-21 멤버십 정리 — 사진형 상세컷은 멤버십과 상관없이 '상세컷이 있으면' 보인다(서버도 늘 true).
+                d.jStr("detailType") == "IMAGE" && detailImages.isNotEmpty() -> JobBody.Images(detailImages)
                 membership -> JobBody.Membership(items(d, det))
                 else -> JobBody.Fields(items(d, det))
             },

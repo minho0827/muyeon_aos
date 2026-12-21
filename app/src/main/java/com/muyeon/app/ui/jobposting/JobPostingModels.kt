@@ -332,15 +332,14 @@ data class JobPref(
 
 /**
  * 공고 공개 한도 초과(403 POSTING_MEMBERSHIP_REQUIRED).
- *  서버 data = { kind: JOB|SUB|CASTING, tier: BASIC|STANDARD|PRO|null, limit, used } — 한도는 종류별(2026-10-01).
- *  tier == null 이면 무료 회원(가입 유도), 있으면 이미 멤버(공고 정리·등급 올리기 유도).
+ *  서버 data = { kind: JOB|SUB|CASTING, limit, used } — 한도는 종류별(2026-10-01).
+ *  ★ 2026-12-21 멤버십 정리 — 등급(tier)은 더 쓰지 않아 읽지 않는다.
  *  data 가 없으면(구 서버) [hasData] = false → 종전 무료 회원 안내 그대로.
  */
 class PostingLimitException(
     val serverMessage: String?,
     val hasData: Boolean,
     val kind: String?,
-    val tier: String?,
     val limit: Int?,
     val used: Int?,
 ) : Exception(serverMessage ?: CODE) {
@@ -356,7 +355,6 @@ class PostingLimitException(
             serverMessage = message,
             hasData = data != null,
             kind = data?.stringOrNull("kind"),
-            tier = data?.stringOrNull("tier"),
             limit = data?.intOrNull("limit"),
             used = data?.intOrNull("used"),
         )
@@ -534,7 +532,7 @@ class JobPostingApi(internal val token: String?) {
                     if (!res.isSuccessful) {
                         val obj = runCatching { JSONObject(text) }.getOrNull()
                         val msg = obj?.optString("message")?.ifEmpty { null }
-                        // 공고 공개 한도 — 무료/멤버 구분은 data.tier 로 한다(403, 서버 공통 에러 필터 { code, message, data }).
+                        // 공고 공개 한도(403, 서버 공통 에러 필터 { code, message, data }) — 종류·한도·쓴 수만 읽는다.
                         if (obj?.optString("code") == PostingLimitException.CODE) {
                             throw PostingLimitException.from(msg, obj.optJSONObject("data"))
                         }

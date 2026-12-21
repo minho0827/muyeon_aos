@@ -234,7 +234,7 @@ fun DancerDetailScreen(
         )
     }
     com.muyeon.app.ui.common.TypeGateHost(gate)
-    if (limit) RecruitChatLimitDialog(RecruitChatLimitException(null, null, null, null), onDismiss = { limit = false })
+    if (limit) RecruitChatLimitDialog(RecruitChatLimitException(null, null, null), onDismiss = { limit = false })
 }
 
 /** 이름·찜 · 확인 배지 · 칩(지역·장르·성별) · 확인 기관 로고 · 한 줄 소개 — 강사 상세 본문 머리와 같은 크기·간격. */

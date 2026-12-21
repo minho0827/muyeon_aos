@@ -109,7 +109,7 @@ fun JobPostingWizardScreen(
     var uploadingCover by remember { mutableStateOf(false) }
     var uploadingDetail by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    // 공고 공개 한도 초과(403 POSTING_MEMBERSHIP_REQUIRED) — tier 유무로 안내를 나눈다.
+    // 공고 공개 한도 초과(403 POSTING_MEMBERSHIP_REQUIRED) — 종류별 한도 안내.
     var postingLimit by remember { mutableStateOf<PostingLimitException?>(null) }
     var showExit by remember { mutableStateOf(false) }
     var showPreview by remember { mutableStateOf(false) }
@@ -251,7 +251,7 @@ fun JobPostingWizardScreen(
                         it is PostingLimitException -> postingLimit = it
                         // 구 서버(message 에 코드만 실어 보내던 시절) 호환 — 종전 무료 회원 안내.
                         msg.contains(PostingLimitException.CODE) ->
-                            postingLimit = PostingLimitException(null, false, null, null, null, null)
+                            postingLimit = PostingLimitException(null, false, null, null, null)
                         else -> errorMessage = msg.ifEmpty { "저장에 실패했어요." }
                     }
                 }

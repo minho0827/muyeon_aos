@@ -64,7 +64,9 @@ class PostingBuildersTest {
     @Test fun 채용_이미지형과_멤버십형() {
         val images = jobModel { put("profileMembershipActive", true); put("detailType", "IMAGE"); put("detailImages", org.json.JSONArray(listOf("/a.png"))) }
         assertEquals(JobBody.Images(listOf("/a.png")), images.body)
-        assertTrue("멤버십이 아니면 글", jobModel { put("detailType", "IMAGE"); put("detailImages", org.json.JSONArray(listOf("/a.png"))) }.body is JobBody.Fields)
+        // ★ 2026-12-21 멤버십 정리 — 사진형 상세컷은 멤버십 표시가 없어도 상세컷이 있으면 보인다.
+        assertEquals(JobBody.Images(listOf("/a.png")), jobModel { put("detailType", "IMAGE"); put("detailImages", org.json.JSONArray(listOf("/a.png"))) }.body)
+        assertTrue("상세컷이 없으면 글", jobModel { put("profileMembershipActive", true); put("detailType", "IMAGE") }.body is JobBody.Membership)
         assertTrue(jobModel { put("profileMembershipActive", true) }.body is JobBody.Membership)
     }
 
