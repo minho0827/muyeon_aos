@@ -1,5 +1,8 @@
 package com.muyeon.app.ui.resume
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -17,6 +20,13 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.delay
+import androidx.compose.ui.platform.testTag
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -145,35 +155,48 @@ internal fun snsLinkLabel(url: String): String =
         .removePrefix("www.").trimEnd('/')
 
 /**
- * ★ 2026-12-20 SNS 링크 — 이력서에서 입력한 링크를 강사·무용수 상세에 보여 준다. 누르면 앱·브라우저로 연다(영상 칸과 같은 방식).
+ * ★ 2026-12-20 SNS 링크 — 이력서에서 입력한 링크를 강사·무용수 상세에 보여 준다.
+ * ★ 2026-12-21 누르면 이동하지 않고 [복사]만 한다(사용자 요청, iOS·웹 같음). 복사하면 1.5초 '복사됨',
+ *  버튼 너비 고정이라 글자가 바뀌어도 줄이 밀리지 않는다.
  */
 @Composable
 internal fun ProfileSnsSection(links: List<String>?) {
     val ctx = LocalContext.current
     val urls = openableSnsLinks(links)
     if (urls.isEmpty()) return
+    var copied by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(copied) { if (copied != null) { delay(1500); copied = null } }
     ProfileSection("SNS 링크") {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             urls.forEach { url ->
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 24.dp).clickable {
-                        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-                    },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 30.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         snsLinkLabel(url),
                         fontFamily = customFontFamily, fontWeight = FontWeight.Medium, fontSize = 14.sp,
                         lineHeight = 18.sp, color = MuyeonColors.textHead, maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).testTag("publicProfile.sns.text"),
                     )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        "열기",
-                        fontFamily = customFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
-                        lineHeight = 16.sp, color = MuyeonColors.primary,
-                    )
+                    Spacer(Modifier.width(10.dp))
+                    Box(
+                        Modifier.size(width = 60.dp, height = 30.dp).clip(CircleShape)
+                            .background(MuyeonColors.primary.copy(alpha = 0.10f))
+                            .clickable {
+                                runCatching {
+                                    (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+                                        .setPrimaryClip(ClipData.newPlainText("SNS", url))
+                                }
+                                copied = url
+                            }
+                            .testTag("publicProfile.sns.copy"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            if (copied == url) "복사됨" else "복사",
+                            fontFamily = customFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
+                            lineHeight = 16.sp, color = MuyeonColors.primary,
+                        )
+                    }
                 }
             }
         }
