@@ -33,6 +33,7 @@ val dataModule = module {
     single<com.muyeon.domain.repository.ApplicationRepository> { com.muyeon.data.repository.ApplicationRepositoryImpl(get(), get()) }
     single<com.muyeon.domain.repository.DancerRepository> { com.muyeon.data.repository.DancerRepositoryImpl(get(), get()) }
     single<com.muyeon.domain.repository.AccountRepository> { com.muyeon.data.repository.AccountRepositoryImpl(get(), get()) }
+    single<com.muyeon.domain.repository.SubRatingRepository> { com.muyeon.data.repository.SubRatingRepositoryImpl(get(), get()) } // ★ 2026-12-21 대타 매너 온도
     single<com.muyeon.domain.repository.CredentialRepository> { com.muyeon.data.repository.CredentialRepositoryImpl(get(), get()) }
     single<com.muyeon.domain.repository.SupportChatRepository> { com.muyeon.data.repository.SupportChatRepositoryImpl(get(), get()) }
     single<com.muyeon.domain.repository.SupportRepository> { com.muyeon.data.repository.SupportRepositoryImpl(get(), get()) }

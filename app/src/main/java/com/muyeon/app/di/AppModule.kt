@@ -160,6 +160,9 @@ val viewModelModule = module {
     // ★ 2026-11-08 비밀번호 변경 · 대타 신뢰도
     viewModel { com.muyeon.app.ui.account.ChangePasswordViewModel(get()) }
     viewModel { com.muyeon.app.ui.settings.SubTrustViewModel(get()) }
+    // ★ 2026-12-21 대타 매너 온도 · 대타 평가(지원 번호는 내비 인자 → SavedStateHandle)
+    viewModel { com.muyeon.app.ui.submanner.SubMannerViewModel(get()) }
+    viewModel { com.muyeon.app.ui.submanner.SubRatingViewModel(get(), get()) }
     viewModel { com.muyeon.app.ui.account.WithdrawViewModel(get(), get()) }
     viewModel { com.muyeon.app.ui.account.LessonGenresViewModel(get()) }
     // ★ 2026-11-08 상담 채팅 — 방 인자: roomId

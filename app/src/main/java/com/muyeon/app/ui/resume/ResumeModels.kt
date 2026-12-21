@@ -447,6 +447,8 @@ data class Applicant(
     val applicantBadges: CredentialBadges? = null, // ★ 2026-10-12
     val resumeTitle: String?,
     val resumeData: ResumeData?,
+    /** ★ 2026-12-21 대타 매너 온도(대타 지원만 · 예전 서버는 null). */
+    val applicantManner: com.muyeon.domain.model.account.SubManner? = null,
 ) {
     /**
      * 웹과 동일 규칙 — 공개 프로필 위에 첨부 이력서를 덮어 병합.
@@ -514,6 +516,24 @@ data class Applicant(
                 applicantBadges = CredentialBadges.from(o.optJSONObject("applicantBadges")),
                 resumeTitle = r?.stringOrNull("title"),
                 resumeData = r?.optJSONObject("data")?.let { ResumeData.from(it) },
+                applicantManner = o.optJSONObject("applicantManner")?.let(::mannerFrom),
+            )
+        }
+
+        /** applicantManner { temperature, shown, ratingCount, doneCount, topTags[{code,label,count}] }. */
+        private fun mannerFrom(m: JSONObject): com.muyeon.domain.model.account.SubManner {
+            val tags = m.optJSONArray("topTags")
+            return com.muyeon.domain.model.account.SubManner(
+                temperature = m.optDouble("temperature", com.muyeon.domain.model.account.SubManner.BASE).takeIf { !it.isNaN() }
+                    ?: com.muyeon.domain.model.account.SubManner.BASE,
+                shown = m.optBoolean("shown", false),
+                ratingCount = m.optInt("ratingCount", 0),
+                doneCount = m.optInt("doneCount", 0),
+                topTags = if (tags == null) emptyList() else (0 until tags.length()).mapNotNull { i ->
+                    val t = tags.optJSONObject(i) ?: return@mapNotNull null
+                    val code = t.optString("code").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                    com.muyeon.domain.model.account.SubMannerTag(code, t.optString("label").ifBlank { code }, t.optInt("count", 0))
+                },
             )
         }
     }

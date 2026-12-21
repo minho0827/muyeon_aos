@@ -83,6 +83,10 @@ fun ReceivedApplicationRow(
                         add(stringResource(R.string.application_pay, HomeLabels.won(a.acceptedPay!!)))
                         if ((a.effectivePay ?: 0) > a.acceptedPay!!) add(stringResource(R.string.received_effective_pay, HomeLabels.won(a.effectivePay!!)))
                     }
+                    // ★ 2026-12-21 대타 매너 온도(받은 평가 3개부터)
+                    a.applicantManner?.takeIf { a.kind == ApplicationKind.SUB && it.shown }?.let {
+                        add(stringResource(R.string.manner_applicant_line, com.muyeon.app.ui.submanner.components.mannerText(it.temperature)))
+                    }
                     if (a.kind == ApplicationKind.SUB && a.applicantCancels90d != null) add(stringResource(R.string.received_cancels_90d, a.applicantCancels90d!!))
                 }.filter { it.isNotBlank() }.joinToString(" · ")
                 Text(sub, style = AppTypography.Sub13, color = AppColors.TextHint, maxLines = 2, overflow = TextOverflow.Ellipsis)

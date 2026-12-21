@@ -463,6 +463,23 @@ fun AppNavHost(
         }
         composable(Screen.LessonGenres.route) { com.muyeon.app.ui.account.LessonGenresScreen(onClose = { navController.popBackStack() }) }
         composable(Screen.SubTrust.route) { com.muyeon.app.ui.settings.SubTrustScreen(onBack = { navController.popBackStack() }) }
+        // ★ 2026-12-21 대타 매너 온도 — 평가 화면이 저장하면 남긴 결과 키로 '남길 평가' 목록만 다시 받는다(스크롤 그대로).
+        composable(Screen.SubManner.route) { entry ->
+            val rated by entry.savedStateHandle.getStateFlow(com.muyeon.app.ui.submanner.SubMannerResult.KEY_RATED, false).collectAsState()
+            com.muyeon.app.ui.submanner.SubMannerScreen(
+                onBack = { if (navController.currentBackStackEntry == entry) navController.popBackStack() },
+                onRate = { id -> if (navController.currentBackStackEntry == entry) navController.navigate(Screen.SubRating.build(id)) },
+                rated = rated,
+                onRatedHandled = { entry.savedStateHandle[com.muyeon.app.ui.submanner.SubMannerResult.KEY_RATED] = false },
+            )
+        }
+        // ★ 2026-12-21 대타 평가 — 푸시·알림·MY·지원자 화면에서 온다. 저장되면 앞 화면에 결과 키(앞 화면이 MY 매너 온도일 때만 읽는다).
+        composable(Screen.SubRating.route, arguments = listOf(navArgument(Screen.SubRating.ARG_ID) { type = NavType.LongType })) { entry ->
+            com.muyeon.app.ui.submanner.SubRatingScreen(
+                onBack = { if (navController.currentBackStackEntry == entry) navController.popBackStack() },
+                onRated = { navController.previousBackStackEntry?.savedStateHandle?.set(com.muyeon.app.ui.submanner.SubMannerResult.KEY_RATED, true) },
+            )
+        }
         // ★ 2026-11-08 상담 채팅(웹 /support/chat) — 방은 운영자 답장 푸시의 착지점.
         composable(Screen.SupportChatList.route) {
             com.muyeon.app.ui.support.SupportChatListScreen(

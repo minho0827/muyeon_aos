@@ -132,6 +132,12 @@ sealed class Screen(val route: String) {
     /** 비밀번호 변경(웹 /changePassword) · 대타 신뢰도(웹 /subTrust). */
     data object ChangePassword : Screen("changePassword")
     data object SubTrust : Screen("subTrust")
+    /** ★ 2026-12-21 대타 매너 온도(웹 /subManner) · 대타 평가(웹 /sub-rating/:applicationId). */
+    data object SubManner : Screen("subManner")
+    data object SubRating : Screen("subRating/{id}") {
+        const val ARG_ID = "id"
+        fun build(applicationId: Long) = "subRating/$applicationId"
+    }
     /** 레슨 전공 설정(웹 /lessonGenres). */
     data object LessonGenres : Screen("lessonGenres")
     /** 회원탈퇴(웹 /withdraw). */

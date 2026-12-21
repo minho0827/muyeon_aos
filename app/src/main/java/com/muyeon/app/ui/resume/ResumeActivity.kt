@@ -332,6 +332,8 @@ class ResumeActivity : ResultActivity() {
                         onOpenChat = { roomId, name -> ChatActivity.startRoom(this@ResumeActivity, roomId, name) },
                         // 학원 인증(MainActivity.openPath → /my/memberType?verify=ACADEMY) — 이 창은 닫히고 받은 지원 목록이 복귀 때 다시 읽는다.
                         onVerify = { path -> com.muyeon.app.ui.main.MainActivity.openPath(this@ResumeActivity, path) },
+                        // ★ 2026-12-21 대타 평가 — 앱 평가 화면(셸 위 화면).
+                        onRate = { com.muyeon.app.ui.main.MainActivity.openPath(this@ResumeActivity, "/sub-rating/$applicationId") },
                     )
                 }
             }

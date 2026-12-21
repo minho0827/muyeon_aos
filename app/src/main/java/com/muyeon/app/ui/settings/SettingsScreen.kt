@@ -89,6 +89,7 @@ fun SettingsScreen(
                 if (s.isLoggedIn) {
                     MuyeonGroupRow(stringResource(R.string.settings_noti_kinds), onClick = onNotificationSettings)
                     MuyeonGroupRow(stringResource(R.string.settings_sub_trust), onClick = { onOpenPath("/subTrust") })
+                    MuyeonGroupRow(stringResource(R.string.settings_sub_manner), onClick = { onOpenPath("/subManner") })
                 }
             }
             if (s.isLoggedIn) MuyeonGroupSection(stringResource(R.string.settings_section_privacy)) {

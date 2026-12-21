@@ -103,6 +103,8 @@ data class ReceivedApplication(
     val resumeCareer: String? = null,
     /** ★ 2026-11-16 지원자와의 채팅방 번호(대타 지원 때 서버가 연 방). 없으면 null — [채팅] 버튼을 숨긴다. */
     val roomId: Int? = null,
+    /** ★ 2026-12-21 대타 매너 온도(대타 지원만) — 받은 평가 3개부터 [com.muyeon.domain.model.account.SubManner.shown]. */
+    val applicantManner: com.muyeon.domain.model.account.SubManner? = null,
 ) {
     val key: String get() = "$kind-$id"
 

@@ -167,6 +167,10 @@ object ApiEndpoints {
         const val PROFILE = "$API/auth/me/profile"                      // GET 강사프로필(user.profile) · PATCH { genres } (역할 부여 없음)
         const val PASSWORD = "$API/auth/me/password"                    // PATCH { newPassword }
         const val SUB_TRUST = "$API/me/sub-trust"                       // GET 대타 신뢰도 { points90d, cancels90d, restrictedUntil, history }
+        // ★ 2026-12-21 대타 매너 온도 · 서로 평가(sub-rating.controller.ts)
+        const val SUB_MANNER_ME = "$API/subs/ratings/me"                                    // GET { manner, pending[], received[], waitingCount }
+        const val SUB_RATING = "$API/subs/applications/{applicationId}/rating"             // GET 평가 화면 · POST { mood, goodTags, badTags, paid? }
+        const val SUB_RATING_PAID = "$API/subs/applications/{applicationId}/rating/paid"   // POST { paid } 페이 답만(30일 안)
     }
 
     /** ★ 2026-11-08 경력·자격 확인(웹 CredentialsManage) — credentials.controller.ts · uploads.controller.ts(비공개 서류). */

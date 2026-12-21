@@ -22,6 +22,15 @@ interface AccountApi {
     @PATCH(ApiEndpoints.Account.PROFILE) suspend fun updateGenres(@Body body: com.muyeon.network.dto.account.ProfileGenresDto): Response<okhttp3.ResponseBody>
     @PATCH(ApiEndpoints.Account.PASSWORD) suspend fun changePassword(@Body body: com.muyeon.network.dto.account.NewPasswordBody): Response<okhttp3.ResponseBody>
     @GET(ApiEndpoints.Account.SUB_TRUST) suspend fun subTrust(): Response<com.muyeon.network.dto.account.SubTrustDto>
+    // ★ 2026-12-21 대타 매너 온도 · 서로 평가
+    @GET(ApiEndpoints.Account.SUB_MANNER_ME) suspend fun mySubManner(): Response<com.muyeon.network.dto.account.MySubMannerDto>
+    @GET(ApiEndpoints.Account.SUB_RATING) suspend fun subRating(@retrofit2.http.Path("applicationId") applicationId: Long): Response<com.muyeon.network.dto.account.SubRatingFormDto>
+    @POST(ApiEndpoints.Account.SUB_RATING) suspend fun submitSubRating(
+        @retrofit2.http.Path("applicationId") applicationId: Long, @Body body: com.muyeon.network.dto.account.SubRatingBody,
+    ): Response<com.muyeon.network.dto.account.SubRatingFormDto>
+    @POST(ApiEndpoints.Account.SUB_RATING_PAID) suspend fun answerSubRatingPaid(
+        @retrofit2.http.Path("applicationId") applicationId: Long, @Body body: com.muyeon.network.dto.account.SubRatingPaidBody,
+    ): Response<com.muyeon.network.dto.account.SubRatingFormDto>
 
     @GET(ApiEndpoints.Account.WITHDRAWAL_INFO) suspend fun withdrawalInfo(): Response<okhttp3.ResponseBody>
     @POST(ApiEndpoints.Account.WITHDRAW) suspend fun withdraw(@Body body: okhttp3.RequestBody): Response<okhttp3.ResponseBody>

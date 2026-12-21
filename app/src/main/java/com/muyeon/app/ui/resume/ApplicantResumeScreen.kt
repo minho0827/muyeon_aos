@@ -48,13 +48,17 @@ fun ApplicantResumeScreen(
     onOpenChat: (Int, String) -> Unit,   // (roomId, 상대 이름)
     /** ★ 2026-11-10 학원 인증 화면 경로로(403 VERIFICATION_REQUIRED). */
     onVerify: (String) -> Unit = {},
+    /** ★ 2026-12-21 [대타 평가하기] — 앱 평가 화면(/sub-rating/:applicationId). */
+    onRate: () -> Unit = {},
 ) {
     var verifyRequired by remember { mutableStateOf<VerificationRequiredException?>(null) }
     var applicant by remember { mutableStateOf<Applicant?>(null) }
     var loading by remember { mutableStateOf(true) }
     var deciding by remember { mutableStateOf(false) }
     var confirmedInCurrentView by remember { mutableStateOf(false) }
-    var showConfirmApplicant by remember { mutableStateOf(false) }
+    // ★ 2026-12-21 확정 팝업 · 정한 금액(타임당, 선택) — 회전해도 그대로.
+    var showConfirmApplicant by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var agreedPayInput by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var decisionPrompt by remember { mutableStateOf<ApplicantDecisionPrompt?>(null) }
     var infoMessage by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -72,11 +76,11 @@ fun ApplicantResumeScreen(
     fun applicantName(): String =
         applicant?.applicantName ?: applicant?.mergedData?.basic?.name ?: "지원자"
 
-    fun confirmApplicant() {
+    fun confirmApplicant(agreedPay: Int?) {
         if (deciding) return
         deciding = true
         scope.launch {
-            api.decide(applicationId, "ACCEPTED", kind)
+            api.decide(applicationId, "ACCEPTED", kind, agreedPay)
                 .onSuccess { remaining ->
                     applicant = applicant?.copy(status = "ACCEPTED")
                     confirmedInCurrentView = true
@@ -171,6 +175,10 @@ fun ApplicantResumeScreen(
         ApplicantStatusBanner(a, kind)
 
         if (a.profileMembershipActive == true) {
+            // ★ 2026-12-21 공개 프로필을 끼우는 경우에도 대타 정보(매너 온도)는 위에 둔다.
+            if (kind == ApplicantPostingKind.SUB) {
+                ApplicantSubMannerSection(a.applicantManner, ApplicantManner.canRate(a), onRate, Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
+            }
             // 프로필 노출 이용권 보유 — 공개 프로필 그대로(채용 시점, 자체 뒤로가기·CTA 없음)
             Box(Modifier.weight(1f)) {
                 PublicProfileScreen(
@@ -185,6 +193,10 @@ fun ApplicantResumeScreen(
                 Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
             ) {
                 ResumeBody(a)
+                // ★ 2026-12-21 대타 정보 — 매너 온도 · [대타 평가하기](웹과 같이 이력서 아래).
+                if (kind == ApplicantPostingKind.SUB) {
+                    ApplicantSubMannerSection(a.applicantManner, ApplicantManner.canRate(a), onRate, Modifier.padding(bottom = 20.dp))
+                }
             }
         }
 
@@ -215,13 +227,21 @@ fun ApplicantResumeScreen(
 
     if (showConfirmApplicant) {
         val name = applicantName()
+        val sub = kind == ApplicantPostingKind.SUB
+        // ★ 2026-12-21 긴급 발송(dispatch) 지원은 금액이 정해져 있어 묻지 않는다.
+        val askPay = sub && applicant?.viaDispatch != true
+        val who = applicant?.let { confirmWhoLine(it, name) }
         QuoteDialogTwo(
-            title = if (kind == ApplicantPostingKind.SUB) "${name}님을 대타로 확정할까요?"
+            title = if (sub) "${name}님을 대타로 확정할까요?"
             else "${name}님을 채용할까요?",
             confirmText = kind.confirmTitle,
             dismissText = "계속 검토하기",
-            onConfirm = { showConfirmApplicant = false; confirmApplicant() },
+            onConfirm = {
+                showConfirmApplicant = false
+                confirmApplicant(if (askPay) ApplicantManner.agreedPayOf(agreedPayInput) else null)
+            },
             onDismiss = { showConfirmApplicant = false },
+            content = if (sub && who != null) { { SubConfirmBody(who, askPay, agreedPayInput) { agreedPayInput = it } } } else null,
         )
     }
     decisionPrompt?.let { p ->
@@ -451,9 +471,11 @@ private fun QuoteDialogTwo(
     dismissText: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    content: (@Composable () -> Unit)? = null,
 ) {
     com.muyeon.app.ui.common.MuyeonDialog(
         title = title,
+        content = content,
         actions = listOf(com.muyeon.app.ui.common.MuyeonDialogAction(confirmText, com.muyeon.app.ui.common.MuyeonDialogKind.PRIMARY, onConfirm), com.muyeon.app.ui.common.MuyeonDialogAction(dismissText, com.muyeon.app.ui.common.MuyeonDialogKind.CANCEL, onDismiss)),
         dismissOnAction = false, // 예전처럼 확인=onConfirm 만, 취소=onDismiss 만
         onDismiss = onDismiss,

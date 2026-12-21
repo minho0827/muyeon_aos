@@ -259,6 +259,15 @@ class MainActivity : ComponentActivity(), ResultHost {
             viewModel.openRoute(com.muyeon.app.navigation.Screen.StylePost.build(stylePostId, commentId))
             return
         }
+        // ★ 2026-12-21 대타 평가 알림(SUB_RATE_REQUEST·SUB_RATE_REMIND·SUB_PAY_CHECK) — data.applicationId 로 앱 평가 화면(주소가 없어도).
+        val rateAppId = intent.getStringExtra("applicationId")?.toLongOrNull()
+        if (rateAppId != null && rateAppId > 0 && intent.getStringExtra("type") in SUB_RATE_PUSH_TYPES) {
+            intent.removeExtra("applicationId")
+            com.muyeon.app.analytics.Analytics.pushOpen(intent.getStringExtra("type"), intent.getStringExtra(EXTRA_NOTIFICATION_URL))
+            intent.removeExtra(EXTRA_NOTIFICATION_URL)
+            openPath("/sub-rating/$rateAppId", viaLink = false)
+            return
+        }
         intent.getStringExtra(EXTRA_NOTIFICATION_URL)?.takeIf { it.isNotEmpty() }?.let { url ->
             intent.removeExtra(EXTRA_NOTIFICATION_URL)
             com.muyeon.app.analytics.Analytics.pushOpen(intent.getStringExtra("type"), url)
@@ -380,6 +389,8 @@ class MainActivity : ComponentActivity(), ResultHost {
         const val EXTRA_NOTIFICATION_URL = "notification_url"
         /** ★ 2026-12-05 스타일 알림 data.type(서버 style.service notifySafe). */
         val STYLE_PUSH_TYPES = setOf("STYLE_LIKE", "STYLE_COMMENT", "STYLE_REPLY", "STYLE_MENTION")
+        /** ★ 2026-12-21 대타 평가 알림 data.type(서버 sub-rating.service sendAsk · recheckPay). */
+        val SUB_RATE_PUSH_TYPES = setOf("SUB_RATE_REQUEST", "SUB_RATE_REMIND", "SUB_PAY_CHECK")
 
         @Volatile private var liveCount = 0
         val isAlive: Boolean get() = liveCount > 0

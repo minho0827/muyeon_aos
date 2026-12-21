@@ -196,6 +196,7 @@ object MyMenuBuilder {
             item.bridge == B_JOB_POSTINGS || item.path == "/myPostings" -> str(R.string.my_desc_my_postings)
             item.path == "/myApplications" -> str(R.string.my_desc_my_applications)
             item.path == "/subTrust" -> str(R.string.my_desc_sub_trust)
+            item.path == "/subManner" -> str(R.string.my_desc_sub_manner)
             item.path == "/myReservations" -> str(R.string.my_desc_my_reservations)
             else -> null
         }

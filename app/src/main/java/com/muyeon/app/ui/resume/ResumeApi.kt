@@ -251,8 +251,13 @@ class ResumeApi(internal val token: String?) {
         applicationId: Int,
         status: String,
         kind: ApplicantPostingKind = ApplicantPostingKind.JOB,
+        /** ★ 2026-12-21 일반 대타 확정 때 두 사람이 정한 금액(타임당, 선택) — null 이면 보내지 않는다. */
+        agreedPay: Int? = null,
     ): Result<Int> =
-        call("/${kind.apiPath}/applications/$applicationId/status", "PATCH", JSONObject().put("status", status))
+        call(
+            "/${kind.apiPath}/applications/$applicationId/status", "PATCH",
+            JSONObject().put("status", status).apply { if (agreedPay != null) put("agreedPay", agreedPay) },
+        )
             .map { JSONObject(it.ifBlank { "{}" }).optInt("remainingReviewingCount", 0) }
 
     /** 공고 마감 + 남은 지원자 일괄 미선정 → rejectedCount. */

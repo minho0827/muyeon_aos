@@ -336,6 +336,9 @@ class NotificationActivity : ResultActivity() {
             n.data["type"] == "chat_message" && roomId != null -> ChatActivity.startRoom(this, roomId)
             // ★ 2026-11-16 대타 지원 알림 — 서버가 연 지원자와의 채팅방으로 바로(방이 없으면 아래 linkUrl).
             n.type == "SUB_APPLY" && roomId != null -> ChatActivity.startRoom(this, roomId)
+            // ★ 2026-12-21 대타 평가 알림 — data.applicationId 로 앱 평가 화면(주소가 없어도).
+            n.type in com.muyeon.app.ui.main.MainActivity.SUB_RATE_PUSH_TYPES && (n.data["applicationId"]?.toLongOrNull() ?: 0L) > 0L ->
+                openLink("/sub-rating/${n.data["applicationId"]}")
             quoteId != null -> QuoteHubActivity.start(
                 this, isPro = false, initialTab = 0, quoteId = quoteId,
                 responseId = n.data["r"]?.toIntOrNull(),

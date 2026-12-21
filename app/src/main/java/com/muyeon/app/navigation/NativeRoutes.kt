@@ -43,6 +43,8 @@ object NativeRoutes {
     private val RESERVATION = Regex("^/reservations/(\\d+)/?$")
     // 묶음 5 — 견적 응답(웹 /availableQuotes/:id, ?sent=1 은 제목 힌트라 무시 · ?compose=1 은 로그인 뒤 작성 시트).
     private val AVAILABLE_QUOTE = Regex("^/availableQuotes/(\\d+)/?$")
+    /** ★ 2026-12-21 대타 평가 — 웹 /sub-rating/:applicationId. */
+    private val SUB_RATING = Regex("^/sub-rating/(\\d+)/?$")
 
     /**
      * ★ 2026-12-19 강사 · 학원(레슨 제공 중)인가 — 그러면 요청 링크(/availableQuotes/:id)를 새 목록 + 상세 시트로 연다.
@@ -129,6 +131,8 @@ object NativeRoutes {
             "/lessonGenres" -> return Target.Route(Screen.LessonGenres.route, auth = true)
             "/withdraw" -> return Target.Route(Screen.Withdraw.route, auth = true)
             "/subTrust" -> return Target.Route(Screen.SubTrust.route, auth = true)
+            // ★ 2026-12-21 대타 매너 온도 · 대타 평가(푸시 SUB_RATE_REQUEST·SUB_RATE_REMIND·SUB_PAY_CHECK 의 주소).
+            "/subManner" -> return Target.Route(Screen.SubManner.route, auth = true)
             "/setting" -> return Target.Route(Screen.Settings.route)
             "/blockedUsers" -> return Target.Route(Screen.BlockedUsers.route, auth = true)
             "/myApplications" -> return Target.Route(Screen.MyApplications.route, auth = true)
@@ -171,6 +175,7 @@ object NativeRoutes {
         NativeRoutesB3.resolve(p.trimEnd('/'), query)?.let { return it }
         // ★ 2026-12-05 스타일 — 상세·글쓰기·고치기·내 스타일·통계(NativeRoutesStyle).
         NativeRoutesStyle.resolve(p.trimEnd('/'), query)?.let { return it }
+        SUB_RATING.find(p)?.let { return Target.Route(Screen.SubRating.build(it.groupValues[1].toLong()), auth = true) }
         COMMUNITY_POST.find(p)?.let { return Target.Route(Screen.CommunityPost.build(it.groupValues[1].toLong())) }
         if (p.trimEnd('/') == "/community" && !clean.contains('?')) return Target.Route(Screen.CommunityList.route)
         // 대타공고 등록 — 설문식 앱 화면(레슨 요청 [네, 강사 구해요]에서 온 ?prefill= 도).
