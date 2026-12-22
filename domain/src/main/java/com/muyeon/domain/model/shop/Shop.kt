@@ -72,6 +72,9 @@ data class ShopProductDetail(
     val category: ShopCategoryPath?,
     /** ★ 12-06 서버 나가기 주소(/shop/go/:id) — 있으면 url 대신 ?ch=aos&from= 을 붙여 연다(서버가 기록·이름표 후 쇼핑몰로). */
     val goUrl: String? = null,
+    /** ★ 2026-12-22 이 상품 쇼핑몰 · 브랜드 혜택(할인 코드). 옛 서버면 null(배너 없음). */
+    val mall: ShopMall? = null,
+    val benefit: ShopBenefit? = null,
 ) {
     /** 쇼핑몰 열 주소 — goUrl 이 있으면 ?ch=aos&from=…, 없으면(옛 서버) url 그대로. 웹 shopOutboundUrl·iOS outboundUrl 과 같은 규칙. */
     fun outboundUrl(from: String?): String? {
@@ -101,6 +104,9 @@ data class ShopBrandDetail(
     /** ★ 12-07 브랜드 자사몰 주소(http/https만) · 인스타그램 아이디(@ 없이). 없으면 버튼을 숨긴다. */
     val shopUrl: String? = null,
     val instagram: String? = null,
+    /** ★ 2026-12-22 브랜드 자사몰 · 혜택(할인 코드). 옛 서버면 null(배너 없음). */
+    val mall: ShopMall? = null,
+    val benefit: ShopBenefit? = null,
 ) {
     /** 인스타그램 프로필 주소 — 앱이 깔려 있으면 인스타그램 앱으로 열린다. */
     val instagramUrl: String? get() = instagram?.let { "https://www.instagram.com/$it/" }

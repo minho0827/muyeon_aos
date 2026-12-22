@@ -28,10 +28,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -41,6 +43,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.muyeon.app.R
 import com.muyeon.app.ui.components.MuyeonToastHost
+import com.muyeon.app.ui.shop.benefit.ShopBenefitBanner
+import com.muyeon.app.ui.shop.benefit.ShopBenefitBannerActions
+import com.muyeon.app.ui.shop.benefit.ShopClipboard
 import com.muyeon.app.ui.components.RemoteImage
 import com.muyeon.app.ui.theme.AppColors
 import com.muyeon.app.ui.theme.AppTypography
@@ -57,6 +62,17 @@ fun ShopProductDetailScreen(actions: ShopActions, vm: ShopProductDetailViewModel
     val guard = rememberShopGuard()
     LaunchedEffect(ui.change) { ui.change?.let(actions.sendResult) }
     val toast = shopToastData(ui.toast, onGoBrands = { guard(actions.openSavedBrands) }, onGoProducts = { guard(actions.openSavedProducts) })
+    val context = LocalContext.current
+    val autoCopied = stringResource(R.string.shop_benefit_toast_copied)
+    // ★ 2026-12-22 혜택 배너 — 복사 · 쿠폰 받기(앱 안 브라우저) · 코드 받기(로그인 전이면 로그인).
+    val benefitActions = remember(vm, actions) {
+        ShopBenefitBannerActions(
+            onCopied = vm::benefitCopied,
+            onOpenCoupon = { u -> guard { actions.openUrl(u) } },
+            onClaim = { if (!vm.claimBenefit()) actions.login() },
+            onLogin = actions.login,
+        )
+    }
     Box(Modifier.fillMaxSize().background(AppColors.Surface)) {
         Column(Modifier.fillMaxSize()) {
             ShopTopBar(onBack = actions.back)
@@ -66,7 +82,18 @@ fun ShopProductDetailScreen(actions: ShopActions, vm: ShopProductDetailViewModel
                     onBrand = { guard { actions.openBrand(d.data.card.brand.id, "product") } },
                     onScrap = { if (!vm.toggleScrap()) actions.login() },
                     // ★ 12-06 서버 나가기 주소로 연다(기록·이름표). 옛 서버면 원래 주소.
-                    onMall = { d.data.outboundUrl(vm.from)?.let { u -> guard { actions.openUrl(u) } } },
+                    // ★ 2026-12-22 쓸 수 있는 할인 코드가 있으면 먼저 복사하고, 브라우저가 열리자마자 "○○ 복사 완료" 알림. 없으면 예전 그대로.
+                    onMall = {
+                        d.data.outboundUrl(vm.from)?.let { u ->
+                            guard {
+                                vm.mallOpening()?.let { code ->
+                                    ShopClipboard.copy(context, code)
+                                    actions.openUrlWithNotice(u, String.format(autoCopied, code))
+                                } ?: actions.openUrl(u)
+                            }
+                        }
+                    },
+                    benefit = { ShopBenefitBanner(ui.benefitVariant, benefitActions) },
                 )
                 ShopUiState.Empty -> ShopProductDetailSkeleton()
                 is ShopUiState.Error -> ShopError(d.message, onRetry = vm::load)
@@ -85,7 +112,10 @@ private fun ShopProductDetailSkeleton() {
 }
 
 @Composable
-private fun ShopProductDetailContent(d: ShopProductDetail, busy: Boolean, modifier: Modifier, onBrand: () -> Unit, onScrap: () -> Unit, onMall: () -> Unit) {
+private fun ShopProductDetailContent(
+    d: ShopProductDetail, busy: Boolean, modifier: Modifier, onBrand: () -> Unit, onScrap: () -> Unit, onMall: () -> Unit,
+    benefit: @Composable () -> Unit,
+) {
     val card = d.card
     Column(Modifier.fillMaxSize()) {
         LazyColumn(modifier.fillMaxWidth().testTag("shop.product")) {
@@ -119,6 +149,8 @@ private fun ShopProductDetailContent(d: ShopProductDetail, busy: Boolean, modifi
                     if (card.soldOut) Text(stringResource(R.string.shop_sold_out), style = AppTypography.Sub13SemiBold, color = AppColors.Danger)
                 }
             }
+            // ★ 2026-12-22 가격 아래 혜택 배너(혜택이 없으면 아무것도 그리지 않는다).
+            item(key = "benefit") { benefit() }
             if (d.colors.isNotEmpty()) item(key = "colors") {
                 DetailSection(stringResource(R.string.shop_detail_colors)) {
                     d.colors.forEach { code ->

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ★ 2026-12-22 브랜드 혜택(할인 코드) — 상품·브랜드 상세 배너 · 공식몰 열 때 자동 복사 · 앱 안 브라우저 떠 있는 복사 버튼. 해요체. -->
+<resources>
+    <!-- 배너 -->
+    <string name="shop_benefit_copy">코드 복사</string>
+    <string name="shop_benefit_copy_short">복사</string>
+    <string name="shop_benefit_guide_default">결제 화면 할인 코드 칸에 붙여넣기</string>
+    <string name="shop_benefit_locked">로그인하면 코드가 보여요</string>
+    <string name="shop_benefit_login">로그인</string>
+    <string name="shop_benefit_coupon">쿠폰 받기</string>
+    <string name="shop_benefit_claim">코드 받기</string>
+    <string name="shop_benefit_code_a11y">할인 코드 %1$s</string>
+
+    <!-- 알림 -->
+    <string name="shop_benefit_toast_copied">%1$s 복사 완료 · 결제창에 붙여넣어 주세요</string>
+    <string name="shop_benefit_toast_sold_out">준비한 코드가 모두 나갔어요</string>
+    <string name="shop_benefit_toast_claim_failed">코드를 받지 못했어요. 다시 시도해 주세요</string>
+
+    <!-- 앱 안 브라우저 떠 있는 버튼 -->
+    <string name="browser_benefit_copy_a11y">할인 코드 %1$s 복사</string>
+    <string name="browser_benefit_toast_copied">%1$s 복사됨 · 할인 코드 칸에 붙여넣기</string>
+</resources>

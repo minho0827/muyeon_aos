@@ -62,6 +62,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.muyeon.app.R
+import com.muyeon.app.ui.shop.benefit.ShopBenefitBanner
+import com.muyeon.app.ui.shop.benefit.ShopBenefitBannerActions
 import com.muyeon.app.ui.components.MuyeonToastHost
 import com.muyeon.app.ui.components.RemoteImage
 import com.muyeon.app.ui.theme.AppColors
@@ -138,6 +140,14 @@ private fun ShopBrandDetailSkeleton(onBack: () -> Unit) {
 private fun ShopBrandDetailContent(d: ShopBrandDetail, ui: ShopBrandDetailUi, vm: ShopBrandDetailViewModel, actions: ShopActions, guard: (() -> Unit) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val benefitActions = remember(vm, actions) {
+        ShopBenefitBannerActions(
+            onCopied = vm::benefitCopied,
+            onOpenCoupon = { u -> guard { actions.openUrl(u) } },
+            onClaim = { if (!vm.claimBenefit()) actions.login() },
+            onLogin = actions.login,
+        )
+    }
     val tabs = ui.tabs
     val pager = rememberPagerState { tabs.size }
     val pages by vm.lists.pages.collectAsStateWithLifecycle()
@@ -201,6 +211,8 @@ private fun ShopBrandDetailContent(d: ShopBrandDetail, ui: ShopBrandDetailUi, vm
                     // ★ 12-07 자사몰은 상품 [판매처 가기] 처럼 앱 안 브라우저, 인스타그램은 밖으로 열어 앱이 있으면 인스타그램 앱으로.
                     onShopUrl = { u -> guard { actions.openMall(u, d.row.name) } },
                     onInstagram = { u -> guard { openExternal(context, u) } },
+                    // ★ 2026-12-22 Brand Story 위 혜택 배너(혜택이 없으면 아무것도 그리지 않는다).
+                    benefit = { ShopBenefitBanner(ui.benefitVariant, benefitActions) },
                 )
             },
             tabs = {
@@ -281,6 +293,7 @@ private fun CollapsingLayout(
 private fun BrandHeader(
     d: ShopBrandDetail, busy: Boolean, canManage: Boolean, onManage: () -> Unit, onNameBottom: (Float) -> Unit, onScrap: () -> Unit, onShare: () -> Unit, onStyles: () -> Unit,
     onShopUrl: (String) -> Unit, onInstagram: (String) -> Unit,
+    benefit: @Composable () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().background(AppColors.Surface).padding(bottom = 12.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -339,6 +352,7 @@ private fun BrandHeader(
                 Text(stringResource(R.string.shop_manage_open), style = AppTypography.Body14SemiBold, color = AppColors.TextHead, modifier = Modifier.padding(start = 6.dp))
             }
         }
+        benefit()
         if (d.bannerUrl != null || d.story != null) BrandStory(d)
     }
 }

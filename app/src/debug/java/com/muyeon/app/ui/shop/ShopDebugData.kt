@@ -186,6 +186,11 @@ class FakeShopRepository : ShopRepository {
         )
     }
 
+    private val fakeMall = com.muyeon.domain.model.shop.ShopMall(1, "example.com", "예시몰")
+    private val fakeBenefit = com.muyeon.domain.model.shop.ShopBenefit(
+        id = 1, type = com.muyeon.domain.model.shop.ShopBenefitType.CODE, title = "무용연 회원 7% 할인", label = "7%", code = "MUYEON7",
+    )
+
     override suspend fun product(id: Long, from: String?): ApiResult<ShopProductDetail> {
         delay(300)
         val p = products.firstOrNull { it.id == id } ?: return ApiResult.Error(IllegalStateException("404"), "없는 상품이에요", 404)
@@ -197,6 +202,9 @@ class FakeShopRepository : ShopRepository {
                 p.sizes.mapIndexed { i, s -> ShopSize(s, soldOut = i == 0 && p.id % 2 == 0L) },
                 p.genders.map { it.code }, "https://example.com/products/${p.id}",
                 ShopCategoryPath(sub.id, sub.name, ShopCategoryPath(top.id, top.name)),
+                // ★ 2026-12-22 혜택 배너 확인용 — 3의 배수 상품만 할인 코드(MUYEON7 · 7%).
+                mall = if (p.id % 3 == 0L) fakeMall else null,
+                benefit = if (p.id % 3 == 0L) fakeBenefit else null,
             ),
         )
     }
@@ -242,6 +250,9 @@ class FakeShopRepository : ShopRepository {
                 // ★ 12-07 자사몰 · 인스타그램 — 짝수 브랜드만 둘 다, 3의 배수는 인스타그램만(버튼 숨김 확인용).
                 shopUrl = if (id % 2 == 0L) "https://brand$id.example.com" else null,
                 instagram = if (id % 2 == 0L || id % 3 == 0L) "muyeon.brand$id" else null,
+                // ★ 2026-12-22 혜택 배너 확인용 — 짝수 브랜드만.
+                mall = if (id % 2 == 0L) fakeMall else null,
+                benefit = if (id % 2 == 0L) fakeBenefit else null,
             ),
         )
     }

@@ -316,6 +316,13 @@ object ApiEndpoints {
         const val BRAND_SCRAP = "$API/shop/brands/{id}/scrap"                      // POST·DELETE → { scrapped, scrapCount }
     }
 
+    /** ★ 2026-12-22 브랜드 혜택(할인 코드) — 로그인 선택(받기만 필수). */
+    object ShopBenefit {
+        const val MALL_CONTEXT = "$API/shop/mall-context"                          // GET url → { mall, checkout, benefit }
+        const val EVENTS = "$API/shop/benefits/{id}/events"                       // POST { kind: COPY|AUTO_COPY, productId?, from? } → 204
+        const val CLAIM = "$API/shop/benefits/{id}/claim"                         // POST → { code } · 409 SHOP_BENEFIT_SOLD_OUT
+    }
+
     /**
      * ★ 2026-12-08 포인트 1단계 — points.controller.ts(서버 미배포, 계약 기준). 로그인 필수.
      *   서버 스위치가 꺼져 있으면 세 경로 모두 `enabled: false` 만 준다.

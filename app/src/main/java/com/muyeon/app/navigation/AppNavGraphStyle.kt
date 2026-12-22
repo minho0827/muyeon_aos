@@ -94,6 +94,7 @@ internal fun NavGraphBuilder.styleGraph(
         com.muyeon.app.ui.browser.InAppBrowserScreen(
             url = url, onClose = navController.backFrom(e),
             postId = postId, tagId = tagId, brand = e.arguments?.getString(Screen.InAppBrowser.ARG_BRAND),
+            notice = e.arguments?.getString(Screen.InAppBrowser.ARG_NOTICE),
             onLogin = { postId?.let { onLogin("/style/post/$it") } },
         )
     }
@@ -143,4 +144,5 @@ internal fun inAppBrowserArgs() = listOf(
     navArgument(Screen.InAppBrowser.ARG_POST_ID) { type = NavType.StringType; nullable = true; defaultValue = null },
     navArgument(Screen.InAppBrowser.ARG_TAG_ID) { type = NavType.StringType; nullable = true; defaultValue = null },
     navArgument(Screen.InAppBrowser.ARG_BRAND) { type = NavType.StringType; nullable = true; defaultValue = null },
+    navArgument(Screen.InAppBrowser.ARG_NOTICE) { type = NavType.StringType; nullable = true; defaultValue = null },
 )

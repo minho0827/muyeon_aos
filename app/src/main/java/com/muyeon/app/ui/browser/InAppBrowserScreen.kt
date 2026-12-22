@@ -60,6 +60,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.muyeon.app.R
 import com.muyeon.app.ui.components.MuyeonToastData
 import com.muyeon.app.ui.components.MuyeonToastHost
+import com.muyeon.app.ui.components.MuyeonToastTimings
 import com.muyeon.app.ui.shopdm.reservesSpace
 import com.muyeon.app.ui.theme.AppColors
 import com.muyeon.app.ui.theme.AppTypography
@@ -82,6 +83,8 @@ fun InAppBrowserScreen(
     onLogin: () -> Unit = {},
     /** ★ 12-11 브랜드 자사몰에서 연 때의 브랜드 이름 — "○○ 공식몰로 이동합니다" 안내. */
     brand: String? = null,
+    /** ★ 2026-12-22 열자마자 한 번 띄울 알림(상품 상세 [공식몰 열기]의 할인 코드 자동 복사 안내). 쇼핑몰 안내보다 먼저. */
+    notice: String? = null,
 ) {
     val context = LocalContext.current
     val styleDm = com.muyeon.app.ui.shopdm.rememberStyleDmModel(postId, tagId)
@@ -197,8 +200,11 @@ fun InAppBrowserScreen(
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
             }
+            // ★ 2026-12-22 장바구니·주문·결제 화면에서만 할인 코드 복사 버튼(혜택 없으면 아무것도 없다). DM 줄은 이 화면에서 숨어 있다.
+            com.muyeon.app.ui.browser.benefit.BrowserBenefitLayer(currentUrl = current)
             MallNoticeToast(
                 mall = brand?.let { stringResource(R.string.browser_mall_official, it) } ?: mall,
+                notice = notice,
                 modifier = Modifier.align(Alignment.BottomCenter),
                 bottomPadding = if (reserve) (com.muyeon.app.ui.shopdm.StyleDmTimings.BAR_SLOT_DP + 8).dp else 16.dp,
             )
@@ -215,15 +221,23 @@ fun InAppBrowserScreen(
     }
 }
 
-/** ★ 12-11 쇼핑몰로 나갈 때 한 번 — "○○ 공식몰로 이동합니다. 구매·배송은 …". [mall] 을 모르면 띄우지 않는다. 화면이 돌아가도 다시 띄우지 않는다. */
+/**
+ * ★ 12-11 쇼핑몰로 나갈 때 한 번 — "○○ 공식몰로 이동합니다. 구매·배송은 …". [mall] 을 모르면 띄우지 않는다. 화면이 돌아가도 다시 띄우지 않는다.
+ *   ★ 2026-12-22 [notice](할인 코드 복사 안내)가 있으면 그것 먼저, 사라진 뒤 쇼핑몰 안내.
+ */
 @Composable
-private fun MallNoticeToast(mall: String?, modifier: Modifier, bottomPadding: Dp) {
-    mall ?: return
-    val message = stringResource(R.string.browser_mall_notice, mall)
+private fun MallNoticeToast(mall: String?, notice: String?, modifier: Modifier, bottomPadding: Dp) {
+    val messages = listOfNotNull(notice?.takeIf { it.isNotBlank() }, mall?.let { stringResource(R.string.browser_mall_notice, it) })
+    if (messages.isEmpty()) return
     var told by rememberSaveable { mutableStateOf(false) }
     var toast by remember { mutableStateOf<MuyeonToastData?>(null) }
     LaunchedEffect(Unit) {
-        if (!told) { told = true; toast = MuyeonToastData(1L, message) }
+        if (told) return@LaunchedEffect
+        told = true
+        messages.forEachIndexed { i, m ->
+            if (i > 0) kotlinx.coroutines.delay((MuyeonToastTimings.IN_MS + MuyeonToastTimings.STAY_MS + MuyeonToastTimings.OUT_MS).toLong())
+            toast = MuyeonToastData(i + 1L, m)
+        }
     }
     MuyeonToastHost(toast, modifier, bottomPadding)
 }

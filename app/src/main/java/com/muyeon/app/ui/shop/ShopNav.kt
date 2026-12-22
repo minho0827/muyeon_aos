@@ -19,6 +19,8 @@ class ShopActions(
     val openBrand: (Long, String?) -> Unit,
     val openProduct: (Long, String?) -> Unit,
     val openUrl: (String) -> Unit,
+    /** ★ 2026-12-22 쇼핑몰을 열면서 브라우저에 알림 한 번(할인 코드 자동 복사 안내) — 없으면 [openUrl] 그대로. */
+    val openUrlWithNotice: (url: String, notice: String) -> Unit = { u, _ -> openUrl(u) },
     /** ★ 12-11 브랜드 자사몰 — 둘째 값은 안내 토스트의 브랜드 이름. */
     val openMall: (url: String, brand: String) -> Unit,
     val openSavedBrands: () -> Unit,
@@ -73,12 +75,17 @@ fun shopToastData(toast: ShopToast?, onGoBrands: () -> Unit, onGoProducts: () ->
             ShopToast.Kind.PRODUCT_SAVED -> R.string.shop_toast_product_saved
             ShopToast.Kind.UNSAVED -> R.string.shop_toast_unsaved
             ShopToast.Kind.FAILED -> R.string.shop_toast_failed
+            // ★ 2026-12-22 혜택(할인 코드)
+            ShopToast.Kind.BENEFIT_COPIED -> R.string.shop_benefit_toast_copied
+            ShopToast.Kind.BENEFIT_SOLD_OUT -> R.string.shop_benefit_toast_sold_out
+            ShopToast.Kind.BENEFIT_CLAIM_FAILED -> R.string.shop_benefit_toast_claim_failed
         },
+        toast.arg.orEmpty(),
     )
     return when (toast.kind) {
         ShopToast.Kind.BRAND_SAVED -> MuyeonToastData(toast.seq, msg, go, onGoBrands, toast.imageUrl, toast.round)
         ShopToast.Kind.PRODUCT_SAVED -> MuyeonToastData(toast.seq, msg, go, onGoProducts, toast.imageUrl, toast.round)
         ShopToast.Kind.UNSAVED -> MuyeonToastData(toast.seq, msg, imageUrl = toast.imageUrl, imageRound = toast.round)
-        ShopToast.Kind.FAILED -> MuyeonToastData(toast.seq, msg)
+        ShopToast.Kind.FAILED, ShopToast.Kind.BENEFIT_COPIED, ShopToast.Kind.BENEFIT_SOLD_OUT, ShopToast.Kind.BENEFIT_CLAIM_FAILED -> MuyeonToastData(toast.seq, msg)
     }
 }
