@@ -51,6 +51,13 @@ class ShopViewModelTest {
         override fun myUserId(): Long? = 1
     }
 
+    /** ★ 2026-12-22 혜택 저장소 — 이 테스트들은 혜택을 쓰지 않는다. */
+    private object NoBenefits : com.muyeon.domain.repository.ShopBenefitRepository {
+        override suspend fun mallContext(url: String) = ApiResult.Success(com.muyeon.domain.model.shop.ShopMallContext())
+        override suspend fun recordEvent(benefitId: Long, kind: com.muyeon.domain.model.shop.ShopBenefitEventKind, productId: Long?, from: String?) = Unit
+        override suspend fun claim(benefitId: Long) = com.muyeon.domain.model.shop.ShopBenefitClaim.SoldOut
+    }
+
     /** 상품 45개(1단 1, 2단 11·12) · 브랜드 70개. 요청을 기록한다. */
     private class FakeRepo : ShopRepository {
         val countCalls = mutableListOf<ShopQuery>()
@@ -355,7 +362,7 @@ class ShopViewModelTest {
 
     // === 상세 ===
     @Test fun `상품 상세 관심은 앞 화면에 남길 결과를 만든다`() = runTest(dispatcher) {
-        val vm = ShopProductDetailViewModel(SavedStateHandle(mapOf("id" to "5")), FakeRepo(), Tokens())
+        val vm = ShopProductDetailViewModel(SavedStateHandle(mapOf("id" to "5")), FakeRepo(), Tokens(), NoBenefits)
         advanceUntilIdle()
         vm.toggleScrap()
         assertTrue(vm.state.value.scrapBusy)
@@ -365,7 +372,7 @@ class ShopViewModelTest {
     }
 
     @Test fun `브랜드 상세 관심 — 요청 중 버튼 꺼짐, 결과`() = runTest(dispatcher) {
-        val vm = ShopBrandDetailViewModel(SavedStateHandle(mapOf("id" to "9")), FakeRepo(), Tokens())
+        val vm = ShopBrandDetailViewModel(SavedStateHandle(mapOf("id" to "9")), FakeRepo(), Tokens(), NoBenefits)
         advanceUntilIdle()
         vm.toggleBrandScrap()
         assertTrue(vm.state.value.scrapBusy)
@@ -376,7 +383,7 @@ class ShopViewModelTest {
 
     @Test fun `브랜드 상세 필터 — 보기와 숫자는 그 브랜드 + 연 탭 카테고리로`() = runTest(dispatcher) {
         val repo = FakeRepo()
-        val vm = ShopBrandDetailViewModel(SavedStateHandle(mapOf("id" to "9")), repo, Tokens())
+        val vm = ShopBrandDetailViewModel(SavedStateHandle(mapOf("id" to "9")), repo, Tokens(), NoBenefits)
         advanceUntilIdle()
         val tab = ShopBrandTabKey.Category(2, "슈즈")
         vm.openSheet(ShopRules.FilterTab.SIZE, tab)

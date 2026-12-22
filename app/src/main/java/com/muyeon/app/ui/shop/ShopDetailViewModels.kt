@@ -11,7 +11,12 @@ import com.muyeon.domain.model.shop.ShopProductCard
 import com.muyeon.domain.model.shop.ShopProductDetail
 import com.muyeon.domain.model.shop.ShopQuery
 import com.muyeon.domain.model.shop.ShopSort
+import com.muyeon.domain.repository.ShopBenefitRepository
 import com.muyeon.domain.repository.ShopRepository
+import com.muyeon.app.ui.shop.benefit.ShopBenefitClaimState
+import com.muyeon.app.ui.shop.benefit.ShopBenefitDelegate
+import com.muyeon.app.ui.shop.benefit.ShopBenefitRules
+import com.muyeon.app.ui.shop.benefit.ShopBenefitVariant
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,7 +40,13 @@ data class ShopBrandDetailUi(
     val toast: ShopToast? = null,
     /** 이 화면에서 관심이 바뀌었다 — 돌아갈 때 앞 화면에 알린다. */
     val change: ShopScrapChange? = null,
+    /** ★ 2026-12-22 혜택(할인 코드) — 받은 CODE_POOL 코드 · 받는 중. */
+    val benefit: ShopBenefitClaimState = ShopBenefitClaimState(),
 ) {
+    /** ★ 2026-12-22 혜택 배너 모양 — null 이면 배너 없음(옛 서버 · 혜택 없음 · 모르는 종류). */
+    val benefitVariant: ShopBenefitVariant?
+        get() = detail.dataOrNull()?.let { ShopBenefitRules.variant(it.benefit, it.mall, benefit) }
+
     val tabs: List<ShopBrandTabKey>
         get() = listOf(ShopBrandTabKey.Home, ShopBrandTabKey.All) +
             detail.dataOrNull()?.tabs.orEmpty().map { ShopBrandTabKey.Category(it.id, it.name) }
@@ -49,6 +60,7 @@ class ShopBrandDetailViewModel(
     savedState: SavedStateHandle,
     private val repo: ShopRepository,
     private val tokens: TokenStore,
+    benefitRepo: ShopBenefitRepository,
 ) : ViewModel() {
     val brandId: Long = savedState.get<String>(ARG_ID)?.toLongOrNull() ?: 0L
     /** ★ 12-06 어디서 눌렀는지 — 서버 이용 기록용. */
@@ -69,6 +81,18 @@ class ShopBrandDetailViewModel(
     }
 
     val loggedIn: Boolean get() = ShopDataSwitch.loggedIn(tokens)
+
+    /** ★ 2026-12-22 혜택 배너 — 복사 기록 · CODE_POOL 받기. */
+    private val benefit = ShopBenefitDelegate(
+        viewModelScope, benefitRepo, productId = null, from = "brand",
+        read = { _state.value.benefit },
+        write = { f -> _state.update { it.copy(benefit = f(it.benefit)) } },
+        toast = { kind, arg -> _state.update { it.copy(toast = ShopToast(++toastSeq, kind, arg = arg)) } },
+    )
+
+    fun benefitCopied(text: String) { _state.value.detail.dataOrNull()?.benefit?.let { benefit.copied(it, text) } }
+    /** 로그인 전이면 false(화면이 로그인으로). */
+    fun claimBenefit(): Boolean = _state.value.detail.dataOrNull()?.benefit?.let { benefit.claim(it, loggedIn) } ?: true
 
     /** 필터 시트를 연 탭의 1단 카테고리(전체 탭은 null) — 숫자·보기를 그 범위로. */
     private var sheetCategory: Long? = null
@@ -214,13 +238,20 @@ data class ShopProductDetailUi(
     val scrapBusy: Boolean = false,
     val toast: ShopToast? = null,
     val change: ShopScrapChange? = null,
-)
+    /** ★ 2026-12-22 혜택(할인 코드) — 받은 CODE_POOL 코드 · 받는 중. */
+    val benefit: ShopBenefitClaimState = ShopBenefitClaimState(),
+) {
+    /** ★ 2026-12-22 혜택 배너 모양 — null 이면 배너 없음(옛 서버 · 혜택 없음 · 모르는 종류). */
+    val benefitVariant: ShopBenefitVariant?
+        get() = detail.dataOrNull()?.let { ShopBenefitRules.variant(it.benefit, it.mall, benefit) }
+}
 
 /** ★ 2026-12-06 상품 상세(영상에 없음 — 최소 구성): 사진 넘기기 · 브랜드 · 이름 · 가격 · 색상/사이즈 · [관심][쇼핑몰에서 보기]. */
 class ShopProductDetailViewModel(
     savedState: SavedStateHandle,
     private val repo: ShopRepository,
     private val tokens: TokenStore,
+    benefitRepo: ShopBenefitRepository,
 ) : ViewModel() {
     val productId: Long = savedState.get<String>(ARG_ID)?.toLongOrNull() ?: 0L
     /** ★ 12-06 어디서 눌렀는지 — 상세 요청과 쇼핑몰 나가기 주소에 붙인다. */
@@ -230,6 +261,20 @@ class ShopProductDetailViewModel(
     private var toastSeq = 0L
 
     val loggedIn: Boolean get() = ShopDataSwitch.loggedIn(tokens)
+
+    /** ★ 2026-12-22 혜택 배너 · [공식몰 열기] 자동 복사 — 기록에 상품 id · 누른 곳(product)을 붙인다. */
+    private val benefit = ShopBenefitDelegate(
+        viewModelScope, benefitRepo, productId = productId, from = "product",
+        read = { _state.value.benefit },
+        write = { f -> _state.update { it.copy(benefit = f(it.benefit)) } },
+        toast = { kind, arg -> _state.update { it.copy(toast = ShopToast(++toastSeq, kind, arg = arg)) } },
+    )
+
+    fun benefitCopied(text: String) { _state.value.detail.dataOrNull()?.benefit?.let { benefit.copied(it, text) } }
+    /** 로그인 전이면 false(화면이 로그인으로). */
+    fun claimBenefit(): Boolean = _state.value.detail.dataOrNull()?.benefit?.let { benefit.claim(it, loggedIn) } ?: true
+    /** [공식몰 열기] — 자동 복사할 코드(없으면 null). 기록은 여기서 보낸다. */
+    fun mallOpening(): String? = benefit.mallOpening(_state.value.detail.dataOrNull()?.benefit)
 
     init { load() }
 

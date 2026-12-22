@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ★ 2026-12-22 Brand benefit (discount code). -->
+<resources>
+    <string name="shop_benefit_copy">Copy code</string>
+    <string name="shop_benefit_copy_short">Copy</string>
+    <string name="shop_benefit_guide_default">Paste it into the discount code field at checkout</string>
+    <string name="shop_benefit_locked">Log in to see the code</string>
+    <string name="shop_benefit_login">Log in</string>
+    <string name="shop_benefit_coupon">Get coupon</string>
+    <string name="shop_benefit_claim">Get code</string>
+    <string name="shop_benefit_code_a11y">Discount code %1$s</string>
+
+    <string name="shop_benefit_toast_copied">%1$s copied · Paste it at checkout</string>
+    <string name="shop_benefit_toast_sold_out">All codes have been claimed</string>
+    <string name="shop_benefit_toast_claim_failed">Couldn\'t get a code. Please try again</string>
+
+    <string name="browser_benefit_copy_a11y">Copy discount code %1$s</string>
+    <string name="browser_benefit_toast_copied">%1$s copied · Paste into the discount code field</string>
+</resources>

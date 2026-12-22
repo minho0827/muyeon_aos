@@ -88,6 +88,7 @@ val apiModule = module {
     single<com.muyeon.network.api.ShopApi> { get<Retrofit>().create(com.muyeon.network.api.ShopApi::class.java) } // ★ 12-06 쇼핑 카테고리 · 브랜드
     single<com.muyeon.network.api.ShopManageApi> { get<Retrofit>().create(com.muyeon.network.api.ShopManageApi::class.java) } // ★ 12-06 내 브랜드 상품 관리
     single<com.muyeon.network.api.ShopBrandProfileApi> { get<Retrofit>().create(com.muyeon.network.api.ShopBrandProfileApi::class.java) } // ★ 12-07 내 브랜드 정보
+    single<com.muyeon.network.api.ShopBenefitApi> { get<Retrofit>().create(com.muyeon.network.api.ShopBenefitApi::class.java) } // ★ 12-22 브랜드 혜택(할인 코드)
     single<com.muyeon.network.api.PointsApi> { get<Retrofit>().create(com.muyeon.network.api.PointsApi::class.java) } // ★ 12-08 포인트
     single<com.muyeon.network.api.BenefitsApi> { get<Retrofit>().create(com.muyeon.network.api.BenefitsApi::class.java) } // ★ 12-08 포인트 혜택
     single<com.muyeon.network.api.GiftEventsApi> { get<Retrofit>().create(com.muyeon.network.api.GiftEventsApi::class.java) } // ★ 12-08 스타일탭 오픈 이벤트

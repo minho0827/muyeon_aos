@@ -140,6 +140,9 @@ data class ShopProductDetailDto(
     val url: String? = null,
     val category: ShopCategoryPathDto? = null,
     val goUrl: String? = null,
+    /** ★ 2026-12-22 쇼핑몰 · 혜택(할인 코드). 옛 서버는 안 보낸다. */
+    val mall: ShopMallDto? = null,
+    val benefit: ShopBenefitDto? = null,
 ) {
     fun toDomain(): ShopProductDetail? {
         val card = ShopProductCardDto(id, name, thumbnailUrl, brand, price, salePrice, discountRate, soldOut, scrapCount, scrapped, goUrl).toDomain() ?: return null
@@ -153,6 +156,8 @@ data class ShopProductDetailDto(
             url = url?.takeIf { it.isNotBlank() },
             category = category?.toDomain(),
             goUrl = goUrl?.takeIf { it.isNotBlank() },
+            mall = mall?.toDomain(),
+            benefit = benefit?.toDomain(),
         )
     }
 }
@@ -195,6 +200,9 @@ data class ShopBrandDetailDto(
     /** ★ 12-07 자사몰 주소 · 인스타그램 아이디. 옛 서버는 안 보내므로 없어도 된다. */
     val shopUrl: String? = null,
     val instagram: String? = null,
+    /** ★ 2026-12-22 자사몰 · 혜택(할인 코드). 옛 서버는 안 보낸다. */
+    val mall: ShopMallDto? = null,
+    val benefit: ShopBenefitDto? = null,
 ) {
     fun toDomain(): ShopBrandDetail? {
         val row = ShopBrandRowDto(id, name, nameKo, logoUrl, verified, scrapCount, scrapped, productCount).toDomain() ?: return null
@@ -206,6 +214,8 @@ data class ShopBrandDetailDto(
             tabs = tabs.orEmpty().mapNotNull { t -> t.id?.let { ShopBrandTabRef(it, t.name.orEmpty()) } },
             shopUrl = webUrl(shopUrl),
             instagram = instagramId(instagram),
+            mall = mall?.toDomain(),
+            benefit = benefit?.toDomain(),
         )
     }
 

@@ -62,6 +62,7 @@ fun optimisticCount(current: Int, on: Boolean): Int = if (on) current + 1 else (
 
 /** 화면 아래 알림(MuyeonToastHost) 한 번 — [seq] 가 바뀌면 같은 문구라도 시간을 처음부터 센다. */
 /** [imageUrl] 알림 왼쪽 작은 사진(브랜드 로고는 동그랗게 [round], 상품은 둥근 네모) — 없으면 숨긴다(영상 101초). */
-data class ShopToast(val seq: Long, val kind: Kind, val imageUrl: String? = null, val round: Boolean = false) {
-    enum class Kind { BRAND_SAVED, PRODUCT_SAVED, UNSAVED, FAILED }
+/** ★ 2026-12-22 [arg] = 문구에 넣을 값(혜택 코드 복사 알림의 코드). */
+data class ShopToast(val seq: Long, val kind: Kind, val imageUrl: String? = null, val round: Boolean = false, val arg: String? = null) {
+    enum class Kind { BRAND_SAVED, PRODUCT_SAVED, UNSAVED, FAILED, BENEFIT_COPIED, BENEFIT_SOLD_OUT, BENEFIT_CLAIM_FAILED }
 }

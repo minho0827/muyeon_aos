@@ -234,8 +234,11 @@ val viewModelModule = module {
     viewModel { com.muyeon.app.ui.shop.ShopBrowseViewModel(get(), get(), get()) }
     viewModel { com.muyeon.app.ui.shop.ShopBrandTabViewModel(get(), get(), get()) }
     viewModel { com.muyeon.app.ui.shop.ShopProductListViewModel(get(), get(), get()) }
-    viewModel { com.muyeon.app.ui.shop.ShopBrandDetailViewModel(get(), get(), get()) }
-    viewModel { com.muyeon.app.ui.shop.ShopProductDetailViewModel(get(), get(), get()) }
+    viewModel { com.muyeon.app.ui.shop.ShopBrandDetailViewModel(get(), get(), get(), get()) }
+    viewModel { com.muyeon.app.ui.shop.ShopProductDetailViewModel(get(), get(), get(), get()) }
+    // ★ 2026-12-22 브랜드 혜택(할인 코드) — 저장소 · 앱 안 브라우저 떠 있는 복사 버튼.
+    single<com.muyeon.domain.repository.ShopBenefitRepository> { com.muyeon.data.repository.ShopBenefitRepositoryImpl(get(), get()) }
+    viewModel { com.muyeon.app.ui.browser.benefit.BrowserBenefitViewModel(get()) }
     // ★ 12-06 내 브랜드 상품 관리 — 디버그 가짜 스위치(ShopDataSwitch)를 함께 탄다.
     single<com.muyeon.domain.repository.ShopManageRepository> {
         com.muyeon.app.ui.shop.ShopDataSwitch.SwitchingManage(com.muyeon.data.repository.ShopManageRepositoryImpl(get(), get()))
