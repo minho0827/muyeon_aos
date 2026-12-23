@@ -63,6 +63,7 @@ class StyleWriteModelsTest {
             listOf("0"), listOf(StyleImage(StylePhoto("file:///c/crop_0.jpg", 2048, 1536), listOf(tag))),
             "제목", "#발레 ", "ballet", listOf("practice", "stage"), 172, null,
             crops = mapOf("0" to StyleCropState(2.5f, 0.25f, 0.75f)), appliedCrops = mapOf("0" to StyleCropState(1.5f, 0.5f, 0.375f)),
+            section = "CLOTHING",
         )
         val back = StyleDraftCodec.decode(StyleDraftCodec.encode(d))!!
         assertEquals(d, back)
@@ -78,7 +79,7 @@ class StyleWriteModelsTest {
             StylePickSelection(listOf("0"), "0", false), StyleRatio.PORTRAIT, listOf("0"),
             listOf(StyleImage(StylePhoto("file:///c/crop_0.jpg", 30, 40), emptyList())), "", "", null, emptyList(), null, null,
         )
-        val old = org.json.JSONObject(StyleDraftCodec.encode(d)).apply { remove("crops"); remove("appliedCrops") }.toString()
+        val old = org.json.JSONObject(StyleDraftCodec.encode(d)).apply { remove("crops"); remove("appliedCrops"); remove("section") }.toString()
         val back = StyleDraftCodec.decode(old)!!
         assertEquals(emptyMap<String, StyleCropState>(), back.crops)
         assertEquals(emptyMap<String, StyleCropState>(), back.appliedCrops)

@@ -186,6 +186,7 @@ data class StylePostDto(
     val heightCm: Int? = null,
     val weightKg: Int? = null,
     val reward: StyleRewardDto? = null, // ★ 12-18 새 글 포인트(없으면 null)
+    val section: String? = null, // ★ 12-23 카테고리(없으면 스타일)
 ) {
     fun toDomain(): StylePost? {
         val pid = id ?: return null
@@ -209,6 +210,7 @@ data class StylePostDto(
             heightCm = heightCm?.takeIf { it in StyleBody.HEIGHT_RANGE },
             weightKg = weightKg?.takeIf { it in StyleBody.WEIGHT_RANGE },
             reward = reward?.let { com.muyeon.domain.model.style.StyleReward.of(it.points, it.code, it.waitingUntil) },
+            section = com.muyeon.domain.model.style.StyleCategories.normalize(section),
         )
     }
 }
@@ -334,6 +336,8 @@ data class StylePostBody(
     val styles: List<String>? = null,
     val heightCm: Int? = null,
     val weightKg: Int? = null,
+    /** ★ 12-23 "" = 스타일(서버가 비운다). null 이면 칸째 빠진다. */
+    val section: String? = null,
 ) {
     companion object {
         /** 좌표는 소수 넷째 자리까지(iOS·웹 같음). */
@@ -346,6 +350,7 @@ data class StylePostBody(
             styles = StyleComposeOptions.normalizeStyles(d.styles),
             heightCm = d.heightCm?.takeIf { it in StyleBody.HEIGHT_RANGE },
             weightKg = d.weightKg?.takeIf { it in StyleBody.WEIGHT_RANGE },
+            section = d.section,
             images = d.images.map { img ->
                 StyleImageBody(
                     url = img.photo.url,
@@ -619,12 +624,17 @@ data class StyleHasNewDto(val hasNew: Boolean? = null, val latestAt: String? = n
 @JsonClass(generateAdapter = true)
 data class StyleComposeOptionDto(val code: String? = null, val label: String? = null)
 
-/** GET /style/compose-options → { genres, styles }. 정리(모르는 코드 버리기·빈 목록 기본값)는 [StyleComposeOptions.sanitize]. */
+/** GET /style/compose-options → { genres, styles, sections }. 정리(모르는 코드 버리기·빈 목록 기본값)는 [StyleComposeOptions.sanitize]. */
 @JsonClass(generateAdapter = true)
-data class StyleComposeOptionsDto(val genres: List<StyleComposeOptionDto>? = null, val styles: List<StyleComposeOptionDto>? = null) {
+data class StyleComposeOptionsDto(
+    val genres: List<StyleComposeOptionDto>? = null,
+    val styles: List<StyleComposeOptionDto>? = null,
+    val sections: List<StyleComposeOptionDto>? = null, // ★ 12-23 code null = 스타일
+) {
     fun toDomain() = StyleComposeOptions(
         genres.orEmpty().mapNotNull { o -> o.code?.let { StyleComposeOption(it, o.label.orEmpty()) } },
         styles.orEmpty().mapNotNull { o -> o.code?.let { StyleComposeOption(it, o.label.orEmpty()) } },
+        sections.orEmpty().map { o -> StyleComposeOption(o.code.orEmpty(), o.label.orEmpty()) },
     )
 }
 

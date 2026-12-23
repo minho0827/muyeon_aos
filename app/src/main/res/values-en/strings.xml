@@ -281,8 +281,10 @@
     <string name="style_body_info_desc">Share it so others can check sizes.</string>
     <string name="style_body_register">Add</string>
     <string name="style_genre">Type</string>
-    <string name="style_styles">Style</string>
-    <string name="style_styles_max">You can choose up to 5 styles</string>
+    <string name="style_section">Category</string>
+    <string name="style_section_closed">This category is not available now. Please choose again</string>
+    <string name="style_styles">Style tags</string>
+    <string name="style_styles_max">You can choose up to 5 style tags</string>
     <string name="style_post_submit">Post</string>
     <string name="style_body_height">Height</string>
     <string name="style_body_weight">Weight</string>

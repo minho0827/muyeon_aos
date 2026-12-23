@@ -49,6 +49,7 @@ internal fun NavGraphBuilder.styleGraph(
         arguments = listOf(
             navArgument(Screen.StyleWrite.ARG_EDIT) { type = NavType.StringType; nullable = true; defaultValue = null },
             navArgument(Screen.StyleWrite.ARG_RESUME) { type = NavType.StringType; nullable = true; defaultValue = null },
+            navArgument(Screen.StyleWrite.ARG_SECTION) { type = NavType.StringType; nullable = true; defaultValue = null },
         ),
         enterTransition = { androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(300)) { it } },
         exitTransition = { androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(200)) },
@@ -61,6 +62,7 @@ internal fun NavGraphBuilder.styleGraph(
         com.muyeon.app.ui.style.StyleWriteScreen(
             editId = editId,
             resume = resume,
+            section = e.arguments?.getString(Screen.StyleWrite.ARG_SECTION),
             onBack = back,
             // 고치기 — 상세로 돌아간다(결과 키로 다시 읽는다).
             onDone = { back() },

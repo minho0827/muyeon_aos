@@ -279,11 +279,18 @@ class StyleComposeUseCase(private val repo: StyleRepository) {
     suspend fun options(): com.muyeon.domain.model.style.StyleComposeOptions =
         com.muyeon.domain.model.style.StyleComposeOptions.sanitize(repo.composeOptions().getOrNull())
 
-    /** 추천 해시태그 — 스타일 탭 칩 중 브랜드·키워드·종류(전체·인기는 뺀다). 실패면 빈 목록. 이름이 빈 칩은 화면이 채운다. */
+    /** 추천 해시태그 — 스타일 탭 칩 중 브랜드·키워드·상품 종류. 실패면 빈 목록. 이름이 빈 칩은 화면이 채운다. */
     suspend fun hashtagChips(): List<StyleChip> {
         val r = repo.chips().getOrNull() ?: return emptyList()
-        return r.items.filter { it.kind != com.muyeon.domain.model.style.StyleChipKind.LATEST && it.kind != com.muyeon.domain.model.style.StyleChipKind.POPULAR }
-            .distinctBy { it.key }
+        return r.items.filter(::isHashtag).distinctBy { it.key }
+    }
+
+    /** ★ 12-23 이벤트 칩과 게시판(의류) 칩은 상품 종류가 아니라 뺀다. */
+    private fun isHashtag(c: StyleChip): Boolean = when (c.kind) {
+        com.muyeon.domain.model.style.StyleChipKind.BRAND, com.muyeon.domain.model.style.StyleChipKind.KEYWORD -> true
+        com.muyeon.domain.model.style.StyleChipKind.CATEGORY ->
+            c.category?.let { com.muyeon.domain.model.style.StyleCategories.major(it) in com.muyeon.domain.model.style.StyleCategories.CODES } == true
+        else -> false
     }
 
     /** 내 체형 — 404(옛 서버)·실패면 빈 값. */

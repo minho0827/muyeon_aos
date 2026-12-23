@@ -9,8 +9,18 @@ package com.muyeon.domain.model.style
 /** 고르기 칩 하나 — [label] 이 비면 화면이 앱 문구(strings.xml)로 채운다. */
 data class StyleComposeOption(val code: String, val label: String)
 
-/** GET /style/compose-options → { genres, styles }. */
-data class StyleComposeOptions(val genres: List<StyleComposeOption>, val styles: List<StyleComposeOption>) {
+/**
+ * GET /style/compose-options → { genres, styles, sections }.
+ *   ★ 12-23 [sections] = 글쓰기 카테고리(관리자가 바꾼다). code "" = 스타일(게시판 없음). 앱 기본 목록은 없다 — 빈 목록 = 모름.
+ */
+data class StyleComposeOptions(
+    val genres: List<StyleComposeOption>,
+    val styles: List<StyleComposeOption>,
+    val sections: List<StyleComposeOption> = emptyList(),
+) {
+    /** 카테고리 칸을 보이는가 — 고를 것이 둘 이상일 때만. */
+    val showsSections: Boolean get() = sections.size > 1
+
     companion object {
         /** 유형 코드 — 하나만, 안 골라도 된다. */
         val GENRE_CODES = listOf("ballet", "contemporary", "korean", "street", "jazz", "kpop", "etc")
@@ -34,7 +44,11 @@ data class StyleComposeOptions(val genres: List<StyleComposeOption>, val styles:
             if (received == null) return DEFAULT
             val g = received.genres.mapNotNull { o -> normalizeGenre(o.code)?.let { StyleComposeOption(it, o.label.trim()) } }.distinctBy { it.code }
             val s = received.styles.mapNotNull { o -> normalizeStyle(o.code)?.let { StyleComposeOption(it, o.label.trim()) } }.distinctBy { it.code }
-            return StyleComposeOptions(g.ifEmpty { DEFAULT.genres }, s.ifEmpty { DEFAULT.styles })
+            val c = received.sections.mapNotNull { o ->
+                val code = if (o.code.isBlank()) "" else StyleCategories.normalize(o.code) ?: return@mapNotNull null
+                o.label.trim().takeIf { it.isNotEmpty() }?.let { StyleComposeOption(code, it) }
+            }.distinctBy { it.code }
+            return StyleComposeOptions(g.ifEmpty { DEFAULT.genres }, s.ifEmpty { DEFAULT.styles }, c)
         }
 
         /** 아는 유형 코드면 소문자 코드, 아니면 null(모르는 값은 서버가 400 — 보내지 않는다). */

@@ -106,6 +106,8 @@ data class StyleDraftSnapshot(
     val crops: Map<String, StyleCropState> = emptyMap(),
     /** ★ 12-10 [images] 를 자를 때 쓴 상태 — 지금 상태와 다르면 [다음]에서 다시 자른다. */
     val appliedCrops: Map<String, StyleCropState> = emptyMap(),
+    /** ★ 12-23 카테고리("" = 스타일). */
+    val section: String = "",
 ) {
     val hasContent: Boolean
         get() = picks.isNotEmpty() || images.isNotEmpty() || title.isNotBlank() || body.isNotBlank()
@@ -138,7 +140,7 @@ data class StyleDraftSnapshot(
         return d.takeIf { it.hasPhotos }
     }
 
-    fun toDraft() = StyleDraft(body, images, title.ifBlank { null }, genre, styles, heightCm, weightKg)
+    fun toDraft() = StyleDraft(body, images, title.ifBlank { null }, genre, styles, heightCm, weightKg, section = section)
 }
 
 /** 쓰던 글 JSON — 기기 안에만 둔다(서버와 상관없는 모양). 못 읽으면 null. */
@@ -162,6 +164,7 @@ object StyleDraftCodec {
         put("styles", JSONArray(d.styles))
         d.heightCm?.let { put("heightCm", it) }
         d.weightKg?.let { put("weightKg", it) }
+        put("section", d.section)
         put("crops", cropsJson(d.crops))
         put("appliedCrops", cropsJson(d.appliedCrops))
     }.toString()
@@ -190,6 +193,7 @@ object StyleDraftCodec {
             weightKg = if (o.has("weightKg")) o.optInt("weightKg") else null,
             crops = cropsOf(o.optJSONObject("crops")),
             appliedCrops = cropsOf(o.optJSONObject("appliedCrops")),
+            section = o.optString("section"),
         )
     }.getOrNull()
 

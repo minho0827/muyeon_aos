@@ -51,6 +51,17 @@ class StyleComposeTest {
         assertEquals(9, StyleComposeOptions.DEFAULT.styles.size)
     }
 
+    @Test fun 카테고리_서버_이름과_순서_그대로() {
+        val got = StyleComposeOptions.sanitize(StyleComposeOptions(emptyList(), emptyList(), listOf(
+            StyleComposeOption("", "스타일"), StyleComposeOption("CLOTHING", " 의류 "), StyleComposeOption("CLOTHING", "겹침"),
+            StyleComposeOption("SHOES_BOARD", "슈즈"), StyleComposeOption("a-b", "모양 틀림"), StyleComposeOption("NONAME", ""),
+        )))
+        assertEquals(listOf(StyleComposeOption("", "스타일"), StyleComposeOption("CLOTHING", "의류"), StyleComposeOption("SHOES_BOARD", "슈즈")), got.sections)
+        assertTrue(got.showsSections)
+        assertFalse(got.copy(sections = got.sections.take(1)).showsSections)
+        assertFalse(StyleComposeOptions.DEFAULT.showsSections)
+    }
+
     @Test fun 스타일_고르기_최대5() {
         var cur = emptyList<String>()
         listOf("practice", "stage", "daily", "minimal", "colorful").forEach { cur = StyleComposeOptions.toggleStyle(cur, it).first }

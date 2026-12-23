@@ -161,6 +161,20 @@ class StyleDtoTest {
         assertTrue(full.contains("\"weightKg\":78"))
     }
 
+    @Test fun `카테고리 — 받기·보내기`() {
+        val o = moshi.adapter(com.muyeon.network.dto.style.StyleComposeOptionsDto::class.java)
+            .fromJson("""{"genres":[],"styles":[],"sections":[{"code":null,"label":"스타일"},{"code":"CLOTHING","label":"의류"}]}""")!!.toDomain()
+        assertEquals(listOf("", "CLOTHING"), o.sections.map { it.code })
+        val p = moshi.adapter(StylePostDto::class.java).fromJson("""{"id":1,"body":"b","section":"CLOTHING"}""")!!.toDomain()!!
+        assertEquals("CLOTHING", p.section)
+        assertTrue("CLOTHING" in p.categories)
+        val a = moshi.adapter(StylePostBody::class.java)
+        fun sent(s: String?) = a.toJson(StylePostBody.of(StyleDraft("b", emptyList(), section = s)))
+        assertTrue(sent("CLOTHING").contains("\"section\":\"CLOTHING\""))
+        assertTrue(sent("").contains("\"section\":\"\""))
+        assertFalse(sent(null).contains("section"))
+    }
+
     @Test fun `체형·목록 DTO`() {
         val b = moshi.adapter(com.muyeon.network.dto.style.StyleBodyDto::class.java).fromJson("""{"heightCm":172,"weightKg":999,"consent":true}""")!!.toDomain()
         assertEquals(172, b.heightCm); assertNull(b.weightKg); assertTrue(b.consent)

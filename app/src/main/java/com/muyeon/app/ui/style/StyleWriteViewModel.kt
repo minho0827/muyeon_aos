@@ -166,12 +166,14 @@ data class StyleWriteUiState(
     val myProducts: List<StyleUserProduct>? = null,
     val options: StyleComposeOptions = StyleComposeOptions.DEFAULT,
     val hashtags: List<StyleChip> = emptyList(),
+    /** ★ 12-23 카테고리(게시판) 코드 — "" = 스타일. 목록은 [options].sections(서버). */
+    val section: String = "",
 ) {
     val previewPick: StylePick? get() = picks.firstOrNull { it.id == selection.preview }
     fun cropOf(pickId: String): StyleCropState = crops[pickId] ?: StyleCropState.DEFAULT
     val bodyLabel: String? get() = StyleBody.label(heightCm, weightKg)
 
-    fun snapshot() = StyleDraftSnapshot(step, ratio, picks, selection, croppedRatio, sources, images, title, body, genre, styles, heightCm, weightKg, crops, appliedCrops)
+    fun snapshot() = StyleDraftSnapshot(step, ratio, picks, selection, croppedRatio, sources, images, title, body, genre, styles, heightCm, weightKg, crops, appliedCrops, section)
 }
 
 sealed interface StyleWriteEvent {
@@ -202,11 +204,15 @@ class StyleWriteViewModel(
     private val tokens: TokenStore,
     private val files: StyleWriteFiles,
     private val uploader: StyleUploader,
+    /** ★ 12-23 보던 칩의 값 — 새 글에 미리 고른다(카테고리 목록에 없으면 스타일). */
+    wantedSection: String? = null,
 ) : ViewModel() {
     val isEdit = editId != null
     /** ★ 12-06 쓰던 글 저장 문지기 — init 보다 먼저 만든다. */
     private val gate = StyleDraftGate({ saved.get<Boolean>(KEY_OWNED) == true }, { saved[KEY_OWNED] = it })
-    private val _state = MutableStateFlow(StyleWriteUiState(loading = editId != null || resume || saved.get<Boolean>(KEY_ACTIVE) == true))
+    private val _state = MutableStateFlow(StyleWriteUiState(
+        loading = editId != null || resume || saved.get<Boolean>(KEY_ACTIVE) == true, section = wantedSection.takeIf { editId == null }.orEmpty(),
+    ))
     val state: StateFlow<StyleWriteUiState> = _state.asStateFlow()
     private val _events = MutableSharedFlow<StyleWriteEvent>(extraBufferCapacity = 4)
     val events: SharedFlow<StyleWriteEvent> = _events.asSharedFlow()
@@ -231,23 +237,27 @@ class StyleWriteViewModel(
     /** ★ 12-10 고치기로 연 글의 태그 id → 원래 종류(목록에 없는 종류도 그대로 다시 보낸다). */
     private var originalCategories: Map<Long, String> = emptyMap()
 
+    /** ★ 12-23 글에 있던 카테고리(새 글은 스타일) — 닫힌 카테고리를 골랐으면 이 값으로 되돌린다. */
+    private var originalSection = ""
+
     init {
         // ★ 12-05 브랜드 고르기 목록 — 실패하면 빈 목록(시트는 글자 칸만).
         viewModelScope.launch { val list = write.pickableBrands(); _state.update { it.copy(brands = list) } }
         loadCategories()
-        viewModelScope.launch { val o = compose.options(); _state.update { it.copy(options = o) } }
+        val optionsJob = viewModelScope.launch { refreshOptions() }
         viewModelScope.launch { val c = compose.hashtagChips(); _state.update { it.copy(hashtags = c) } }
         viewModelScope.launch { val p = compose.myProducts(tokens.myUserId()); _state.update { it.copy(myProducts = p) } }
         when {
             editId != null -> viewModelScope.launch {
                 val r = posts.get(editId)
                 originalCategories = r.getOrNull()?.allTags.orEmpty().mapNotNull { t -> t.id?.let { id -> t.category?.let { id to it } } }.toMap()
+                originalSection = r.getOrNull()?.section.orEmpty()
                 when (r) {
                     is ApiResult.Success -> _state.update {
                         val p = r.data
                         it.copy(
                             step = StyleWriteStep.TAG, images = p.images, title = p.title.orEmpty(), body = p.body, genre = p.genre,
-                            styles = p.styles, heightCm = p.heightCm, weightKg = p.weightKg, loading = false,
+                            styles = p.styles, heightCm = p.heightCm, weightKg = p.weightKg, section = p.section.orEmpty(), loading = false,
                             ratio = StyleRatio.nearest(p.images.firstOrNull()?.photo?.aspect ?: StyleRatio.PORTRAIT.aspect),
                         )
                     }
@@ -264,10 +274,13 @@ class StyleWriteViewModel(
                         loading = false, step = d.step, ratio = d.ratio, picks = d.picks, selection = d.selection, croppedRatio = d.croppedRatio,
                         sources = d.sources, images = d.images, title = d.title, body = d.body, genre = d.genre, styles = d.styles,
                         heightCm = d.heightCm, weightKg = d.weightKg, crops = d.crops, appliedCrops = d.appliedCrops,
+                        section = d.section,
                     )
                 }
                 if (d != null) { autoPickDone = true; owned = true }
                 prefillBody()
+                optionsJob.join()
+                if (!keepOpenSection()) _events.tryEmit(StyleWriteEvent.ToastRes(R.string.style_section_closed))
             }
             else -> viewModelScope.launch { prefillBody() }
         }
@@ -612,8 +625,31 @@ class StyleWriteViewModel(
         }
     }
 
-    /** ★ 12-10 보내도 되는 종류만([StyleCategoryTree.prepare]). */
-    private fun sendable(d: StyleDraft): StyleDraft = _state.value.categories.tree.prepare(d, originalCategories)
+    // ── ★ 12-23 카테고리(게시판) ──
+    fun pickSection(code: String) { _state.update { it.copy(section = code) }; persist() }
+
+    /** 고르기 목록을 (다시) 받는다. 고른 카테고리가 닫혔으면 되돌리고 false. 못 받으면(빈 목록) 가진 목록 그대로 true. */
+    private suspend fun refreshOptions(): Boolean {
+        val o = compose.options()
+        if (o.sections.isEmpty() && _state.value.options.sections.isNotEmpty()) return true
+        _state.update { it.copy(options = o) }
+        return keepOpenSection()
+    }
+
+    private fun keepOpenSection(): Boolean {
+        val s = _state.value
+        val list = s.options.sections
+        if (list.isEmpty() || s.section == originalSection || list.any { it.code == s.section }) return true
+        _state.update { it.copy(section = originalSection) }
+        return false
+    }
+
+    /** ★ 12-10 보내도 되는 종류만([StyleCategoryTree.prepare]). ★ 12-23 카테고리는 칸이 보일 때만, 고치기는 바꿨을 때만. */
+    private fun sendable(d: StyleDraft): StyleDraft {
+        val s = _state.value
+        val send = s.options.showsSections && (!isEdit || d.section != originalSection)
+        return s.categories.tree.prepare(d, originalCategories).copy(section = d.section.takeIf { send })
+    }
 
     /** [등록] — 새 글은 흐름을 닫고 띠가 올린다. 고치기는 바로 저장. */
     fun submit() {
@@ -627,9 +663,14 @@ class StyleWriteViewModel(
         }
         if (editId == null) {
             _state.update { it.copy(submitting = true) }
-            saved[KEY_ACTIVE] = false
             viewModelScope.launch {
-                val (snap, dir) = files.detachForUpload(s.snapshot())
+                // ★ 12-23 화면이 닫힌 뒤 올리기가 막히지 않게 고른 카테고리가 아직 열려 있는지 먼저 본다.
+                val open = !s.options.showsSections || s.section == originalSection || refreshOptions()
+                if (!open) _events.tryEmit(StyleWriteEvent.ToastRes(R.string.style_section_closed))
+                // 기다리는 사이 뒤로 갔으면 올리지 않는다.
+                if (!open || _state.value.step != s.step) { _state.update { it.copy(submitting = false) }; return@launch }
+                saved[KEY_ACTIVE] = false
+                val (snap, dir) = files.detachForUpload(_state.value.snapshot())
                 uploader.start(sendable(snap.toDraft()), dir)
                 _events.tryEmit(StyleWriteEvent.Posted)
             }
@@ -644,6 +685,7 @@ class StyleWriteViewModel(
                     _events.tryEmit(StyleWriteEvent.Done(r.data.id))
                 }
                 is ApiResult.Error -> {
+                    if (r.kind == ErrorKind.REJECTED) refreshOptions() // 닫힌 카테고리면 원래 값으로
                     _state.update { it.copy(submitting = false) }
                     if (r.kind == ErrorKind.REJECTED) _events.tryEmit(StyleWriteEvent.Toast(r.message))
                     else _events.tryEmit(StyleWriteEvent.ToastRes(R.string.style_save_failed))
