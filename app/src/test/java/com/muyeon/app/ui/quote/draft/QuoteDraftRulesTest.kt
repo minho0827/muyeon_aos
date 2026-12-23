@@ -64,6 +64,16 @@ class QuoteDraftRulesTest {
         assertFalse(v.containsKey("detail"))
     }
 
+    @Test fun `지나간 날짜는 버리고 오늘부터는 남긴다`() {
+        val qs = listOf(QuoteQuestion("whenDate", QuoteAnswerType.DATE, "날짜"))
+        fun kept(date: String) = QuoteDraftRules.validAnswers(
+            mapOf("whenDate" to QuoteAnswer("whenDate", dateText = date, dateValue = date)), qs, today = "2026-12-23",
+        )["whenDate"]?.dateValue
+        assertNull(kept("2026-12-22"))
+        assertEquals("2026-12-23", kept("2026-12-23"))
+        assertEquals("2027-01-15", kept("2027-01-15"))
+    }
+
     @Test fun `이어 쓸 위치 - 저장 위치, 그 앞 빈 필수 질문이 먼저`() {
         val full = mapOf(
             "class" to QuoteAnswer("class", selectedOptionIds = listOf("a")),

@@ -94,11 +94,18 @@ data class LessonQuoteDraft(
 
 /** 이어 쓰기 규칙 — 설문이 바뀌었으면 맞는 답만 채운다(순수 함수, 단위 시험). */
 object QuoteDraftRules {
+    /** 기기 기준 오늘(yyyy-MM-dd). */
+    fun today(): String = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+
     /**
      * 지금 설문에 맞는 답만 — 질문이 있어야 하고, 고른 보기는 지금 보기 안에 있어야 한다(SINGLE 은 첫 값만).
      *  보기가 하나도 안 남은 선택 답 · 빈 답은 버린다. 글 · 지역 · 날짜는 그 종류 질문에만.
      */
-    fun validAnswers(saved: Map<String, QuoteAnswer>, questions: List<QuoteQuestion>): Map<String, QuoteAnswer> {
+    fun validAnswers(
+        saved: Map<String, QuoteAnswer>,
+        questions: List<QuoteQuestion>,
+        today: String = today(),
+    ): Map<String, QuoteAnswer> {
         val byId = questions.associateBy { it.id }
         val out = linkedMapOf<String, QuoteAnswer>()
         for ((qid, a) in saved) {
@@ -111,7 +118,10 @@ object QuoteDraftRules {
                 }
                 QuoteAnswerType.TEXT -> QuoteAnswer(qid, text = a.text)
                 QuoteAnswerType.REGION -> QuoteAnswer(qid, region = a.region, regionCode = a.regionCode)
-                QuoteAnswerType.DATE -> QuoteAnswer(qid, dateText = a.dateText, dateValue = a.dateValue)
+                // ★ 2026-12-23 저장해 둔 사이 지나간 날짜는 버린다 — 이어 쓸 때 날짜를 다시 묻는다.
+                QuoteAnswerType.DATE ->
+                    if (a.dateValue != null && a.dateValue < today) QuoteAnswer(qid)
+                    else QuoteAnswer(qid, dateText = a.dateText, dateValue = a.dateValue)
             }
             if (!fixed.isEmpty) out[qid] = fixed
         }

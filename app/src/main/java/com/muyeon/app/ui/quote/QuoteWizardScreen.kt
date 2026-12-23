@@ -331,7 +331,20 @@ private fun FreeTextInput(vm: QuoteWizardViewModel, q: QuoteQuestion, onEdited: 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun DateSelector(vm: QuoteWizardViewModel, q: QuoteQuestion) {
-    val state = androidx.compose.material3.rememberDatePickerState()
+    // ★ 2026-12-23 지난 날짜는 고를 수 없다(웹 min="today" · iOS 와 같다).
+    val state = androidx.compose.material3.rememberDatePickerState(
+        selectableDates = remember {
+            object : androidx.compose.material3.SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+                    val iso = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+                    iso.timeZone = java.util.TimeZone.getTimeZone("UTC") // DatePicker 는 UTC 자정 기준
+                    return iso.format(java.util.Date(utcTimeMillis)) >= com.muyeon.app.ui.quote.draft.QuoteDraftRules.today()
+                }
+                override fun isSelectableYear(year: Int): Boolean =
+                    year >= java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+            }
+        },
+    )
     val millis = state.selectedDateMillis
     LaunchedEffect(millis) {
         millis?.let {
