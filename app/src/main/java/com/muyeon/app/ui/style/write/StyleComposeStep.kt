@@ -70,6 +70,7 @@ fun StyleComposeStep(
     onBodyInfo: () -> Unit,
     onGenre: (String) -> Unit,
     onStyle: (String) -> Unit,
+    onSection: (String) -> Unit,
 ) {
     Column(Modifier.fillMaxSize().background(AppColors.Surface).navigationBarsPadding().imePadding()) {
         StyleFlowTopBar(
@@ -93,6 +94,13 @@ fun StyleComposeStep(
                         ) { Icon(Icons.Filled.Close, stringResource(R.string.style_photo_remove), tint = Color.White, modifier = Modifier.size(11.dp)) }
                     }
                 }
+            }
+            // ★ 12-23 카테고리(하나) — 서버 목록 그대로. 고를 것이 없으면 칸을 숨긴다.
+            if (s.options.showsSections) {
+                Section(stringResource(R.string.style_section)) {
+                    s.options.sections.forEach { o -> StyleSelectChip(o.label, s.section == o.code, "style.compose.section.${o.code}") { onSection(o.code) } }
+                }
+                Spacer(Modifier.height(10.dp))
             }
             val bodyFocus = remember { FocusRequester() }
             StyleTitleField(

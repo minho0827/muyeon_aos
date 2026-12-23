@@ -65,7 +65,8 @@ fun StyleFeedScreen(
     onOpenPost: (Long) -> Unit,
     onOpenUser: (Long) -> Unit,
     /** ★ 12-06 글쓰기 열기 — resume = 쓰던 글 이어 쓰기. 비회원이면 부르는 쪽이 로그인으로. */
-    onWrite: (resume: Boolean) -> Unit,
+    /** ★ 12-23 section = 보던 칩의 종류·게시판 값(글쓰기가 카테고리를 미리 고른다). */
+    onWrite: (resume: Boolean, section: String?) -> Unit,
     onMyStyle: () -> Unit,
     onBell: () -> Unit,
     /** ★ 12-06 위 바 [카테고리] — 쇼핑 카테고리 · 브랜드. */
@@ -121,7 +122,7 @@ fun StyleFeedScreen(
     var askResume by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val startWrite: () -> Unit = {
-        if (!canWrite) onWrite(false)
+        if (!canWrite) onWrite(false, null)
         else scope.launch {
             val has = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { files.hasDraft() }
             if (has) askResume = true else uploadSheet = true
@@ -185,11 +186,11 @@ fun StyleFeedScreen(
         }
     }
     if (uploadSheet) com.muyeon.app.ui.style.write.StyleUploadSheet(
-        onPhoto = { uploadSheet = false; guard { onWrite(false) } },
+        onPhoto = { uploadSheet = false; guard { onWrite(false, chips.items.firstOrNull { it.key == selected }?.category) } },
         onDismiss = { uploadSheet = false },
     )
     if (askResume) com.muyeon.app.ui.style.write.StyleResumeDialog(
-        onResume = { askResume = false; guard { onWrite(true) } },
+        onResume = { askResume = false; guard { onWrite(true, null) } },
         onNew = { askResume = false; scope.launch { files.deleteDraft(); uploadSheet = true } },
         onCancel = { askResume = false },
     )

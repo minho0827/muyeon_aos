@@ -222,6 +222,7 @@ val viewModelModule = module {
     viewModel { p ->
         com.muyeon.app.ui.style.StyleWriteViewModel(
             p.getOrNull<Long>(), p.getOrNull<Boolean>() == true, get(), get(), get(), get(), get(), get(), get(),
+            wantedSection = p.getOrNull<String>(),
         )
     }
     viewModel { p -> com.muyeon.app.ui.style.StyleInsightsViewModel(p.getOrNull(), get()) }

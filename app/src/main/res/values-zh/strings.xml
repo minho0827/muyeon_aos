@@ -73,8 +73,10 @@
     <string name="style_body_info_desc">登记后其他会员可以参考尺码。</string>
     <string name="style_body_register">登记</string>
     <string name="style_genre">类型</string>
-    <string name="style_styles">风格</string>
-    <string name="style_styles_max">风格最多可选5个</string>
+    <string name="style_section">分类</string>
+    <string name="style_section_closed">该分类目前无法选择，请重新选择</string>
+    <string name="style_styles">风格标签</string>
+    <string name="style_styles_max">风格标签最多可选5个</string>
     <string name="style_post_submit">发布</string>
     <string name="style_body_height">身高</string>
     <string name="style_body_weight">体重</string>

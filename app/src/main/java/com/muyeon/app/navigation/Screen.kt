@@ -214,13 +214,16 @@ sealed class Screen(val route: String) {
         const val ARG_COMMENT = "commentId"
         fun build(id: Long, commentId: Long? = null) = if (commentId == null) "style/post/$id" else "style/post/$id?commentId=$commentId"
     }
-    data object StyleWrite : Screen("style/write?edit={edit}&resume={resume}") {
+    data object StyleWrite : Screen("style/write?edit={edit}&resume={resume}&section={section}") {
         const val ARG_EDIT = "edit"
         /** ★ 12-06 쓰던 글 이어 쓰기(기기에 둔 글). */
         const val ARG_RESUME = "resume"
-        fun build(editId: Long? = null, resume: Boolean = false) = when {
+        /** ★ 12-23 보던 칩의 값(대문자 코드) — 새 글 카테고리를 미리 고른다. */
+        const val ARG_SECTION = "section"
+        fun build(editId: Long? = null, resume: Boolean = false, section: String? = null) = when {
             editId != null -> "style/write?edit=$editId"
             resume -> "style/write?resume=true"
+            section != null -> "style/write?section=$section"
             else -> "style/write"
         }
     }

@@ -25,6 +25,8 @@ import com.muyeon.app.ui.style.write.StyleUploader
 import com.muyeon.app.ui.style.write.StyleWriteFiles
 import com.muyeon.domain.common.ApiResult
 import com.muyeon.domain.common.TokenStore
+import com.muyeon.domain.model.style.StyleComposeOption
+import com.muyeon.domain.model.style.StyleComposeOptions
 import com.muyeon.domain.model.style.StyleUserProduct
 import com.muyeon.domain.model.style.StyleUserProductsPage
 import com.muyeon.domain.repository.StyleRepository
@@ -100,9 +102,14 @@ class StyleCropDebugActivity : ComponentActivity() {
         override fun myUserId(): Long? = 1
     }
 
-    /** 서버 없음 — 모두 실패. "내가 태그한 상품"만 가짜 둘. */
+    /** 서버 없음 — 모두 실패. "내가 태그한 상품" 둘과 카테고리만 가짜. */
     private val repo = Proxy.newProxyInstance(StyleRepository::class.java.classLoader, arrayOf(StyleRepository::class.java)) { _, m, _ ->
-        if (m.name == "userProducts") ApiResult.Success(StyleUserProductsPage(PRODUCTS, null, null)) else ApiResult.Error(java.io.IOException("debug"), "debug")
+        when (m.name) {
+            "userProducts" -> ApiResult.Success(StyleUserProductsPage(PRODUCTS, null, null))
+            // ★ 12-23 글쓰기 카테고리 칸을 보려고(서버는 관리자 칩에서 준다).
+            "composeOptions" -> ApiResult.Success(StyleComposeOptions(emptyList(), emptyList(), listOf(StyleComposeOption("", "스타일"), StyleComposeOption("CLOTHING", "의류"))))
+            else -> ApiResult.Error(java.io.IOException("debug"), "debug")
+        }
     } as StyleRepository
 
     private companion object {

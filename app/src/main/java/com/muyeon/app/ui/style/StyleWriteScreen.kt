@@ -62,10 +62,11 @@ import org.koin.core.parameter.parametersOf
 fun StyleWriteScreen(
     editId: Long?,
     resume: Boolean,
+    section: String? = null,
     onBack: () -> Unit,
     onDone: (Long) -> Unit,
     onPosted: () -> Unit,
-    vm: StyleWriteViewModel = koinViewModel { parametersOf(editId, resume) },
+    vm: StyleWriteViewModel = koinViewModel { parametersOf(editId, resume, section) },
 ) {
     val s by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -155,7 +156,7 @@ fun StyleWriteScreen(
                     StyleWriteStep.COMPOSE -> StyleComposeStep(
                         s, isEdit = vm.isEdit, onBack = tryBack, onSubmit = vm::submit, onRemovePhoto = vm::removePhoto,
                         onTitle = vm::onTitle, onBody = vm::onBody, onHashtag = vm::onHashtag, onBodyInfo = vm::openBodySheet,
-                        onGenre = vm::pickGenre, onStyle = vm::toggleStyle,
+                        onGenre = vm::pickGenre, onStyle = vm::toggleStyle, onSection = vm::pickSection,
                     )
                 }
             }

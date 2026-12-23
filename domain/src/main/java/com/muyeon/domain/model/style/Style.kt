@@ -121,6 +121,8 @@ data class StylePost(
     val weightKg: Int? = null,
     /** ★ 12-18 새 글을 올릴 때만 — 서버가 준 포인트 적립(없으면 null). 금액은 서버 값 그대로. */
     val reward: StyleReward? = null,
+    /** ★ 12-23 카테고리(게시판) 코드 — null = 스타일. */
+    val section: String? = null,
 ) {
     /** ★ 12-06 사진 왼쪽 위 "172cm/78kg"(하나만 있으면 그것만, 둘 다 없으면 null). */
     val bodyLabel: String? get() = StyleBody.label(heightCm, weightKg)
@@ -133,6 +135,7 @@ data class StylePost(
     /** ★ 12-05 3차 이 글의 무용복 종류(태그에서 모음) — 실시간·내가 올린 글을 칩에 넣을 때. */
     val categories: Set<String> get() = allTags.mapNotNull { StyleCategories.normalize(it.category) }
         .flatMapTo(LinkedHashSet()) { listOf(it, StyleCategories.major(it)) }
+        .apply { section?.let { add(it) } } // ★ 12-23 게시판 칩에도 바로
     val brands: Set<String> get() = allTags.mapNotNullTo(LinkedHashSet()) { it.brand?.trim()?.takeIf { b -> b.isNotEmpty() } }
 
     /** ★ 12-05 3차 목록 카드 모양 — 새 글 하나를 받아 목록 맨 앞에 넣을 때. */
@@ -174,6 +177,8 @@ data class StyleDraft(
     val weightKg: Int? = null,
     /** ★ 12-10 소분류 칸(categoryCode)을 함께 보낼지 — [StyleCategoryTree.prepare] 가 정한다(예전 서버면 false). */
     val sendCategoryCode: Boolean = false,
+    /** ★ 12-23 카테고리(게시판) — "" = 스타일, null = 보내지 않음(서버가 새 글은 스타일로, 고치기는 원래대로 둔다). */
+    val section: String? = null,
 )
 
 data class StyleTotals(
