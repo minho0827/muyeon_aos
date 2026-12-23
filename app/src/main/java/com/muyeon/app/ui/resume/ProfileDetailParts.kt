@@ -120,7 +120,7 @@ internal fun ProfileCtaBar(content: @Composable RowScope.() -> Unit) {
 internal fun ProfileVideoSection(videoUrl: String?) {
     val ctx = LocalContext.current
     val url = videoUrl?.trim()?.takeIf { it.startsWith("http://", true) || it.startsWith("https://", true) } ?: return
-    ProfileSection("영상") {
+    ProfileSection("영상 링크") {
         Row(
             Modifier.fillMaxWidth().clickable {
                 runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }

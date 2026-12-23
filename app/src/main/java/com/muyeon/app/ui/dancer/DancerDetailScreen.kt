@@ -97,6 +97,7 @@ fun DancerDetailScreen(
     val context = LocalContext.current
     var limit by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
+    val playing = com.muyeon.app.ui.portfolio.rememberProfileVideoState()
     // ★ 2026-11-16 유형이 바뀌면(MY 두 번 누르기 등) 버튼·공개 범위를 다시 맞춘다 — 한 번만 읽던 잔상 제거.
     val activeType = com.muyeon.app.ui.common.rememberActiveType()
     LaunchedEffect(activeType) { viewModel.onTypeChanged(activeType) }
@@ -147,7 +148,7 @@ fun DancerDetailScreen(
                         onClick = { onOpenImage(d.images, 0) },
                     )
                     DancerHeader(d, liked = s.liked, showLike = !s.isSelf, onLike = viewModel::toggleLike)
-                    DancerSections(d, isSelf = s.isSelf, onReviews = onReviews)
+                    DancerSections(d, isSelf = s.isSelf, onReviews = onReviews, onOpenVideo = { playing.index = it })
                     Spacer(Modifier.height(20.dp))
                 }
                 // 하단 CTA — 공연팀·학원·강사가 전체 프로필을 볼 때만(소개만·내 프로필이면 없음).
@@ -204,6 +205,21 @@ fun DancerDetailScreen(
                 }
             }
         }
+    }
+    // ★ 2026-12-23 영상 재생 — 신고 시트보다 먼저 그려야 시트가 위에 뜬다. [레슨 문의]는 이 화면이 레슨 버튼을 그릴 때만.
+    if (d != null) {
+        val cta = d.lessonCta(s.isSelf)
+        val lessonBar = cta != null && !com.muyeon.app.ui.resume.AcademyLessonRequest.isAcademy(activeType) && (d.limited || !s.canContact)
+        com.muyeon.app.ui.portfolio.ProfileVideoPlayer(
+            playing, d.portfolioVideos, d.id, d.name.ifBlank { stringResource(R.string.dancer_default_name) }, d.images.firstOrNull(),
+            listOfNotNull(d.genres.firstOrNull() ?: d.major, d.region).joinToString(" · "), dancer = true,
+            own = s.isSelf, covered = s.report, onReport = { if (s.loggedIn) viewModel.showReport(true) else onLogin() }, onLogin = onLogin,
+            inquiry = if (!lessonBar) null else ({
+                val received = cta?.receivedQuoteId
+                if (received != null) com.muyeon.app.ui.quote.LessonInquiry.openReceived(context, received.toInt())
+                else scope.launch { com.muyeon.app.ui.quote.LessonInquiry.start(context, d.id.toInt(), com.muyeon.app.ui.quote.LessonInquiry.categoryOf(d.genres)) }
+            }),
+        )
     }
     if (s.pickCall) ActionSheet(
         title = stringResource(R.string.dancer_pick_call),
@@ -278,8 +294,9 @@ private fun DancerHeader(d: DancerProfile, liked: Boolean, showLike: Boolean, on
 
 /** 본문 섹션 — 강사 상세 ProfileSections 와 같은 섹션 틀·글자. 값이 없는 줄·섹션은 그리지 않는다(소개만 응답이면 저절로 빠진다). */
 @Composable
-private fun DancerSections(d: DancerProfile, isSelf: Boolean, onReviews: () -> Unit) {
+private fun DancerSections(d: DancerProfile, isSelf: Boolean, onReviews: () -> Unit, onOpenVideo: (Int) -> Unit) {
     Column(Modifier.fillMaxWidth()) {
+        com.muyeon.app.ui.portfolio.ProfilePortfolioVideos(d.portfolioVideos, onOpen = onOpenVideo)
         d.intro?.replace("\r", "")?.takeIf { it.isNotEmpty() }?.let {
             ProfileSection(stringResource(R.string.dancer_sec_intro)) {
                 Text(it, fontFamily = customFontFamily, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 22.sp, color = MuyeonColors.body)

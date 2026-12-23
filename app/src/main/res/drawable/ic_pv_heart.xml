@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ★ 2026-12-23 포트폴리오 영상 아이콘 — 확정 시제품(app.js PA) 그대로. 색은 사용처 tint. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M12 20.300C5.200 15.900 2.600 12.300 2.600 8.700A4.900 4.900 0 0 1 12 6.700a4.900 4.900 0 0 1 9.400 2c0 3.600-2.600 7.200-9.400 11.600z" android:strokeColor="#FF000000" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

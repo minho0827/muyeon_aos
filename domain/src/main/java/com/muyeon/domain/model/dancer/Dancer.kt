@@ -65,6 +65,8 @@ data class DancerProfile(
     val myQuote: DancerMyQuote? = null,
     /** 이 무용수와 이미 있는 채팅방(없으면 null) — 있으면 [문의하기]. */
     val chatRoomId: Long? = null,
+    /** ★ 2026-12-23 포트폴리오 영상(숨긴 것은 서버가 뺀다). */
+    val portfolioVideos: List<com.muyeon.domain.model.video.PortfolioVideo> = emptyList(),
 )
 
 /** 내가 이 무용수에게 보낸 레슨 요청 — 답(견적)이 왔으면 [받은 견적 보기]. */

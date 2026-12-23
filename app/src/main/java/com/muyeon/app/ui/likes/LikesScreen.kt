@@ -46,6 +46,24 @@ import com.muyeon.app.ui.theme.Dimensions
 import com.muyeon.domain.model.scrap.LikedItem
 import com.muyeon.domain.model.shop.shopGoUrl
 import org.koin.androidx.compose.koinViewModel
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import com.muyeon.app.ui.components.ReportSheet
+import com.muyeon.app.ui.likes.components.LikedVideoCard
+import com.muyeon.app.ui.likes.components.LikedVideoRow
+import com.muyeon.app.ui.portfolio.PlayItem
+import com.muyeon.app.ui.portfolio.PortfolioVideoApi
+import com.muyeon.app.ui.portfolio.VideoPlayerActions
+import com.muyeon.app.ui.portfolio.VideoPlayerScreen
+import com.muyeon.app.ui.portfolio.profileShareUrl
+import com.muyeon.app.ui.quote.LessonInquiry
+import com.muyeon.app.ui.resume.RecruitMode
+import com.muyeon.app.ui.style.components.StyleShare
+import com.muyeon.domain.common.ApiResult
+import com.muyeon.domain.model.video.VideoScrap
+import com.muyeon.domain.usecase.safety.ReportUseCase
+import kotlinx.coroutines.launch
 
 /**
  * 찜/관심 — 웹 /likes. 누르면 그 상세(앱 화면이 있으면 앱 — [onOpenPath] 가 NativeRoutes 로 연다).
@@ -78,6 +96,13 @@ fun LikesScreen(onBack: () -> Unit, onOpenPath: (String) -> Unit, onOpenUrl: (St
     val deleted = stringResource(R.string.likes_deleted_item)
     // ★ 12-11 관심 상품은 바로 쇼핑몰로(나가기 주소를 모르면 상품 상세).
     val open: (LikedItem) -> Unit = { i -> i.goUrl?.let { onOpenUrl(shopGoUrl(it, "saved")) } ?: LikesLabels.path(i)?.let(onOpenPath) }
+    // ★ 2026-12-23 찜한 영상 재생 — 여는 순간의 목록을 붙잡아 둔다(재생 중 찜을 풀어도 화면이 밀리지 않게).
+    var play by remember { mutableStateOf<Pair<List<VideoScrap>, Int>?>(null) }
+    val hiddenText = stringResource(R.string.likes_video_hidden)
+    val openVideo: (VideoScrap) -> Unit = { v ->
+        if (v.hidden || v.video == null) Toast.makeText(context, hiddenText, Toast.LENGTH_SHORT).show()
+        else s.videos.filter { !it.hidden && it.video != null }.let { l -> play = l to l.indexOf(v) }
+    }
     val columns = remember(s.items) { LikesLabels.gridColumns(s.items) }
 
     Column(Modifier.fillMaxSize().background(AppColors.Surface).navigationBarsPadding()) {
@@ -94,9 +119,20 @@ fun LikesScreen(onBack: () -> Unit, onOpenPath: (String) -> Unit, onOpenUrl: (St
                 }
                 when {
                     s.isLoading -> Unit
-                    s.errorMessage != null && s.items.isEmpty() -> item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
+                    s.errorMessage != null && s.items.isEmpty() && s.videos.isEmpty() -> item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
                         EmptyView(stringResource(R.string.common_list_failed), content = s.errorMessage,
                             buttonText = stringResource(R.string.common_retry), onButton = { viewModel.reload() })
+                    }
+                    s.videos.isNotEmpty() && s.grid -> itemsIndexed(s.videos, key = { _, v -> "VIDEO-${v.ownerId}-${v.videoId}" }) { idx, v ->
+                        val left = idx % 2 == 0
+                        LikedVideoCard(
+                            v.video, v.video?.posterUrl.orEmpty(), v.ownerName, v.genre, v.region, v.hidden,
+                            onClick = { openVideo(v) }, onUnlike = { viewModel.unlikeVideo(v) },
+                            modifier = Modifier.padding(start = if (left) 20.dp else 5.dp, end = if (left) 5.dp else 20.dp, bottom = 22.dp),
+                        )
+                    }
+                    s.videos.isNotEmpty() -> itemsIndexed(s.videos, key = { _, v -> "VIDEO-${v.ownerId}-${v.videoId}" }) { _, v ->
+                        LikedVideoRow(v.video, v.ownerName, v.genre, v.region, v.hidden, onClick = { openVideo(v) }, onUnlike = { viewModel.unlikeVideo(v) })
                     }
                     s.items.isEmpty() -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
                         EmptyView(stringResource(R.string.likes_empty), content = stringResource(R.string.likes_empty_desc),
@@ -136,6 +172,54 @@ fun LikesScreen(onBack: () -> Unit, onOpenPath: (String) -> Unit, onOpenUrl: (St
                 }
             }
         }
+    }
+    play?.let { (list, start) ->
+        LikedVideoPlayer(
+            list, start, onClose = { play = null; viewModel.reload() },
+            onOpenProfile = { v -> play = null; onOpenPath(if (v.ownerRole == "DANCER") "/dancers/${v.ownerId}" else "/teachers/${v.ownerId}") },
+        )
+    }
+}
+
+private fun videoSub(v: VideoScrap) = listOfNotNull(v.genre, v.region).filter { it.isNotBlank() }.joinToString(" · ")
+
+/** 찜한 영상 재생 — 레슨 문의는 강사에게만(무용수는 레슨을 받는지 여기서 알 수 없다). 신고는 그 사람 프로필과 같은 신고. */
+@Composable
+private fun LikedVideoPlayer(list: List<VideoScrap>, start: Int, onClose: () -> Unit, onOpenProfile: (VideoScrap) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val api = remember { PortfolioVideoApi(context) }
+    val report = org.koin.compose.koinInject<ReportUseCase>()
+    val hiring = RecruitMode.of(false, com.muyeon.app.ui.common.rememberActiveType())
+    val items = remember(list) { list.map { PlayItem(it.ownerId, it.ownerName, it.ownerImage, videoSub(it), it.video!!) } }
+    fun scrapOf(p: PlayItem) = list.first { it.ownerId == p.ownerId && it.videoId == p.video.id }
+    var reporting by remember { mutableStateOf<VideoScrap?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    VideoPlayerScreen(
+        items, start, onClose = onClose, covered = reporting != null, scraps = api,
+        actions = VideoPlayerActions(
+            onReport = { reporting = scrapOf(it) },
+            onShare = { StyleShare.send(context, profileShareUrl(it.ownerId, scrapOf(it).ownerRole == "DANCER"), it.ownerName) },
+            onOwner = { onOpenProfile(scrapOf(it)) },
+            inquiry = { p ->
+                val v = scrapOf(p)
+                if (v.ownerRole != "TEACHER" || hiring) null
+                else ({ scope.launch { LessonInquiry.start(context, v.ownerId.toInt(), LessonInquiry.categoryOf(listOfNotNull(v.genre))) } })
+            },
+            onLogin = { com.muyeon.app.ui.auth.LoginActivity.start(context, "/likes") },
+        ),
+    )
+    reporting?.let { v ->
+        ReportSheet(busy, onDismiss = { reporting = null }, onSubmit = { reason, detail ->
+            busy = true
+            scope.launch {
+                when (val r = report(if (v.ownerRole == "DANCER") "DANCER" else "TEACHER", v.ownerId, reason, detail)) {
+                    is ApiResult.Success -> { reporting = null; Toast.makeText(context, "신고가 접수됐어요.", Toast.LENGTH_SHORT).show() }
+                    is ApiResult.Error -> Toast.makeText(context, r.message, Toast.LENGTH_SHORT).show()
+                }
+                busy = false
+            }
+        })
     }
 }
 
