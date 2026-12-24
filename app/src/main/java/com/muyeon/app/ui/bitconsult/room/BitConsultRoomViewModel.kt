@@ -136,7 +136,7 @@ class BitConsultRoomViewModel(
     fun choose(item: ConsultItem.Choice, option: ConsultChip) {
         val c = content ?: return
         val now = c.rows.firstNotNullOfOrNull { (it as? ConsultRow.Server)?.item?.takeIf { i -> i.id == item.id } } as? ConsultItem.Choice ?: return
-        if (c.busy || !now.open) return
+        if (c.busy || !c.canSend || !now.open) return
         edit { it.copy(rows = ConsultTimeline.select(it.rows, item.id, option.id)) }
         submit(SendRequest.Option(newId(), item.id, option))
     }
@@ -157,7 +157,7 @@ class BitConsultRoomViewModel(
 
     private fun submit(req: SendRequest) {
         val c = content ?: return
-        if (c.busy) return
+        if (c.busy || !c.canSend) return
         settleWaiting()
         edit {
             it.copy(rows = ConsultTimeline.lockOpenChoices(it.rows) + ConsultRow.Local(req, req.bubble, LocalState.SENDING), arriving = false)
@@ -194,7 +194,7 @@ class BitConsultRoomViewModel(
         edit { c ->
             val others = c.rows.filterNot { it is ConsultRow.Local && it.key == req.clientMsgId }
             val rows = if (f.isStale) others else others + ConsultRow.Local(req, req.bubble, if (f.isClosed) LocalState.CLOSED else LocalState.FAILED, f.message)
-            c.copy(rows = rows, sending = false, typing = null, paused = false)
+            c.copy(rows = rows, sending = false, typing = null, paused = false, canSend = c.canSend && !f.isClosed)
         }
         head.answered(BitMood.SORRY, pop = false)
         // 네트워크 실패는 '전송 실패'가, 마감은 말풍선 아래 글이 알린다.

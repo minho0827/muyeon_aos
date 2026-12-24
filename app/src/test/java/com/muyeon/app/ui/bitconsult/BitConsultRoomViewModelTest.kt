@@ -207,6 +207,7 @@ class BitConsultRoomViewModelTest {
         val row = vm.c.rows.single() as ConsultRow.Local
         assertEquals(LocalState.CLOSED, row.state); assertEquals("마감된 요청이에요", row.notice); assertEquals(1, repo.roomLoads)
         vm.resend(row.key); advanceUntilIdle(); assertEquals(1, repo.sent.size); assertNull(saved.get<String>(BitConsultRoomViewModel.K_OUTBOX))
+        assertFalse(vm.c.canType); vm.tapChip(chip); advanceUntilIdle(); assertEquals("마감 뒤에는 칩도 보내지 않는다", 1, repo.sent.size)
     }
 
     @Test fun `앱이 정리됐다 돌아오면 쓰던 글과 보내던 말을 잇는다`() = runTest(dispatcher) {
