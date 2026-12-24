@@ -62,7 +62,6 @@ data class QuoteRespondDetail(
     val quote: QuoteFull, val expired: Boolean, val myResponse: MyQuoteResponse?,
     /** ★ 2026-12-20 이 회원의 견적 확인(남의 요청일 때만 서버가 준다) — 없으면 카드를 넣지 않는다. */
     val requesterConfirm: com.muyeon.app.ui.quote.confirm.RequesterConfirm? = null,
-    val myLessonStyles: List<String> = emptyList(),
 ) {
     companion object {
         fun from(o: JSONObject, myUserId: Int?): QuoteRespondDetail? {
@@ -73,7 +72,6 @@ data class QuoteRespondDetail(
             return QuoteRespondDetail(
                 QuoteFull.from(q), q.jBool("expired"), mine?.let(MyQuoteResponse::from),
                 com.muyeon.app.ui.quote.confirm.RequesterConfirm.fromDetail(o),
-                com.muyeon.app.ui.lessonstyle.LessonStyles.parse(o, "myLessonStyles"),
             )
         }
     }

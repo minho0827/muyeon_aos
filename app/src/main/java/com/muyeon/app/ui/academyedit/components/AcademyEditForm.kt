@@ -62,7 +62,7 @@ fun AcademyEditForm(s: AcademyEditUiState, form: RequiredForm, vm: AcademyEditVi
         FormField(stringResource(R.string.academy_edit_region)) {
             FormTextField(f.academyRegion, { v -> vm.edit { copy(academyRegion = v) } }, stringResource(R.string.academy_edit_region_ph), max = 50, tag = "academyEdit.region")
         }
-        // ★ 2026-12-09 학원 주소는 카카오 검색으로만 고른다(좌표 같이 저장) + 나머지 주소(선택).
+        // ★ 2026-12-09 학원 주소는 카카오 검색으로만 고른다(좌표 같이 저장) + 상세 주소(선택).
         AddressPickFields(
             label = stringResource(R.string.academy_edit_address),
             address = f.academyAddress, lat = f.academyLat, lng = f.academyLng, detail = f.academyAddressDetail,

@@ -1,7 +1,6 @@
 package com.muyeon.app.ui.lessonstyle
 
 import com.muyeon.app.ui.quote.QuoteResponseItem
-import com.muyeon.app.ui.quote.respond.QuoteRespondDetail
 import com.muyeon.app.ui.resume.PublicProfile
 import com.muyeon.app.ui.resume.ResumeData
 import com.muyeon.app.ui.resume.ResumeDetail
@@ -130,13 +129,6 @@ class LessonStylesTest {
     @Test fun `받은 견적 teacherLessonStyles - 없으면 빈 목록`() {
         assertEquals(listOf("COMFY"), QuoteResponseItem.from(JSONObject("""{"id":9,"teacherLessonStyles":["COMFY"]}""")).teacherLessonStyles)
         assertEquals(emptyList<String>(), QuoteResponseItem.from(JSONObject("""{"id":9}""")).teacherLessonStyles)
-    }
-
-    @Test fun `강사 GET quotes id 맨 위 myLessonStyles`() {
-        val d = QuoteRespondDetail.from(JSONObject("""{"quote":{"id":5,"status":"OPEN"},"responses":[],"myLessonStyles":["IMPROVE","BASIC"]}"""), 1)
-        assertEquals(listOf("IMPROVE", "BASIC"), d?.myLessonStyles)
-        val none = QuoteRespondDetail.from(JSONObject("""{"quote":{"id":5},"responses":[]}"""), 1)
-        assertEquals(emptyList<String>(), none?.myLessonStyles)
     }
 
     private fun JSONArray.toList(): List<String> = (0 until length()).map { getString(it) }

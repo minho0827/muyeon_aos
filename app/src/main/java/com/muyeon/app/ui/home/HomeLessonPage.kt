@@ -86,6 +86,10 @@ internal fun HomeLessonPage(
                         if (state.quoteFeedPro && !q.isMine && card != null) {
                             com.muyeon.app.ui.reqlist.ReqListOpen.put(card.copy(mySent = card.mySent || sent))
                             actions.openPath("/quoteFeed?open=${q.id}")
+                        } else if (!q.isMine && card != null) {
+                            // ★ 2026-12-24 일반 회원 · 비회원도 새 상세 시트(예전엔 여기서만 예전 견적 화면이 열렸다).
+                            com.muyeon.app.ui.quotefeed.QuoteFeedOpen.put(q)
+                            actions.openPath("/quoteFeed?open=${q.id}")
                         } else actions.openPath(QuoteFeedLabels.path(q, sent))
                     },
                     onAll = { actions.openPath(if (category != null) "/quoteFeed?category=$category" else "/quoteFeed") },

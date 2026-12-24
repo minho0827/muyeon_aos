@@ -350,21 +350,18 @@ class BlocksDeviceTest {
 
     // ───────────────────────── 채용 쓰기 ─────────────────────────
 
-    @Test fun 채용_상세정보단계_블록() {
-        open("blocksJobEdit", "picks" to 1)
-        find(By.text("다음")); tap(By.text("다음"))
-        find(res("job.blocks.photo"))
-        assertNull(maybe(has("이용권"), 600))
-        assertNull(maybe(By.text("멤버십 혜택 보기"), 300))
-        val body = reveal(res("job.blocks.body"))
-        assertTrue(body.text.startsWith("레슨 첫 글"))
-        body.click(); settle()
-        tap(res("job.blocks.photo"))
-        assertEquals("3/10", find(res("job.blocks.count")).text)
-        Thread.sleep(1_200)
-        assertFocusedVisible("job\\.blocks\\.(body|text\\.\\d+)")
-        find(By.text("이전")); find(By.text("다음"))
-        shot("09_job_detail_step")
+    /** ★ 12-24 한 페이지 — 예전 공고 본문의 사진은 그대로 보이고, 본문 사진 넣기 버튼은 없다. */
+    @Test fun 채용_본문_예전사진유지() {
+        open("blocksJobEdit")
+        // 긴 한 페이지 — 오른쪽 가장자리로 밀어 칸을 건드리지 않는다.
+        fun down(until: BySelector): UiObject2 {
+            repeat(16) { fresh(); device.findObject(until)?.let { return it }; device.swipe(device.displayWidth - 12, 1650, device.displayWidth - 12, 1000, 90); Thread.sleep(500) }
+            return find(until)
+        }
+        assertTrue(down(res("job.blocks.body")).text.startsWith("레슨 첫 글"))
+        down(res("job.blocks.image.0"))
+        assertNull(maybe(res("job.blocks.photo"), 600))
+        shot("09_job_body")
     }
 
     // ───────────────────────── 상세 ─────────────────────────

@@ -20,6 +20,13 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+import com.muyeon.app.ui.jobposting.form.PostingDraftStore
+import com.muyeon.app.ui.jobposting.form.PostingExitMode
+import com.muyeon.app.ui.jobposting.form.PostingLocalDraft
+import com.muyeon.app.ui.jobposting.form.PrefsPostingDraftStore
+import com.muyeon.app.ui.jobposting.form.postingStatusToSave
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -35,6 +42,11 @@ sealed interface SubWizardEvent {
     /** ★ 2026-11-08 묶음 3 — 수정 저장됨. */
     data class Updated(val id: Long) : SubWizardEvent
     data class Failed(val message: String) : SubWizardEvent
+    /** ★ 12-24 나감(저장 안 함) · 임시저장됨 · 임시저장 공고 지움 · 쓰던 내용 되살림. */
+    data object Closed : SubWizardEvent
+    data class DraftSaved(val id: Long) : SubWizardEvent
+    data class Removed(val id: Long) : SubWizardEvent
+    data class Restored(val aiKey: String?, val aiRunId: Int?) : SubWizardEvent
 }
 
 /**
@@ -50,6 +62,12 @@ class SubWizardViewModel(
     /** ★ 2026-11-08 묶음 3 — 수정 모드(웹 /subs/:id/edit): 기존 공고를 채우고 PATCH 로 저장. 등록이면 null. */
     private val editSub: EditSubUseCase? = null,
     private val editId: Long? = null,
+    /** ★ 12-24 쓰던 새 공고 보관(없으면 남기지 않음 — 시험). */
+    private val drafts: PostingDraftStore? = null,
+    /** ★ 12-24 임시저장 공고 지우기(수정 모드). */
+    private val removeSub: (suspend (Long) -> Result<Unit>)? = null,
+    /** 임시저장 때 빈 제목. */
+    private val draftTitle: String = "",
 ) : ViewModel() {
     val isEdit = editId != null
     /** 칸 목록 — 수정이면 기간·타임 수는 선택(웹: 옛 공고의 급한 수정이 막히지 않게), 목록 밖 옛 값은 선택지에 얹는다. */
@@ -78,9 +96,76 @@ class SubWizardViewModel(
     private val _events = MutableSharedFlow<SubWizardEvent>(extraBufferCapacity = 2)
     val events: SharedFlow<SubWizardEvent> = _events.asSharedFlow()
 
+    // ── ★ 12-24 나가기 · 임시저장 · 이어 쓰기 ──
+    var status by mutableStateOf<String?>(null)
+        private set
+    var askExit by mutableStateOf(false)
+        private set
+    var askResume by mutableStateOf(false)
+        private set
+    /** AI 작성 번호 · 넣은 AI 글 번호 — 화면이 넘긴다. */
+    var aiIds: () -> Pair<String?, Int?> = { null to null }
+    val exitMode: PostingExitMode get() = PostingExitMode.of(isEdit, status)
+    private var baseline: Any = snapshot()
+    /** 학원 이름은 저절로 채워지므로 세지 않는다. */
+    private fun snapshot(): Any = answers.toMap() to (if (titleEdited) title else "")
+    val dirty: Boolean get() = snapshot() != baseline
+
+    fun requestExit() { if (submitting) return; if (loaded && dirty) askExit = true else _events.tryEmit(SubWizardEvent.Closed) }
+    fun cancelExit() { askExit = false }
+    fun discardAndExit() {
+        askExit = false
+        val id = editId
+        val remove = removeSub
+        if (id == null || remove == null || exitMode == PostingExitMode.PUBLISHED) { forget(); _events.tryEmit(SubWizardEvent.Closed); return }
+        submitting = true
+        viewModelScope.launch {
+            remove(id).onSuccess { _events.tryEmit(SubWizardEvent.Removed(id)) }.onFailure { submitting = false; _events.tryEmit(SubWizardEvent.Failed(it.message.orEmpty())) }
+        }
+    }
+    fun saveAndExit() {
+        askExit = false
+        if (exitMode == PostingExitMode.DRAFT) send(asDraft = true, cover = null) else submit()
+    }
+    fun resume() {
+        val d = drafts?.read(PrefsPostingDraftStore.SUB)
+        askResume = false
+        if (d != null) { restoreLocal(d.form); _events.tryEmit(SubWizardEvent.Restored(d.aiKey, d.aiRunId)) }
+    }
+    fun startNew() { askResume = false; drafts?.write(PrefsPostingDraftStore.SUB, null); loadPrefill() }
+
+    /** 새 공고만 기기에 남긴다 — 값이 바뀔 때마다 화면이 부른다. */
+    fun keep() {
+        if (isEdit || askResume || submitting) return
+        val (key, run) = aiIds()
+        drafts?.write(PrefsPostingDraftStore.SUB, if (dirty) PostingLocalDraft(localJson(), key, run) else null)
+    }
+    private fun forget() { if (!isEdit) drafts?.write(PrefsPostingDraftStore.SUB, null) }
+    private fun localJson() = JSONObject().put("title", title).put("titleEdited", titleEdited).put("academy", academy).put("answers", JSONObject().apply {
+        answers.forEach { (id, a) -> put(id, JSONObject().put("values", JSONArray(a.values)).put("text", a.text ?: JSONObject.NULL).put("regionCode", a.regionCode ?: JSONObject.NULL)) }
+    })
+    private fun restoreLocal(o: JSONObject) {
+        val a = o.optJSONObject("answers") ?: JSONObject()
+        answers.clear()
+        a.keys().forEach { id ->
+            val v = a.getJSONObject(id); val list = v.optJSONArray("values") ?: JSONArray()
+            answers[id] = SubAnswer((0 until list.length()).map { list.getString(it) }, if (v.isNull("text")) null else v.optString("text"), if (v.isNull("regionCode")) null else v.optString("regionCode"))
+        }
+        title = o.optString("title"); titleEdited = o.optBoolean("titleEdited")
+        o.optString("academy").takeIf { it.isNotBlank() }?.let { academy = it }
+    }
+    /** AI 글 넣기 — 직접 쓴 제목은 그대로 둔다. */
+    fun putAi(aiTitle: String, text: String) {
+        setText(text)
+        if ((!titleEdited || title.isBlank()) && aiTitle.isNotBlank()) editTitle(aiTitle)
+    }
+    private fun loadPrefill() {
+        prefillId?.takeIf { it.isNotBlank() }?.let { id -> viewModelScope.launch { (createSub.prefill(id) as? ApiResult.Success)?.data?.let(::applyPrefill) } }
+    }
+
     init {
         viewModelScope.launch { runCatching { info(ActiveType.visible(activeType.current())).name }.getOrNull()?.let { if (academy.isBlank()) academy = it } }
-        prefillId?.takeIf { it.isNotBlank() }?.let { id -> viewModelScope.launch { (createSub.prefill(id) as? ApiResult.Success)?.data?.let(::applyPrefill) } }
+        if (!isEdit && drafts?.read(PrefsPostingDraftStore.SUB) != null) askResume = true else loadPrefill()
         if (editId != null && editSub != null) viewModelScope.launch {
             when (val r = editSub.load(editId)) {
                 is ApiResult.Success -> applyEdit(r.data)
@@ -117,6 +202,9 @@ class SubWizardViewModel(
                 else -> f.copy(options = opts)
             }
         }.filterNot { dispatchLocked && it.id == SubWizardQuestions.SALARY }
+        status = d.status
+        if (d.status == "DRAFT" && title == draftTitle) { title = ""; titleEdited = false; refreshTitle() }
+        baseline = snapshot()
         loaded = true
     }
 
@@ -206,18 +294,23 @@ class SubWizardViewModel(
     /** @param cover ★ 12-17 대표 사진 기본 이미지 값(null = 안 보냄). */
     fun submit(cover: com.muyeon.app.ui.cover.CoverSave? = null) {
         if (!canSubmit) return
+        send(asDraft = false, cover = cover)
+    }
+
+    private fun send(asDraft: Boolean, cover: com.muyeon.app.ui.cover.CoverSave?) {
+        if (submitting || uploading) return
         submitting = true
-        if (editId != null && editSub != null) { submitEdit(editId, editSub, cover); return }
+        if (editId != null && editSub != null) { submitEdit(editId, editSub, cover, asDraft); return }
         val draft = SubDraft(
-            title = title.trim(),
+            title = title.trim().ifEmpty { draftTitle },
             academy = academy.trim().ifBlank { null },
-            genre = one(SubWizardQuestions.GENRE).orEmpty(),
-            target = one(SubWizardQuestions.TARGET).orEmpty(),
+            genre = one(SubWizardQuestions.GENRE),
+            target = one(SubWizardQuestions.TARGET),
             fields = answer(SubWizardQuestions.FIELDS).values,
-            scheduleType = one(SubWizardQuestions.SCHEDULE).orEmpty(),
-            classDate = one(SubWizardQuestions.DATE).orEmpty(),
-            classTime = classTime().orEmpty(),
-            classCount = one(SubWizardQuestions.COUNT)?.toIntOrNull() ?: 1,
+            scheduleType = one(SubWizardQuestions.SCHEDULE),
+            classDate = one(SubWizardQuestions.DATE),
+            classTime = classTime(),
+            classCount = one(SubWizardQuestions.COUNT)?.toIntOrNull() ?: 1.takeUnless { asDraft },
             region = one(SubWizardQuestions.REGION),
             regionCode = answer(SubWizardQuestions.REGION).regionCode,
             salary = one(SubWizardQuestions.SALARY),
@@ -226,19 +319,20 @@ class SubWizardViewModel(
             career = one(SubWizardQuestions.CAREER),
             image = answer(SubWizardQuestions.IMAGE).text?.ifBlank { null },
             coverDefaultId = cover?.id,
+            status = postingStatusToSave(asDraft, null), aiRunId = aiIds().second,
         )
         viewModelScope.launch {
             when (val r = createSub(draft)) {
-                is ApiResult.Success -> _events.tryEmit(SubWizardEvent.Created(r.data))
+                is ApiResult.Success -> { forget(); _events.tryEmit(if (asDraft) SubWizardEvent.DraftSaved(r.data) else SubWizardEvent.Created(r.data)) }
                 is ApiResult.Error -> { submitting = false; _events.tryEmit(SubWizardEvent.Failed(r.message)) }
             }
         }
     }
 
     /** ★ 2026-11-08 묶음 3 — 수정 저장(웹 buildPayload isEdit — 빈 칸은 보내지 않고, 급여만 비우면 null 로 지운다. 긴급 공고는 급여를 보내지 않는다). */
-    private fun submitEdit(id: Long, edit: EditSubUseCase, cover: com.muyeon.app.ui.cover.CoverSave?) {
+    private fun submitEdit(id: Long, edit: EditSubUseCase, cover: com.muyeon.app.ui.cover.CoverSave?, asDraft: Boolean) {
         val u = SubUpdate(
-            title = title.trim(),
+            title = title.trim().ifEmpty { draftTitle },
             academy = academy.trim().ifBlank { null },
             genre = one(SubWizardQuestions.GENRE).orEmpty(),
             target = one(SubWizardQuestions.TARGET).orEmpty(),
@@ -257,10 +351,12 @@ class SubWizardViewModel(
             image = answer(SubWizardQuestions.IMAGE).text?.ifBlank { null },
             sendCover = cover != null,
             coverDefaultId = cover?.id,
+            // 올린 공고(마감 · 보류 포함)는 상태를 보내지 않는다 — 고친다고 다시 공개되지 않게.
+            status = postingStatusToSave(asDraft, status).takeIf { exitMode == PostingExitMode.DRAFT }, aiRunId = aiIds().second,
         )
         viewModelScope.launch {
             when (val r = edit.save(id, u)) {
-                is ApiResult.Success -> _events.tryEmit(SubWizardEvent.Updated(id))
+                is ApiResult.Success -> _events.tryEmit(if (asDraft) SubWizardEvent.DraftSaved(id) else SubWizardEvent.Updated(id))
                 is ApiResult.Error -> { submitting = false; _events.tryEmit(SubWizardEvent.Failed(r.message)) }
             }
         }

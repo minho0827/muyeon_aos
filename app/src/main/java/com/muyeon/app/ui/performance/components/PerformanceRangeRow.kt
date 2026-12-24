@@ -78,7 +78,7 @@ object PerformanceRangeText {
     /** 날짜 시트 안내 줄 — iOS PerformanceDateSheet.hint 와 같은 문구. */
     fun hint(s: LocalDate?, e: LocalDate?): String = when {
         s == null -> "시작 날짜 고르기"
-        e == null || e == s -> "${md(s)} · 끝 날짜 고르기"
+        e == null || e == s -> "${md(s)} · 종료 날짜 선택"
         else -> "${md(s)}~${md(e)}"
     }
     fun region(r: PerformanceRangeFilter): String? = r.sido?.let { listOfNotNull(r.sidoName ?: it, r.gu).joinToString(" ") }

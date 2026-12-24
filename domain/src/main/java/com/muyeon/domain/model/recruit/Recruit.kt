@@ -72,13 +72,14 @@ data class SubFilter(
 data class SubDraft(
     val title: String,
     val academy: String?,
-    val genre: String,
-    val target: String,
+    val genre: String?,
+    val target: String?,
     val fields: List<String>,
-    val scheduleType: String,
-    val classDate: String,
-    val classTime: String,
-    val classCount: Int,
+    /** ★ 12-24 임시저장은 빈 칸이 있을 수 있다 — 빈 칸은 null(보내지 않는다). */
+    val scheduleType: String?,
+    val classDate: String?,
+    val classTime: String?,
+    val classCount: Int?,
     val region: String?,
     val regionCode: String?,
     val salary: String?,
@@ -88,6 +89,10 @@ data class SubDraft(
     val image: String? = null,
     /** ★ 12-17 대표 사진 기본 이미지(비트) 번호 — 사진이 없고 스위치 켜짐일 때만. */
     val coverDefaultId: Int? = null,
+    /** ★ 12-24 DRAFT(임시저장) | OPEN. */
+    val status: String = "OPEN",
+    /** ★ 12-24 넣은 AI 공고 글 번호. */
+    val aiRunId: Int? = null,
 )
 
 /** 레슨 요청 [네, 강사 구해요] → 대타 설문 미리 채움(GET /quotes/recruit-prefill/:id 의 sub 몫). 빈 값은 null. */

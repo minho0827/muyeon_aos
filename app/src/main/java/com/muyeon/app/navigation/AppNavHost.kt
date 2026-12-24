@@ -545,6 +545,7 @@ fun AppNavHost(
                 viewModel = org.koin.androidx.compose.koinViewModel(parameters = { org.koin.core.parameter.parametersOf(category) }),
                 onBack = { navController.popBackStack() },
                 onOpenPath = onOpenPath,
+                openId = openId,
             )
         }
         // ★ 2026-11-08 (b4) 약관 — 버전을 오가면 같은 화면을 새로 쌓는다(웹 Link).

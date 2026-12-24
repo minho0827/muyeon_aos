@@ -54,7 +54,7 @@ import com.muyeon.app.ui.quote.confirm.RequesterConfirmFormat
 
 /**
  * ★ 2026-12-20 이 회원의 견적 확인(강사가 보는 요청 상세 · 요청 내용 위) — 시안 그대로.
- *   흰 카드 · 84dp 고리(확인률) · 오른쪽 두 줄 · 3칸(확인 시간 · 채팅 상담 · 받은 견적) · 확인 시간 막대 5개.
+ *   흰 카드 · 84dp 고리(확인률) · 오른쪽 두 줄 · 견적 받음 › 견적 확인 › 채팅 상담(★ 2026-12-24) · 확인 시간 막대 5개.
  *   색은 주황 톤온톤만(초록·빨강 금지) · 시스템 아이콘 없음 · 글자 크기 고정(자동 축소 없음).
  *
  * 4상태 — 불러오는 중: 자리만 잡고 투명 · 내용: 200ms 동안 나타남 · 빈 화면/오류: 카드를 넣지 않는다.
@@ -96,11 +96,11 @@ fun RequesterConfirmCard(data: RequesterConfirm, modifier: Modifier = Modifier, 
         Header(data.received)
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            when (val rate = data.rate) {
-                null -> PendingRing()
-                else -> RecordRing(rate, animate)
+            // ★ 2026-12-24 확인률이 없으면(받은 견적 3건 미만) 고리를 그리지 않는다(사용자 결정).
+            data.rate?.let { rate ->
+                RecordRing(rate, animate)
+                Spacer(Modifier.width(14.dp))
             }
-            Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 when {
                     data.rate == null && data.received == 0 -> FirstRequestLines(data)
@@ -111,14 +111,7 @@ fun RequesterConfirmCard(data: RequesterConfirm, modifier: Modifier = Modifier, 
             }
         }
         Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth().height(STAT_HEIGHT), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            StatCell(medianText(data.medianMinutes), R.string.quote_confirm_stat_time)
-            StatCell(
-                if (data.received > 0) stringResource(R.string.quote_confirm_chat_value, data.chat, data.received) else stringResource(R.string.quote_confirm_none),
-                R.string.quote_confirm_stat_chat,
-            )
-            StatCell(stringResource(R.string.quote_confirm_count_value, data.thisRequest), R.string.quote_confirm_stat_received)
-        }
+        StepFlow(data)
         Spacer(Modifier.height(12.dp))
         TimeBars(data.bars, Modifier.fadeAlpha(if (data.hasRecord) 1f else SPARSE_ALPHA))
     }
@@ -135,7 +128,7 @@ private fun Header(received: Int) {
     }
 }
 
-// ── 고리 — 기록 있음 / 기록 부족 ──────────────────────────────
+// ── 고리 — 기록 있을 때만 ──────────────────────────────
 
 /** 기록 있음 — 확인률만큼 채움(600ms). 50% 아래면 흐린 갈색. */
 @Composable
@@ -147,18 +140,6 @@ private fun RecordRing(rate: Int, animate: Boolean) {
     Box(Modifier.size(RING), contentAlignment = Alignment.Center) {
         RingCanvas(sweep.value, fill)
         Text(stringResource(R.string.quote_confirm_percent, rate), style = style(20f, Black, Ink), maxLines = 1, softWrap = false)
-    }
-}
-
-/** 기록 부족 — 빈 고리 + '기록 쌓는 중'. */
-@Composable
-private fun PendingRing() {
-    Box(Modifier.size(RING), contentAlignment = Alignment.Center) {
-        RingCanvas(0f, Orange)
-        Text(
-            stringResource(R.string.quote_confirm_ring_pending), style = style(11.5f, FontWeight.Bold, Muted, line = 1.25f),
-            textAlign = TextAlign.Center,
-        )
     }
 }
 
@@ -196,7 +177,7 @@ private fun FirstRequestLines(data: RequesterConfirm) {
     PlatformLine(data.platformRate)
 }
 
-/** 받은 견적 1~2건 — 기록 쌓는 중 / 무용연 전체 확인률. */
+/** 받은 견적 1~2건 — 받은 수 / 무용연 전체 확인률. */
 @Composable
 private fun FewRecordLines(data: RequesterConfirm) {
     Line(R.string.quote_confirm_line_few, data.received.toString())
@@ -217,18 +198,43 @@ private fun Line(@StringRes template: Int, vararg args: String) {
     Text(boldArgs(stringResource(template), args.toList()), style = style(12.5f, FontWeight.Medium, Body, line = 1.4f))
 }
 
-// ── 3칸 · 막대 ──────────────────────────────────────────────
+// ── 받음 › 확인 › 상담 · 막대 ──────────────────────────────────────────────
+
+/** 견적 받음 › 견적 확인 › 채팅 상담 — 세 수 모두 이 회원의 전체 기록(하루 지난 견적). */
+@Composable
+private fun StepFlow(data: RequesterConfirm) {
+    Row(
+        Modifier.fillMaxWidth().height(STEP_HEIGHT).clip(StatShape).background(StatBg).padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        StepCell(data.received, R.string.quote_confirm_step_received)
+        StepArrow()
+        StepCell(data.confirmed, R.string.quote_confirm_step_confirmed)
+        StepArrow()
+        StepCell(data.chat, R.string.quote_confirm_step_chat)
+    }
+}
+
+/** 한 단계 — 0건이면 숫자를 흐리게. */
+@Composable
+private fun RowScope.StepCell(count: Int, @StringRes label: Int) {
+    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            stringResource(R.string.quote_confirm_count_value, count), style = style(17f, Black, if (count > 0) Ink else Muted),
+            maxLines = 1, softWrap = false,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(stringResource(label), style = style(11.5f, FontWeight.SemiBold, StatLabel), maxLines = 1, softWrap = false)
+    }
+}
 
 @Composable
-private fun RowScope.StatCell(value: String, @StringRes label: Int) {
-    Column(
-        Modifier.weight(1f).fillMaxHeight().clip(StatShape).background(StatBg),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text(value, style = style(15f, Black, Ink), maxLines = 1, softWrap = false)
-        Spacer(Modifier.height(2.dp))
-        Text(stringResource(label), style = style(10.5f, FontWeight.SemiBold, StatLabel), maxLines = 1, softWrap = false)
+private fun StepArrow() {
+    Canvas(Modifier.size(width = 6.dp, height = 11.dp)) {
+        val w = 2.dp.toPx()
+        val tip = Offset(size.width - w / 2, size.height / 2)
+        drawLine(RingLow, Offset(w / 2, w / 2), tip, w, StrokeCap.Round)
+        drawLine(RingLow, tip, Offset(w / 2, size.height - w / 2), w, StrokeCap.Round)
     }
 }
 
@@ -292,7 +298,7 @@ private const val RING_MS = 600
 private const val SPARSE_ALPHA = .4f
 private val RING = 84.dp
 private val RING_STROKE = 9.dp
-private val STAT_HEIGHT = 54.dp
+private val STEP_HEIGHT = 62.dp
 private val BAR_HEIGHT = 50.dp
 private val CardShape = RoundedCornerShape(14.dp)
 private val StatShape = RoundedCornerShape(10.dp)

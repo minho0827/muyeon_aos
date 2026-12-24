@@ -32,6 +32,7 @@ data class SubEditDto(
     val dispatchEnabled: Boolean? = null,
     val confirmedApplicationId: Long? = null,
     val coverDefault: CoverDefaultDto? = null,
+    val status: String? = null,
 ) {
     fun toDomain(): SubEditForm {
         fun String?.v() = this?.takeIf { it.isNotBlank() }
@@ -41,7 +42,7 @@ data class SubEditDto(
             scheduleType = scheduleType.v(), classDate = classDate.v(), classTime = classTime.v(),
             classCount = classCount?.takeIf { it > 0 }, salary = salary.v(), career = career.v(), description = description.v(),
             image = (imageUrl ?: image).v(), dispatchEnabled = dispatchEnabled == true, payLocked = confirmedApplicationId != null,
-            coverDefaultId = coverDefault?.id,
+            coverDefaultId = coverDefault?.id, status = status.v(),
         )
     }
 }
@@ -71,6 +72,7 @@ object SubUpdateBody {
         put("classDate", u.classDate); put("classTime", u.classTime); put("scheduleType", u.scheduleType); put("classCount", u.classCount)
         if (u.sendSalary) m["salary"] = u.salary
         put("career", u.career); put("description", u.description)
+        put("status", u.status); put("aiRunId", u.aiRunId)
         if (u.sendCover) m["coverDefaultId"] = u.coverDefaultId
         val type = Types.newParameterizedType(Map::class.java, String::class.java, Any::class.java)
         val json = moshi.adapter<Map<String, Any?>>(type).serializeNulls().toJson(m)

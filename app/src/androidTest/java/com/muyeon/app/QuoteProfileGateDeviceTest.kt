@@ -21,7 +21,7 @@ import org.junit.runner.RunWith
 
 /**
  * ★ 2026-12-20 B안 맞춤 — 작성은 전체 화면(제목 "발레 견적 보내기"), 확인 창 없이 [견적 보내기 · nP] 한 번에 보낸다.
- *   빈 칸 누름 → 그 칸으로 올라가 주황 테두리 + 알림 한 줄 · 레슨 스타일 한 줄 · 예약금 안내 한 번 · 메시지 칸 3→10줄.
+ *   빈 칸 누름 → 그 칸으로 올라가 주황 테두리 + 알림 한 줄 · 예약금 안내 한 번 · 메시지 칸 3→10줄.
  * ★ 2026-12-10 견적 보내기 전 프로필 확인 — 로그인·운영 서버 없이(디버그 화면 QuoteGateDebugActivity + 가짜 서버 QuoteGateStub).
  *  진짜 세 화면(모아보기 · 요청 하나 · 상담)과 진짜 이력서 편집 화면을 오간다.
  */
@@ -296,19 +296,36 @@ class QuoteProfileGateDeviceTest {
         assertTrue("쓰고 나면 테두리 없음", !orangeEdge(messageField().visibleBounds))
     }
 
-    @Test fun B_레슨스타일_한줄과_예약금_안내_한번() {
+    /** ★ 12-24 견적 쓰기에서 '내 레슨 스타일' 줄을 뺐다(스타일은 프로필에서만). */
+    @Test fun B_레슨스타일_줄_없음과_예약금_안내_한번() {
         openCompose()
-        scrollTo(By.text("내 레슨 스타일 · 없음"))
-        val row = find(By.text("내 레슨 스타일 · 없음")).visibleBounds
-        val pick = find(By.text("고르기")).visibleBounds
-        assertTrue("[고르기]는 같은 줄 오른쪽", Math.abs(pick.centerY() - row.centerY()) < 30 && pick.left > row.left)
-        png("compose_lesson_style")
+        scrollTo(By.text("내 이력서 넣기"))
+        assertEquals("레슨 스타일 줄 없음", 0, device.findObjects(has("레슨 스타일")).size)
+        png("compose_no_lesson_style")
         // 예약금 켜기 → 안내 한 번만
         val hint = com.muyeon.app.ui.lesson.LessonRefundPolicyRepo.current().deposit.hint
         scrollTo(By.text("예약금 결제 후 확정")).click(); settle()
         scrollTo(By.text(hint))
         assertEquals("예약금 안내는 한 번", 1, device.findObjects(By.text(hint)).size)
         png("compose_deposit_once")
+    }
+
+    /** ★ 12-24 원장도 유형 전환 없이 학원 정보로 견적을 보낸다 — 강사 전용 조회(/resumes)는 부르지 않는다. */
+    @Test fun B_원장은_학원_정보로_보낸다() {
+        val before = com.muyeon.app.webview.ActiveRole.current(ctx)
+        com.muyeon.app.webview.ActiveRole.store(ctx, "ACADEMY")
+        try {
+            openCompose()
+            scrollTo(By.text("내 학원 정보 넣기"))
+            assertEquals("레슨 스타일 줄 없음", 0, device.findObjects(has("레슨 스타일")).size)
+            png("compose_academy")
+            open("respond", QuoteGateStub.Config(gate = "pass")); press("respond")
+            writeDraft(); send(); Thread.sleep(800)
+            val sent = QuoteGateStub.calls.filter { it.startsWith("POST /quotes/101/responses") }
+            assertEquals("한 번 전송 $sent", 1, sent.size)
+            assertTrue("학원 정보 첨부 $sent", sent.first().contains("\"attachmentType\":\"ACADEMY\""))
+            assertEquals("강사 이력서 조회 없음", 0, count("GET /resumes"))
+        } finally { com.muyeon.app.webview.ActiveRole.store(ctx, before) }
     }
 
     @Test fun B_메시지칸_3줄에서_10줄까지_늘어남() {

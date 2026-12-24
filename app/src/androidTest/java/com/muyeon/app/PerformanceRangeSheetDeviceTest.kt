@@ -128,7 +128,7 @@ class PerformanceRangeSheetDeviceTest {
         fun UiDevice.tapDay(d: Int) { val p = dayCell(d); click(p.x, p.y) }
         val start = today.dayOfMonth
         device.tapDay(start)
-        assertNotNull(device.wait(Until.findObject(By.res("perf.date.hint").textContains("끝 날짜")), timeout))
+        assertNotNull(device.wait(Until.findObject(By.res("perf.date.hint").textContains("종료 날짜")), timeout))
         snap("2_date_start")
         assertApplyVisible("시작만 고름")
         val end = if (today.plusDays(2).monthValue == today.monthValue) start + 2 else start

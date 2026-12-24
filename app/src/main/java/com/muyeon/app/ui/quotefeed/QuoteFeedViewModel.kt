@@ -32,6 +32,8 @@ data class QuoteFeedUiState(
     /** 첫 페이지 실패(빈 목록과 다른 화면). */
     val errorMessage: String? = null,
     val moreError: String? = null,
+    /** ★ 2026-12-24 홈 카드에서 넘어온 요청 — 목록 첫 쪽에 없어도 상세 시트를 그린다. */
+    val handed: QuoteFeedItem? = null,
 )
 
 /**
@@ -88,6 +90,13 @@ class QuoteFeedViewModel(
 
     /** ★ 12-19 내 요청을 마감했다 — 그 카드만 목록에서 뺀다(진행 중 요청만 보이는 목록). */
     fun onClosed(id: Long) { _state.update { s -> s.copy(items = s.items.filterNot { it.id == id }) } }
+
+    /** 홈 카드에서 왔다 — 넘어온 요청을 한 번만 받는다. 열 요청이 있으면 그 번호. */
+    fun takeHanded(id: Long): Long? {
+        val item = QuoteFeedOpen.take(id) ?: return null
+        _state.update { it.copy(handed = item) }
+        return item.id
+    }
 
     private fun categoryParam() = _state.value.categoryId.takeIf { it != ALL }
 

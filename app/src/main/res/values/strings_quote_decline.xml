@@ -11,7 +11,7 @@
     <string name="quote_decline_reason_pay">급여 조건이 맞지 않아요</string>
     <string name="quote_decline_reason_full">일정이 꽉 차서 새 수업을 받기 어려워요</string>
     <string name="quote_decline_reason_format">원하시는 수업 방식(개인·그룹·방문)이 맞지 않아요</string>
-    <string name="quote_decline_reason_other">기타 (직접 적기)</string>
+    <string name="quote_decline_reason_other">기타 (직접 작성)</string>
     <string name="quote_decline_other_hint">요청하신 분께 전할 말을 적어 주세요 (200자)</string>
     <string name="quote_decline_submit">정중히 거절하기</string>
     <string name="quote_decline_done">정중히 전해 드렸어요</string>

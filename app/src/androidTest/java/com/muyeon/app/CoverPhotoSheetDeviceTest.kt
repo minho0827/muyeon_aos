@@ -111,17 +111,14 @@ class CoverPhotoSheetDeviceTest {
         gone(res("cover.sheet"))
     }
 
-    @Test fun 채용_예전대표이미지칸_시트에비트없음() {
-        open("coverJob")
-        find(By.text("채용 공고 등록"))
-        toTop(); find(By.text("발레")).click(); settle()
-        val card = scrollTo(By.text("이미지 업로드"))
+    /** ★ 12-24 채용은 한 페이지 — 큰 대표 이미지 칸 대신 작은 사진 줄(선택). 비트 칸 없음. */
+    @Test fun 채용_작은사진줄_비트없음() {
+        open("coverJob", "power" to false)
+        find(By.text("채용공고 등록"))
+        scrollTo(res("job.photo.add"))
         assertNull(maybe(res("cover.slot"), 800))
-        shot("01_job_original")
-        card.click(); settle()
-        checkPlainSheet("02_job_sheet")
-        tap(By.text("이미지 업로드")); tap(res("cover.cancel")); gone(res("cover.sheet"))
-        find(By.text("채용 공고 등록"))
+        assertNull(maybe(By.text("이미지 업로드"), 300))
+        shot("01_job_photos")
     }
 
     @Test fun 대타_예전칸_사진고르기_시트에비트없음() {

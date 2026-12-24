@@ -124,6 +124,8 @@ class PointsDebugActivity : ResultActivity() {
             }
             com.muyeon.app.ui.cover.debug.CoverStub.reset(intent.getBooleanExtra("cover", true), intent.getIntExtra("coverFail", 0))
             // ★ 12-18 파워 공고 — --ez power true(false = 스위치 꺼짐 404) · --ez powerSeen false(안내 본 적)
+            com.muyeon.app.ui.postingai.debug.PostingAiStub.reset(intent.getStringExtra("postingAi") ?: "ok")
+            if (!intent.getBooleanExtra("keepDraft", false)) getSharedPreferences("posting_draft", MODE_PRIVATE).edit().clear().commit()
             com.muyeon.app.ui.jobposting.power.debug.PowerStub.reset(intent.getBooleanExtra("power", true), intent.getBooleanExtra("powerSeen", false))
             com.muyeon.app.ui.blocks.debug.BlocksStub.reset(intent.getBooleanExtra("legacy", false))
             if (!intent.getBooleanExtra("keepDraft", false)) com.muyeon.app.ui.lesson.LessonWizardDraftStore(this).run { clear(null); clear(501) }
@@ -173,7 +175,7 @@ class PointsDebugActivity : ResultActivity() {
                 when (screen) {
                     "quote" -> Quote()
                     "home" -> Home()
-                    "coverJob", "coverSub", "coverCasting", "coverLesson" -> CoverWrite(screen)
+                    "coverJob", "coverSub", "jobEdit", "subEdit", "coverCasting", "coverLesson" -> CoverWrite(screen)
                     "blocksLesson", "blocksLessonEdit", "blocksJob", "blocksJobEdit" -> BlocksWrite(screen)
                     "lessonDetail" -> com.muyeon.app.ui.lesson.LessonContentDetailScreen(
                         api = remember { com.muyeon.app.ui.lesson.LessonBrowseApi(null) }, lessonProductId = 501,
@@ -315,6 +317,11 @@ class PointsDebugActivity : ResultActivity() {
                 api = remember { com.muyeon.app.ui.jobposting.JobPostingApi(null) }, jobId = null, onClose = { finish() }, onSaved = { saved = true },
                 prefillId = intent.getStringExtra("prefill"),
             )
+            // ★ 12-24 임시저장(602 · 702) · 마감(603) 공고 고치기.
+            "jobEdit" -> com.muyeon.app.ui.jobposting.JobPostingWizardScreen(
+                api = remember { com.muyeon.app.ui.jobposting.JobPostingApi(null) }, jobId = intent.getIntExtra("id", 602), onClose = { finish() }, onSaved = { saved = true },
+            )
+            "subEdit" -> com.muyeon.app.ui.subwizard.SubWizardScreen(onClose = { finish() }, onCreated = { saved = true }, editId = intent.getIntExtra("id", 702).toLong())
             "coverSub" -> com.muyeon.app.ui.subwizard.SubWizardScreen(onClose = { finish() }, onCreated = { saved = true })
             "coverCasting" -> com.muyeon.app.ui.castingstage.create.CastingCreateScreen(
                 api = remember { com.muyeon.app.ui.castingstage.data.CastingStageApi(null) }, onClose = { finish() }, onCreated = { saved = true },
