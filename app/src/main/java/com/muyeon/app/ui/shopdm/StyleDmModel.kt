@@ -41,11 +41,15 @@ enum class StyleDmError { FAILED, LIMIT, BLOCKED, LOGIN }
 /** StyleDmBar · StyleDmSheet 가 함께 보는 화면 상태 하나. */
 data class StyleDmUiState(
     val bar: StyleDmBarState = StyleDmBarState.Loading,
+    /** ★ 2026-12-24 X 로 닫음 — 모델이 브라우저 화면마다 새로 생겨, 나갔다 다시 들어오면 다시 보인다. */
+    val closed: Boolean = false,
     val sheetOpen: Boolean = false,
     val input: String = "",
     val sending: Boolean = false,
     val error: StyleDmError? = null,
 ) {
+    /** 줄이 자리를 차지하는지(뼈대 포함). */
+    val showsBar: Boolean get() = !closed && bar !is StyleDmBarState.Hidden
     val target: StyleDmTarget? get() = (bar as? StyleDmBarState.Ready)?.target
 }
 
@@ -120,6 +124,9 @@ class StyleDmModel(
         if (!t.canMessage) return
         _state.update { it.copy(sheetOpen = true, error = null) }
     }
+
+    /** 줄의 X — 로그인하고 돌아와 다시 받아도(load) 닫힌 채로 둔다. */
+    fun closeBar() = _state.update { it.copy(closed = true) }
 
     fun closeSheet() = _state.update { it.copy(sheetOpen = false, error = null) }
 

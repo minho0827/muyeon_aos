@@ -10,13 +10,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,6 +35,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,7 +78,7 @@ private val SkeletonBar = Color(0xFFD9D9DE)
  *   브라우저가 다 올라온 뒤 0.1초 늦게 아래에서 0.2초에 올라온다. 쇼핑몰 안에서 이동해도 자리를 지킨다.
  */
 @Composable
-fun StyleDmBar(bar: StyleDmBarState, onSend: () -> Unit, modifier: Modifier = Modifier) {
+fun StyleDmBar(bar: StyleDmBarState, onSend: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
     if (bar is StyleDmBarState.Hidden) return
     // 처음 한 번만 올라온다(회전·다시 그리기에는 다시 하지 않는다).
     var entered by rememberSaveable { mutableStateOf(false) }
@@ -90,14 +94,14 @@ fun StyleDmBar(bar: StyleDmBarState, onSend: () -> Unit, modifier: Modifier = Mo
             .testTag("styleDmBar"),
     ) {
         when (bar) {
-            is StyleDmBarState.Ready -> ReadyBar(bar.target, onSend)
+            is StyleDmBarState.Ready -> ReadyBar(bar.target, onSend, onClose)
             else -> SkeletonBar()
         }
     }
 }
 
 @Composable
-private fun ReadyBar(t: StyleDmTarget, onSend: () -> Unit) {
+private fun ReadyBar(t: StyleDmTarget, onSend: () -> Unit, onClose: () -> Unit) {
     val shape = RoundedCornerShape(StyleDmTimings.BAR_CORNER_DP.dp)
     val sub = t.responseRateLabel ?: t.responseLabel
     Row(
@@ -107,7 +111,7 @@ private fun ReadyBar(t: StyleDmTarget, onSend: () -> Unit) {
             .shadow(8.dp, shape)
             .clip(shape)
             .background(BarBg)
-            .padding(start = 10.dp, end = 8.dp),
+            .padding(start = 10.dp, end = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         com.muyeon.app.ui.quote.QuoteAvatar(t.recipient.image, t.recipient.name, 36.dp)
@@ -127,14 +131,24 @@ private fun ReadyBar(t: StyleDmTarget, onSend: () -> Unit) {
         Spacer(Modifier.width(8.dp))
         Text(
             stringResource(R.string.shopdm_bar_send),
-            fontFamily = customFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Color.White,
+            fontFamily = customFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 18.sp, color = Color.White, maxLines = 1,
+            // 높이 고정 — 큰 글자에서도 버튼이 줄 위아래 끝에 닿지 않게.
             modifier = Modifier
+                .height(42.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(BarButton)
                 .clickable(onClick = onSend)
-                .padding(horizontal = 14.dp, vertical = 9.dp)
+                .padding(horizontal = 14.dp)
+                .wrapContentHeight()
                 .testTag("styleDmBar.send"),
         )
+        // ★ 2026-12-24 줄 오른쪽 끝 X — 이 화면을 나갔다 다시 들어올 때까지 숨긴다. 누르는 칸 40 × 줄 높이.
+        Box(
+            Modifier.width(40.dp).fillMaxHeight().clickable(onClick = onClose).testTag("styleDmBar.close"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(painterResource(R.drawable.ic_pv_close), stringResource(R.string.common_close), Modifier.size(18.dp), tint = BarSub)
+        }
     }
 }
 
@@ -143,7 +157,7 @@ private fun ReadyBar(t: StyleDmTarget, onSend: () -> Unit) {
 private fun SkeletonBar() {
     val shape = RoundedCornerShape(StyleDmTimings.BAR_CORNER_DP.dp)
     Row(
-        Modifier.fillMaxWidth().height(StyleDmTimings.BAR_HEIGHT_DP.dp).clip(shape).background(Skeleton).padding(start = 10.dp, end = 8.dp),
+        Modifier.fillMaxWidth().height(StyleDmTimings.BAR_HEIGHT_DP.dp).clip(shape).background(Skeleton).padding(start = 10.dp, end = 42.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(36.dp).clip(CircleShape).background(SkeletonBar))

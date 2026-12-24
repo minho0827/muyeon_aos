@@ -61,7 +61,6 @@ import com.muyeon.app.R
 import com.muyeon.app.ui.components.MuyeonToastData
 import com.muyeon.app.ui.components.MuyeonToastHost
 import com.muyeon.app.ui.components.MuyeonToastTimings
-import com.muyeon.app.ui.shopdm.reservesSpace
 import com.muyeon.app.ui.theme.AppColors
 import com.muyeon.app.ui.theme.AppTypography
 
@@ -183,10 +182,10 @@ fun InAppBrowserScreen(
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             // 줄(또는 같은 크기 뼈대)이 보이는 동안은 웹 내용 아래에 그만큼 자리를 비운다 — 줄이 내용을 가리지 않게.
-            val dmBar = styleDm?.state?.collectAsState()?.value?.bar
+            val dmState = styleDm?.state?.collectAsState()?.value
             // ★ 12-05 주문·결제·장바구니 화면에서는 줄을 숨긴다(결제 버튼을 가리지 않게). 다른 화면으로 가면 다시 보인다.
             val onCheckout = com.muyeon.app.ui.shopdm.StyleDmCheckoutUrl.isCheckout(current)
-            val reserve = dmBar?.reservesSpace() == true && !onCheckout
+            val reserve = dmState?.showsBar == true && !onCheckout
             AndroidView(
                 factory = { web },
                 modifier = Modifier.fillMaxSize().padding(bottom = if (reserve) com.muyeon.app.ui.shopdm.StyleDmTimings.BAR_SLOT_DP.dp else 0.dp),

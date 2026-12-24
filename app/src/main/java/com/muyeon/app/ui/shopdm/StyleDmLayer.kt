@@ -58,12 +58,12 @@ fun StyleDmLayer(model: StyleDmModel, currentUrl: String, onLogin: () -> Unit, m
 
     // ★ 12-05 주문·결제 화면에서는 줄을 숨긴다(이미 열린 메시지 창은 그대로).
     androidx.compose.animation.AnimatedVisibility(
-        visible = !hideBar,
+        visible = !hideBar && !state.closed,
         enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInVertically { it },
         exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.slideOutVertically { it },
         modifier = modifier,
     ) {
-        StyleDmBar(state.bar, onSend = model::openSheet)
+        StyleDmBar(state.bar, onSend = model::openSheet, onClose = model::closeBar)
     }
     val target = state.target
     if (state.sheetOpen && target != null) {
@@ -78,6 +78,3 @@ fun StyleDmLayer(model: StyleDmModel, currentUrl: String, onLogin: () -> Unit, m
         )
     }
 }
-
-/** 웹 내용 아래에 줄 자리를 잡아야 하는지(뼈대·줄이 보일 때). */
-fun StyleDmBarState.reservesSpace(): Boolean = this !is StyleDmBarState.Hidden
