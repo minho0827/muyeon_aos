@@ -84,7 +84,7 @@ val viewModelModule = module {
     viewModel { p -> com.muyeon.app.ui.postingdetail.PostingDetailViewModel(p.get(), p.get(), get(), get(), get(), get(), get(), get()) }
     viewModel { com.muyeon.app.ui.recruit.HireViewModel(get(), get(), get(), get(), get(), get()) }
     viewModel { com.muyeon.app.ui.recruit.SubsViewModel(get(), get()) }
-    viewModel { p -> com.muyeon.app.ui.subwizard.SubWizardViewModel(get(), get(), get(), p.getOrNull()) }
+    viewModel { p -> com.muyeon.app.ui.subwizard.SubWizardViewModel(get(), get(), get(), p.getOrNull(), drafts = get(), draftTitle = androidContext().getString(com.muyeon.app.R.string.posting_draft_title)) }
     viewModel { com.muyeon.app.ui.home.HomeViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     // ★ 2026-11-08 고객센터(공지·FAQ)
     viewModel { com.muyeon.app.ui.support.NoticeListViewModel(get()) }
@@ -136,6 +136,13 @@ val viewModelModule = module {
     // ★ 2026-12-18 파워 공고 — 공고 쓰기 칸 · 내 공고 스타일 바꾸기 · 다시 올리기.
     single<com.muyeon.app.ui.jobposting.power.PowerRepository> { com.muyeon.app.ui.jobposting.power.PowerApi(com.muyeon.app.ui.common.NativeHttp(androidContext())) }
     viewModel { com.muyeon.app.ui.jobposting.power.PowerWriteViewModel(get(), get(), get()) }
+    // ★ 2026-12-24 채용공고 한 페이지(인자: api, 공고 번호(0 = 새 공고), 미리 채움 번호) · 공고 AI 쓰기(종류별) · 쓰던 새 공고 보관.
+    single<com.muyeon.app.ui.jobposting.form.PostingDraftStore> { com.muyeon.app.ui.jobposting.form.PrefsPostingDraftStore(androidContext()) }
+    viewModel { p -> com.muyeon.app.ui.jobposting.form.JobFormViewModel(androidContext(), p[0], p.get<Int>(1).takeIf { it > 0 }, p.get<String>(2).ifBlank { null }, get(), get()) }
+    single<com.muyeon.app.ui.postingai.PostingAiSource> { com.muyeon.app.ui.postingai.PostingAiApi(androidContext()) }
+    com.muyeon.app.ui.postingai.PostingAiKind.entries.forEach { k ->
+        viewModel(org.koin.core.qualifier.named(k)) { com.muyeon.app.ui.postingai.PostingAiViewModel(k, get(), get(), get()) }
+    }
     viewModel { com.muyeon.app.ui.jobposting.power.PostingPowerViewModel(get(), get(), get()) }
     single<com.muyeon.app.ui.quote.boost.QuoteBoostRepository> { com.muyeon.app.ui.quote.boost.QuoteBoostApi(com.muyeon.app.ui.common.NativeHttp(androidContext())) }
     viewModel { p -> com.muyeon.app.ui.quote.boost.QuoteBoostViewModel(p.get(), get(), get()) }
@@ -197,7 +204,10 @@ val viewModelModule = module {
     viewModel { p -> com.muyeon.app.ui.castingmaterial.CastingMaterialsViewModel(p.get(), get()) }
     // ★ 2026-11-08 묶음 3 — 대타공고 수정(같은 대타 입력 폼 · 인자: 공고 id) · 커뮤니티 글쓰기/수정(인자: 고칠 글 id 또는 null)
     viewModel(org.koin.core.qualifier.named(com.muyeon.app.ui.subwizard.SubWizardViewModel.EDIT)) { p ->
-        com.muyeon.app.ui.subwizard.SubWizardViewModel(get(), get(), get(), null, get(), p.get<Long>())
+        com.muyeon.app.ui.subwizard.SubWizardViewModel(
+            get(), get(), get(), null, get(), p.get<Long>(), draftTitle = androidContext().getString(com.muyeon.app.R.string.posting_draft_title),
+            removeSub = { id -> com.muyeon.app.ui.jobposting.JobPostingApi(com.muyeon.app.utils.TokenManager.getAccessToken(androidContext())).remove("SUB", id.toInt()) },
+        )
     }
     viewModel { p -> com.muyeon.app.ui.communitywrite.CommunityWriteViewModel(p.getOrNull(), get(), get()) }
     // ★ 2026-12-05 스타일 탭

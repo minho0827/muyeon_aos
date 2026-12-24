@@ -69,6 +69,16 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 import com.muyeon.app.ui.components.MainTopBar
+import com.muyeon.app.ui.jobposting.form.PostingExitDialog
+import com.muyeon.app.ui.jobposting.form.PostingResumeDialog
+import com.muyeon.app.ui.postingai.PostingAiButton
+import com.muyeon.app.ui.postingai.PostingAiContext
+import com.muyeon.app.ui.postingai.PostingAiHost
+import com.muyeon.app.ui.postingai.PostingAiKind
+import com.muyeon.app.ui.postingai.PostingAiViewModel
+import com.muyeon.app.ui.postingai.PostingFact
+import androidx.compose.runtime.collectAsState
+import kotlinx.coroutines.flow.drop
 import com.muyeon.app.ui.lesson.LessonMultiDateCalendar
 import com.muyeon.app.ui.subwizard.components.SubChipGroup
 import com.muyeon.app.ui.subwizard.components.SubFormSection
@@ -90,6 +100,8 @@ fun SubWizardScreen(
     editId: Long? = null,
     vm: SubWizardViewModel = if (editId == null) koinViewModel { org.koin.core.parameter.parametersOf(prefillId) }
         else koinViewModel(qualifier = org.koin.core.qualifier.named(SubWizardViewModel.EDIT)) { org.koin.core.parameter.parametersOf(editId) },
+    /** ★ 12-24 대타공고 AI로 쓰기. */
+    ai: PostingAiViewModel = koinViewModel(qualifier = org.koin.core.qualifier.named(PostingAiKind.SUB)),
 ) {
     val context = LocalContext.current
     vm.titleTemplate = stringResource(R.string.subwiz_auto_title)
@@ -97,19 +109,26 @@ fun SubWizardScreen(
     vm.targetLabel = { targetText[it] ?: it }
     var regionPicker by remember { mutableStateOf(false) }
     val required = com.muyeon.app.ui.common.rememberRequiredForm()
-    BackHandler(onBack = onClose)
+    vm.aiIds = { ai.clientKey to ai.runId }
+    BackHandler(enabled = !vm.askExit, onBack = vm::requestExit)
+    // 쓰는 동안 기기에 남긴다(새 공고만).
+    LaunchedEffect(vm) { androidx.compose.runtime.snapshotFlow { Triple(vm.answers.toMap(), vm.title, vm.academy) }.drop(1).collect { vm.keep() } }
     LaunchedEffect(vm) {
         vm.events.collect { e ->
             when (e) {
                 is SubWizardEvent.Created -> { Toast.makeText(context, R.string.subwiz_done, Toast.LENGTH_SHORT).show(); onCreated(e.id) }
                 is SubWizardEvent.Updated -> { Toast.makeText(context, R.string.b3_subedit_done, Toast.LENGTH_SHORT).show(); onCreated(e.id) }
+                SubWizardEvent.Closed -> onClose()
+                is SubWizardEvent.DraftSaved -> { Toast.makeText(context, R.string.posting_draft_saved, Toast.LENGTH_SHORT).show(); onCreated(e.id) }
+                is SubWizardEvent.Removed -> onCreated(e.id)
+                is SubWizardEvent.Restored -> ai.restore(e.aiKey, e.aiRunId)
                 is SubWizardEvent.Failed -> Toast.makeText(context, e.message, Toast.LENGTH_LONG).show()
             }
         }
     }
 
     Column(Modifier.fillMaxSize().background(AppColors.Surface).navigationBarsPadding().imePadding()) {
-        MainTopBar(stringResource(if (vm.isEdit) R.string.b3_subedit_title else R.string.subwiz_title), primary = false, onBack = onClose)
+        MainTopBar(stringResource(if (vm.isEdit) R.string.b3_subedit_title else R.string.subwiz_title), primary = false, onBack = vm::requestExit)
         // ★ 2026-11-08 묶음 3 — 수정: 기존 공고를 읽는 동안·못 읽었을 때.
         if (!vm.loaded) {
             com.muyeon.app.ui.subwizard.components.SubEditLoading(vm.loadFailed, Modifier.weight(1f))
@@ -118,7 +137,7 @@ fun SubWizardScreen(
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
             if (vm.isEdit) com.muyeon.app.ui.subwizard.components.SubEditNotice(vm.dispatchLocked, vm.payLocked)
             else Text(stringResource(R.string.subwiz_form_intro), style = AppTypography.Body14, color = AppColors.TextSub, modifier = Modifier.padding(top = 12.dp))
-            vm.fields.forEach { f -> FieldSection(vm, f, required) { regionPicker = true } }
+            vm.fields.forEach { f -> FieldSection(vm, f, required, ai) { regionPicker = true } }
             // 제목(자동 — 고칠 수 있음) · 학원 이름
             SubFormSection(stringResource(R.string.subwiz_f_title), required = true, check = required to "title", filled = vm.title.isNotBlank()) {
                 TextBox(vm.title, stringResource(R.string.subwiz_title_hint), onChange = vm::editTitle)
@@ -145,6 +164,9 @@ fun SubWizardScreen(
             )
         }
     }
+    PostingAiHost(ai, vm.aiContext()) { vm.putAi(it.title, it.text) }
+    if (vm.askResume) PostingResumeDialog(vm::resume, vm::startNew)
+    if (vm.askExit) PostingExitDialog(vm.exitMode, vm::saveAndExit, vm::discardAndExit, vm::cancelExit)
     if (regionPicker) Box(Modifier.fillMaxSize().background(AppColors.Surface)) {
         QuoteRegionPicker(
             token = TokenManager.getAccessToken(context),
@@ -158,15 +180,25 @@ fun SubWizardScreen(
     }
 }
 
+/** AI 재료 — 이미 고른 값(보이는 글자). 칩은 장르 · 대상 · 분야로 거른다. */
+@Composable
+private fun SubWizardViewModel.aiContext(): PostingAiContext {
+    val facts = fields.filter { it.type != SubFieldType.TEXT && it.type != SubFieldType.IMAGE }.mapNotNull { f ->
+        val v = if (f.type == SubFieldType.TIME) classTime().orEmpty() else answer(f.id).values.map { optionLabel(f.id, it) }.joinToString(", ")
+        v.takeIf { it.isNotBlank() }?.let { PostingFact(sectionLabel(f.id), it) }
+    }
+    return PostingAiContext(genre, answer(SubWizardQuestions.TARGET).values + answer(SubWizardQuestions.FIELDS).values, facts, answer(SubWizardQuestions.DESC).text.orEmpty())
+}
+
 /** 항목 하나 — 종류에 맞는 입력(칩·달력·시간·지역·글·사진). */
 @Composable
-private fun FieldSection(vm: SubWizardViewModel, f: SubField, required: com.muyeon.app.ui.common.RequiredForm, onPickRegion: () -> Unit) {
+private fun FieldSection(vm: SubWizardViewModel, f: SubField, required: com.muyeon.app.ui.common.RequiredForm, ai: PostingAiViewModel, onPickRegion: () -> Unit) {
     val filled = when (f.type) {
         SubFieldType.TIME -> vm.classTime() != null
         SubFieldType.TEXT, SubFieldType.IMAGE -> true
         else -> !vm.answer(f.id).isEmpty
     }
-    SubFormSection(sectionLabel(f.id), required = f.required, check = required to f.id, filled = filled) {
+    SubFormSection(sectionLabel(f.id), required = f.required, check = required to f.id, filled = filled, trailing = if (f.type == SubFieldType.TEXT) ({ PostingAiButton(ai.state.collectAsState().value, ai::open) }) else null) {
         when (f.type) {
             SubFieldType.CHIPS, SubFieldType.SINGLE, SubFieldType.MULTI ->
                 SubChipGroup(f.options, vm.answer(f.id).values, { optionLabel(f.id, it) }) { vm.toggle(f, it) }

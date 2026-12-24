@@ -8,7 +8,7 @@ import org.json.JSONObject
  *  고른 스타일은 프로필(공개 강사 상세)과 보내는 견적(회원이 받은 견적 카드)에 함께 보인다.
  *  맞춤 매칭·추천 순서에는 쓰지 않는다(사용자 결정 12-20).
  *
- *  서버 이름: 프로필 저장 body · 프로필 응답 `lessonStyles`, 받은 견적 `teacherLessonStyles`, 강사가 여는 GET /quotes/:id `myLessonStyles`.
+ *  서버 이름: 프로필 저장 body · 프로필 응답 `lessonStyles`, 받은 견적 `teacherLessonStyles`.
  */
 object LessonStyles {
     const val MAX = 3

@@ -28,6 +28,8 @@ data class SubEditForm(
     val payLocked: Boolean,
     /** ★ 12-17 서버가 붙인 coverDefault.id(사진 없고 스위치 켜짐일 때만). */
     val coverDefaultId: Int? = null,
+    /** ★ 12-24 지금 상태(DRAFT · OPEN · HOLD · CLOSED). */
+    val status: String? = null,
 )
 
 /**
@@ -55,6 +57,9 @@ data class SubUpdate(
     /** ★ 12-17 true 면 coverDefaultId 를 보낸다(null = 고른 것 지우기). */
     val sendCover: Boolean = false,
     val coverDefaultId: Int? = null,
+    /** ★ 12-24 null 이면 상태를 바꾸지 않는다(올린 공고 수정). 임시저장 → 등록은 OPEN. */
+    val status: String? = null,
+    val aiRunId: Int? = null,
 )
 
 /** 커뮤니티 글(POST·PATCH /community/posts) — 웹 CommunityWrite payload. 사진은 올린 주소(최대 10장). */

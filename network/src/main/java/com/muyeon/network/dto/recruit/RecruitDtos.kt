@@ -71,12 +71,14 @@ data class SubRowDto(
 /** POST /subs 본문(CreateSubDto). null 칸은 보내지 않는다(Moshi 기본). */
 @JsonClass(generateAdapter = true)
 data class SubCreateBody(
-    val title: String, val academy: String?, val genre: String, val target: String, val fields: List<String>,
-    val scheduleType: String, val classDate: String, val classTime: String, val classCount: Int,
+    val title: String, val academy: String?, val genre: String?, val target: String?, val fields: List<String>,
+    val scheduleType: String?, val classDate: String?, val classTime: String?, val classCount: Int?,
     val region: String?, val regionCode: String?, val salary: String?, val pay: String?, val description: String?,
     val career: String? = null, val image: String? = null,
     /** ★ 12-17 대표 사진 기본 이미지(비트) 번호 — null 이면 안 보냄. */
     val coverDefaultId: Int? = null,
+    /** ★ 12-24 DRAFT | OPEN · 넣은 AI 공고 글 번호. */
+    val status: String? = null, val aiRunId: Int? = null,
 )
 
 @JsonClass(generateAdapter = true)

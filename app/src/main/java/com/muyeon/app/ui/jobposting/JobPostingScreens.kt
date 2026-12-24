@@ -1,5 +1,6 @@
 package com.muyeon.app.ui.jobposting
 
+import androidx.compose.ui.semantics.selected
 import com.muyeon.app.ui.common.setEdgeContent
 
 import com.muyeon.app.ui.common.appliedPills
@@ -627,7 +628,7 @@ internal fun JobChips(
                         color = if (on) Color.White else MuyeonColors.textSub,
                         modifier = Modifier.weight(1f).clip(RoundedCornerShape(50))
                             .background(if (on) MuyeonColors.primary else Color(0xFFF2F2F7))
-                            .clickable { onToggle(v) }.padding(vertical = 8.dp, horizontal = 2.dp),
+                            .semantics { this.selected = on }.clickable { onToggle(v) }.padding(vertical = 8.dp, horizontal = 2.dp),
                     )
                 }
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }

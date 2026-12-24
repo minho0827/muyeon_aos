@@ -129,7 +129,7 @@ object JobPostingOptions {
 
 /** 등록 폼 옵션 — 웹 jobOptions/subOptions 와 **값 계약**. */
 object JobFormOptions {
-    val genres = listOf("발레", "한국무용", "현대무용", "실용무용", "바레", "발레핏", "필라테스")
+    val genres = listOf("발레", "한국무용", "현대무용", "실용무용", "뮤지컬", "바레", "발레핏", "필라테스") // ★ 12-24 웹 · AI 와 같게 뮤지컬 추가
     // ANY(상관없음)는 채용공고 허용 경력 전용 — 고르면 다른 경력은 해제된다(iOS·웹과 동일).
     val careerLevels = listOf(
         "ANY" to "상관없음", "NEW" to "신입", "Y1_3" to "1~3년", "Y3_5" to "3~5년", "Y5_10" to "5~10년", "Y10" to "10년 이상",
@@ -198,6 +198,8 @@ data class JobForm(
     var coverDefaultId: Int? = null,
     /** ★ 12-17 상세 내용 = 글 · 사진 블록(PACERA 글쓰기). null = 아직 안 만듦(예전 칸에서 만든다 — [withBlocks]). */
     var blocks: List<com.muyeon.app.ui.blocks.ContentBlock>? = null,
+    /** ★ 12-24 넣은 AI 공고 글 번호(POST /posting-ai) — 저장할 때만 싣는다. */
+    var aiRunId: Int? = null,
 ) {
     /** 블록이 없으면 예전 칸(상세 설명 + 상세 이미지)으로 만든다. 끝은 늘 빈 글 칸. */
     fun withBlocks(): JobForm =
@@ -215,7 +217,9 @@ data class JobForm(
     fun toJson(isEdit: Boolean = false): JSONObject = JSONObject().apply {
         put("title", title)
         putOpt("academy", academy); putOpt("genre", genre)
-        putOpt("region", region); putOpt("regionCode", regionCode)
+        // 서버 region 은 필수 글자 — 임시저장은 안 골랐어도 빈 글자로 보낸다.
+        if (region == null && status == "DRAFT") put("region", "") else putOpt("region", region)
+        putOpt("regionCode", regionCode); putOpt("aiRunId", aiRunId)
         fields?.let { put("fields", JSONArray(it)) }
         putOpt("target", target)
         if (isEdit) put("imageUrl", imageUrl.orEmpty()) else putOpt("imageUrl", imageUrl)
@@ -256,6 +260,8 @@ data class JobForm(
             val d = o.optJSONObject("details") ?: JSONObject()
             return JobForm(
                 title = o.optString("title"),
+                // ★ 12-24 상태를 읽어야 마감 · 보류 공고를 고칠 때 다시 공개로 바뀌지 않는다.
+                status = o.stringOrNull("status"),
                 academy = o.stringOrNull("academy"), genre = o.stringOrNull("genre"),
                 region = o.stringOrNull("region"), regionCode = o.stringOrNull("regionCode"),
                 fields = o.stringList("fields"),

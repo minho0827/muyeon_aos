@@ -110,6 +110,9 @@ class PointShortageState internal constructor(shortage: PointShortage?, collecti
             "SUB_DISPATCH" -> R.string.points_feature_sub_urgent
             "AI_TEXT" -> R.string.points_feature_ai_text
             "AI_IMAGE" -> R.string.points_feature_ai_image
+            "AI_JOB_POSTING" -> R.string.posting_ai_feature_job
+            "AI_JOB_IMAGE" -> R.string.ai_image_feature
+            "AI_SUB_POSTING" -> R.string.posting_ai_feature_sub
             "AUTO_QUOTE" -> R.string.points_feature_auto_quote
             "REMIND" -> R.string.points_feature_realert
             "PROPOSAL", "RECRUIT_OFFER" -> R.string.points_feature_proposal

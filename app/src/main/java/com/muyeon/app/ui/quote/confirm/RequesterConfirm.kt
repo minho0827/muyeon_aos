@@ -38,7 +38,7 @@ data class RequesterConfirm(
         const val BUCKETS = 5
 
         /** 불러오는 동안 자리만 잡는 값(투명하게 그린다). */
-        val PLACEHOLDER = RequesterConfirm(0, 0, null, null, List(BUCKETS) { 0 }, 0, 0, 0)
+        val PLACEHOLDER = RequesterConfirm(8, 7, 88, 42, listOf(3, 2, 1, 1, 0), 5, 2, 71)
 
         /** `requesterConfirm` 객체 → 값. 없거나 모양이 틀리면 null. */
         fun from(o: JSONObject?): RequesterConfirm? {

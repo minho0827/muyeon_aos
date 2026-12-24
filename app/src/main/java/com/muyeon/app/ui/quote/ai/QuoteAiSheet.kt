@@ -61,7 +61,7 @@ import com.muyeon.app.ui.reqlist.reqStyle
 import com.muyeon.domain.model.points.PointShortage
 
 /** 주황 톤온톤 + 따뜻한 회색(초록·빨강 없음). */
-private object QaiColor {
+internal object QaiColor {
     val Ink = Color(0xFF101116)
     val Grey0 = Color(0xFFF4F4F4)
     val Grey4 = Color(0xFFAFAFAF)
@@ -114,6 +114,7 @@ fun QuoteAiSheet(ui: QuoteAiUiState, balance: Long?, toast: MuyeonToastData?, ac
         ModalBottomSheet(
             onDismissRequest = actions.onClose,
             sheetState = rememberMuyeonSheetState(skipPartiallyExpanded = true, confirmValueChange = { it != SheetValue.Hidden || !loading }),
+            properties = androidx.compose.material3.ModalBottomSheetProperties(shouldDismissOnBackPress = !loading), // 만드는 중 뒤로가기로 숨지 않게
             containerColor = Color.White,
         ) {
             Box(Modifier.fillMaxWidth().semantics { testTagsAsResourceId = true }) {
@@ -144,18 +145,18 @@ fun QuoteAiSheet(ui: QuoteAiUiState, balance: Long?, toast: MuyeonToastData?, ac
 }
 
 @Composable
-private fun Title(text: String) = Text(
+internal fun QaiTitle(text: String) = Text(
     text, style = reqStyle(17f, 800, QaiColor.Ink), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
 )
 
 @Composable
-private fun Label(text: String) = Text(text, style = reqStyle(12f, 700, QaiColor.Grey6), modifier = Modifier.padding(top = 2.dp))
+internal fun QaiLabel(text: String) = Text(text, style = reqStyle(12f, 700, QaiColor.Grey6), modifier = Modifier.padding(top = 2.dp))
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PickBody(ui: QuoteAiUiState, balance: Long?, actions: QuoteAiSheetActions) {
     val info = ui.info
-    Title(stringResource(R.string.quote_ai_sheet_title))
+    QaiTitle(stringResource(R.string.quote_ai_sheet_title))
     val req = info?.request
     if (req != null && !req.isEmpty) {
         Column(
@@ -179,11 +180,11 @@ private fun PickBody(ui: QuoteAiUiState, balance: Long?, actions: QuoteAiSheetAc
             }
         }
     }
-    Label(stringResource(R.string.quote_ai_tone))
-    ToneTabs(ui.tone, actions.onTone)
+    QaiLabel(stringResource(R.string.quote_ai_tone))
+    QaiToneTabs(ui.tone, actions.onTone)
     val profile = info?.profile.orEmpty()
     if (profile.isNotEmpty()) {
-        Label(stringResource(R.string.quote_ai_profile))
+        QaiLabel(stringResource(R.string.quote_ai_profile))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             profile.forEach { p ->
                 val off = p.key in ui.exclude
@@ -224,7 +225,7 @@ private fun LoadingBody(again: Boolean) {
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
     ) {
         CircularProgressIndicator(color = MuyeonTone.OR500, trackColor = MuyeonTone.OR100, strokeWidth = 4.dp, modifier = Modifier.size(40.dp))
-        Title(stringResource(R.string.quote_ai_loading))
+        QaiTitle(stringResource(R.string.quote_ai_loading))
         Text(
             stringResource(if (again) R.string.quote_ai_loading_again else R.string.quote_ai_loading_first),
             style = reqStyle(12f, 500, QaiColor.Grey6), textAlign = TextAlign.Center,
@@ -236,8 +237,8 @@ private fun LoadingBody(again: Boolean) {
 private fun ResultBody(ui: QuoteAiUiState, actions: QuoteAiSheetActions) {
     val b = ui.bundle
     val left = b?.left ?: 0
-    Title(stringResource(R.string.quote_ai_result_title))
-    ToneTabs(ui.tone, actions.onTone)
+    QaiTitle(stringResource(R.string.quote_ai_result_title))
+    QaiToneTabs(ui.tone, actions.onTone)
     Text(
         b?.text.orEmpty(),
         style = reqStyle(14f, 500, QaiColor.Ink, 1.65f),
@@ -251,7 +252,7 @@ private fun ResultBody(ui: QuoteAiUiState, actions: QuoteAiSheetActions) {
 }
 
 @Composable
-private fun ToneTabs(value: QuoteAiTone, onChange: (QuoteAiTone) -> Unit) {
+internal fun QaiToneTabs(value: QuoteAiTone, onChange: (QuoteAiTone) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(
             QuoteAiTone.POLITE to R.string.quote_ai_tone_polite,

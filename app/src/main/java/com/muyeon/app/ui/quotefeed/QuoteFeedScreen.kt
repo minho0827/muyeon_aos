@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
@@ -53,6 +54,7 @@ import com.muyeon.app.ui.theme.Dimensions
  * 홈 '레슨을 찾는 회원들' 전체보기 — 레슨 전체보기(LessonListScreen)와 같은 틀(주황 위 바 · 장르 칩 · 그리드/목록 전환).
  *   위 안내(웹 AvailableQuotes GuideBanner) · 2열 카드(홈 카드 그대로) 또는 한 줄 목록. 누르면 견적 응답 화면(/availableQuotes/:id).
  *
+ * @param openId 홈 카드에서 온 요청 — 상세 시트를 바로 연다
  * @param onOpenPath 웹 주소로 열기(앱 화면이 있으면 앱 — NativeRoutes)
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -61,6 +63,7 @@ fun QuoteFeedScreen(
     viewModel: QuoteFeedViewModel,
     onBack: () -> Unit,
     onOpenPath: (String) -> Unit,
+    openId: Long? = null,
 ) {
     val s by viewModel.state.collectAsStateWithLifecycle()
     val grid = rememberLazyGridState()
@@ -75,6 +78,7 @@ fun QuoteFeedScreen(
     val chips = viewModel.categoryOptions.map { id -> ChipOption(id, if (id == QuoteFeedViewModel.ALL) all else QuoteFeedLabels.genre(id) ?: id) }
     // ★ 2026-12-19 카드를 누르면 요청서 상세 시트(일반 회원 · 비회원 · 내 요청 버튼). 새 카드 칸이 없으면(예전 서버) 예전 화면.
     var sheetId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Long?>(null) }
+    LaunchedEffect(openId) { openId?.let(viewModel::takeHanded)?.let { sheetId = it } }
     val loggedIn = !com.muyeon.app.utils.TokenManager.getAccessToken(context).isNullOrEmpty()
     val open: (com.muyeon.domain.model.quotefeed.QuoteFeedItem) -> Unit = { q ->
         val viewer = reqViewerOf(q.isMine, loggedIn, s.canBrowseAll)
@@ -161,7 +165,7 @@ fun QuoteFeedScreen(
         // ★ 12-19 사용자: 강사가 요청을 보는 목록이라 [레슨 요청] 떠 있는 카드 없음.
 
     // 요청서 상세 시트 — 일반 회원 · 비회원 · 내 요청.
-    val sheetItem = s.items.firstOrNull { it.id == sheetId }
+    val sheetItem = s.items.firstOrNull { it.id == sheetId } ?: s.handed?.takeIf { it.id == sheetId }
     var shown by remember { mutableStateOf<com.muyeon.domain.model.quotefeed.QuoteFeedItem?>(null) }
     if (sheetItem != null) shown = sheetItem
     var confirmClose by remember { mutableStateOf(false) }

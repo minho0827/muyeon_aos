@@ -100,8 +100,7 @@ import org.koin.compose.koinInject
 /** 작성 화면 4상태. [Closed] = 마감 · 취소 · 이미 보냄(보낼 수 없는 요청). */
 sealed interface QuoteComposeUiState {
     data object Loading : QuoteComposeUiState
-    /** [myLessonStyles] = 강사 본인 프로필의 내 레슨 스타일(★ 12-20, 서버 myLessonStyles · 없으면 빈 목록). */
-    data class Content(val quote: QuoteFull, val myLessonStyles: List<String> = emptyList()) : QuoteComposeUiState
+    data class Content(val quote: QuoteFull) : QuoteComposeUiState
     data class Closed(val alreadySent: Boolean) : QuoteComposeUiState
     data class Error(val message: String?) : QuoteComposeUiState
 }
@@ -127,7 +126,7 @@ fun QuoteComposeScreen(request: QuoteComposeRequest, onClose: () -> Unit, onDone
                     d == null -> QuoteComposeUiState.Closed(false)
                     d.myResponse != null && d.myResponse.withdrawnAt == null -> QuoteComposeUiState.Closed(true)
                     d.expired || d.quote.status != null && d.quote.status != "OPEN" -> QuoteComposeUiState.Closed(false)
-                    else -> QuoteComposeUiState.Content(d.quote, d.myLessonStyles)
+                    else -> QuoteComposeUiState.Content(d.quote)
                 }
             },
             onFailure = { QuoteComposeUiState.Error((it as? ApiMessageError)?.message) },
@@ -157,7 +156,7 @@ fun QuoteComposeScreen(request: QuoteComposeRequest, onClose: () -> Unit, onDone
                 modifier = Modifier.fillMaxSize(),
                 content = stringResource(R.string.quote_compose_closed_sub),
             )
-            is QuoteComposeUiState.Content -> ComposeForm(s.quote, s.myLessonStyles, request, pal, cat, autoMessage.orEmpty(), api, onDone)
+            is QuoteComposeUiState.Content -> ComposeForm(s.quote, request, pal, cat, autoMessage.orEmpty(), api, onDone)
         }
     }
 }
@@ -165,7 +164,6 @@ fun QuoteComposeScreen(request: QuoteComposeRequest, onClose: () -> Unit, onDone
 @Composable
 private fun ComposeForm(
     quote: QuoteFull,
-    initialLessonStyles: List<String>,
     request: QuoteComposeRequest,
     pal: ReqPalette,
     cat: String,
@@ -202,15 +200,6 @@ private fun ComposeForm(
     var refundPolicy by remember { mutableStateOf(LessonRefundPolicyRepo.current()) }
     LaunchedEffect(Unit) { refundPolicy = LessonRefundPolicyRepo.get() }
     var includeProfile by rememberSaveable { mutableStateOf(true) }
-    // ★ 2026-12-20 내 레슨 스타일 — [등록하기]로 프로필에 다녀오면 이 값만 다시 읽는다(쓰던 내용은 그대로).
-    //  스타일 정본은 프로필이라 GET /auth/me/profile 에서 읽는다(이력서·견적 응답이 아니라).
-    var lessonStyles by remember { mutableStateOf(initialLessonStyles) }
-    val registerLessonStyles = rememberLessonStyleRegister {
-        scope.launch {
-            com.muyeon.app.ui.resume.ResumeApi(com.muyeon.app.utils.TokenManager.getAccessToken(context))
-                .getProfileLessonStyles().getOrNull()?.let { lessonStyles = it }
-        }
-    }
     var sending by remember { mutableStateOf(false) }
     var toast by remember { mutableStateOf<MuyeonToastData?>(null) }
     // ★ 2026-12-20 견적 메시지 AI로 쓰기 — [메시지에 넣기] 한 AI 글이면 보낼 때 aiRunId.
@@ -349,8 +338,6 @@ private fun ComposeForm(
                     trailing = { QuoteAiChip(aiUi) { ai.open(balance) } },
                 ) { message = it }
                 ProfileRow(includeProfile, isAcademy, pal) { includeProfile = !includeProfile }
-                // ★ 2026-12-20 견적서에 함께 보이는 내 레슨 스타일(강사 이력서로 보낼 때만 · 학원 정보엔 없음).
-                if (!isAcademy) QuoteComposeLessonStyleRow(lessonStyles, registerLessonStyles)
                 if (request.allowDecline && quote.isDirect) {
                     com.muyeon.app.ui.quote.respond.decline.QuoteDeclineAction(
                         quote, onDeclined = { onDone(QuoteComposeOutcome(quote.id, null, quote.guestRequest, declined = true)) },

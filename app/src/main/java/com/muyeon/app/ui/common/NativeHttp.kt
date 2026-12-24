@@ -57,7 +57,8 @@ class NativeHttp(context: Context) {
     }
 
     suspend fun get(path: String): Result<String> = call(path, "GET", null)
-    suspend fun call(path: String, method: String = "GET", body: Any? = null): Result<String> =
+    /** [readTimeoutSec] 오래 걸리는 요청(AI 만들기)만 — 기본은 공용 30초. */
+    suspend fun call(path: String, method: String = "GET", body: Any? = null, readTimeoutSec: Long? = null): Result<String> =
         withContext(Dispatchers.IO) {
             com.muyeon.app.util.runCatchingCancellable {
                 val payload = when {
@@ -70,7 +71,8 @@ class NativeHttp(context: Context) {
                     .apply { if (token != null) addHeader("Authorization", "Bearer $token") }
                     .withActiveType()
                     .build()
-                client.newCall(req).execute().use { res ->
+                val caller = readTimeoutSec?.let { client.newBuilder().readTimeout(it, java.util.concurrent.TimeUnit.SECONDS).build() } ?: client
+                caller.newCall(req).execute().use { res ->
                     val text = res.body?.string().orEmpty()
                     if (!res.isSuccessful) {
                         // ★ 2026-11-04 다른 기기 로그인·정지 — 네이티브 화면에서도 바로 강제 로그아웃.

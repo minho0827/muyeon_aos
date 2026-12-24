@@ -26,6 +26,8 @@ fun SubFormSection(
     /** 공통 필수값 확인(RequiredForm) — 필수 칸이면 넘긴다. */
     check: Pair<com.muyeon.app.ui.common.RequiredForm, String>? = null,
     filled: Boolean = true,
+    /** 이름 줄 오른쪽(예: [AI로 쓰기]). */
+    trailing: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val m = if (check != null && required) modifier.then(Modifier.requiredField(check.first, check.second, label, filled)) else modifier
@@ -34,6 +36,7 @@ fun SubFormSection(
             Text(label, style = AppTypography.Section16, color = check?.let { it.first.labelColor(it.second) } ?: AppColors.TextHead)
             if (required) Text(" *", style = AppTypography.Section16, color = AppColors.Primary)
             else Text("  " + stringResource(R.string.subwiz_optional), style = AppTypography.Caption12, color = AppColors.TextHint)
+            trailing?.let { androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)); it() }
         }
         content()
         check?.let { com.muyeon.app.ui.common.RequiredHint(it.first, it.second) }
