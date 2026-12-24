@@ -1,6 +1,5 @@
 package com.muyeon.app.ui.bit.components
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,9 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -34,6 +31,8 @@ import androidx.compose.ui.unit.sp
 import com.muyeon.app.R
 import com.muyeon.app.theme.customFontFamily
 import com.muyeon.app.ui.bit.BitDimens
+import com.muyeon.app.ui.bit.character.BitCharacter
+import com.muyeon.app.ui.bit.character.BitMood
 import com.muyeon.app.ui.bit.BitHint
 import com.muyeon.app.ui.common.MuyeonColors
 
@@ -108,7 +107,7 @@ private fun HintChip(hint: BitHint, selected: Boolean, onClick: () -> Unit) {
  */
 @Composable
 fun BitRefineCta(enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().padding(top = BitDimens.ctaFaceHeight - BitDimens.ctaFaceOverlap)) {
+    Box(modifier.fillMaxWidth().padding(top = BitDimens.ctaFaceWidth - BitDimens.ctaFaceOverlap)) {
         val shape = RoundedCornerShape(BitDimens.buttonRadius)
         Box(
             Modifier
@@ -132,13 +131,9 @@ fun BitRefineCta(enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Mod
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Image(
-            painter = painterResource(R.drawable.bit_face),
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier
-                .offset(x = BitDimens.ctaFaceStart, y = -(BitDimens.ctaFaceHeight - BitDimens.ctaFaceOverlap))
-                .size(BitDimens.ctaFaceWidth, BitDimens.ctaFaceHeight),
+        BitCharacter(
+            BitMood.IDLE, BitDimens.ctaFaceWidth,
+            Modifier.offset(x = BitDimens.ctaFaceStart, y = -(BitDimens.ctaFaceWidth - BitDimens.ctaFaceOverlap)),
         )
     }
 }

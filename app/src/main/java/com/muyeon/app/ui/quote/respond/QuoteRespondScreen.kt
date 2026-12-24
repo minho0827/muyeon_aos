@@ -112,6 +112,7 @@ fun QuoteRespondScreen(state: QuoteRespondState, actions: QuoteRespondActions) {
                         }
                     }
                     ConfirmCard(phase.detail)
+                    ConsultNote(phase.detail.quote)
                     QuoteRequestDetailSection(phase.detail.quote, Modifier.padding(horizontal = Dimensions.gutter), onOpenPhoto = actions.onOpenPhoto)
                     QuoteRespondButtons(
                         listOfNotNull(
@@ -137,6 +138,7 @@ fun QuoteRespondScreen(state: QuoteRespondState, actions: QuoteRespondActions) {
                     Summary(phase.detail.quote)
                     phase.withdrawn?.let { WithdrawnSection(it) }
                     ConfirmCard(phase.detail)
+                    ConsultNote(phase.detail.quote)
                     QuoteRequestDetailSection(phase.detail.quote, Modifier.padding(horizontal = Dimensions.gutter), onOpenPhoto = actions.onOpenPhoto)
                 }
             }
@@ -198,6 +200,12 @@ private fun ConfirmCard(detail: QuoteRespondDetail) {
             com.muyeon.app.ui.points.PointsUiState.Content(it), Modifier.padding(horizontal = Dimensions.gutter),
         )
     }
+}
+
+/** ★ 2026-12-25 회원이 비트와 상담해 견적서에 넣은 정리 — 요청 내용 위, 읽기 전용. 없으면 넣지 않는다. */
+@Composable
+private fun ConsultNote(quote: com.muyeon.app.ui.quote.QuoteFull) {
+    quote.consultNote?.let { com.muyeon.app.ui.bitconsult.note.ConsultNoteBlock(it, Modifier.padding(horizontal = Dimensions.gutter)) }
 }
 
 /** 고치기 시트를 보낸 값으로 채운다. */

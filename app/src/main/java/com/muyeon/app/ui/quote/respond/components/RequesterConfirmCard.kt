@@ -332,5 +332,7 @@ fun RequesterConfirmLoader(quoteId: Int, modifier: Modifier = Modifier) {
     val vm: com.muyeon.app.ui.quote.confirm.RequesterConfirmViewModel =
         org.koin.androidx.compose.koinViewModel(key = "requester-confirm-$quoteId") { org.koin.core.parameter.parametersOf(quoteId) }
     val state by vm.state.collectAsState()
+    val note by vm.note.collectAsState()
     RequesterConfirmSection(state, modifier)
+    note?.let { com.muyeon.app.ui.bitconsult.note.ConsultNoteBlock(it, modifier) }
 }

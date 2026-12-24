@@ -105,7 +105,7 @@ private fun BitHeader(onBack: () -> Unit) {
             Icon(painterResource(R.drawable.ic_web_arrow), stringResource(R.string.bit_a11y_back), tint = BitColors.textPrimary, modifier = Modifier.size(20.dp).rotate(90f))
         }
         Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            BitAvatar(BitDimens.headerAvatar)
+            BitAvatar(BitDimens.headerAvatar, animated = true)
             Text(stringResource(R.string.bit_name), style = BitType.headline, color = BitColors.textPrimary, maxLines = 1)
         }
     }

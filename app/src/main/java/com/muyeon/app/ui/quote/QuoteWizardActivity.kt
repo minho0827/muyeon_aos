@@ -278,6 +278,8 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
             )
             // 단계: wizard → loading(매칭 로딩) → done(완료 안내). iOS 흐름 동일.
             var phase by remember { mutableStateOf("wizard") }
+            /** ★ 2026-12-25 방금 보낸 요청 — 완료 화면의 비트 상담 입구가 쓴다. */
+            var sentQuoteId by remember { mutableStateOf(0) }
             LaunchedEffect(vm, vm.currentIndex, vm.loading) {
                 if (canSaveDraft && phase == "wizard" && !vm.loading) vm.draftSnapshot(targetTeacherId)?.let(draftSaver::schedule)
             }
@@ -401,6 +403,7 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
                     // ★ 2026-12-19 보냈으면 쓰던 내용을 지운다(서버도 스스로 지운다).
                     draftSaver.discard()
                     crossResults = created.crossPosts
+                    sentQuoteId = created.id
                     completion = vm.questionSet?.completion
                     // 웹이 받은견적 목록으로 라우팅한다(iOS notifyWebQuoteSubmitted).
                     WebCallbacks.quoteSubmitted(this@QuoteWizardActivity)
@@ -446,8 +449,18 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
               "done" -> {
                 // 완료 화면 위에서 알림 허용을 묻는다 — 답을 기다리는 지금이 허용 이유가 가장 분명한 때(iOS 와 같음, 2026-10-25).
                 var askPush by remember { mutableStateOf(false) }
+                val willAskPush = remember { com.muyeon.app.utils.PushPrimer.shouldAsk(this@QuoteWizardActivity) }
+                // ★ 2026-12-25 비트 상담 — 알림 창을 물어보는 때면 그 답 뒤에 팝업(창 두 개가 겹치지 않게).
+                var pushAnswered by remember { mutableStateOf(!willAskPush) }
+                val consult = com.muyeon.app.ui.bitconsult.entry.rememberBitConsultEntry(
+                    sentQuoteId, popup = true, popupHeld = !pushAnswered,
+                    onOpenQuote = {
+                        com.muyeon.app.ui.quote.QuoteHubActivity.start(this@QuoteWizardActivity, isPro = false, quoteId = sentQuoteId)
+                        finish()
+                    },
+                )
                 LaunchedEffect(Unit) {
-                    if (com.muyeon.app.utils.PushPrimer.shouldAsk(this@QuoteWizardActivity)) {
+                    if (willAskPush) {
                         com.muyeon.app.utils.PushPrimer.markAsked(this@QuoteWizardActivity)
                         kotlinx.coroutines.delay(600)
                         askPush = true
@@ -463,10 +476,12 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
                         // 공고 상세(/jobs/:id)·학원 인증(/my/memberType?verify=ACADEMY → 학원 인증 화면)·공고 수정(/jobs/:id/edit)·
                         //  공고 쓰기(/jobs/create) — 모두 앱 화면 표(NativeRoutes)가 받는다.
                         onCrossPost = { cp -> cp.path?.let { openWebAndFinish(it) } },
+                        bitSlot = { consult.Button(Modifier.padding(top = 20.dp)) },
                     )
                     if (askPush) {
                         com.muyeon.app.ui.onboarding.NotificationConsentSheet(onFinish = { g ->
                             askPush = false
+                            pushAnswered = true
                             WebCallbacks.notificationConsent(this@QuoteWizardActivity, g)
                         })
                     }

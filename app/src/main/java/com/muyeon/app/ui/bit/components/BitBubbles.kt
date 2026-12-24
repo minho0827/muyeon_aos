@@ -46,6 +46,8 @@ import com.muyeon.app.R
 import com.muyeon.app.ui.bit.BitColors
 import com.muyeon.app.ui.bit.BitDimens
 import com.muyeon.app.ui.bit.BitMotion
+import com.muyeon.app.ui.bit.character.BitCharacter
+import com.muyeon.app.ui.bit.character.BitMood
 import com.muyeon.app.ui.bit.BitType
 import kotlinx.coroutines.launch
 
@@ -54,10 +56,10 @@ import kotlinx.coroutines.launch
  *   글자는 줄 수 제한 없이 끝까지(10줄 이상·긴 단어도 잘리지 않게 줄바꿈).
  */
 
-/** 비트 얼굴 — 기본 정지, 열린 질문 옆이면 갸우뚱([mode]). */
+/** 비트 얼굴 — 지난 줄은 가만히, 지금 답을 기다리는 줄만 움직인다([animated]). */
 @Composable
-fun BitAvatar(size: Dp, modifier: Modifier = Modifier, mode: com.muyeon.app.ui.bit.BitAvatarMode = com.muyeon.app.ui.bit.BitAvatarMode.STATIC) {
-    BitAnimatedImage(R.drawable.bit_face, mode, modifier.size(size))
+fun BitAvatar(size: Dp, modifier: Modifier = Modifier, animated: Boolean = false) {
+    BitCharacter(BitMood.IDLE, size, modifier, animated = animated)
 }
 
 /** 비트 말풍선 — 왼쪽, 최대 348, 안쪽 16/12, 반경 20. */

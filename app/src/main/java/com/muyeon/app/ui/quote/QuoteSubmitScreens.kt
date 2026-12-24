@@ -166,6 +166,8 @@ fun QuoteSubmittedScreen(
     onCrossPost: (CrossPostResult) -> Unit = {},
     /** ★ 11-10 유형별 완료 문구 — null 이면 아래 기본 문구 그대로. */
     completion: QuestionnaireCompletion? = null,
+    /** ★ 2026-12-25 비트 상담 자리(안내 카드 아래) — 그릴 것이 없으면 간격도 없다. */
+    bitSlot: @Composable () -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize().background(QuoteColors.white)) {
         // navBar — 제목 18sp bold, X 18, p h20 v14
@@ -218,6 +220,8 @@ fun QuoteSubmittedScreen(
                     "궁금한 점을 물어보고\n레슨을 확정할 수 있어요.")
               }
             }
+
+            bitSlot()
 
             // CTA 2종
             Box(

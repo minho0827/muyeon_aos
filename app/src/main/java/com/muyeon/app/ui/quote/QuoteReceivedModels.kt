@@ -173,6 +173,8 @@ data class QuoteFull(
     val decline: QuoteDeclineNotice? = null,
     /** ★ 2026-11-27 수업 장소 주인 — MEMBER(회원이 있는 곳) | TEACHER(강사가 견적서에 적음). 구서버 null. */
     val placeOwner: String? = null,
+    /** ★ 2026-12-25 비트 상담 정리 — 요청자가 견적서에 넣었을 때만. 없으면 화면은 예전 그대로. */
+    val consultNote: com.muyeon.app.ui.bitconsult.model.ConsultNote? = null,
 ) {
     val isDirect: Boolean get() = targetTeacherId != null
 
@@ -197,6 +199,7 @@ data class QuoteFull(
             targetTeacher = QuotePro.from(o.optJSONObject("targetTeacher")),
             expiresAt = o.stringOrNull("expiresAt"),
             guestRequest = o.optBoolean("guestRequest", false),
+            consultNote = com.muyeon.app.ui.bitconsult.model.ConsultJson.note(o.optJSONObject("consultNote")),
             requesterType = o.stringOrNull("requesterType"),
             requesterBadge = o.stringOrNull("requesterBadge")?.ifBlank { null },
             describedAnswers = o.optJSONArray("describedAnswers")?.map { QuoteDescribedAnswer.from(it) }

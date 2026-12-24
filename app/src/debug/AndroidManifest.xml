@@ -44,6 +44,12 @@
             android:name=".ui.bit.debug.BitRefineDebugActivity"
             android:exported="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- ★ 2026-12-25 로그인·서버 없이 견적 보낸 뒤 비트 상담(완료 화면 · 방 · 요청 상세 · 표정표) -->
+        <activity
+            android:name=".ui.bitconsult.debug.BitConsultDebugActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".ui.chat.debug.ChatOverlayDebugActivity"
             android:exported="true"

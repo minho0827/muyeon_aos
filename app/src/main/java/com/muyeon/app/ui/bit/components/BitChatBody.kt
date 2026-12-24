@@ -134,8 +134,8 @@ private fun RowView(row: BitRow, widths: BitWidths, played: MutableSet<String>, 
         }
         is BitRow.Bit -> BitEntranceBox(row.key, BitEntrance.AGENT, played, side) { AgentRow { BitBubble(row.text, widths.agent - BitDimens.agentAvatar - BitDimens.avatarGap) } }
         is BitRow.Choice -> BitEntranceBox(row.key, BitEntrance.AGENT, played, side) {
-            // 열린(답 기다리는) 질문 옆 얼굴만 갸우뚱.
-            AgentRow(if (row.open) com.muyeon.app.ui.bit.BitAvatarMode.TILT else com.muyeon.app.ui.bit.BitAvatarMode.STATIC) {
+            // 열린(답 기다리는) 질문 옆 얼굴만 움직인다.
+            AgentRow(animated = row.open) {
                 BitChoiceCard(row, widths.choiceCard, choiceEnabled, onChoose)
             }
         }
@@ -146,9 +146,9 @@ private fun RowView(row: BitRow, widths: BitWidths, played: MutableSet<String>, 
 
 /** 비트 쪽 줄 — 왼쪽 위 작은 얼굴 + 내용. */
 @Composable
-private fun AgentRow(mode: com.muyeon.app.ui.bit.BitAvatarMode = com.muyeon.app.ui.bit.BitAvatarMode.STATIC, content: @Composable () -> Unit) {
+private fun AgentRow(animated: Boolean = false, content: @Composable () -> Unit) {
     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(BitDimens.avatarGap)) {
-        BitAvatar(BitDimens.agentAvatar, mode = mode)
+        BitAvatar(BitDimens.agentAvatar, animated = animated)
         content()
     }
 }

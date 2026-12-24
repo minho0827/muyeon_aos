@@ -320,6 +320,8 @@ private fun ComposeForm(
                         }
                     }
                 }
+                // ★ 2026-12-25 비트 상담 정리 — 있을 때만.
+                quote.consultNote?.let { com.muyeon.app.ui.bitconsult.note.ConsultNoteBlock(it) }
                 com.muyeon.app.ui.quote.price.components.QuotePriceSection(price, priceHint, amountFocus)
                 Box(Modifier.fillMaxWidth().bringIntoViewRequester(durationView).onSizeChanged { fieldHeights[QuoteComposeMissing.DURATION] = it.height }.missingOutline(highlight == QuoteComposeMissing.DURATION).testTag("quoteCompose.duration")) {
                     com.muyeon.app.ui.chat.proposal.ProposalDurationChips(

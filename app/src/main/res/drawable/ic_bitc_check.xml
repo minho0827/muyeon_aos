@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 비트 상담 아이콘 — 시제품(phone.js P.check) SVG 경로 그대로. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FF000000" android:pathData="M20.06 6.44a1.5 1.5 0 0 1 0 2.12l-9.5 9.5a1.5 1.5 0 0 1-2.12 0l-4.5-4.5a1.5 1.5 0 0 1 2.12-2.12l3.44 3.44 8.44-8.44a1.5 1.5 0 0 1 2.12 0z" />
+</vector>

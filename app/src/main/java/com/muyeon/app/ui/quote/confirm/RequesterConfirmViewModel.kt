@@ -2,6 +2,7 @@ package com.muyeon.app.ui.quote.confirm
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.muyeon.app.ui.bitconsult.model.ConsultNote
 import com.muyeon.app.ui.points.PointsUiState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,14 +20,18 @@ class RequesterConfirmViewModel(
     private val _state = MutableStateFlow<PointsUiState<RequesterConfirm>>(PointsUiState.Loading)
     val state: StateFlow<PointsUiState<RequesterConfirm>> = _state.asStateFlow()
 
+    private val _note = MutableStateFlow<ConsultNote?>(null)
+    /** ★ 2026-12-25 비트 상담 정리 — 없으면 null. */
+    val note: StateFlow<ConsultNote?> = _note.asStateFlow()
+
     init { load() }
 
     fun load() {
         if (quoteId <= 0) { _state.value = PointsUiState.Empty; return }
         _state.value = PointsUiState.Loading
         viewModelScope.launch {
-            _state.value = repo.load(quoteId).fold(
-                onSuccess = { it?.let { d -> PointsUiState.Content(d) } ?: PointsUiState.Empty },
+            _state.value = repo.loadDetail(quoteId).onSuccess { _note.value = it.note }.fold(
+                onSuccess = { it.confirm?.let { d -> PointsUiState.Content(d) } ?: PointsUiState.Empty },
                 onFailure = { PointsUiState.Error(it.message) },
             )
         }

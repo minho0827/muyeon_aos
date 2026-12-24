@@ -87,7 +87,7 @@ object BitStub {
 
     private fun err(code: Int, c: String) = code to JSONObject().put("statusCode", code).put("code", c).put("message", c).toString()
 
-    private fun route(method: String, path: String, sent: String): Pair<Int, String> {
+    internal fun route(method: String, path: String, sent: String): Pair<Int, String> {
         val c = config
         return when {
             path == "/quote-questionnaire/entry" -> 200 to """{"skip":true}"""

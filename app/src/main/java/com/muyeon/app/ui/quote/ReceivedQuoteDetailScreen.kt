@@ -168,6 +168,7 @@ fun ReceivedQuoteDetailScreen(
     }
 
     LaunchedEffect(quoteId, reloadSignal) { isLoading = quote == null; load(); isLoading = false }
+    val consult = com.muyeon.app.ui.bitconsult.entry.rememberBitConsultEntry(quoteId, onReturned = { scope.launch { load() } })
     // 알림 링크(/myQuotes/:id?r=)로 강조한 견적 — 목록에 있으면 연 것으로 친다.
     LaunchedEffect(responses, highlightResponseId) {
         highlightResponseId?.takeIf { id -> responses.any { it.id == id } }?.let(openTracker::opened)
@@ -218,6 +219,10 @@ fun ReceivedQuoteDetailScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 item { RequestHeaderCard(quote, isAcademyReq) }
+
+                // ★ 2026-12-25 비트 상담 — 선생님께 전한 내용 · 이어하기. 꺼져 있거나 못 읽으면 칸이 없다.
+                val consultNote = quote?.consultNote
+                if (consult.hasSection(consultNote)) item(key = "bitConsult") { consult.RequesterSection(consultNote, Modifier.padding(horizontal = 16.dp)) }
 
                 if (boostable) {
                     item(key = "boost") {

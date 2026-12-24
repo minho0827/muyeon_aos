@@ -116,7 +116,8 @@ class QuoteHubActivity : ResultActivity() {
                 }
                 composable("received/{quoteId}") { entry ->
                     nav.ReturnResultKeys(entry, ResultKeys.QUOTES)
-                    val quoteId = entry.arguments?.getString("quoteId")?.toIntOrNull() ?: 0
+                    // 시작 화면으로 바로 열리면(알림 · 비트 상담 '견적서 보기') 경로 인자가 오지 않아(navigation 2.7) 화면이 받은 값을 쓴다.
+                    val quoteId = entry.arguments?.getString("quoteId")?.toIntOrNull() ?: deepQuoteId
                     // 채팅(채택·바로채팅)에서 돌아오면 상세(응답 상태·채택 여부)를 다시 읽는다.
                     var detailReload by rememberSaveable { mutableIntStateOf(0) }
                     val chatLauncher = rememberResultLauncher { detailReload++ }
