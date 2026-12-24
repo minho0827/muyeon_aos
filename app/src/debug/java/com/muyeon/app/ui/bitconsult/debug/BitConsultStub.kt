@@ -153,7 +153,7 @@ object BitConsultStub {
             "OPTION" -> pick(b.optString("itemId"), b.optString("optionId"))
             else -> chipLabel(b.optString("chipId"))
         }
-        val user = item("user", 0, null).put("text", said).put("imageUrl", JSONObject.NULL).put("heart", kind == "CHIP" && step == 0)
+        val user = item("user", 0, null).put("text", said).put("imageUrl", JSONObject.NULL).put("heart", kind == "CHIP" && step == 0).put("clientMsgId", id)
         return finish(id, user, if (kind == "ASK") answerAsk() else next(b.optString("chipId")))
     }
 

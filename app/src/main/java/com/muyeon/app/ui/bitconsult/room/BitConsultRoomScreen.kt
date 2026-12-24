@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.muyeon.app.ui.bitconsult.common.ConsultColors
+import com.muyeon.app.ui.bitconsult.room.head.ArrivalStage
+import com.muyeon.app.ui.bitconsult.room.sheets.ClearMemoryDialog
 import com.muyeon.app.ui.bitconsult.room.sheets.EditSummarySheet
 import com.muyeon.app.ui.bitconsult.room.sheets.MemorySheet
 import com.muyeon.app.ui.bitconsult.room.sheets.PersonSheet
@@ -62,11 +64,13 @@ private fun RoomContent(state: RoomUiState.Content, vm: BitConsultRoomViewModel,
     var inputPx by remember { mutableStateOf(0) }
     val listBottom = with(LocalDensity.current) { inputPx.toDp() }.coerceAtLeast(52.dp) + inputBottom + LIST_GAP
 
+    val stage = remember { ArrivalStage() }
+
     Box(Modifier.fillMaxSize()) {
         val welcome = state.welcome
-        if (state.showWelcome && welcome != null) WelcomeView(welcome, state.moreOpen, top + HEADER_SPACE, listBottom, vm::tapChip, vm::openMore)
+        if (state.showWelcome && welcome != null) WelcomeView(welcome, state.moreOpen, top + HEADER_SPACE, listBottom, vm::tapChip, vm::openMore, stage)
         else ConsultList(state, actions, top + HEADER_SPACE, listBottom)
-        RoomHeader(state, top, onBack, vm::openMemory)
+        RoomHeader(state, top, stage, onBack, vm::openMemory, vm::arrived)
         RoomInputBar(
             state, vm::setDraft, vm::sendText, vm::stop,
             Modifier.align(Alignment.BottomCenter).padding(bottom = inputBottom).onSizeChanged { inputPx = it.height },
@@ -85,7 +89,8 @@ private fun RoomSheetHost(state: RoomUiState.Content, vm: BitConsultRoomViewMode
             sheet.person, enabled = !state.busy, onRequest = { vm.requestPerson(sheet.person) }, onAsk = { vm.ask(sheet.person) },
             onProfile = onProfile, onDismiss = vm::closeSheet,
         )
-        is RoomSheet.Memory -> MemorySheet(sheet, enabled = !state.busy, onClear = vm::clearMemory, onRetry = vm::openMemory, onDismiss = vm::closeSheet)
+        is RoomSheet.Memory -> MemorySheet(sheet, enabled = !state.busy, onClear = vm::askClearMemory, onRetry = vm::openMemory, onDismiss = vm::closeSheet)
+        is RoomSheet.ClearMemory -> ClearMemoryDialog(onConfirm = vm::clearMemory, onDismiss = vm::closeSheet)
     }
 }
 

@@ -50,6 +50,8 @@ data class BitLook(
     val hops: Int = 0,
     /** 그 뒤에도 가끔 폴짝. */
     val keepsHopping: Boolean = false,
+    /** 머리(이름표 위)에서의 크기 — 앞에 놓인 물건이 이름표에 가리지 않게. */
+    val headScale: Float = 1f,
 )
 
 object BitMoods {
@@ -105,6 +107,7 @@ object BitMoods {
             on = Art(R.drawable.beat_on_work, wide = true),
             blink = Blink.BOTH,
             eyes = EyeMotion.READ,
+            headScale = .84f,
         ),
         BitMood.LOVE to BitLook(
             Eye(R.drawable.beat_eye_love_l, .3488f, .631f), Eye(R.drawable.beat_eye_love_r, .6512f, .631f),
@@ -123,6 +126,7 @@ object BitMoods {
             on = Art(R.drawable.beat_on_memo, wide = true),
             props = listOf(BitProp(R.drawable.beat_prop_memo, PropMotion.WRITE, wide = true, pivotX = .73f, pivotY = .86f), BitProp(R.drawable.beat_spark_memo, PropMotion.TWINKLE, wide = true)),
             blink = Blink.BOTH,
+            headScale = .84f,
         ),
         BitMood.FIND to BitLook(
             Eye(R.drawable.beat_eye_find_l, .3468f, .63f), Eye(R.drawable.beat_eye_find_r, .6512f, .631f),
@@ -155,11 +159,12 @@ object BitMoods {
         ),
     )
 
-    /** 12월 18~25일(한국)에는 idle 대신 santa. */
-    fun seasonal(mood: BitMood, nowMillis: Long): BitMood {
-        if (mood != BitMood.IDLE) return mood
+    /** 산타 모자 — 표정이 아니라 덧그림이라 표정이 바뀌어도 그대로다. */
+    val hat = Art(R.drawable.beat_on_santa)
+
+    /** 12월 18~25일(한국)에는 모자를 쓴다. */
+    fun wearsHat(nowMillis: Long): Boolean {
         val day = Calendar.getInstance(TimeZone.getTimeZone("Asia/Seoul")).apply { timeInMillis = nowMillis }
-        val santa = day.get(Calendar.MONTH) == Calendar.DECEMBER && day.get(Calendar.DAY_OF_MONTH) in 18..25
-        return if (santa) BitMood.SANTA else mood
+        return day.get(Calendar.MONTH) == Calendar.DECEMBER && day.get(Calendar.DAY_OF_MONTH) in 18..25
     }
 }

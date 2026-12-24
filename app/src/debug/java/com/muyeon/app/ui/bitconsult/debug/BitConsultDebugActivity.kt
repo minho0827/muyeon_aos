@@ -49,6 +49,8 @@ import com.muyeon.app.webview.ActiveRole
  *     --ez long false       긴 글 · 긴 단어
  *     --ez failRoom false   방 읽기 실패      --ez closed false  보내면 409 마감      --ez quotaOut false  남은 질문 0
  *     --ez note false       견적서에 정리가 이미 있음
+ *     --ez hat false        표정표에 산타 모자
+ *     --ez visited false    이미 와 본 방(비트 등장 없음)
  *
  *   요청 기록: adb logcat -s BitConsultStub
  */
@@ -70,6 +72,7 @@ class BitConsultDebugActivity : ResultActivity() {
                 ),
                 withNote = intent.getBooleanExtra("note", false), withRoom = open == "room",
             )
+            if (!intent.getBooleanExtra("visited", false)) getSharedPreferences("muyeon.bitConsult", MODE_PRIVATE).edit().clear().commit()
             if (TokenManager.getAccessToken(this).isNullOrEmpty()) TokenManager.saveTokens(this, FAKE, FAKE)
         }
         val quote = BitConsultStub.QUOTE
@@ -82,8 +85,9 @@ class BitConsultDebugActivity : ResultActivity() {
             "room" -> leaveTo(BitConsultContract().createIntent(this, BitConsultStub.ROOM))
             "teacher" -> { ActiveRole.store(this, ActiveRole.TEACHER); setEdgeContent { QuoteRespondHost(this, quote, compose = false, reloadSignal = 0) } }
             "compose" -> setEdgeContent { QuoteComposeScreen(QuoteComposeRequest(quote, "ballet"), onClose = ::finish, onDone = { Toast.makeText(this, "보냄", Toast.LENGTH_SHORT).show(); finish() }) }
+            "moods" -> { val hat = intent.getBooleanExtra("hat", false); setContent { MuyeonTheme { MoodSheet(hat) } } }
             "small" -> setContent { MuyeonTheme { SmallSheet() } }
-            else -> setContent { MuyeonTheme { MoodSheet() } }
+            else -> setContent { MuyeonTheme { MoodSheet(hat = false) } }
         }
     }
 
@@ -95,11 +99,11 @@ class BitConsultDebugActivity : ResultActivity() {
 /** 모든 표정 — sheet_w.png · sheet2.png 와 나란히 비교. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MoodSheet() {
+private fun MoodSheet(hat: Boolean) {
     FlowRow(Modifier.fillMaxSize().background(Color.White).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(12.dp), maxItemsInEachRow = 3, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         BitMood.entries.forEach { m ->
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                BitCharacterArt(m, 116.dp, Modifier.padding(top = 16.dp))
+                BitCharacterArt(m, 116.dp, Modifier.padding(top = 16.dp), hat = hat)
                 Text(m.key, style = consultText(13f, 18f))
             }
         }

@@ -1,12 +1,12 @@
 package com.muyeon.app.ui.bitconsult.room
 
-import com.muyeon.app.ui.bit.character.BitMood
 import com.muyeon.app.ui.bitconsult.model.ConsultChip
 import com.muyeon.app.ui.bitconsult.model.ConsultItem
 import com.muyeon.app.ui.bitconsult.model.ConsultMemory
 import com.muyeon.app.ui.bitconsult.model.ConsultPerson
 import com.muyeon.app.ui.bitconsult.model.ConsultQuota
 import com.muyeon.app.ui.bitconsult.model.ConsultWelcome
+import com.muyeon.app.ui.bitconsult.room.head.HeadState
 
 /** 상담 방 상태 하나 — 상태마다 다른 컴포넌트가 그린다. */
 sealed interface RoomUiState {
@@ -35,8 +35,10 @@ sealed interface RoomUiState {
         val working: Boolean = false,
         /** 이번에 서버가 받은 내 마지막 말('방금 읽음'). */
         val readKey: String? = null,
-        /** 답이 나온 뒤 머리 표정 — 잠깐 보이고 IDLE 로 돌아온다. */
-        val mood: BitMood = BitMood.IDLE,
+        /** 머리의 비트와 이름표. */
+        val head: HeadState = HeadState(),
+        /** 비트가 화면 밖에서 뛰어오는 중 — 방에 처음 들어왔을 때 한 번. */
+        val arriving: Boolean = false,
         val sheet: RoomSheet? = null,
         val draft: String = "",
         /** 앱이 입력칸을 비우거나 채울 때만 오른다 — 입력칸은 이때만 다시 읽는다(한글 조합이 끊기지 않게). */
@@ -57,7 +59,9 @@ sealed interface RoomUiState {
 sealed interface RoomSheet {
     data class Edit(val item: ConsultItem.Summary, val saving: Boolean = false) : RoomSheet
     data class Person(val person: ConsultPerson) : RoomSheet
-    data class Memory(val body: MemoryBody, val clearing: Boolean = false) : RoomSheet
+    data class Memory(val body: MemoryBody) : RoomSheet
+    /** 지우기 전 확인. */
+    data object ClearMemory : RoomSheet
 }
 
 sealed interface MemoryBody {

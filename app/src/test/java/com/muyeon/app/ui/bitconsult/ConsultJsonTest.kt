@@ -62,7 +62,7 @@ class ConsultJsonTest {
     }
 
     @Test fun `보내기 본문과 보관`() {
-        val all = listOf(SendRequest.Text("1", "글"), SendRequest.Chip("2", ConsultChip("concern:knee", "무릎")), SendRequest.Option("3", "a31-0", ConsultChip("2", "둘")), SendRequest.Ask("4", 88))
+        val all = listOf(SendRequest.Text("1", "글"), SendRequest.Chip("2", ConsultChip("concern:knee", "무릎")), SendRequest.Option("3", "a31-0", ConsultChip("2", "둘")), SendRequest.Ask("4", 88, "묻기"))
         assertEquals(listOf("TEXT", "CHIP", "OPTION", "ASK"), all.map { it.body().getString("kind") })
         assertEquals("concern:knee", all[1].body().getString("chipId")); assertEquals("a31-0", all[2].body().getString("itemId")); assertEquals(88, all[3].body().getInt("targetId"))
         all.forEach { assertEquals(Outbox(it, true), Outbox.decode(Outbox(it, true).encode())) }

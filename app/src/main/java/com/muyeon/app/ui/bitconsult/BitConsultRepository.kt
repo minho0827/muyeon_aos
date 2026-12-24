@@ -84,7 +84,10 @@ class BitConsultApi(private val http: NativeHttp) : BitConsultRepository {
 object ConsultErrorCodes {
     const val DISABLED = "CONSULT_DISABLED"
     const val STALE = "CONSULT_STALE"
+    const val CLOSED = "CONSULT_CLOSED"
 }
 
 /** 잠긴 카드 — 방을 다시 읽어야 한다. 마감된 요청(CONSULT_CLOSED, 역시 409)은 서버 글만 보여 준다. */
 val BitResult.Fail.isStale: Boolean get() = code == ConsultErrorCodes.STALE
+/** 마감된 요청 — 다시 보내도 같다. */
+val BitResult.Fail.isClosed: Boolean get() = code == ConsultErrorCodes.CLOSED

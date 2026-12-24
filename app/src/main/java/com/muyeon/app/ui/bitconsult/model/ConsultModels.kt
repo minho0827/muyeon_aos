@@ -74,7 +74,7 @@ sealed interface ConsultItem {
     val meta: ItemMeta
     val id: String get() = meta.id
 
-    data class User(override val meta: ItemMeta, val text: String, val heart: Boolean) : ConsultItem
+    data class User(override val meta: ItemMeta, val text: String, val heart: Boolean, val clientMsgId: String? = null) : ConsultItem
     data class Text(override val meta: ItemMeta, val text: String, val rateable: Boolean, val rating: Rating?) : ConsultItem
     data class Choice(override val meta: ItemMeta, val question: String, val options: List<ConsultChip>, val selectedId: String?, val locked: Boolean) : ConsultItem {
         val open: Boolean get() = !locked && selectedId == null
@@ -82,7 +82,7 @@ sealed interface ConsultItem {
     data class Safety(override val meta: ItemMeta, val title: String, val body: String) : ConsultItem
     data class Summary(override val meta: ItemMeta, val title: String, val rows: List<NoteRow>, val state: SummaryState, val editLabel: String, val addLabel: String) : ConsultItem
     data class People(override val meta: ItemMeta, val title: String, val note: String?, val kind: PeopleKind, val people: List<ConsultPerson>) : ConsultItem
-    data class Pose(override val meta: ItemMeta) : ConsultItem
+    data class Pose(override val meta: ItemMeta, val pose: BitMood? = null) : ConsultItem
 }
 
 @Immutable

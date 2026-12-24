@@ -1,18 +1,18 @@
 package com.muyeon.app.ui.bitconsult.room
 
-import com.muyeon.app.ui.bit.character.BitMood
 import com.muyeon.app.ui.bitconsult.model.ConsultChip
 import com.muyeon.app.ui.bitconsult.model.ConsultItem
 import com.muyeon.app.ui.bitconsult.model.SendRequest
 
-enum class LocalState { SENDING, FAILED }
+/** [CLOSED] = 마감돼 다시 보낼 수 없다. */
+enum class LocalState { SENDING, FAILED, CLOSED }
 
 /** 대화 줄 — 서버 칸 또는 아직 답을 못 받은 내 말. [key] 는 보내는 중 → 방금 읽음으로 바뀌어도 같다(깜빡이지 않게). */
 sealed interface ConsultRow {
     val key: String
 
     data class Server(val item: ConsultItem, override val key: String = item.id) : ConsultRow
-    data class Local(val request: SendRequest, val text: String, val state: LocalState) : ConsultRow {
+    data class Local(val request: SendRequest, val text: String, val state: LocalState, /** 말풍선 아래 서버 안내. */ val notice: String? = null) : ConsultRow {
         override val key: String get() = request.clientMsgId
     }
 
@@ -66,6 +66,10 @@ object ConsultTimeline {
         return items.filter { seen.add(it.id) }
     }
 
+    /** 서버가 이미 저장한 내 말인가 — 앱을 다시 켰을 때 '전송 실패'로 남겨 둘지 정한다. */
+    fun stored(rows: List<ConsultRow>, clientMsgId: String): Boolean =
+        rows.any { ((it as? ConsultRow.Server)?.item as? ConsultItem.User)?.clientMsgId == clientMsgId }
+
     /** 보내는 중 말풍선 → 서버가 저장한 내 말. */
     fun confirm(rows: List<ConsultRow>, clientMsgId: String, userItem: ConsultItem.User?): List<ConsultRow> {
         val known = userItem != null && rows.any { it is ConsultRow.Server && it.item.id == userItem.id }
@@ -108,17 +112,6 @@ object ConsultTimeline {
         }.replace("**", "").replace('\n', ' ').trim()
         return if (text.length > PREVIEW_CHARS) text.take(PREVIEW_CHARS).trimEnd() + "…" else text.ifEmpty { null }
     }
-
-    /** 기다리는 동안 머리 표정 — 상태 글자에 맞춰. 모르는 글자는 생각 중. */
-    fun waitingMood(status: String?): BitMood = STATUS_MOODS.firstOrNull { (words, _) -> words.any { status.orEmpty().contains(it) } }?.second ?: BitMood.THINK
-
-    private val STATUS_MOODS = listOf(
-        listOf("입력") to BitMood.CURIOUS,
-        listOf("찾는") to BitMood.FIND,
-        listOf("정리") to BitMood.MEMO,
-        listOf("읽는") to BitMood.WORK,
-        listOf("확인") to BitMood.WORRY,
-    )
 }
 
 /** 서버 글의 `**굵게**` 만 읽는다 — 짝이 안 맞는 별표는 글자 그대로. */

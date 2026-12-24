@@ -8,8 +8,8 @@ import com.muyeon.app.ui.bit.character.BitCharacter
 import com.muyeon.app.ui.bit.character.BitMood
 import com.muyeon.app.ui.bitconsult.model.ConsultItem
 
-/** 큰 비트 — 서버가 표정을 주지 않으면 기뻐하는 얼굴. */
+/** 큰 비트 — 서버의 pose 가 표정 이름이다(celebrate = 색종이). 모르면 mood, 그것도 없으면 기뻐하는 얼굴. */
 @Composable
 fun PoseItemView(item: ConsultItem.Pose) {
-    BitCharacter(item.meta.mood ?: BitMood.JOY, 96.dp, Modifier.padding(start = 4.dp, top = 8.dp, bottom = 6.dp), playful = true)
+    BitCharacter(item.pose ?: item.meta.mood ?: BitMood.JOY, 96.dp, Modifier.padding(start = 4.dp, top = 8.dp, bottom = 6.dp), playful = true)
 }

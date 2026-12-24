@@ -78,7 +78,7 @@ object ConsultJson {
 
     /** type 마다 읽는 법 하나. */
     private val readers: Map<String, (JSONObject, ItemMeta) -> ConsultItem?> = mapOf(
-        "user" to { o, m -> ConsultItem.User(m, o.text("text"), o.jBool("heart")) },
+        "user" to { o, m -> ConsultItem.User(m, o.text("text"), o.jBool("heart"), o.jStr("clientMsgId")) },
         "text" to { o, m -> ConsultItem.Text(m, o.text("text"), o.jBool("rateable"), Rating.entries.firstOrNull { it.name == o.jStr("rating") }) },
         "choice" to { o, m -> ConsultItem.Choice(m, o.text("question"), o.chips("options"), o.jStr("selectedId"), o.jBool("locked")) },
         "safety" to { o, m -> ConsultItem.Safety(m, o.text("title"), o.text("body")) },
@@ -94,7 +94,7 @@ object ConsultJson {
                 o.optJSONArray("people")?.jObjects().orEmpty().mapNotNull(::person),
             )
         },
-        "pose" to { _, m -> ConsultItem.Pose(m) },
+        "pose" to { o, m -> ConsultItem.Pose(m, BitMood.entries.firstOrNull { it.key == o.jStr("pose") }) },
     )
 
     private fun person(o: JSONObject): ConsultPerson? = o.jInt("id")?.let { id -> ConsultPerson(

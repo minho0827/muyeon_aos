@@ -42,39 +42,55 @@ import kotlinx.coroutines.delay
  * ★ 2026-12-25 비트(물방울) — 앱에서 비트 그림은 이 컴포저블 하나로만 그린다. 꾸밈이라 접근성 이름은 없다.
  *   그림자 → 몸 → 볼·모자 → 두 눈 → 떠 있는 것을 겹치고, 표정마다의 차이는 [BitMoods.look] 표에만 있다.
  *   36dp 이하면 숨·깜빡임만(소품 없음). 화면 밖 · 앱이 뒤로 감 · 동작 줄이기면 멈춘다.
+ *   12월 18~25일에는 표정과 상관없이 산타 모자를 덧그린다.
  *
  * @param animated false = 가만히(지난 말풍선 옆 작은 얼굴처럼 여럿일 때).
  * @param playful 누르면 폴짝 + 잠깐 love 표정(크게 보이는 곳만).
+ * @param act 되풀이하는 몸짓(기다리는 동안).
+ * @param calm 이름표 위처럼 가만히 앉아 있는 자리 — 흔들림 · 눈길 · 표정마다의 폴짝이 없다.
+ * @param cue 폴짝 · 깜빡임을 바깥에서 시킬 때.
  */
 @Composable
-fun BitCharacter(mood: BitMood, size: Dp, modifier: Modifier = Modifier, animated: Boolean = true, playful: Boolean = false) {
-    val base = remember(mood) { BitMoods.seasonal(mood, System.currentTimeMillis()) }
+fun BitCharacter(
+    mood: BitMood, size: Dp, modifier: Modifier = Modifier, animated: Boolean = true, playful: Boolean = false,
+    act: BitAct = BitAct.NONE, calm: Boolean = false, cue: BitCue? = null,
+) {
+    val hat = remember(mood) { BitMoods.wearsHat(System.currentTimeMillis()) }
     var loved by remember { mutableStateOf(0) }
     if (loved > 0) LaunchedEffect(loved) { delay(LOVE_MS); loved = 0 }
     val tap = if (playful) Modifier.pointerInput(Unit) { detectTapGestures { if (loved == 0) loved = 1 } } else Modifier
-    BitCharacterArt(if (loved > 0) BitMood.LOVE else base, size, modifier.then(tap), animated, hopOnEnter = loved > 0)
+    BitCharacterArt(if (loved > 0) BitMood.LOVE else mood, size, modifier.then(tap), animated, hopOnEnter = loved > 0, hat = hat, act = act, calm = calm, cue = cue)
 }
 
-/** 철(산타)을 보지 않고 [mood] 그대로 — 디버그 표정 화면도 쓴다. */
+/** 철(모자)을 직접 정한다 — 디버그 표정 화면도 쓴다. */
 @Composable
-internal fun BitCharacterArt(mood: BitMood, size: Dp, modifier: Modifier = Modifier, animated: Boolean = true, hopOnEnter: Boolean = false) {
+internal fun BitCharacterArt(
+    mood: BitMood, size: Dp, modifier: Modifier = Modifier, animated: Boolean = true, hopOnEnter: Boolean = false,
+    hat: Boolean = false, act: BitAct = BitAct.NONE, calm: Boolean = false, cue: BitCue? = null,
+) {
     val look = BitMoods.look.getValue(mood)
     val small = size <= SMALL
-    val state = remember(small) { BitCharacterState(small) }
+    val state = remember(small, calm, cue) { BitCharacterState(small, calm, cue) }
     val reduceMotion = rememberReduceMotion()
     var visible by remember { mutableStateOf(true) }
+    // 바깥에서 움직이는 동안은 화면 밖에서 들어오는 중일 수 있어 보이는 것으로 친다.
+    val still = !animated || reduceMotion || !visible && cue?.drive == null
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(state, mood, animated, reduceMotion, visible, lifecycle) {
-        if (!animated || reduceMotion || !visible) state.rest(mood, look.tiltDeg)
+    LaunchedEffect(state, mood, still, lifecycle) {
+        if (still) state.rest(mood, look.tiltDeg)
         else lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { state.run(mood, look) }
     }
-    LaunchedEffect(state, hopOnEnter) { if (hopOnEnter && animated && !reduceMotion && !small) state.jump(TAP_HOP, 1) }
+    LaunchedEffect(state, hopOnEnter) { if (hopOnEnter && !still && !small) state.jump(TAP_HOP, 1) }
+    LaunchedEffect(state, act) { state.perform(act) }
+    if (cue != null) LaunchedEffect(state, cue.pops) { if (cue.pops > 0 && !still) state.popOnce() }
 
     Box(modifier.size(size).onGloballyPositioned { visible = it.isAttached && !it.boundsInWindow().isEmpty }) {
         Shadow(state)
         Box(Modifier.fillMaxSize().graphicsLayer { transformOrigin = FloorOrigin; rotationZ = state.tiltDeg; translationY = state.hopY * this.size.height; scaleX = state.hopScaleX(); scaleY = state.hopScaleY() }) {
-            Box(Modifier.fillMaxSize().graphicsLayer { transformOrigin = FloorOrigin; rotationZ = state.sway(look); scaleX = state.bodyScaleX(look); scaleY = state.bodyScaleY(look) }) {
+            Box(Modifier.fillMaxSize().graphicsLayer { transformOrigin = FloorOrigin; val a = state.actPose(); rotationZ = state.sway(look) + a.deg; translationY = a.y * this.size.height; scaleX = state.bodyScaleX(look) * a.sx; scaleY = state.bodyScaleY(look) * a.sy }) {
                 Layer(Art(R.drawable.beat_body), size)
+                // 모자는 얼굴 밖에 — 표정이 바뀌는 순간에도 사라지지 않는다.
+                if (hat && look.on != BitMoods.hat) Layer(BitMoods.hat, size)
                 key(mood) { Face(look, state, size) }
             }
             if (!small) key(mood) { look.props.forEach { PropLayer(it, state, size) } }
@@ -128,7 +144,7 @@ private fun Layer(art: Art, size: Dp, transform: (GraphicsLayerScope.(Float) -> 
 /** 바닥 그림자 — 뜨면 좁고 옅게. 흔들리지 않는다. */
 @Composable
 private fun Shadow(state: BitCharacterState) {
-    Canvas(Modifier.fillMaxSize().graphicsLayer { transformOrigin = ShadowOrigin; val l = state.lift; scaleX = 1f - .1f * l; scaleY = 1f - .1f * l; alpha = 1f - .45f * l }) {
+    Canvas(Modifier.fillMaxSize().graphicsLayer { transformOrigin = ShadowOrigin; val l = state.lift; scaleX = 1f - .1f * l; scaleY = 1f - .1f * l; alpha = (1f - .45f * l) * state.shadowAlpha }) {
         val center = Offset(size.width / 2, size.height * SHADOW_Y)
         val radius = size.width * SHADOW_W / 2
         scale(1f, size.height * SHADOW_H / (radius * 2), center) {
@@ -138,7 +154,7 @@ private fun Shadow(state: BitCharacterState) {
 }
 
 @Composable
-private fun rememberReduceMotion(): Boolean {
+internal fun rememberReduceMotion(): Boolean {
     val resolver = LocalContext.current.contentResolver
     return remember(resolver) {
         BitAnimatorRules.reduceMotion(runCatching { Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }.getOrDefault(1f))

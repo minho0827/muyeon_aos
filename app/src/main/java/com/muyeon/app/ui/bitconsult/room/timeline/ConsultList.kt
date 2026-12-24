@@ -42,6 +42,7 @@ import com.muyeon.app.ui.bitconsult.room.RoomUiState
 import com.muyeon.app.ui.bitconsult.room.RowGap
 import com.muyeon.app.ui.bitconsult.room.TimelineEntry
 import com.muyeon.app.ui.bitconsult.room.items.ChoiceItemView
+import com.muyeon.app.ui.bitconsult.room.items.ClosedItemView
 import com.muyeon.app.ui.bitconsult.room.items.FailedItemView
 import com.muyeon.app.ui.bitconsult.room.items.PeopleItemView
 import com.muyeon.app.ui.bitconsult.room.items.PoseItemView
@@ -137,6 +138,7 @@ private fun RowView(row: ConsultRow, state: RoomUiState.Content, userMax: Dp, ac
         is ConsultRow.Local -> when (row.state) {
             LocalState.SENDING -> SendingItemView(row.text, userMax)
             LocalState.FAILED -> FailedItemView(row.text, userMax, enabled = !state.busy) { actions.onResend(row.key) }
+            LocalState.CLOSED -> ClosedItemView(row.text, row.notice, userMax)
         }
         is ConsultRow.Server -> ItemView(row, state, userMax, actions)
     }

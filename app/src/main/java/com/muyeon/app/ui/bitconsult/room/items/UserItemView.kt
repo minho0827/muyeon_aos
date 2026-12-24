@@ -73,6 +73,15 @@ fun FailedItemView(text: String, maxWidth: Dp, enabled: Boolean, onResend: () ->
     }
 }
 
+/** 마감된 요청 — 다시 보낼 수 없으니 안내만. */
+@Composable
+fun ClosedItemView(text: String, notice: String?, maxWidth: Dp) {
+    MineColumn {
+        UserBubble(text, maxWidth, alpha = 1f)
+        StatusLine(notice ?: stringResource(R.string.bitc_send_failed))
+    }
+}
+
 @Composable
 private fun MineColumn(content: @Composable () -> Unit) =
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) { content() }

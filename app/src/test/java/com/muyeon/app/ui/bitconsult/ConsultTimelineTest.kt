@@ -1,6 +1,5 @@
 package com.muyeon.app.ui.bitconsult
 
-import com.muyeon.app.ui.bit.character.BitMood
 import com.muyeon.app.ui.bitconsult.FakeConsultRepository.Companion.text
 import com.muyeon.app.ui.bitconsult.FakeConsultRepository.Companion.user
 import com.muyeon.app.ui.bitconsult.model.ConsultChip
@@ -12,6 +11,8 @@ import com.muyeon.app.ui.bitconsult.room.ConsultRow
 import com.muyeon.app.ui.bitconsult.room.ConsultTimeline
 import com.muyeon.app.ui.bitconsult.room.LocalState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -45,10 +46,9 @@ class ConsultTimelineTest {
         assertEquals(2, ConsultTimeline.confirm(ConsultTimeline.of(listOf(text("a"))), "x", user("a9-0", "물음")).size)
     }
 
-    @Test fun `기다리는 동안 표정`() {
-        val expect = mapOf("생각 중" to BitMood.THINK, "입력 중" to BitMood.CURIOUS, "정리 중" to BitMood.MEMO, "프로필 읽는 중" to BitMood.WORK, "강사 찾는 중" to BitMood.FIND, "확인 중" to BitMood.WORRY, "처음 보는 글자" to BitMood.THINK)
-        expect.forEach { (s, m) -> assertEquals(s, m, ConsultTimeline.waitingMood(s)) }
-        assertEquals(BitMood.THINK, ConsultTimeline.waitingMood(null))
+    @Test fun `서버에 저장된 내 말은 clientMsgId 로 알아본다`() {
+        val rows = ConsultTimeline.of(listOf(ConsultItem.User(ItemMeta("u1"), "글", false, "c1"), user("u2", "옛 글")))
+        assertTrue(ConsultTimeline.stored(rows, "c1")); assertFalse(ConsultTimeline.stored(rows, "c2"))
     }
 
     @Test fun `새 글 알약 — 18자까지, 내 말과 그림은 없음`() {

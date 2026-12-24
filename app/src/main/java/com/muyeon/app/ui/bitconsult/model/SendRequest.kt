@@ -7,7 +7,7 @@ import org.json.JSONObject
 /** 보내기 한 번 — [clientMsgId] 는 다시 보낼 때도 같다(서버가 저장된 답을 그대로 준다). [bubble] = 누르자마자 그릴 내 말. */
 sealed interface SendRequest {
     val clientMsgId: String
-    val bubble: String?
+    val bubble: String
     fun body(): JSONObject
 
     data class Text(override val clientMsgId: String, val text: String) : SendRequest {
@@ -22,9 +22,9 @@ sealed interface SendRequest {
         override val bubble get() = option.label
         override fun body() = base("OPTION").put("itemId", itemId).put("optionId", option.id)
     }
-    /** 더 물어보기 — 내 말 문장은 서버가 만들므로 답이 온 뒤에 그린다. */
-    data class Ask(override val clientMsgId: String, val targetId: Int) : SendRequest {
-        override val bubble: String? get() = null
+    /** 더 물어보기 — 누른 버튼 글([label])을 먼저 보이고, 서버가 만든 문장이 오면 바꾼다. */
+    data class Ask(override val clientMsgId: String, val targetId: Int, val label: String) : SendRequest {
+        override val bubble get() = label
         override fun body() = base("ASK").put("targetId", targetId)
     }
 }
@@ -44,7 +44,7 @@ data class Outbox(val request: SendRequest, val failed: Boolean) {
                 "TEXT" -> SendRequest.Text(id, o.getString("text"))
                 "CHIP" -> SendRequest.Chip(id, ConsultChip(o.getString("chipId"), label))
                 "OPTION" -> SendRequest.Option(id, o.getString("itemId"), ConsultChip(o.getString("optionId"), label))
-                "ASK" -> SendRequest.Ask(id, o.jInt("targetId") ?: return null)
+                "ASK" -> SendRequest.Ask(id, o.jInt("targetId") ?: return null, label)
                 else -> return null
             }
             Outbox(req, o.optBoolean("failed"))

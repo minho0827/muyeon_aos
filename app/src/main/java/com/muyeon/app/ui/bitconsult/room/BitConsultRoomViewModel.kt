@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.muyeon.app.ui.bit.BitResult
 import com.muyeon.app.ui.bit.character.BitMood
 import com.muyeon.app.ui.bitconsult.BitConsultRepository
+import com.muyeon.app.ui.bitconsult.ConsultVisits
+import com.muyeon.app.ui.bitconsult.isClosed
 import com.muyeon.app.ui.bitconsult.isStale
 import com.muyeon.app.ui.bitconsult.model.ConsultChip
 import com.muyeon.app.ui.bitconsult.model.ConsultItem
@@ -18,6 +20,7 @@ import com.muyeon.app.ui.bitconsult.model.Rating
 import com.muyeon.app.ui.bitconsult.model.ReplyAction
 import com.muyeon.app.ui.bitconsult.model.SendRequest
 import com.muyeon.app.ui.bitconsult.model.SummaryState
+import com.muyeon.app.ui.bitconsult.room.head.HeadDirector
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -37,6 +40,7 @@ import java.util.UUID
 class BitConsultRoomViewModel(
     private val saved: SavedStateHandle,
     private val repo: BitConsultRepository,
+    private val visits: ConsultVisits,
 ) : ViewModel() {
     private val roomId: Int = saved[BitConsultContract.EXTRA_ROOM_ID] ?: 0
 
@@ -48,12 +52,10 @@ class BitConsultRoomViewModel(
 
     private var loadJob: Job? = null
     private var drawJob: Job? = null
-    private var moodJob: Job? = null
+    private val head = HeadDirector(viewModelScope) { h -> edit { it.copy(head = h) } }
     /** 마지막 칸 뒤에 보일 칩·할 일. */
     private var nextChips: List<ConsultChip> = emptyList()
     private var nextAction: ReplyAction? = null
-    /** 더 물어보기는 말풍선이 없어 [다시 보내기]도 없다 — 같은 강사를 다시 누르면 같은 id 로. */
-    private val askIds = mutableMapOf<Int, String>()
 
     private val content: RoomUiState.Content? get() = _state.value as? RoomUiState.Content
 
@@ -70,7 +72,7 @@ class BitConsultRoomViewModel(
         _state.value = RoomUiState.Loading
         loadJob = viewModelScope.launch {
             when (val r = repo.room(roomId)) {
-                is BitResult.Ok -> { show(r.value); restoreOutbox() }
+                is BitResult.Ok -> { show(r.value); restoreOutbox(); arrive() }
                 is BitResult.Fail -> _state.value = RoomUiState.Error(r.message)
             }
         }
@@ -86,14 +88,23 @@ class BitConsultRoomViewModel(
             rows = ConsultTimeline.of(room.items), chips = room.chips,
             draft = before?.draft ?: saved.get<String>(K_DRAFT).orEmpty(), draftSeq = before?.draftSeq ?: 0,
         )
+        head.rest(ready = room.items.isEmpty())
     }
 
-    /** 보내던 말 — 실패로 남아 있었으면 '전송 실패'로, 답을 기다리던 중이었으면 같은 id 로 조용히 다시 받는다(이미 받은 칸은 겹치지 않는다). */
+    /** 첫 화면에 처음 들어왔으면 비트가 뛰어온다. */
+    private fun arrive() {
+        if (content?.showWelcome == true && visits.firstVisit(roomId)) edit { it.copy(arriving = true) }
+    }
+
+    /** 다 와서 앉았다(또는 뛸 자리가 없다). */
+    fun arrived() = edit { it.copy(arriving = false) }
+
+    /** 보내던 말 — 실패로 남아 있었으면 '전송 실패'로, 답을 기다리던 중이었으면 같은 id 로 조용히 다시 받는다(이미 받은 칸은 겹치지 않는다). 실패인 줄 알았지만 서버에 저장돼 있으면 지운다. */
     private fun restoreOutbox() {
         val out = Outbox.decode(saved[K_OUTBOX]) ?: return
-        val text = out.request.bubble
         if (!out.failed) deliver(out.request)
-        else if (text != null) edit { it.copy(rows = it.rows + ConsultRow.Local(out.request, text, LocalState.FAILED)) }
+        else if (ConsultTimeline.stored(content?.rows.orEmpty(), out.request.clientMsgId)) saved[K_OUTBOX] = null
+        else edit { it.copy(rows = it.rows + ConsultRow.Local(out.request, out.request.bubble, LocalState.FAILED)) }
     }
 
     /** 잠긴 카드(409) — 화면은 그대로 두고 방만 다시 읽는다. */
@@ -133,7 +144,7 @@ class BitConsultRoomViewModel(
     fun ask(person: ConsultPerson) {
         if (content?.busy != false) return
         closeSheet()
-        submit(SendRequest.Ask(askIds.getOrPut(person.id, ::newId), person.id))
+        submit(SendRequest.Ask(newId(), person.id, person.askLabel))
     }
 
     fun resend(clientMsgId: String) {
@@ -148,10 +159,8 @@ class BitConsultRoomViewModel(
         val c = content ?: return
         if (c.busy) return
         settleWaiting()
-        val text = req.bubble
         edit {
-            val locked = ConsultTimeline.lockOpenChoices(it.rows)
-            it.copy(rows = if (text == null) locked else locked + ConsultRow.Local(req, text, LocalState.SENDING))
+            it.copy(rows = ConsultTimeline.lockOpenChoices(it.rows) + ConsultRow.Local(req, req.bubble, LocalState.SENDING), arriving = false)
         }
         deliver(req)
     }
@@ -165,11 +174,11 @@ class BitConsultRoomViewModel(
     private fun deliver(req: SendRequest) {
         saved[K_OUTBOX] = Outbox(req, failed = false).encode()
         edit { it.copy(sending = true, chips = emptyList(), typing = RoomUiState.Typing(), readKey = null) }
+        head.waiting(null)
         viewModelScope.launch {
             when (val r = repo.send(roomId, req)) {
                 is BitResult.Ok -> {
                     saved[K_OUTBOX] = null
-                    (req as? SendRequest.Ask)?.let { askIds.remove(it.targetId) }
                     edit { it.copy(rows = ConsultTimeline.confirm(it.rows, req.clientMsgId, r.value.userItem), readKey = req.clientMsgId) }
                     receive(r.value)
                 }
@@ -179,18 +188,17 @@ class BitConsultRoomViewModel(
     }
 
     private suspend fun sendFailed(req: SendRequest, f: BitResult.Fail) {
-        val bubble = req.bubble
-        // 409(잠긴 카드)는 다시 보내도 같으므로 방을 다시 읽는다.
-        saved[K_OUTBOX] = if (bubble == null || f.isStale) null else Outbox(req, failed = true).encode()
+        // 409 는 다시 보내도 같다 — 잠긴 카드면 방을 다시 읽고, 마감이면 말풍선 아래에 안내만 남긴다.
+        saved[K_OUTBOX] = if (f.isStale || f.isClosed) null else Outbox(req, failed = true).encode()
         if (f.isStale) reloadQuietly()
         edit { c ->
             val others = c.rows.filterNot { it is ConsultRow.Local && it.key == req.clientMsgId }
-            val rows = if (bubble == null || f.isStale) others else others + ConsultRow.Local(req, bubble, LocalState.FAILED)
+            val rows = if (f.isStale) others else others + ConsultRow.Local(req, req.bubble, if (f.isClosed) LocalState.CLOSED else LocalState.FAILED, f.message)
             c.copy(rows = rows, sending = false, typing = null, paused = false)
         }
-        showMood(BitMood.SORRY)
-        // 네트워크 실패는 말풍선의 '전송 실패'가 알린다 — 서버 글이 있거나 말풍선이 없을 때만 따로 알린다.
-        if (f.message != null || bubble == null) _events.trySend(RoomEvent.Message(f.message))
+        head.answered(BitMood.SORRY, pop = false)
+        // 네트워크 실패는 '전송 실패'가, 마감은 말풍선 아래 글이 알린다.
+        if (f.message != null && !f.isClosed) _events.trySend(RoomEvent.Message(f.message))
     }
 
     // MARK: - 차례로 그리기
@@ -217,30 +225,26 @@ class BitConsultRoomViewModel(
                 val next = c.waiting.firstOrNull() ?: break
                 waitFor(next)
                 edit { it.copy(rows = ConsultTimeline.append(it.rows, listOf(next)), waiting = it.waiting.drop(1), typing = null) }
-                showMood(next.meta.mood ?: BitMood.IDLE)
             }
             edit { it.copy(chips = nextChips, paused = false, typing = null) }
+            settleHead()
             nextChips = emptyList()
             if (nextAction == ReplyAction.OPEN_QUOTE) _events.trySend(RoomEvent.OpenQuote)
             nextAction = null
         }
     }
 
-    /** 답이 나오면 그 표정을 4초 — 그 사이 다음 답이 나오면 새 표정으로 다시. */
-    private fun showMood(mood: BitMood) {
-        moodJob?.cancel()
-        edit { it.copy(mood = mood) }
-        if (mood == BitMood.IDLE) return
-        moodJob = viewModelScope.launch {
-            delay(MOOD_MS)
-            edit { it.copy(mood = BitMood.IDLE) }
-        }
+    /** 기다림이 끝났다 — 마지막 말이 비트의 것이면 그 표정으로 폴짝, 내 말이면 가만히. */
+    private fun settleHead() {
+        val last = (content?.rows?.lastOrNull() as? ConsultRow.Server)?.item?.takeIf { it !is ConsultItem.User }
+        if (last == null) head.rest(ready = false) else head.answered(last.meta.mood ?: BitMood.IDLE)
     }
 
     /** 칸 하나를 기다린다 — 단계 줄이 있으면 시간을 나눠 하나씩. */
     private suspend fun waitFor(item: ConsultItem) {
         val meta = item.meta
         val steps = meta.steps
+        head.waiting(meta.status)
         if (steps.isEmpty()) {
             edit { it.copy(typing = RoomUiState.Typing(meta.status)) }
             delay(meta.delayMs)
@@ -257,13 +261,14 @@ class BitConsultRoomViewModel(
         if (content?.canStop != true) return
         drawJob?.cancel()
         edit { it.copy(paused = true, typing = null) }
+        settleHead()
     }
 
     fun resume() {
         val c = content ?: return
         if (!c.paused) return
         edit { it.copy(paused = false, typing = RoomUiState.Typing().takeIf { _ -> it.sending }) }
-        if (!c.sending) draw()
+        if (c.sending) head.waiting(null) else draw()
     }
 
     // MARK: - 정리 카드
@@ -350,16 +355,19 @@ class BitConsultRoomViewModel(
         }
     }
 
+    /** 되돌릴 수 없으니 먼저 묻는다. */
+    fun askClearMemory() {
+        if (content?.busy == false) edit { it.copy(sheet = RoomSheet.ClearMemory) }
+    }
+
     fun clearMemory() {
-        val c = content ?: return
-        val sheet = c.sheet as? RoomSheet.Memory ?: return
-        if (c.busy || sheet.clearing) return
-        edit { it.copy(sheet = sheet.copy(clearing = true)) }
+        if (content?.busy != false) return
+        edit { it.copy(sheet = null, working = true) }
         viewModelScope.launch {
             when (val r = repo.clearMemory(roomId)) {
                 is BitResult.Ok -> { saved[K_OUTBOX] = null; show(r.value) }
                 is BitResult.Fail -> {
-                    edit { it.copy(sheet = sheet) }
+                    edit { it.copy(working = false) }
                     _events.trySend(RoomEvent.Message(r.message))
                 }
             }
@@ -373,7 +381,6 @@ class BitConsultRoomViewModel(
     companion object {
         const val MAX_TEXT = 500
         const val MAX_NOTE = 120
-        const val MOOD_MS = 4_000L
         const val K_DRAFT = "bitConsult.draft"
         const val K_OUTBOX = "bitConsult.outbox"
     }

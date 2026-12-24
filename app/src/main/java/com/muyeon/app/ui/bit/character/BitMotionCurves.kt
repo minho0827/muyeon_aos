@@ -55,6 +55,8 @@ object BitMotionCurves {
     const val TILT_MS = 260
     const val HOP_MS = 560
     const val SQUASH_MS = 380
+    const val POP_MS = 460
+    const val POP_HEIGHT = .08f
     const val FADE_MS = 160
     const val BLINK_MS = 240
     const val BLINK_CLOSED = .08f
@@ -73,6 +75,9 @@ object BitMotionCurves {
     /** 폴짝 한 번 — [p] 0~1: 눌림 → 뛰어오름 → 내려와 눌림 → 제자리. */
     fun hop(p: Float, height: Float): Shape = keyed(p, HOP_KEYS).let { it.copy(y = -height * it.y) }
 
+    /** 답이 도착했을 때 제자리에서 작게 폴짝. */
+    fun pop(p: Float): Shape = keyed(p, POP_KEYS).let { it.copy(y = -POP_HEIGHT * it.y) }
+
     /** 표정이 바뀔 때 — 눌림 → 튀어 오름 → 제자리. */
     fun squash(p: Float): Shape = keyed(p, SQUASH_KEYS)
 
@@ -80,6 +85,7 @@ object BitMotionCurves {
     fun lift(shape: Shape, height: Float): Float = if (height <= 0f) 0f else (-shape.y / height).coerceIn(0f, 1f)
 
     private val HOP_KEYS = listOf(Shape(), Shape(0f, 1.07f, .92f), Shape(1f, .96f, 1.05f), Shape(0f, 1.06f, .93f), Shape())
+    private val POP_KEYS = listOf(Shape(), Shape(0f, 1.07f, .92f), Shape(1f, .97f, 1.04f), Shape(0f, 1.04f, .96f), Shape())
     private val SQUASH_KEYS = listOf(Shape(), Shape(0f, 1.05f, .94f), Shape(0f, .97f, 1.04f), Shape())
 
     private fun keyed(p: Float, keys: List<Shape>): Shape {

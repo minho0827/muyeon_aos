@@ -31,7 +31,7 @@ fun MemorySheet(sheet: RoomSheet.Memory, enabled: Boolean, onClear: () -> Unit, 
     when (val body = sheet.body) {
         MemoryBody.Loading -> MemoryLoadingSheet(onDismiss)
         is MemoryBody.Error -> MemoryErrorSheet(body.message, onRetry, onDismiss)
-        is MemoryBody.Content -> MemoryContentSheet(body.memory, enabled && !sheet.clearing, onClear, onDismiss)
+        is MemoryBody.Content -> MemoryContentSheet(body.memory, enabled, onClear, onDismiss)
     }
 }
 

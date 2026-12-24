@@ -24,6 +24,9 @@
     <!-- 규격 '앱 문구'에 없지만 화면에 필요한 것 -->
     <string name="bitc_profile">프로필 보기</string>
     <string name="bitc_today">오늘 %1$s</string>
+    <string name="bitc_clear_title">대화와 기억을 지울까요?</string>
+    <string name="bitc_clear_body">지우면 되돌릴 수 없어요.</string>
+    <string name="bitc_clear_yes">지우기</string>
     <!-- 접근성 이름(화면에 글자로 나오지 않음) -->
     <string name="bitc_a11y_memory">비트가 기억하는 내용 보기</string>
     <string name="bitc_a11y_stop">답변 멈추기</string>

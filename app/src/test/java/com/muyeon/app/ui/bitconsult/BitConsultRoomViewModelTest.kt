@@ -2,6 +2,7 @@ package com.muyeon.app.ui.bitconsult
 
 import androidx.lifecycle.SavedStateHandle
 import com.muyeon.app.ui.bit.BitResult
+import com.muyeon.app.ui.bit.character.BitAct
 import com.muyeon.app.ui.bit.character.BitMood
 import com.muyeon.app.ui.bitconsult.FakeConsultRepository.Companion.FAIL
 import com.muyeon.app.ui.bitconsult.FakeConsultRepository.Companion.room
@@ -35,6 +36,10 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import com.muyeon.app.ui.bitconsult.model.ConsultWelcome
+import com.muyeon.app.ui.bitconsult.room.RoomSheet
+import com.muyeon.app.ui.bitconsult.room.head.HeadLabel
+import com.muyeon.app.ui.bitconsult.room.head.HeadState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -54,7 +59,9 @@ class BitConsultRoomViewModelTest {
     private val after = listOf(ConsultChip("next", "다음"))
     private fun reply(vararg items: ConsultItem, action: ReplyAction? = null, said: ConsultItem.User? = user("u1", "무릎이 아파요"), updated: List<ConsultItem> = emptyList()) =
         BitResult.Ok(ConsultReply(said, items.toList(), after, ConsultQuota(30, 3), action, updated))
-    private fun vm(handle: SavedStateHandle = saved) = BitConsultRoomViewModel(handle, repo)
+    private var first = false
+    private val visits = object : ConsultVisits { override fun firstVisit(roomId: Int) = first.also { first = false } }
+    private fun vm(handle: SavedStateHandle = saved) = BitConsultRoomViewModel(handle, repo, visits)
     private val BitConsultRoomViewModel.c get() = state.value as RoomUiState.Content
     private fun BitConsultRoomViewModel.keys() = c.rows.map { (it as? ConsultRow.Server)?.item?.id ?: "local" }
 
@@ -78,12 +85,64 @@ class BitConsultRoomViewModelTest {
         advanceTimeBy(300); assertEquals(3, vm.c.typing?.steps?.size)
     }
 
-    @Test fun `답이 나오면 표정을 4초 보이고 idle 로`() = runTest(dispatcher) {
-        repo.replies += reply(text("a", 100, mood = BitMood.EMPATHY))
-        val vm = vm(); advanceUntilIdle(); vm.tapChip(chip); advanceTimeBy(101); runCurrent()
-        assertEquals(BitMood.EMPATHY, vm.c.mood)
-        advanceTimeBy(3_990); runCurrent(); assertEquals(BitMood.EMPATHY, vm.c.mood)
-        advanceUntilIdle(); assertEquals(BitMood.IDLE, vm.c.mood)
+    @Test fun `머리 — 첫 화면은 대화 가능, 0_45초 뒤 상태, 답 0_12초 뒤 폴짝과 표정 4초`() = runTest(dispatcher) {
+        repo.replies += reply(text("a", 1_000, mood = BitMood.EMPATHY))
+        val vm = vm(); advanceUntilIdle(); assertEquals(HeadState(label = HeadLabel.Ready), vm.c.head)
+        vm.tapChip(chip); advanceTimeBy(449); runCurrent(); assertEquals(HeadLabel.Ready, vm.c.head.label)
+        advanceTimeBy(2); runCurrent(); assertEquals(HeadState(BitMood.MEMO, BitAct.TYPE, HeadLabel.Waiting("정리 중")), vm.c.head)
+        advanceTimeBy(549); runCurrent(); assertEquals(listOf("u1", "a"), vm.keys()); assertEquals(0, vm.c.head.pops)
+        advanceTimeBy(121); runCurrent(); assertEquals(HeadState(BitMood.EMPATHY, pops = 1), vm.c.head)
+        advanceTimeBy(3_990); runCurrent(); assertEquals(BitMood.EMPATHY, vm.c.head.mood)
+        advanceUntilIdle(); assertEquals(HeadState(pops = 1), vm.c.head)
+    }
+
+    @Test fun `칸이 여럿이면 상태만 바뀌고 폴짝은 마지막에 한 번`() = runTest(dispatcher) {
+        repo.replies += reply(text("a", 600, mood = BitMood.LOVE), ConsultItem.Text(ItemMeta("b", delayMs = 600, status = "강사 찾는 중", mood = BitMood.JOY), "b", false, null))
+        val vm = vm(); advanceUntilIdle(); vm.tapChip(chip); advanceTimeBy(601); runCurrent()
+        assertEquals(HeadState(BitMood.FIND, BitAct.FIND, HeadLabel.Waiting("강사 찾는 중")), vm.c.head)
+        advanceTimeBy(721); runCurrent(); assertEquals(HeadState(BitMood.JOY, pops = 1), vm.c.head)
+    }
+
+    @Test fun `상태 글자가 없는 칸은 앞의 상태를 이어 간다`() = runTest(dispatcher) {
+        repo.replies += reply(text("a", 600), ConsultItem.Pose(ItemMeta("p", delayMs = 600), BitMood.CELEBRATE), text("b"))
+        val vm = vm(); advanceUntilIdle(); vm.tapChip(chip); advanceTimeBy(900); runCurrent()
+        assertEquals(HeadLabel.Waiting("정리 중"), vm.c.head.label)
+    }
+
+    @Test fun `등장은 첫 방문에 한 번, 도중에 보내면 바로 앉는다`() = runTest(dispatcher) {
+        repo.roomResult = BitResult.Ok(room().copy(welcome = ConsultWelcome("t", null, null, emptyList(), null, emptyList())))
+        first = true; repo.replies += reply(text("a"))
+        val vm = vm(); advanceUntilIdle(); assertTrue(vm.c.arriving)
+        vm.tapChip(chip); assertFalse(vm.c.arriving); advanceUntilIdle()
+        val again = vm(SavedStateHandle(mapOf(BitConsultContract.EXTRA_ROOM_ID to 12))); advanceUntilIdle(); assertFalse(again.c.arriving)
+    }
+
+    @Test fun `대화가 있는 방은 등장하지 않는다`() = runTest(dispatcher) {
+        first = true; repo.roomResult = BitResult.Ok(room(listOf(text("a")))); val vm = vm(); advanceUntilIdle()
+        assertFalse(vm.c.arriving); assertEquals(HeadLabel.None, vm.c.head.label)
+    }
+
+    @Test fun `더 물어보기는 버튼 글을 먼저 보이고 서버 문장으로 바꾼다`() = runTest(dispatcher) {
+        repo.gate = CompletableDeferred(); repo.replies += reply(text("a"), said = user("u9", "가온 강사님이 저와 잘 맞을까요?"))
+        val vm = vm(); advanceUntilIdle(); vm.ask(person); runCurrent()
+        assertEquals("묻기", (vm.c.rows.single() as ConsultRow.Local).text)
+        repo.gate!!.complete(Unit); advanceUntilIdle(); assertEquals(listOf("u9", "a"), vm.keys())
+    }
+
+    @Test fun `전송 실패로 남은 말이 서버에 있으면 지운다`() = runTest(dispatcher) {
+        repo.replies += FAIL
+        val one = vm(); advanceUntilIdle(); one.tapChip(chip); advanceUntilIdle()
+        val id = repo.sent.single().clientMsgId
+        repo.roomResult = BitResult.Ok(room(listOf(ConsultItem.User(ItemMeta("u1"), "무릎이 아파요", false, id), text("a"))))
+        val handle = SavedStateHandle(saved.keys().associateWith { saved.get<Any?>(it) })
+        val vm = vm(handle); advanceUntilIdle()
+        assertEquals(listOf("u1", "a"), vm.keys()); assertEquals(1, repo.sent.size); assertNull(handle.get<String>(BitConsultRoomViewModel.K_OUTBOX))
+    }
+
+    @Test fun `지우기는 확인한 뒤에만`() = runTest(dispatcher) {
+        repo.roomResult = BitResult.Ok(room(listOf(text("a")))); val vm = vm(); advanceUntilIdle()
+        vm.askClearMemory(); assertEquals(RoomSheet.ClearMemory, vm.c.sheet); vm.closeSheet(); advanceUntilIdle(); assertEquals(1, vm.c.rows.size)
+        repo.roomResult = BitResult.Ok(room()); vm.clearMemory(); advanceUntilIdle(); assertTrue(vm.c.rows.isEmpty()); assertEquals(HeadLabel.Ready, vm.c.head.label)
     }
 
     @Test fun `실패하면 같은 id 로 다시 보낸다`() = runTest(dispatcher) {
@@ -142,10 +201,12 @@ class BitConsultRoomViewModelTest {
         assertEquals(2, repo.roomLoads); assertEquals(listOf("q-0", "z"), vm.keys()); assertFalse(vm.c.busy); assertEquals(RoomEvent.Message("이미 지난 질문이에요"), vm.events.first())
     }
 
-    @Test fun `마감 409 는 글만 보이고 방을 다시 읽지 않는다`() = runTest(dispatcher) {
+    @Test fun `마감 409 는 말풍선 아래 안내만, 다시 보낼 수 없다`() = runTest(dispatcher) {
         repo.replies += BitResult.Fail(409, "CONSULT_CLOSED", "마감된 요청이에요")
         val vm = vm(); advanceUntilIdle(); vm.tapChip(chip); advanceUntilIdle()
-        assertEquals(1, repo.roomLoads); assertEquals(RoomEvent.Message("마감된 요청이에요"), vm.events.first())
+        val row = vm.c.rows.single() as ConsultRow.Local
+        assertEquals(LocalState.CLOSED, row.state); assertEquals("마감된 요청이에요", row.notice); assertEquals(1, repo.roomLoads)
+        vm.resend(row.key); advanceUntilIdle(); assertEquals(1, repo.sent.size); assertNull(saved.get<String>(BitConsultRoomViewModel.K_OUTBOX))
     }
 
     @Test fun `앱이 정리됐다 돌아오면 쓰던 글과 보내던 말을 잇는다`() = runTest(dispatcher) {

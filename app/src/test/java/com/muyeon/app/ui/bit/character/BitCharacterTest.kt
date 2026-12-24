@@ -21,12 +21,11 @@ class BitCharacterTest {
         assertNull(BitMood.of(null))
     }
 
-    @Test fun `12월 18~25일 한국 시각에만 idle 이 산타`() {
-        assertEquals(BitMood.IDLE, BitMoods.seasonal(BitMood.IDLE, kst(12, 17, 23)))
-        assertEquals(BitMood.SANTA, BitMoods.seasonal(BitMood.IDLE, kst(12, 18, 0)))
-        assertEquals(BitMood.SANTA, BitMoods.seasonal(BitMood.IDLE, kst(12, 25, 23)))
-        assertEquals(BitMood.IDLE, BitMoods.seasonal(BitMood.IDLE, kst(12, 26, 0)))
-        assertEquals(BitMood.JOY, BitMoods.seasonal(BitMood.JOY, kst(12, 20)))
+    @Test fun `12월 18~25일 한국 시각에만 모자를 쓴다`() {
+        assertFalse(BitMoods.wearsHat(kst(12, 17, 23)))
+        assertTrue(BitMoods.wearsHat(kst(12, 18, 0)))
+        assertTrue(BitMoods.wearsHat(kst(12, 25, 23)))
+        assertFalse(BitMoods.wearsHat(kst(12, 26, 0)))
     }
 
     @Test fun `웃는 눈 · 감은 눈 · 하트는 깜빡이지 않고 윙크는 왼눈만`() {
@@ -72,6 +71,21 @@ class BitCharacterTest {
     @Test fun `큰 판은 네 장뿐`() {
         val wide = BitMoods.look.filterValues { l -> l.on?.wide == true || l.props.any { it.wide } }.keys
         assertEquals(setOf(BitMood.WORK, BitMood.MEMO), wide)
+    }
+
+    @Test fun `앞에 물건을 놓는 표정만 머리에서 작아진다`() {
+        assertEquals(mapOf(BitMood.WORK to .84f, BitMood.MEMO to .84f), BitMoods.look.filterValues { it.headScale != 1f }.mapValues { it.value.headScale })
+    }
+
+    @Test fun `몸짓 — 갸웃은 오른쪽 왼쪽 오른쪽, 두리번은 같은 것을 더 빨리, 끄덕은 눌렸다 돌아온다`() {
+        for ((s, deg) in listOf(0f to 0f, .27f to 11f, .6f to 11f, 1.08f to -9f, 1.5f to -9f, 1.83f to 10f, 2.6f to 10f)) assertEquals("$s", deg, BitAct.THINK.at(s).deg, .05f)
+        assertEquals(BitAct.THINK.at(1.5f).deg, BitAct.FIND.at(1.1f).deg, .01f)
+        BitAct.TYPE.at(.324f).let { assertEquals(1.03f, it.sx, 1e-3f); assertEquals(.955f, it.sy, 1e-3f) }
+        assertEquals(BodyPose(), BitAct.NONE.at(3f))
+    }
+
+    @Test fun `답이 오면 8퍼센트 높이로 폴짝`() {
+        assertEquals(-.08f, BitMotionCurves.pop(.5f).y, 1e-4f); assertEquals(0f, BitMotionCurves.pop(1f).y, 0f); assertEquals(1f, BitMotionCurves.pop(0f).sy, 0f)
     }
 
     @Test fun `애니메이션 배율 0 이면 동작 줄이기`() {
