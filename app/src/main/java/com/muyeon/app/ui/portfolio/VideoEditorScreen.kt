@@ -73,6 +73,9 @@ import androidx.media3.common.MediaItem
 import com.muyeon.app.R
 import com.muyeon.app.theme.customFontFamily
 import com.muyeon.app.ui.common.MuyeonColors
+import com.muyeon.app.ui.common.MuyeonDialog
+import com.muyeon.app.ui.common.MuyeonDialogAction
+import com.muyeon.app.ui.common.MuyeonDialogKind
 import com.muyeon.app.ui.common.fadeAlpha
 import com.muyeon.domain.model.video.PortfolioVideo
 import com.muyeon.domain.model.video.PortfolioVideoLimits
@@ -154,8 +157,16 @@ fun VideoEditorScreen(
     preview: @Composable (draft: VideoDraft, onBack: () -> Unit) -> Unit,
 ) {
     var draft by remember { mutableStateOf<VideoDraft?>(null) }
-    FullScreenDialog(dark = true, onDismiss = onClose) {
-        EditorContent(input, processor, active = draft == null, onClose = onClose, onNext = { draft = it })
+    // ★ 2026-12-24 X·뒤로가기로 바로 닫혀 편집한 것이 사라지던 것 → 먼저 묻는다(iOS 같음).
+    var askLeave by remember { mutableStateOf(false) }
+    FullScreenDialog(dark = true, onDismiss = { askLeave = true }) {
+        // 표지를 만드는 사이 닫기를 눌렀으면 미리보기로 넘어가지 않는다(팝업을 덮지 않게).
+        EditorContent(input, processor, active = draft == null && !askLeave, onClose = { askLeave = true }, onNext = { if (askLeave) it.poster?.delete() else draft = it })
+        if (askLeave) MuyeonDialog(
+            "편집을 그만할까요?", "바꾼 내용은 저장되지 않아요.",
+            listOf(MuyeonDialogAction("계속 편집"), MuyeonDialogAction("나가기", MuyeonDialogKind.DESTRUCTIVE, onClose)),
+            onDismiss = { askLeave = false },
+        )
     }
     draft?.let { d -> preview(d) { d.poster?.delete(); draft = null } }
 }
@@ -221,7 +232,7 @@ private fun EditorContent(input: EditorInput, processor: PortfolioVideoProcessor
                 else Text("다음", style = label(16, FontWeight.Bold, Color(0xFFFDB27C)), maxLines = 1, softWrap = false)
             }
         }
-        Stage(s, tab, player, strip[(s.cover / input.info.seconds * STRIP_COUNT).toInt().coerceIn(0, STRIP_COUNT - 1)], Modifier.weight(1f).fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp))
+        Stage(s, tab, player, nearestFrame(strip, (s.cover / input.info.seconds * STRIP_COUNT).toInt().coerceIn(0, STRIP_COUNT - 1)), Modifier.weight(1f).fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp))
         Box(Modifier.fillMaxWidth().height(132.dp)) {
             when (tab) {
                 EditTab.CUT -> CutPanel(s, strip, head, onDrag = { dragging = it }, onSeek = seeker::seek)
@@ -333,11 +344,14 @@ private fun Stage(s: EditorState, tab: EditTab, player: androidx.media3.exoplaye
     }
 }
 
+/** i 번째 칸 그림 — 아직 없거나 못 뽑았으면 가장 가까운 칸 것으로 채워 빈칸을 남기지 않는다. */
+internal fun <T> nearestFrame(frames: Map<Int, T>, i: Int): T? = frames[i] ?: frames.minByOrNull { abs(it.key - i) }?.value
+
 @Composable
 private fun Strip(strip: Map<Int, Bitmap>, modifier: Modifier) = Row(modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xFF2A2421))) {
     repeat(STRIP_COUNT) { i ->
         Box(Modifier.weight(1f).fillMaxHeight()) {
-            strip[i]?.let { Image(it.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+            nearestFrame(strip, i)?.let { Image(it.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
         }
     }
 }
