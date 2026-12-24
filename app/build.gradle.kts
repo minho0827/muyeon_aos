@@ -212,6 +212,9 @@ dependencies {
     // 채팅 동영상 재생 — iOS AVKit VideoPlayer 대응.
     implementation("androidx.media3:media3-exoplayer:1.4.1")
     implementation("androidx.media3:media3-ui:1.4.1")
+    // ★ 2026-12-23 포트폴리오 영상 — 구간 자르기·용량 줄이기(PACERA StoryVideoProcessor 이식).
+    implementation("androidx.media3:media3-transformer:1.4.1")
+    implementation("androidx.media3:media3-effect:1.4.1")
     // 백그라운드 진입 시 소켓 pause (ProcessLifecycleOwner)
     implementation("androidx.lifecycle:lifecycle-process:2.8.7")
     // 이용 행동 로그 — 웹(Play 링크)에서 넘긴 설치 경로(aid·UTM)를 첫 실행 때 읽는다(analytics/Analytics.kt).

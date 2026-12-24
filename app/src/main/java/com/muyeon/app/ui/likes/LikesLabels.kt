@@ -26,6 +26,7 @@ object LikesLabels {
     /** 종류 칩 이름. */
     fun tab(type: String): Int = when (type) {
         "LESSON" -> R.string.likes_tab_lesson
+        LikesViewModel.VIDEO -> R.string.likes_tab_video
         "TEACHER" -> R.string.likes_tab_teacher
         "PERFORMANCE" -> R.string.likes_tab_performance
         "POST" -> R.string.likes_tab_post

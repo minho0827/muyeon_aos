@@ -267,6 +267,8 @@
     <!-- ★ 2026-11-08 찜/관심(웹 Likes) -->
     <string name="likes_title">찜/관심</string>
     <string name="likes_tab_lesson">레슨</string>
+    <string name="likes_tab_video">영상</string>
+    <string name="likes_video_hidden">비공개로 바뀐 영상입니다</string>
     <string name="likes_tab_teacher">강사</string>
     <string name="likes_tab_performance">공연</string>
     <string name="likes_tab_post">커뮤니티</string>

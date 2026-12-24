@@ -131,6 +131,7 @@ fun PublicProfileScreen(
 
     // 내 프로필(본인 열람/미리보기) — 자기 자신에게 채팅/문의 CTA는 무의미하므로 하단 CTA 전체 숨김(iOS isSelfProfile).
     val isSelf = preview || profile?.selfView == true
+    val playing = com.muyeon.app.ui.portfolio.rememberProfileVideoState()
 
     Box(Modifier.fillMaxSize().background(MuyeonColors.surface)) {
         if (loading) {
@@ -251,7 +252,7 @@ fun PublicProfileScreen(
                         )
                     }
                 }
-                ProfileBody(p, reviews, isSelf, onOpenReviews, mineActions)   // 레이아웃 분기
+                ProfileBody(p, reviews, isSelf, onOpenReviews, mineActions, onOpenVideo = { playing.index = it })   // 레이아웃 분기
                 Spacer(Modifier.height(20.dp))
             }
 
@@ -361,6 +362,24 @@ fun PublicProfileScreen(
         )
     }
 
+    // ★ 2026-12-23 영상 재생 — 신고 시트·안내보다 먼저 그려야 그것들이 위에 뜬다.
+    profile?.let { p ->
+        val lessonCta = !hideCta && !isSelf && !recruitMode && p.isDemoProfile != true
+        com.muyeon.app.ui.portfolio.ProfileVideoPlayer(
+            playing, p.portfolioVideos, p.id.toLong(), p.name ?: "강사", p.image,
+            listOfNotNull(p.genres?.firstOrNull(), p.activeRegion).filter { it.isNotBlank() }.joinToString(" · "), dancer = false,
+            own = isSelf, covered = reportOpen || toast != null, onReport = {
+                if (com.muyeon.app.utils.TokenManager.getAccessToken(ctx).isNullOrBlank()) com.muyeon.app.ui.auth.LoginActivity.start(ctx, "/teachers/$userId")
+                else reportOpen = true
+            },
+            onLogin = { com.muyeon.app.ui.auth.LoginActivity.start(ctx, "/teachers/$userId") },
+            inquiry = if (!lessonCta) null else ({
+                val received = (p.myQuoteId ?: 0).takeIf { it > 0 && p.myQuoteHasResponse == true }
+                if (received != null) onOpenReceivedQuotes(received) else onRequestQuote(quoteCategoryOf(p))
+            }),
+        )
+    }
+
     // 신고 — 사유 4개 중 선택(iOS confirmationDialog "신고 사유를 선택해 주세요"). 본문 {targetType:TEACHER, targetId, reason}.
     if (reportOpen) {
         ReportReasonSheet(
@@ -444,12 +463,13 @@ private fun ChipRow(p: PublicProfile, onOpenReviews: () -> Unit) {
 @Composable
 private fun ProfileBody(
     p: PublicProfile, reviews: ReviewList?, isSelf: Boolean, onOpenReviews: () -> Unit,
-    mineActions: @Composable () -> Unit = {},
+    mineActions: @Composable () -> Unit = {}, onOpenVideo: (Int) -> Unit = {},
 ) {
     val detailImages = p.detailImages.orEmpty().filter { it.isNotBlank() }
     if (p.detailType == "IMAGE" && detailImages.isNotEmpty()) {
         Column(Modifier.fillMaxWidth()) {
             ContactSection(p)
+            com.muyeon.app.ui.portfolio.ProfilePortfolioVideos(p.portfolioVideos, onOpen = onOpenVideo)
             Column(Modifier.fillMaxWidth().padding(top = 18.dp)) {
                 detailImages.forEach { url ->
                     AsyncImage(
@@ -464,7 +484,7 @@ private fun ProfileBody(
             ReviewsSection(reviews, onOpenReviews, mineActions)
         }
     } else {
-        ProfileSections(p, reviews, isSelf, onOpenReviews, mineActions)
+        ProfileSections(p, reviews, isSelf, onOpenReviews, mineActions, onOpenVideo)
     }
 }
 
@@ -473,12 +493,13 @@ private fun ProfileBody(
 @Composable
 private fun ProfileSections(
     p: PublicProfile, reviews: ReviewList?, isSelf: Boolean, onOpenReviews: () -> Unit,
-    mineActions: @Composable () -> Unit = {},
+    mineActions: @Composable () -> Unit = {}, onOpenVideo: (Int) -> Unit = {},
 ) {
     val ctx = LocalContext.current
     val careerApi = remember { ResumeApi(com.muyeon.app.utils.TokenManager.getAccessToken(ctx)) }
     val onOpenFellow: (Int) -> Unit = { uid -> (ctx as? android.app.Activity)?.let { a -> com.muyeon.app.webview.NativeActionRouter.open(a, "openPublicProfile", org.json.JSONObject().put("userId", uid)) } }
     Column(Modifier.fillMaxWidth()) {
+        com.muyeon.app.ui.portfolio.ProfilePortfolioVideos(p.portfolioVideos, onOpen = onOpenVideo)
         p.intro?.replace("\r", "")?.takeIf { it.isNotEmpty() }?.let {
             ProfileSection("소개글") {
                 Text(it, fontFamily = customFontFamily, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 22.sp, color = MuyeonColors.body)

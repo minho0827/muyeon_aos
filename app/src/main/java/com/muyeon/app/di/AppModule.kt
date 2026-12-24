@@ -94,7 +94,7 @@ val viewModelModule = module {
     viewModel { p -> com.muyeon.app.ui.support.InquiryDetailViewModel(p.get(), get()) }
     viewModel { p -> com.muyeon.app.ui.support.SupportComposeViewModel(p.get(), get()) }
     // ★ 2026-11-08 찜/관심
-    viewModel { com.muyeon.app.ui.likes.LikesViewModel(get(), get(), get()) }
+    viewModel { com.muyeon.app.ui.likes.LikesViewModel(get(), get(), get(), com.muyeon.app.ui.portfolio.PortfolioVideoApi(get<android.content.Context>())) }
     // ★ 2026-11-08 내가 예약한 내역
     viewModel { com.muyeon.app.ui.reservation.MyReservationsViewModel(get()) }
     // ★ 2026-11-08 지원 내역 — 받은 지원 인자: kind, postingId(둘 다 선택)

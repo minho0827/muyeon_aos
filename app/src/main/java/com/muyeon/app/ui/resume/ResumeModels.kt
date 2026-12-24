@@ -142,6 +142,8 @@ data class ResumeData(
     var weight: String? = null,
     var companyCareer: String? = null,
     var videoUrl: String? = null,
+    /** ★ 2026-12-23 포트폴리오 영상(숨긴 것 포함, 최대 3). null = 못 읽음 → 저장에 싣지 않아 서버 값 유지, 빈 목록 = 모두 삭제. */
+    var portfolioVideos: List<com.muyeon.domain.model.video.PortfolioVideo>? = null,
     // 이력서 역할(TEACHER|DANCER) — 목록 필터/저장 태깅. 서버 정본 resumes.service.normalizeRole
     var roleIntent: String? = null,
     /** ★ 2026-12-20 내 레슨 스타일(리뷰 칩 코드, 최대 3) — 읽기 전용(지원자 화면 등). 저장 body 에는 넣지 않는다(프로필 PATCH 로만). */
@@ -180,6 +182,9 @@ data class ResumeData(
         desired?.let { o.put("desired", it.toJson()) }
         o.putOpt("gender", gender); o.putOpt("height", height); o.putOpt("weight", weight)
         o.putOpt("companyCareer", companyCareer); o.putOpt("videoUrl", videoUrl)
+        // null 이면 원본에 있던 값도 빼서 보낸다 — 서버가 기존 영상을 그대로 둔다.
+        portfolioVideos?.let { o.put(com.muyeon.data.common.PortfolioVideoJson.KEY, com.muyeon.data.common.PortfolioVideoJson.toJson(it)) }
+            ?: o.remove(com.muyeon.data.common.PortfolioVideoJson.KEY)
         o.putOpt("roleIntent", roleIntent)
         // ★ 2026-12-20 레슨 스타일은 프로필 값(PATCH /auth/me/profile)이라 이력서 저장에 싣지 않는다 — 예전 raw 값도 뺀다.
         o.remove("lessonStyles")
@@ -223,6 +228,7 @@ data class ResumeData(
                 weight = o.stringOrNull("weight"),
                 companyCareer = o.stringOrNull("companyCareer"),
                 videoUrl = o.stringOrNull("videoUrl"),
+                portfolioVideos = com.muyeon.data.common.PortfolioVideoJson.listOrNull(o),
                 roleIntent = o.stringOrNull("roleIntent"),
                 lessonStyles = if (o.has("lessonStyles")) com.muyeon.app.ui.lessonstyle.LessonStyles.parse(o, "lessonStyles") else null,
             )
@@ -333,6 +339,8 @@ data class PublicProfile(
     val careerYears: String? = null, // ★ 2026-11-04 기본 정보 '경력' 줄(웹 TeacherDetail careerLabel · careerYears)
     /** ★ 2026-12-20 내 레슨 스타일(코드, 최대 3) — 없으면 빈 목록, 줄을 그리지 않는다. */
     val lessonStyles: List<String> = emptyList(),
+    /** ★ 2026-12-23 포트폴리오 영상(숨긴 것은 서버가 뺀다). */
+    val portfolioVideos: List<com.muyeon.domain.model.video.PortfolioVideo> = emptyList(),
 ) {
     companion object {
         /**
@@ -363,6 +371,7 @@ data class PublicProfile(
                 myQuoteId = null, myQuoteHasResponse = null,
                 badges = applicant.applicantBadges,
                 lessonStyles = com.muyeon.app.ui.lessonstyle.LessonStyles.normalize(d.lessonStyles),
+                portfolioVideos = d.portfolioVideos.orEmpty().filterNot { it.hidden },
             )
         }
 
@@ -399,6 +408,7 @@ data class PublicProfile(
             videoUrl = o.stringOrNull("videoUrl"),
             careerYears = o.opt("careerYears")?.takeIf { it != org.json.JSONObject.NULL }?.toString()?.takeIf { it.isNotBlank() && it != "null" },
             lessonStyles = com.muyeon.app.ui.lessonstyle.LessonStyles.parse(o, "lessonStyles"),
+            portfolioVideos = com.muyeon.data.common.PortfolioVideoJson.list(o).filterNot { it.hidden },
         )
     }
 }
@@ -486,6 +496,7 @@ data class Applicant(
                 weight = a.weight ?: base.weight,
                 companyCareer = a.companyCareer ?: base.companyCareer,
                 videoUrl = a.videoUrl ?: base.videoUrl,
+                portfolioVideos = a.portfolioVideos ?: base.portfolioVideos,
             )
         }
 

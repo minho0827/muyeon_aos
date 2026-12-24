@@ -77,6 +77,7 @@ class DancerRepositoryImpl(private val api: DancerApi, private val moshi: Moshi)
                 q.optLong("quoteId").takeIf { it > 0 }?.let { DancerMyQuote(it, q.optBoolean("hasResponse", false)) }
             },
             chatRoomId = d.optLong("chatRoomId").takeIf { !d.isNull("chatRoomId") && it > 0 },
+            portfolioVideos = com.muyeon.data.common.PortfolioVideoJson.list(d),
         )
     }
 

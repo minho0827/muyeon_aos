@@ -55,6 +55,19 @@ class StyleDmModelTest {
         assertEquals(StyleDmBarState.Hidden, m.state.value.bar)
     }
 
+    @Test fun `X 로 닫으면 다시 받아도 숨고, 새로 들어오면 보인다`() = runBlocking {
+        val m = model(Fake(Result.success(target())))
+        m.load().join()
+        assertTrue(m.state.value.showsBar)
+        m.closeBar()
+        assertFalse(m.state.value.showsBar)
+        m.load().join()
+        assertFalse(m.state.value.showsBar)
+        val again = model(Fake(Result.success(target())))
+        again.load().join()
+        assertTrue(again.state.value.showsBar)
+    }
+
     @Test fun `비로그인이 누르면 로그인 이벤트, 시트는 안 열림`() = runBlocking {
         val m = model(Fake(Result.success(target(false, "guest"))))
         m.load().join()

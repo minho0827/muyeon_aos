@@ -62,6 +62,7 @@ import coil3.compose.AsyncImage
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.muyeon.app.theme.customFontFamily
 import com.muyeon.app.ui.common.MuyeonColors
@@ -78,7 +79,16 @@ import kotlinx.coroutines.withContext
  * 이력서 편집 폼 상태 — NavHost 항목(ViewModel 소유자) 수명.
  *  공개 범위·미리보기 화면에 다녀와도 입력이 유지된다. [loaded] = 서버 값으로 한 번 채웠음.
  */
-class ResumeEditForm(defaultTitle: String, loading: Boolean) : androidx.lifecycle.ViewModel() {
+class ResumeEditForm(
+    defaultTitle: String, loading: Boolean,
+    val videoProcessor: com.muyeon.app.ui.portfolio.PortfolioVideoProcessor,
+    videoUploader: com.muyeon.app.ui.portfolio.PortfolioVideoUploader,
+) : androidx.lifecycle.ViewModel() {
+    /** ★ 2026-12-23 포트폴리오 영상(최대 3) — 올리는 일이 이 화면과 함께 산다. */
+    val videos = com.muyeon.app.ui.portfolio.PortfolioVideoSlots(viewModelScope, videoProcessor, videoUploader)
+
+    override fun onCleared() = videos.close()
+
     var loaded = false
     var title by mutableStateOf(defaultTitle)
     var basic by mutableStateOf(ResumeBasic())
@@ -154,14 +164,18 @@ fun ResumeEditScreen(
     // ★ 폼 상태는 NavHost 항목 수명의 ViewModel 에 둔다(ResumeEditForm).
     //   예전엔 remember 라 '공개 범위'(visibility) 화면에 다녀오면 이 목적지가 composition 에서 빠지며
     //   입력 중이던 내용이 통째로 사라지고, 돌아와서 LaunchedEffect(resumeId) 가 서버 값으로 다시 덮었다.
+    val appContext = LocalContext.current.applicationContext
     val form: ResumeEditForm = androidx.lifecycle.viewmodel.compose.viewModel(
         key = "resumeEdit:${resumeId ?: 0}:$isSeekProfile",
     ) {
         ResumeEditForm(
             if (isSeekProfile) (if (mode.isDancer) "무용수 이력서" else "강사 이력서") else mode.defaultResumeTitle,
             loading = resumeId != null,
+            videoProcessor = com.muyeon.app.ui.portfolio.MediaPortfolioVideoProcessor(appContext),
+            videoUploader = com.muyeon.app.ui.portfolio.PortfolioVideoApi(appContext),
         )
     }
+    val videos = form.videos
     var title by form::title
     var basic by form::basic
     var oneLiner by form::oneLiner
@@ -261,6 +275,7 @@ fun ResumeEditScreen(
             title = dto.title
             val d = dto.data
             loadedData = d
+            videos.load(d.portfolioVideos.orEmpty())
             basic = d.basic ?: ResumeBasic()
             oneLiner = d.oneLiner.orEmpty(); intro = d.intro.orEmpty()
             image = d.image; images = d.images ?: emptyList()
@@ -347,7 +362,11 @@ fun ResumeEditScreen(
     }
 
     fun save() {
-        if (saving || uploadingPhoto) return
+        if (saving || uploadingPhoto || videos.busy) return
+        if (videos.failed) {
+            errorMessage = "업로드에 실패한 영상이 있어요. 다시 올리거나 삭제해 주세요."
+            return
+        }
         // 이력서 이름 — 여러 개를 구분하는 이름이라 비워 두면 저장하지 않는다(iOS·웹과 같은 문구).
         if (title.isBlank()) {
             errorMessage = "이력서 이름을 입력해 주세요."
@@ -379,6 +398,8 @@ fun ResumeEditScreen(
                 basic = basic.copy(photo = image),
                 oneLiner = oneLiner, intro = intro,
                 image = image ?: "", images = images, genres = genres,
+                // ★ 2026-12-23 영상은 목록 통째로(빈 목록 = 모두 삭제). 서버 값을 못 읽었으면 싣지 않아 서버 값이 그대로 남는다.
+                portfolioVideos = if (form.loaded) videos.videos() else null,
                 targets = if (mode.showsLessonFields) targets else loadedData.targets,
                 // ★ 2026-12-20 레슨 스타일은 이력서 body 에 싣지 않는다(toJson 이 뺀다) — 아래 프로필 PATCH 로만.
                 gender = if (mode.isDancer) gender else loadedData.gender,
@@ -491,10 +512,23 @@ fun ResumeEditScreen(
 
     val mergedCareerMonths = ResumePeriod.mergedTotalMonths(careers.map { it.period })
 
+    // ★ 2026-12-23 영상을 바꿨거나 올리는 중이면 나가기 전에 묻는다(나가면 올리기가 멈춘다).
+    var askLeave by remember { mutableStateOf(false) }
+    val leave: () -> Unit = { if (videos.changed) askLeave = true else onClose() }
+    BackHandler(enabled = videos.changed, onBack = leave)
+    if (askLeave) com.muyeon.app.ui.common.MuyeonDialog(
+        "작성 중인 내용이 사라져요. 나갈까요?",
+        actions = listOf(
+            com.muyeon.app.ui.common.MuyeonDialogAction("계속 작성"),
+            com.muyeon.app.ui.common.MuyeonDialogAction("나가기", com.muyeon.app.ui.common.MuyeonDialogKind.CANCEL, onClick = onClose),
+        ),
+        onDismiss = { askLeave = false },
+    )
+
     Column(Modifier.fillMaxSize().background(MuyeonColors.surface)) {
         QuoteNavBar(
             title = if (isSeekProfile) (if (mode.isDancer) "무용수 이력서 등록/수정" else "강사 이력서 등록/수정") else mode.navTitle, // iOS ResumeEditView 머리글과 같다
-            onBack = onClose,
+            onBack = leave,
             trailing = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
@@ -505,7 +539,7 @@ fun ResumeEditScreen(
                         Icon(Icons.Outlined.Info, null, tint = MuyeonColors.primary, modifier = Modifier.size(20.dp))
                     }
                     Box(
-                        Modifier.heightIn(min = 40.dp).clickable(enabled = !saving && !uploadingPhoto) { save() }
+                        Modifier.heightIn(min = 40.dp).clickable(enabled = !saving && !uploadingPhoto && !videos.busy) { save() }
                             .padding(start = 4.dp, end = 12.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -518,7 +552,7 @@ fun ResumeEditScreen(
                                 "저장",
                                 fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 16.sp,
                                 lineHeight = 19.sp,
-                                color = if (uploadingPhoto) MuyeonColors.primary.copy(alpha = 0.4f) else MuyeonColors.primary,
+                                color = if (uploadingPhoto || videos.busy) MuyeonColors.primary.copy(alpha = 0.4f) else MuyeonColors.primary,
                             )
                         }
                     }
@@ -622,8 +656,16 @@ fun ResumeEditScreen(
                     }
                 }
 
-                // 포트폴리오 — 다중 사진 3열 그리드(무용수 최대 20). 강사 포트폴리오는 iOS 처럼 화면에서 뺐다(images 값은 보존).
-                if (mode.isDancer) {
+                // ★ 2026-12-23 영상(최대 3) — 고르고 자르고 미리 본 뒤 올린다.
+                com.muyeon.app.ui.portfolio.PortfolioVideoEditSection(
+                    videos, form.videoProcessor, ownerImage = image,
+                    owner = com.muyeon.app.ui.portfolio.PreviewOwner(
+                        basic.name.orEmpty(), image, genres.firstOrNull(), activeRegions.firstOrNull()?.first, oneLiner, intro, mode.isDancer,
+                    ),
+                )
+
+                // 포트폴리오 — 다중 사진 3열 그리드(무용수 최대 20, 강사 10). ★ 2026-12-23 강사도 보인다(값은 전부터 보존).
+                run {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             SectionTitle("포트폴리오")
@@ -846,7 +888,7 @@ fun ResumeEditScreen(
 
                 if (mode.isDancer) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        SectionTitle("영상 포트폴리오")
+                        SectionTitle("영상 링크")
                         PlainInput(videoUrl, "https://youtu.be/…", KeyboardType.Uri) { videoUrl = it }
                     }
                 }
@@ -1174,7 +1216,15 @@ private fun ResumeDraftPreview(form: ResumeEditForm, mode: ResumeMode, onClose: 
                 }
             }
             PreviewSection("기본 정보", basicInfo)
-            if (mode.isDancer && form.images.isNotEmpty()) {
+            val shown = form.videos.slots.filter { it.state == com.muyeon.app.ui.portfolio.SlotState.OK && !it.video.hidden }
+            if (shown.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PreviewTitle("영상")
+                    com.muyeon.app.ui.portfolio.PortfolioVideoTiles(shown.map { it.video }, shown.associate { it.video.id to it.poster }, onOpen = null)
+                    HorizontalDivider(color = MuyeonColors.border)
+                }
+            }
+            if (form.images.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PreviewTitle("포트폴리오")
                     form.images.chunked(3).forEach { row ->
@@ -1221,7 +1271,7 @@ private fun ResumeDraftPreview(form: ResumeEditForm, mode: ResumeMode, onClose: 
             PreviewSection("공연 이력", form.performances.map { p -> listOf(p.year, p.title, p.role).filter { it.isNotEmpty() }.joinToString(" · ") })
             if (mode.isDancer) {
                 PreviewSection("무용단 경력", listOf(form.companyCareer))
-                PreviewSection("영상 포트폴리오", listOf(form.videoUrl))
+                PreviewSection("영상 링크", listOf(form.videoUrl))
             }
             if (mode.showsLessonFields) PreviewSection("자격증", form.certificates.lines())
             PreviewSection("수상 경력", form.awards.lines())
