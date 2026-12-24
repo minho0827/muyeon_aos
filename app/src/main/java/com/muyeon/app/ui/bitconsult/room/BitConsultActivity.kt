@@ -48,7 +48,7 @@ class BitConsultActivity : ResultActivity() {
                 }
                 Box(Modifier.fillMaxSize()) {
                     BitConsultRoomScreen(vm, onBack = ::finish, onProfile = ::openProfile)
-                    MuyeonToastHost(toast, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding(), bottomPadding = 96.dp)
+                    MuyeonToastHost(toast, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding(), bottomPadding = TOAST_BOTTOM)
                 }
             }
         }
@@ -72,3 +72,6 @@ class BitConsultActivity : ResultActivity() {
         MainActivity.openPath(this, path)
     }
 }
+
+/** 입력칸과 답 아래 칩 한 줄을 가리지 않는 높이. */
+private val TOAST_BOTTOM = 148.dp

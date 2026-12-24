@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
@@ -70,6 +73,7 @@ private fun RoomContent(state: RoomUiState.Content, vm: BitConsultRoomViewModel,
         val welcome = state.welcome
         if (state.showWelcome && welcome != null) WelcomeView(welcome, state.moreOpen, top + HEADER_SPACE, listBottom, vm::tapChip, vm::openMore, stage)
         else ConsultList(state, actions, top + HEADER_SPACE, listBottom)
+        BottomFade(listBottom, Modifier.align(Alignment.BottomCenter))
         RoomHeader(state, top, stage, onBack, vm::openMemory, vm::arrived)
         RoomInputBar(
             state, vm::setDraft, vm::sendText, vm::stop,
@@ -77,6 +81,12 @@ private fun RoomContent(state: RoomUiState.Content, vm: BitConsultRoomViewModel,
         )
     }
     RoomSheetHost(state, vm, onProfile)
+}
+
+/** 입력칸 뒤 흰 바탕 — 지나가는 대화가 입력칸 글 · 시스템 버튼과 겹쳐 보이지 않게(머리 뒤 바탕과 같은 방식). 누름은 막지 않는다. */
+@Composable
+private fun BottomFade(height: Dp, modifier: Modifier) {
+    Box(modifier.fillMaxWidth().height(height).background(Brush.verticalGradient(0f to ConsultColors.bg.copy(alpha = 0f), .4f to ConsultColors.bg)))
 }
 
 /** 방 위에 뜨는 창 — 종류마다 만든 창을 고르기만. */
