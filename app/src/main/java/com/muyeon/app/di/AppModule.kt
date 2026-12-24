@@ -136,6 +136,9 @@ val viewModelModule = module {
     // ★ 2026-12-18 파워 공고 — 공고 쓰기 칸 · 내 공고 스타일 바꾸기 · 다시 올리기.
     single<com.muyeon.app.ui.jobposting.power.PowerRepository> { com.muyeon.app.ui.jobposting.power.PowerApi(com.muyeon.app.ui.common.NativeHttp(androidContext())) }
     viewModel { com.muyeon.app.ui.jobposting.power.PowerWriteViewModel(get(), get(), get()) }
+    // ★ 2026-12-24 레슨 스타일 목록(서버 200개) — 이력서 고르기 · 공개 프로필 · 받은 견적이 같이 쓴다.
+    single<com.muyeon.app.ui.lessonstyle.LessonStyleSource> { com.muyeon.app.ui.lessonstyle.LessonStyleApi(androidContext()) }
+    single { com.muyeon.app.ui.lessonstyle.LessonStyleStore(get()) }
     // ★ 2026-12-24 채용공고 한 페이지(인자: api, 공고 번호(0 = 새 공고), 미리 채움 번호) · 공고 AI 쓰기(종류별) · 쓰던 새 공고 보관.
     single<com.muyeon.app.ui.jobposting.form.PostingDraftStore> { com.muyeon.app.ui.jobposting.form.PrefsPostingDraftStore(androidContext()) }
     viewModel { p -> com.muyeon.app.ui.jobposting.form.JobFormViewModel(androidContext(), p[0], p.get<Int>(1).takeIf { it > 0 }, p.get<String>(2).ifBlank { null }, get(), get()) }

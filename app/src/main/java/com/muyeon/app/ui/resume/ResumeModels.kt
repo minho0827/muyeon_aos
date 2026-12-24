@@ -339,6 +339,9 @@ data class PublicProfile(
     val careerYears: String? = null, // ★ 2026-11-04 기본 정보 '경력' 줄(웹 TeacherDetail careerLabel · careerYears)
     /** ★ 2026-12-20 내 레슨 스타일(코드, 최대 3) — 없으면 빈 목록, 줄을 그리지 않는다. */
     val lessonStyles: List<String> = emptyList(),
+    /** ★ 2026-12-24 위 코드의 글자(같은 순서) — 서버가 함께 준다. 지원자 이력서처럼 없으면 화면이 목록에서 찾는다. */
+    val lessonStyleLabels: List<String> = emptyList(),
+    val targets: List<String> = emptyList(),
     /** ★ 2026-12-23 포트폴리오 영상(숨긴 것은 서버가 뺀다). */
     val portfolioVideos: List<com.muyeon.domain.model.video.PortfolioVideo> = emptyList(),
 ) {
@@ -371,6 +374,7 @@ data class PublicProfile(
                 myQuoteId = null, myQuoteHasResponse = null,
                 badges = applicant.applicantBadges,
                 lessonStyles = com.muyeon.app.ui.lessonstyle.LessonStyles.normalize(d.lessonStyles),
+                targets = d.targets.orEmpty(),
                 portfolioVideos = d.portfolioVideos.orEmpty().filterNot { it.hidden },
             )
         }
@@ -408,6 +412,8 @@ data class PublicProfile(
             videoUrl = o.stringOrNull("videoUrl"),
             careerYears = o.opt("careerYears")?.takeIf { it != org.json.JSONObject.NULL }?.toString()?.takeIf { it.isNotBlank() && it != "null" },
             lessonStyles = com.muyeon.app.ui.lessonstyle.LessonStyles.parse(o, "lessonStyles"),
+            lessonStyleLabels = com.muyeon.app.ui.lessonstyle.LessonStyles.parse(o, "lessonStyleLabels"),
+            targets = o.stringList("targets").orEmpty(),
             portfolioVideos = com.muyeon.data.common.PortfolioVideoJson.list(o).filterNot { it.hidden },
         )
     }
