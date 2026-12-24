@@ -117,4 +117,11 @@ class PortfolioVideoSlotsTest {
         assertEquals(0, ResumeData(portfolioVideos = emptyList()).toJson().getJSONArray(PortfolioVideoJson.KEY).length())
         assertFalse(ResumeData(portfolioVideos = null).toJson().has(PortfolioVideoJson.KEY))
     }
+
+    @Test fun `못 뽑은 장면 칸은 가까운 칸으로 채운다`() {
+        assertEquals(null, nearestFrame(emptyMap<Int, String>(), 3))
+        assertEquals("a", nearestFrame(mapOf(0 to "a", 9 to "b"), 3))
+        assertEquals("b", nearestFrame(mapOf(0 to "a", 9 to "b"), 7))
+        assertEquals("c", nearestFrame(mapOf(0 to "a", 3 to "c"), 3))
+    }
 }
