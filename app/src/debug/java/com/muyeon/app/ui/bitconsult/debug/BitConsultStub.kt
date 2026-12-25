@@ -270,7 +270,7 @@ object BitConsultStub {
         .put(obj("key" to "goal", "label" to "바라는 점", "value" to if (config.long) "무릎에 무리 가지 않게 천천히 배우면서 예전처럼 다시 즐겁게 추고 싶어요. ".repeat(3) else "안 아프게 배우기"))
 
     private fun summary() = item("summary", 1100, "정리 중", "joy").put("title", "선생님께 전할 이야기").put("rows", rows())
-        .put("state", "OPEN").put("editLabel", "고치기").put("addLabel", "견적서에 추가")
+        .put("state", "OPEN").put("editLabel", "수정하기").put("addLabel", "견적서에 추가")
 
     private fun people(): JSONObject {
         fun p(id: Int, name: String, sub: String, reason: String) = obj(

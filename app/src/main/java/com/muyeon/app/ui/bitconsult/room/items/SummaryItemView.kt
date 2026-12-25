@@ -25,7 +25,7 @@ import com.muyeon.app.ui.bitconsult.common.consultText
 import com.muyeon.app.ui.bitconsult.model.ConsultItem
 import com.muyeon.app.ui.bitconsult.model.SummaryState
 
-/** 상담 정리 — 열려 있을 때만 [고치기] [견적서에 추가] 가 눌린다. */
+/** 상담 정리 — 열려 있을 때만 [수정하기] [견적서에 추가] 가 눌린다. */
 @Composable
 fun SummaryItemView(item: ConsultItem.Summary, enabled: Boolean, onEdit: () -> Unit, onAdd: () -> Unit) {
     val open = item.state == SummaryState.OPEN

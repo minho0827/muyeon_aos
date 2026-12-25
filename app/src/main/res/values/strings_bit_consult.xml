@@ -11,7 +11,7 @@
     <string name="bitc_resume">이어서 답 듣기</string>
     <string name="bitc_save">저장</string>
     <string name="bitc_close">닫기</string>
-    <string name="bitc_edit_title">상담 정리 고치기</string>
+    <string name="bitc_edit_title">상담 정리 수정하기</string>
     <string name="bitc_edit_sub">비워 두시면 견적서에서 빠져요.</string>
     <string name="bitc_edit_memo">선생님께 전할 말</string>
     <string name="bitc_edit_memo_hint">더 전하고 싶은 마음이 있으시면 적어 주세요</string>
