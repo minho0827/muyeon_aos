@@ -32,12 +32,14 @@ object BitConsultStub {
         val failRoom: Boolean = false,
         /** 보내면 409 마감. */
         val closed: Boolean = false,
-        /** 남은 질문 0. */
+        /** ★ 12-26 상담 방만 맥의 중계기(adb reverse tcp:8791)로 넘긴다 — 운영 상담 코드·진짜 AI, 저장과 강사 요청은 가짜. */
+        val realAi: Boolean = false,
     )
 
     const val TAG = "BitConsultStub"
     const val ROOM = 12
     @Volatile var config = Config()
+    private val PUBLIC_PROFILE = Regex("""/teachers/\d+(/reviews)?""")
 
     private var installed = false
     private var started = false
@@ -60,7 +62,7 @@ object BitConsultStub {
     }
 
     @Synchronized fun reset(c: Config, withNote: Boolean, withRoom: Boolean) {
-        config = c
+        config = c; relayFresh = true
         started = withRoom; popupSeen = false; sends = 0; step = 0
         items.clear(); chips = JSONArray(); saved.clear()
         note = if (withNote) noteJson() else null
@@ -71,8 +73,12 @@ object BitConsultStub {
         val path = req.url.encodedPath.removePrefix("/api")
         val sent = req.body?.let { b -> Buffer().also(b::writeTo).readUtf8() }.orEmpty()
         Log.i(TAG, "${req.method} $path ${sent.take(300)}")
+        // 실제 강사로 연습할 때만: 공개 프로필 · 후기 읽기는 로그인 정보 없이 실제 서버로.
+        if (config.realAi && req.method == "GET" && PUBLIC_PROFILE.matches(path)) {
+            return chain.proceed(req.newBuilder().removeHeader("Authorization").removeHeader("Cookie").build())
+        }
         when {
-            path.endsWith("/send") -> Thread.sleep(config.delayMs)
+            path.endsWith("/send") && !config.realAi -> Thread.sleep(config.delayMs)
             path == "/bit-consult/entry" && config.entry == "slow" -> Thread.sleep(6_000)
         }
         val (code, text) = synchronized(this) { route(req.method, path, sent) ?: BitStub.route(req.method, path, sent) }
@@ -85,13 +91,14 @@ object BitConsultStub {
     private fun route(method: String, path: String, sent: String): Pair<Int, String>? {
         val body = runCatching { JSONObject(sent) }.getOrDefault(JSONObject())
         val room = "/bit-consult/rooms/$ROOM"
+        if (config.realAi && path.startsWith(room)) return relay(method, path, sent)
         return when {
             path == "/bit-consult/entry" -> entry()
             path == "/bit-consult/popup" -> { popupSeen = true; 204 to "" }
             path == "/bit-consult/start" -> { started = true; 200 to roomJson().toString() }
             path == room -> if (config.failRoom) err(500, "ROOM_FAILED", "비트를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.") else 200 to roomJson().toString()
             path == "$room/send" -> send(body)
-            path == "$room/request" -> request(body.optInt("targetId"))
+            path == "$room/request" -> request(body)
             path == "$room/rate" -> 204 to ""
             path == "$room/memory" && method == "GET" -> 200 to memory().toString()
             path == "$room/memory" && method == "DELETE" -> { items.clear(); chips = JSONArray(); step = 0; 200 to roomJson().toString() }
@@ -103,6 +110,20 @@ object BitConsultStub {
             else -> null
         }
     }
+
+    private var relayFresh = true
+
+    private fun relay(method: String, path: String, sent: String): Pair<Int, String> = runCatching {
+        val url = java.net.URL("http://127.0.0.1:8791$path" + if (relayFresh) "?reset=1" else "")
+        val c = url.openConnection() as java.net.HttpURLConnection
+        c.requestMethod = method; c.connectTimeout = 3_000; c.readTimeout = 40_000
+        if (sent.isNotEmpty()) { c.doOutput = true; c.outputStream.use { it.write(sent.toByteArray()) } }
+        val code = c.responseCode
+        val text = (if (code < 400) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+        relayFresh = false
+        if (path.endsWith("/add") && code < 400) JSONObject(text).getJSONArray("updated").optJSONObject(0)?.optJSONArray("rows")?.let { note = noteJson(it) }
+        code to text
+    }.getOrElse { Log.w(TAG, "relay", it); err(502, "RELAY", "맥과 연결이 끊겼어요. 케이블과 중계기를 확인해 주세요.") }
 
     private fun entry(): Pair<Int, String> = when (config.entry) {
         "fail" -> err(500, "X", "서버 오류")
@@ -208,12 +229,16 @@ object BitConsultStub {
         chips("teacher" to "강사 추천받기"),
     )
 
-    private fun request(id: Int): Pair<Int, String> {
+    private fun request(b: JSONObject): Pair<Int, String> {
+        val id = b.optInt("targetId")
+        val open = items.lastOrNull { it.optString("type") == "summary" }?.takeIf { it.optString("state") == "OPEN" }
+        if ((open != null) != b.has("noteItemId")) return err(400, "NOTE", "확인 창을 거치지 않았어요.")
+        val withNote = open != null && b.optString("noteItemId") == open.optString("id")
         if (id == 89) return err(409, "ALREADY", "이미 견적을 보내신 선생님이에요.")
         items.filter { it.optString("type") == "people" }.forEach { p ->
             p.getJSONArray("people").let { a -> (0 until a.length()).map(a::getJSONObject) }.filter { it.optInt("id") == id }.forEach { it.put("requested", true).put("requestLabel", "요청을 보냈어요") }
         }
-        return finish(null, null, Turn(listOf(text("윤가온 강사님께 요청을 보냈어요. 답이 오면 알려 드릴게요 🤍", 800, "보내는 중", mood = "joy")), chips("open" to "견적서 보기")), items.filter { it.optString("type") == "people" })
+        return finish(null, null, Turn(listOf(text("윤가온 강사님께 요청을 보냈어요. 답이 오면 알려 드릴게요 🤍${if (withNote) " 상담 정리도 함께 보실 수 있어요." else ""}", 800, "보내는 중", mood = "joy")), chips("open" to "견적서 보기")), items.filter { it.optString("type") == "people" })
     }
 
     private fun add(itemId: String): Pair<Int, String> {
@@ -263,7 +288,7 @@ object BitConsultStub {
         .put(obj("key" to "concern", "label" to "고민", "value" to "무릎이 아파요"))
         .put(obj("key" to "motion", "label" to "아픈 동작", "value" to "점프하고 내려올 때"))
         .put(obj("key" to "since", "label" to "기간", "value" to "한 달쯤"))
-        .put(obj("key" to "goal", "label" to "바라는 점", "value" to if (config.long) "무릎에 무리 가지 않게 천천히 배우면서 예전처럼 다시 즐겁게 추고 싶어요. ".repeat(3) else "안 아프게 배우기"))
+        .put(obj("key" to "goal", "label" to "바라는 점", "value" to if (config.long) LONG_NOTE else "안 아프게 배우기"))
 
     private fun summary() = item("summary", 1100, "정리 중", "joy").put("title", "선생님께 전할 이야기").put("rows", rows())
         .put("state", "OPEN").put("editLabel", "수정하기").put("addLabel", "견적서에 추가")
@@ -309,5 +334,7 @@ object BitConsultStub {
     }
 
     const val QUOTE = 555
+    /** 한 줄 300자 가까운 정리 — 견적서에서 잘리지 않는지 본다. */
+    private const val LONG_NOTE = "다음 달 셋째 주 토요일 결혼식에서 신랑과 둘이 3분 정도 축무를 추고 싶어요. 평일은 저녁 8시 이후만 되고 주말은 오전이 좋아요. 예전에 왼쪽 발목을 접질린 적이 있어서 점프는 조금 무서워요. 음악은 아직 못 골라서 추천을 받고 싶고, 연습 영상을 찍어 집에서 복습해도 되는지 궁금해요. 치마를 입고 출 예정이라 돌 때 걸리지 않는 동작이면 좋겠어요. 끝까지보이는지확인하는마지막말"
     private val LONG = (1..12).joinToString("\n") { "$it. 천천히 **중심 잡는 연습**부터 해요 🤍" } + "\n플리에턴아웃그랑바뜨망데브로페아라베스크에샤페앙트르샤그랑주떼" + "\nhttps://example.com/a-very-long-word-without-any-break-in-the-middle"
 }

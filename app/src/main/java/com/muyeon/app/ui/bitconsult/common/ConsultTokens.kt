@@ -80,5 +80,4 @@ object ConsultTags {
     const val BACK = "bitc.back"
     const val MEMORY = "bitc.memory"
     const val NOTE = "bitc.note"
-    const val NOTE_REMOVE = "bitc.note.remove"
 }

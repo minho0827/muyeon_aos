@@ -55,7 +55,7 @@ fun EditSummarySheet(item: ConsultItem.Summary, saving: Boolean, onSave: (List<N
     }
 }
 
-/** 한 칸 — 이름 13 · 칸 44. 길면 줄이 늘어난다(120자까지). */
+/** 한 칸 — 이름 13 · 칸 44. 길면 줄이 늘어난다(300자까지). */
 @Composable
 private fun NoteField(label: String, value: String, hint: String?, last: Boolean, onChange: (String) -> Unit) {
     val focus = LocalFocusManager.current

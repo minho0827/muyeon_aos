@@ -33,6 +33,7 @@ import com.muyeon.app.ui.bitconsult.room.sheets.ClearMemoryDialog
 import com.muyeon.app.ui.bitconsult.room.sheets.EditSummarySheet
 import com.muyeon.app.ui.bitconsult.room.sheets.MemorySheet
 import com.muyeon.app.ui.bitconsult.room.sheets.PersonSheet
+import com.muyeon.app.ui.bitconsult.room.sheets.RequestNoteSheet
 import com.muyeon.app.ui.bitconsult.room.timeline.ConsultList
 import com.muyeon.app.ui.bitconsult.room.timeline.ConsultListActions
 import com.muyeon.app.ui.bitconsult.room.timeline.WelcomeView
@@ -62,7 +63,8 @@ private fun RoomContent(state: RoomUiState.Content, vm: BitConsultRoomViewModel,
     }
     val nav = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val ime = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
-    val inputBottom = if (ime > nav) ime + 8.dp else maxOf(nav + 8.dp, INPUT_BOTTOM)
+    val typing = ime > nav
+    val inputBottom = if (typing) ime + 8.dp else maxOf(nav + 8.dp, INPUT_BOTTOM)
     // 입력칸이 여러 줄로 늘면 목록 아래 여백도 같이 는다.
     var inputPx by remember { mutableStateOf(0) }
     val listBottom = with(LocalDensity.current) { inputPx.toDp() }.coerceAtLeast(52.dp) + inputBottom + LIST_GAP
@@ -71,8 +73,8 @@ private fun RoomContent(state: RoomUiState.Content, vm: BitConsultRoomViewModel,
 
     Box(Modifier.fillMaxSize()) {
         val welcome = state.welcome
-        if (state.showWelcome && welcome != null) WelcomeView(welcome, state.moreOpen, top + HEADER_SPACE, listBottom, vm::tapChip, vm::openMore, stage)
-        else ConsultList(state, actions, top + HEADER_SPACE, listBottom)
+        if (state.showWelcome && welcome != null) WelcomeView(welcome, state.moreOpen, top + HEADER_SPACE, listBottom, vm::tapChip, vm::openMore, stage, typing)
+        else ConsultList(state, actions, top + HEADER_SPACE, listBottom, typing)
         BottomFade(listBottom, Modifier.align(Alignment.BottomCenter))
         RoomHeader(state, top, stage, onBack, vm::openMemory, vm::arrived)
         RoomInputBar(
@@ -99,6 +101,7 @@ private fun RoomSheetHost(state: RoomUiState.Content, vm: BitConsultRoomViewMode
             sheet.person, enabled = !state.busy, onRequest = { vm.requestPerson(sheet.person) }, onAsk = { vm.ask(sheet.person) },
             onProfile = onProfile, onDismiss = vm::closeSheet,
         )
+        is RoomSheet.RequestNote -> RequestNoteSheet(sheet.summary, enabled = !state.busy, onAnswer = vm::answerRequestNote, onDismiss = vm::closeSheet)
         is RoomSheet.Memory -> MemorySheet(sheet, enabled = !state.busy, onClear = vm::askClearMemory, onRetry = vm::openMemory, onDismiss = vm::closeSheet)
         is RoomSheet.ClearMemory -> ClearMemoryDialog(onConfirm = vm::clearMemory, onDismiss = vm::closeSheet)
     }

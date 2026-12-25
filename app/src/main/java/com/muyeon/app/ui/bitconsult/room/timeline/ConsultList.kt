@@ -70,7 +70,7 @@ class ConsultListActions(
  *   맨 아래에 있으면 새 줄을 따라가고, 손으로 올려 보는 중이면 따라가지 않고 [맨 아래로] · 새 글 알약을 띄운다. 내가 보내면 늘 맨 아래로.
  */
 @Composable
-fun ConsultList(state: RoomUiState.Content, actions: ConsultListActions, topPadding: Dp, bottomPadding: Dp) {
+fun ConsultList(state: RoomUiState.Content, actions: ConsultListActions, topPadding: Dp, bottomPadding: Dp, typing: Boolean) {
     val entries = remember(state) { ConsultTimeline.entries(state) }
     val reversed = remember(entries) { entries.asReversed() }
     val list = rememberLazyListState()
@@ -94,6 +94,8 @@ fun ConsultList(state: RoomUiState.Content, actions: ConsultListActions, topPadd
     val lastRow = state.rows.lastOrNull()
     val sendingKey = (lastRow as? ConsultRow.Local)?.takeIf { it.state == LocalState.SENDING }?.key
     LaunchedEffect(sendingKey) { if (sendingKey != null) stick = true }
+    // ★ 12-26 입력칸을 눌러 키보드가 올라오면 위를 보고 있었어도 맨 아래로 — 고를 칩이 입력칸 바로 위에 보인다.
+    LaunchedEffect(typing) { if (typing) { stick = true; list.scrollToItem(0) } }
     LaunchedEffect(entries.last().key, entries.size, sendingKey) { if (stick) list.animateScrollToItem(0) }
     // 맨 아래에서 마지막으로 본 줄 — 그 뒤에 온 비트 글이 있으면 알약.
     var seenKey by rememberSaveable { mutableStateOf(lastRow?.key) }

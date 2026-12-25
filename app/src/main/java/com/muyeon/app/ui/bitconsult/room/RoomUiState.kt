@@ -56,6 +56,8 @@ sealed interface RoomUiState {
 sealed interface RoomSheet {
     data class Edit(val item: ConsultItem.Summary, val saving: Boolean = false) : RoomSheet
     data class Person(val person: ConsultPerson) : RoomSheet
+    /** ★ 12-26 요청 전 확인 — 아직 견적서에 넣지 않은 정리를 함께 보낼지. */
+    data class RequestNote(val person: ConsultPerson, val summary: ConsultItem.Summary) : RoomSheet
     data class Memory(val body: MemoryBody) : RoomSheet
     /** 지우기 전 확인. */
     data object ClearMemory : RoomSheet

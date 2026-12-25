@@ -10,6 +10,8 @@ import com.muyeon.app.ui.bitconsult.model.ConsultRoom
 import com.muyeon.app.ui.bitconsult.model.NoteRow
 import com.muyeon.app.ui.bitconsult.model.PopupAction
 import com.muyeon.app.ui.bitconsult.model.Rating
+import com.muyeon.app.ui.bitconsult.model.RequestNote
+import com.muyeon.app.ui.bitconsult.model.body
 import com.muyeon.app.ui.bitconsult.model.SendRequest
 import com.muyeon.app.ui.common.ApiMessageError
 import com.muyeon.app.ui.common.NativeHttp
@@ -23,10 +25,9 @@ interface BitConsultRepository {
     suspend fun start(quoteId: Int): BitResult<ConsultRoom>
     suspend fun room(roomId: Int): BitResult<ConsultRoom>
     suspend fun send(roomId: Int, request: SendRequest): BitResult<ConsultReply>
-    suspend fun requestPerson(roomId: Int, targetId: Int): BitResult<ConsultReply>
+    suspend fun requestPerson(roomId: Int, targetId: Int, note: RequestNote): BitResult<ConsultReply>
     suspend fun addSummary(roomId: Int, itemId: String): BitResult<ConsultReply>
     suspend fun editSummary(roomId: Int, itemId: String, rows: List<NoteRow>, memo: String): BitResult<ConsultItem>
-    suspend fun removeNote(quoteId: Int): BitResult<Unit>
     suspend fun rate(roomId: Int, itemId: String, rating: Rating?): BitResult<Unit>
     suspend fun memory(roomId: Int): BitResult<ConsultMemory>
     suspend fun clearMemory(roomId: Int): BitResult<ConsultRoom>
@@ -48,8 +49,8 @@ class BitConsultApi(private val http: NativeHttp) : BitConsultRepository {
     override suspend fun send(roomId: Int, request: SendRequest) =
         http.call("$BASE/rooms/$roomId/send", "POST", request.body(), readTimeoutSec = SEND_TIMEOUT_SEC).into(ConsultJson::reply)
 
-    override suspend fun requestPerson(roomId: Int, targetId: Int) =
-        http.call("$BASE/rooms/$roomId/request", "POST", JSONObject().put("targetId", targetId)).into(ConsultJson::reply)
+    override suspend fun requestPerson(roomId: Int, targetId: Int, note: RequestNote) =
+        http.call("$BASE/rooms/$roomId/request", "POST", note.body(targetId)).into(ConsultJson::reply)
 
     override suspend fun addSummary(roomId: Int, itemId: String) =
         http.call("$BASE/rooms/$roomId/summary/$itemId/add", "POST").into(ConsultJson::reply)
@@ -59,7 +60,6 @@ class BitConsultApi(private val http: NativeHttp) : BitConsultRepository {
         return http.call("$BASE/rooms/$roomId/summary/$itemId/edit", "POST", JSONObject().put("rows", sent).put("memo", memo)).into(ConsultJson::editedItem)
     }
 
-    override suspend fun removeNote(quoteId: Int) = http.call("$BASE/quotes/$quoteId/note", "DELETE").into { }
 
     override suspend fun rate(roomId: Int, itemId: String, rating: Rating?) =
         http.call("$BASE/rooms/$roomId/rate", "POST", JSONObject().put("itemId", itemId).put("rating", rating?.name ?: JSONObject.NULL)).into { }

@@ -10,6 +10,7 @@ import com.muyeon.app.ui.bitconsult.model.ItemMeta
 import com.muyeon.app.ui.bitconsult.model.NoteRow
 import com.muyeon.app.ui.bitconsult.model.PopupAction
 import com.muyeon.app.ui.bitconsult.model.Rating
+import com.muyeon.app.ui.bitconsult.model.RequestNote
 import com.muyeon.app.ui.bitconsult.model.SendRequest
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
@@ -25,7 +26,6 @@ class FakeConsultRepository : BitConsultRepository {
     var addResult: BitResult<ConsultReply> = FAIL
     var editResult: BitResult<ConsultItem> = FAIL
     var rateResult: BitResult<Unit> = BitResult.Ok(Unit)
-    var removeResult: BitResult<Unit> = BitResult.Ok(Unit)
 
     val popups = mutableListOf<PopupAction>()
     val sent = mutableListOf<SendRequest>()
@@ -33,16 +33,16 @@ class FakeConsultRepository : BitConsultRepository {
     var starts = 0
     var roomLoads = 0
     var requests = 0
+    val requestNotes = mutableListOf<RequestNote>()
 
     override suspend fun entry(quoteId: Int): BitResult<ConsultEntry> { delay(entryDelay); return entryResult }
     override suspend fun popup(quoteId: Int, action: PopupAction): BitResult<Unit> { popups += action; return BitResult.Ok(Unit) }
     override suspend fun start(quoteId: Int): BitResult<ConsultRoom> { starts++; delay(100); return roomResult }
     override suspend fun room(roomId: Int): BitResult<ConsultRoom> { roomLoads++; return roomResult }
     override suspend fun send(roomId: Int, request: SendRequest): BitResult<ConsultReply> { sent += request; gate?.await(); return replies.removeFirst() }
-    override suspend fun requestPerson(roomId: Int, targetId: Int): BitResult<ConsultReply> { requests++; delay(100); return requestResult }
+    override suspend fun requestPerson(roomId: Int, targetId: Int, note: RequestNote): BitResult<ConsultReply> { requests++; requestNotes += note; delay(100); return requestResult }
     override suspend fun addSummary(roomId: Int, itemId: String): BitResult<ConsultReply> = addResult
     override suspend fun editSummary(roomId: Int, itemId: String, rows: List<NoteRow>, memo: String): BitResult<ConsultItem> = editResult
-    override suspend fun removeNote(quoteId: Int): BitResult<Unit> = removeResult
     override suspend fun rate(roomId: Int, itemId: String, rating: Rating?): BitResult<Unit> { rated += rating; return rateResult }
     override suspend fun memory(roomId: Int): BitResult<ConsultMemory> = FAIL
     override suspend fun clearMemory(roomId: Int): BitResult<ConsultRoom> = roomResult

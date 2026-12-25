@@ -48,6 +48,7 @@ import com.muyeon.app.webview.ActiveRole
  *     --el delay 700        보내기 응답 지연(ms)
  *     --ez long false       긴 글 · 긴 단어
  *     --ez failRoom false   방 읽기 실패      --ez closed false  보내면 409 마감
+ *     --ez ai false         상담 방만 진짜 AI(맥 중계기 · adb reverse tcp:8791 tcp:8791)
  *     --ez note false       견적서에 정리가 이미 있음
  *     --ez hat false        표정표에 산타 모자
  *     --ez visited false    이미 와 본 방(비트 등장 없음)
@@ -68,6 +69,7 @@ class BitConsultDebugActivity : ResultActivity() {
                     long = intent.getBooleanExtra("long", false),
                     failRoom = intent.getBooleanExtra("failRoom", false),
                     closed = intent.getBooleanExtra("closed", false),
+                    realAi = intent.getBooleanExtra("ai", false),
                 ),
                 withNote = intent.getBooleanExtra("note", false), withRoom = open == "room",
             )

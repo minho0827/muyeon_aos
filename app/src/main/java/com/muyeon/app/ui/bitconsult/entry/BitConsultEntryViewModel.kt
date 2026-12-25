@@ -30,12 +30,10 @@ data class EntryUiState(
     val starting: Boolean = false,
     /** 상담 방을 여는 중 — 버튼 연타로 방이 두 번 열리지 않게. 돌아오면 풀린다. */
     val opening: Boolean = false,
-    val removing: Boolean = false,
 )
 
 sealed interface EntryEvent {
     data class OpenRoom(val conversationId: Int) : EntryEvent
-    data object NoteRemoved : EntryEvent
     /** null = 서버 글이 없음(네트워크). */
     data class Message(val text: String?) : EntryEvent
 }
@@ -161,18 +159,6 @@ class BitConsultEntryViewModel(
     fun onReturned() {
         _state.update { it.copy(opening = false) }
         load()
-    }
-
-    // MARK: - 견적서에서 빼기
-
-    fun removeNote() {
-        if (_state.value.removing) return
-        _state.update { it.copy(removing = true) }
-        viewModelScope.launch {
-            val r = repo.removeNote(quoteId)
-            _state.update { it.copy(removing = false, entry = if (r is BitResult.Ok) it.entry?.copy(note = null) else it.entry) }
-            _events.trySend(if (r is BitResult.Fail) EntryEvent.Message(r.message) else EntryEvent.NoteRemoved)
-        }
     }
 
     companion object {

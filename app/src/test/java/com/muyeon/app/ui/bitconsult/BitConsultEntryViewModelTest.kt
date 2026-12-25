@@ -93,11 +93,4 @@ class BitConsultEntryViewModelTest {
         val vm = vm(); advanceUntilIdle(); vm.open(); vm.agree(); advanceUntilIdle()
         assertEquals(EntryStage.CONSENT, vm.state.value.stage); assertEquals(EntryEvent.Message("잠시 후"), vm.events.first())
     }
-
-    @Test fun `견적서에서 빼기 — 실패하면 그대로`() = runTest(dispatcher) {
-        repo.entryResult = BitResult.Ok(full.copy(note = ConsultNote("t", null, listOf(NoteRow("k", "l", "v")), null)))
-        val vm = vm(); advanceUntilIdle()
-        repo.removeResult = FakeConsultRepository.FAIL; vm.removeNote(); advanceUntilIdle(); assertNotNull(vm.state.value.entry?.note)
-        repo.removeResult = BitResult.Ok(Unit); vm.removeNote(); advanceUntilIdle(); assertNull(vm.state.value.entry?.note)
-    }
 }

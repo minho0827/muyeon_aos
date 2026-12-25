@@ -14,10 +14,12 @@
     <string name="bitc_edit_sub">비워 두시면 견적서에서 빠져요.</string>
     <string name="bitc_edit_memo">선생님께 전할 말</string>
     <string name="bitc_edit_memo_hint">더 전하고 싶은 마음이 있으시면 적어 주세요</string>
-    <string name="bitc_note_remove">견적서에서 빼기</string>
-    <string name="bitc_note_removed">견적서에서 뺐어요</string>
     <string name="bitc_note_added">견적서에 추가했어요</string>
     <string name="bitc_note_section">선생님께 추가로 전한 내용</string>
+    <string name="bitc_request_note_title">상담 정리도 함께 보낼까요?</string>
+    <string name="bitc_request_note_sub">이번 요청을 받는 분께만 보여 드려요.</string>
+    <string name="bitc_request_note_with">함께 보내기</string>
+    <string name="bitc_request_note_without">요청만 보내기</string>
     <string name="bitc_retry">다시 시도</string>
     <string name="bitc_load_failed">비트를 불러오지 못했어요</string>
     <!-- 규격 '앱 문구'에 없지만 화면에 필요한 것 -->

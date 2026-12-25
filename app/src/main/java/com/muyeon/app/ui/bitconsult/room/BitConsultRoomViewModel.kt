@@ -18,6 +18,7 @@ import com.muyeon.app.ui.bitconsult.model.NoteRow
 import com.muyeon.app.ui.bitconsult.model.Outbox
 import com.muyeon.app.ui.bitconsult.model.Rating
 import com.muyeon.app.ui.bitconsult.model.ReplyAction
+import com.muyeon.app.ui.bitconsult.model.RequestNote
 import com.muyeon.app.ui.bitconsult.model.SendRequest
 import com.muyeon.app.ui.bitconsult.model.SummaryState
 import com.muyeon.app.ui.bitconsult.room.head.HeadDirector
@@ -307,9 +308,23 @@ class BitConsultRoomViewModel(
 
     fun openPerson(person: ConsultPerson) = edit { it.copy(sheet = RoomSheet.Person(person)) }
 
+    /** [이 강사에게 요청] — 넣지 않은 정리가 있으면 먼저 묻고, 없으면 바로 보낸다. */
     fun requestPerson(person: ConsultPerson) {
-        if (content?.busy != false || person.requested) return
-        work({ repo.requestPerson(roomId, person.id) }) { reply ->
+        val c = content ?: return
+        if (c.busy || person.requested) return
+        val summary = ConsultTimeline.openSummary(c.rows)
+        if (summary == null) sendRequest(person, RequestNote.NotAsked) else edit { it.copy(sheet = RoomSheet.RequestNote(person, summary)) }
+    }
+
+    /** 확인 창의 [함께 보내기] · [요청만 보내기]. */
+    fun answerRequestNote(together: Boolean) {
+        val sheet = content?.sheet as? RoomSheet.RequestNote ?: return
+        sendRequest(sheet.person, if (together) RequestNote.Attach(sheet.summary.id) else RequestNote.Without)
+    }
+
+    private fun sendRequest(person: ConsultPerson, note: RequestNote) {
+        if (content?.busy != false) return
+        work({ repo.requestPerson(roomId, person.id, note) }) { reply ->
             edit { it.copy(sheet = null, rows = ConsultTimeline.lockOpenChoices(ConsultTimeline.markRequested(it.rows, person.id))) }
             reply.userItem?.let { u -> edit { it.copy(rows = ConsultTimeline.append(it.rows, listOf(u)), readKey = u.id) } }
             receive(reply)
@@ -380,7 +395,7 @@ class BitConsultRoomViewModel(
 
     companion object {
         const val MAX_TEXT = 500
-        const val MAX_NOTE = 120
+        const val MAX_NOTE = 300
         const val K_DRAFT = "bitConsult.draft"
         const val K_OUTBOX = "bitConsult.outbox"
     }

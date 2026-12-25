@@ -14,6 +14,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,8 +34,11 @@ import com.muyeon.app.ui.bitconsult.room.head.ArrivalStage
 /** 아직 대화가 없는 첫 화면 — 인사 · 많이들 나누시는 고민 · [더보기]. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun WelcomeView(welcome: ConsultWelcome, moreOpen: Boolean, topPadding: Dp, bottomPadding: Dp, onTap: (ConsultChip) -> Unit, onMore: () -> Unit, stage: ArrivalStage) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = topPadding, bottom = bottomPadding)) {
+fun WelcomeView(welcome: ConsultWelcome, moreOpen: Boolean, topPadding: Dp, bottomPadding: Dp, onTap: (ConsultChip) -> Unit, onMore: () -> Unit, stage: ArrivalStage, typing: Boolean) {
+    val scroll = rememberScrollState()
+    // 키보드가 올라오면 고를 칩이 입력칸 바로 위에 남게 맨 아래로(올라오는 동안 계속 맞춘다).
+    LaunchedEffect(typing) { if (typing) snapshotFlow { scroll.maxValue }.collect { scroll.scrollTo(it) } }
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = topPadding, bottom = bottomPadding)) {
         KeepText(welcome.title, consultText(24f, 30f, weight = FontWeight.Bold), modifier = Modifier.onGloballyPositioned(stage::placeTitle))
         welcome.body?.let { KeepText(it, consultText(14f, 20f, ConsultColors.sub), modifier = Modifier.padding(top = 10.dp)) }
         welcome.label?.let { KeepText(it, consultText(14f, 20f, ConsultColors.sub), modifier = Modifier.padding(top = 30.dp, bottom = 12.dp)) }

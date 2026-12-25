@@ -13,7 +13,10 @@ import com.muyeon.app.ui.bitconsult.model.ConsultItem
 import com.muyeon.app.ui.bitconsult.model.ConsultPerson
 import com.muyeon.app.ui.bitconsult.model.ConsultReply
 import com.muyeon.app.ui.bitconsult.model.ItemMeta
+import com.muyeon.app.ui.bitconsult.model.NoteRow
 import com.muyeon.app.ui.bitconsult.model.PeopleKind
+import com.muyeon.app.ui.bitconsult.model.RequestNote
+import com.muyeon.app.ui.bitconsult.model.body
 import com.muyeon.app.ui.bitconsult.model.Rating
 import com.muyeon.app.ui.bitconsult.model.ReplyAction
 import com.muyeon.app.ui.bitconsult.model.SummaryState
@@ -248,6 +251,33 @@ class BitConsultRoomViewModelTest {
         assertEquals(1, repo.requests); assertEquals(RoomEvent.Message("이미 보냈어요"), vm.events.first()); assertFalse(vm.c.busy)
         repo.requestResult = reply(text("a"), said = null); vm.requestPerson(person); advanceUntilIdle()
         assertNull(vm.c.sheet); assertTrue(((vm.c.rows[0] as ConsultRow.Server).item as ConsultItem.People).people[0].requested)
+    }
+
+    private val open = ConsultItem.Summary(ItemMeta("s"), "상담 정리", listOf(NoteRow("concern", "고민", "무릎")), SummaryState.OPEN, "e", "a")
+
+    @Test fun `넣지 않은 정리가 있으면 먼저 묻고, 고른 대로 한 번만 보낸다`() = runTest(dispatcher) {
+        repo.roomResult = BitResult.Ok(room(listOf(open))); repo.requestResult = reply(text("a"), said = null)
+        val vm = vm(); advanceUntilIdle(); vm.openPerson(person); vm.requestPerson(person); advanceUntilIdle()
+        assertEquals(RoomSheet.RequestNote(person, open), vm.c.sheet); assertEquals(0, repo.requests)
+        vm.closeSheet(); vm.answerRequestNote(true); advanceUntilIdle(); assertEquals("닫으면 보내지 않는다", 0, repo.requests)
+        vm.requestPerson(person); vm.answerRequestNote(true); vm.answerRequestNote(false); advanceUntilIdle()
+        assertNull(vm.c.sheet); assertEquals(listOf<RequestNote>(RequestNote.Attach("s")), repo.requestNotes)
+        vm.requestPerson(person.copy(id = 89)); vm.answerRequestNote(false); advanceUntilIdle()
+        assertEquals(RequestNote.Without, repo.requestNotes.last())
+    }
+
+    @Test fun `물을 정리가 없으면 바로, 낡은 정리면 창을 닫고 다시 읽는다`() = runTest(dispatcher) {
+        repo.roomResult = BitResult.Ok(room(listOf(open.copy(state = SummaryState.ADDED)))); repo.requestResult = reply(text("a"), said = null)
+        val vm = vm(); advanceUntilIdle(); vm.requestPerson(person); advanceUntilIdle()
+        assertEquals(listOf<RequestNote>(RequestNote.NotAsked), repo.requestNotes)
+        repo.roomResult = BitResult.Ok(room(listOf(open))); vm.load(); advanceUntilIdle(); val loads = repo.roomLoads
+        repo.requestResult = BitResult.Fail(409, "CONSULT_STALE", "대화가 바뀌었어요"); vm.requestPerson(person); vm.answerRequestNote(true); advanceUntilIdle()
+        assertNull(vm.c.sheet); assertEquals(loads + 1, repo.roomLoads); assertFalse(vm.c.busy)
+    }
+
+    @Test fun `요청 본문 — 묻지 않았으면 칸이 없고, 요청만이면 null`() {
+        assertFalse(RequestNote.NotAsked.body(88).has("noteItemId")); assertEquals("s", RequestNote.Attach("s").body(88).getString("noteItemId"))
+        assertTrue(RequestNote.Without.body(88).run { has("noteItemId") && isNull("noteItemId") })
     }
 
     @Test fun `평가 — 실패하면 되돌린다`() = runTest(dispatcher) {

@@ -48,16 +48,31 @@ fun GlassCircleButton(@DrawableRes icon: Int, iconSize: Dp, label: String, onCli
     ) { ConsultIcon(icon, iconSize, label = label) }
 }
 
-/** 정리 표 — 이름 칸 92, 값 굵게. */
+/** 이보다 긴 값은 이름을 위에 두고 카드 폭을 모두 쓴다 — 옆에 두면 이름 아래가 길게 빈다. */
+internal const val WIDE_VALUE_FROM = 30
+
+/** 정리 표 — 짧은 값은 이름 옆, 긴 값은 이름 아래. */
 @Composable
 fun NoteRows(rows: List<NoteRow>, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        rows.forEach { r ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                KeepText(r.label, consultText(15f, 21f, ConsultColors.sub), modifier = Modifier.width(92.dp))
-                KeepText(r.value, consultText(15f, 21f, weight = FontWeight.Medium), modifier = Modifier.weight(1f))
-            }
-        }
+        rows.forEach { r -> if (r.value.length > WIDE_VALUE_FROM) WideNoteRow(r) else SideNoteRow(r) }
+    }
+}
+
+/** 이름 칸 92, 값 굵게. */
+@Composable
+private fun SideNoteRow(row: NoteRow) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        KeepText(row.label, consultText(15f, 21f, ConsultColors.sub), modifier = Modifier.width(92.dp))
+        KeepText(row.value, consultText(15f, 21f, weight = FontWeight.Medium), modifier = Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun WideNoteRow(row: NoteRow) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        KeepText(row.label, consultText(15f, 21f, ConsultColors.sub))
+        KeepText(row.value, consultText(15f, 21f, weight = FontWeight.Medium), modifier = Modifier.fillMaxWidth())
     }
 }
 

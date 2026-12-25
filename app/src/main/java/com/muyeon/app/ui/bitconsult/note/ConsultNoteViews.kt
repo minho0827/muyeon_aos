@@ -21,7 +21,6 @@ import com.muyeon.app.ui.bit.character.BitCharacter
 import com.muyeon.app.ui.bit.character.BitMood
 import com.muyeon.app.ui.bitconsult.common.ConsultColors
 import com.muyeon.app.ui.bitconsult.common.ConsultTags
-import com.muyeon.app.ui.bitconsult.common.CtaButton
 import com.muyeon.app.ui.bitconsult.common.KeepText
 import com.muyeon.app.ui.bitconsult.common.NoteRows
 import com.muyeon.app.ui.bitconsult.common.consultText
@@ -45,17 +44,14 @@ fun ConsultNoteBlock(note: ConsultNote, modifier: Modifier = Modifier) {
     }
 }
 
-/** 요청자 — '선생님께 추가로 전한 내용' · [비트 상담 이어하기] · [견적서에서 빼기]. 정리가 없으면 버튼만 남는다. */
+/** 요청자 — '선생님께 추가로 전한 내용' · [비트 상담 이어하기]. 정리가 없으면 버튼만 남는다. */
 @Composable
-fun RequesterNoteSection(note: ConsultNote?, removing: Boolean, onRemove: () -> Unit, modifier: Modifier = Modifier, entryButton: @Composable (Modifier) -> Unit) {
+fun RequesterNoteSection(note: ConsultNote?, modifier: Modifier = Modifier, entryButton: @Composable (Modifier) -> Unit) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         note?.let {
             Text(stringResource(R.string.bitc_note_section), style = consultText(17f, 22f, weight = FontWeight.Bold))
             ConsultNoteBlock(it)
         }
         entryButton(Modifier)
-        if (note != null) {
-            CtaButton(stringResource(R.string.bitc_note_remove), filled = false, onClick = onRemove, modifier = Modifier.testTag(ConsultTags.NOTE_REMOVE), enabled = !removing)
-        }
     }
 }

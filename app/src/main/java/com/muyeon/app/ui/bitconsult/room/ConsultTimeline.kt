@@ -3,6 +3,7 @@ package com.muyeon.app.ui.bitconsult.room
 import com.muyeon.app.ui.bitconsult.model.ConsultChip
 import com.muyeon.app.ui.bitconsult.model.ConsultItem
 import com.muyeon.app.ui.bitconsult.model.SendRequest
+import com.muyeon.app.ui.bitconsult.model.SummaryState
 
 /** [CLOSED] = 마감돼 다시 보낼 수 없다. */
 enum class LocalState { SENDING, FAILED, CLOSED }
@@ -57,6 +58,10 @@ object ConsultTimeline {
     fun markRequested(rows: List<ConsultRow>, personId: Int): List<ConsultRow> = mapItems(rows) { item ->
         if (item is ConsultItem.People) item.copy(people = item.people.map { if (it.id == personId) it.copy(requested = true) else it }) else item
     }
+
+    /** 아직 견적서에 넣지 않은 마지막 정리 — 없거나 이미 넣었으면 null. */
+    fun openSummary(rows: List<ConsultRow>): ConsultItem.Summary? =
+        rows.asReversed().firstNotNullOfOrNull { (it as? ConsultRow.Server)?.item as? ConsultItem.Summary }?.takeIf { it.state == SummaryState.OPEN && it.rows.isNotEmpty() }
 
     /** 이미 있는 id 는 다시 붙이지 않는다(같은 clientMsgId 로 다시 보낸 답). */
     fun append(rows: List<ConsultRow>, items: List<ConsultItem>): List<ConsultRow> = rows + unseen(rows, items).map { ConsultRow.Server(it) }
