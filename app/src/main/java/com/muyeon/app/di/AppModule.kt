@@ -149,9 +149,10 @@ val viewModelModule = module {
     viewModel { com.muyeon.app.ui.jobposting.power.PostingPowerViewModel(get(), get(), get()) }
     single<com.muyeon.app.ui.quote.boost.QuoteBoostRepository> { com.muyeon.app.ui.quote.boost.QuoteBoostApi(com.muyeon.app.ui.common.NativeHttp(androidContext())) }
     viewModel { p -> com.muyeon.app.ui.quote.boost.QuoteBoostViewModel(p.get(), get(), get()) }
-    // ★ 2026-12-20 회원 견적 확인 지표 — 강사 요청 상세 카드(요청마다 parametersOf(quoteId)) · 회원이 견적을 연 기록.
-    single<com.muyeon.app.ui.quote.confirm.RequesterConfirmRepository> { com.muyeon.app.ui.quote.confirm.RequesterConfirmApi(com.muyeon.app.ui.common.NativeHttp(androidContext())) }
-    viewModel { p -> com.muyeon.app.ui.quote.confirm.RequesterConfirmViewModel(p.get(), get()) }
+    // ★ 2026-12-20 회원이 받은 견적을 연 기록.
+    single<com.muyeon.app.ui.quote.confirm.QuoteOpenRepository> { com.muyeon.app.ui.quote.confirm.QuoteOpenApi(com.muyeon.app.ui.common.NativeHttp(androidContext())) }
+    // ★ 2026-12-25 요청 상세 시트의 비트 상담 정리(인자: 요청 번호).
+    viewModel { p -> com.muyeon.app.ui.reqlist.components.ReqConsultNoteViewModel(p.get(), com.muyeon.app.ui.common.NativeHttp(androidContext())) }
     // ★ 2026-12-17 대표 사진 기본 이미지(비트) — 쓰기 화면마다 koinViewModel(key = "cover.<화면>").
     single<com.muyeon.app.ui.cover.DefaultCoverRepository> { com.muyeon.app.ui.cover.DefaultCoverApi(com.muyeon.app.ui.common.NativeHttp(androidContext())) }
     // ★ 2026-12-17 포인트 구매(인앱 결제) — 서버 · 스토어 창구 · 미완료 마무리.

@@ -167,7 +167,7 @@ private fun Hero(pal: ReqPalette) {
 }
 
 @Composable
-private fun Body(item: ReqListItem, now: Long, pal: ReqPalette, teacher: Boolean = false) {
+private fun Body(item: ReqListItem, now: Long, pal: ReqPalette, teacher: Boolean) {
     Column(
         Modifier.fillMaxWidth().offset(y = (-28).dp)
             .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(Color.White)
@@ -190,8 +190,8 @@ private fun Body(item: ReqListItem, now: Long, pal: ReqPalette, teacher: Boolean
             Stat(ReqLabels.deadlineDate(item) ?: "-", stringResource(R.string.reqlist_d_deadline))
             Stat(ReqLabels.ago(item, now) ?: "", stringResource(R.string.reqlist_d_posted))
         }
-        // ★ 2026-12-20 이 회원의 견적 확인 — 강사에게만, 요청 내용(남긴 말 · 세 줄) 위.
-        if (teacher) com.muyeon.app.ui.quote.respond.components.RequesterConfirmLoader(item.id.toInt(), Modifier.padding(top = 14.dp))
+        // ★ 2026-12-25 비트 상담 정리 — 강사에게만, 요청 내용 위.
+        if (teacher) ReqConsultNote(item.id.toInt(), Modifier.padding(top = 14.dp))
         // 남긴 말 — 없으면 학원은 급여 · 고용 형태, 그 밖은 '남긴 말 없음'.
         val memo = item.memo
             ?: if (item.isAcademy) listOfNotNull(item.payLabel, item.employmentLabel).joinToString(" · ").ifBlank { null } else null
