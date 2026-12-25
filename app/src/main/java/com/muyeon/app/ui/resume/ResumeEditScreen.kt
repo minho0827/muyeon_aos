@@ -99,7 +99,7 @@ class ResumeEditForm(
     var genres by mutableStateOf(listOf<String>())
     // 가르칠 수 있는 수업 대상(코드). 강사 이력서에만 쓴다.
     var targets by mutableStateOf(listOf<String>())
-    // ★ 2026-12-20 내 레슨 스타일(리뷰 칩 코드, 최대 3) — 강사 이력서만. 이력서가 아니라 프로필(GET /auth/me/profile) 값.
+    // ★ 2026-12-20 내 레슨 스타일(코드, 최대 3) — 강사 이력서만. 이력서가 아니라 프로필(GET /auth/me/profile) 값.
     var lessonStyles by mutableStateOf(listOf<String>())
     /** 프로필에서 처음 읽은 값 — 저장 때 이것과 다를 때만 PATCH 한다. */
     var initialLessonStyles = listOf<String>()
@@ -800,7 +800,7 @@ fun ResumeEditScreen(
                 //  프로필 값을 읽는 동안 자리는 두고 투명하게, 읽으면 0.2초에 드러난다.
                 if (mode.showsLessonStyles) {
                     com.muyeon.app.ui.lessonstyle.LessonStylePicker(
-                        lessonStyles, { lessonStyles = it }, loaded = form.lessonStylesLoaded,
+                        lessonStyles, { lessonStyles = it }, genres = genres, loaded = form.lessonStylesLoaded,
                     )
                 }
 
@@ -1248,7 +1248,7 @@ private fun ResumeDraftPreview(form: ResumeEditForm, mode: ResumeMode, onClose: 
             if (mode.showsLessonFields) {
                 PreviewSection("수업 대상", listOf(form.targets.joinToString(", ") { ResumeOptions.targetLabel(it) }))
                 if (mode.showsLessonStyles) {
-                    PreviewSection("내 레슨 스타일", listOf(form.lessonStyles.joinToString(", ") { com.muyeon.app.ui.lessonstyle.LessonStyles.label(it) }))
+                    PreviewSection("내 레슨 스타일", listOf(com.muyeon.app.ui.lessonstyle.rememberLessonStyleLabels(form.lessonStyles).joinToString(" · ")))
                 }
                 PreviewSection(
                     "레슨 가능 시간",

@@ -19,20 +19,6 @@ class LessonStylesTest {
 
     // ── 3개 제한 ──
 
-    @Test fun `코드와 글자는 리뷰 칩 8개 그대로`() {
-        assertEquals(listOf("KIND", "IMPROVE", "BASIC", "COMFY", "PUNCTUAL", "CUSTOM", "PASSION", "CLEAN"), LessonStyles.codes)
-        assertEquals("😊 친절해요", LessonStyles.label("KIND"))
-        assertEquals("📈 실력이 늘어요", LessonStyles.label("IMPROVE"))
-        assertEquals("📝 기초부터 꼼꼼해요", LessonStyles.label("BASIC"))
-        assertEquals("☺️ 분위기가 편해요", LessonStyles.label("COMFY"))
-        assertEquals("⏰ 시간 약속을 잘 지켜요", LessonStyles.label("PUNCTUAL"))
-        assertEquals("☑️ 눈높이 맞춤 지도", LessonStyles.label("CUSTOM"))
-        assertEquals("🔥 열정적이에요", LessonStyles.label("PASSION"))
-        assertEquals("✨ 공간이 깔끔해요", LessonStyles.label("CLEAN"))
-        // 리뷰 칩 글자는 그대로(이모지 없음).
-        assertEquals("친절해요", com.muyeon.app.ui.review.ReviewOptions.tagLabel("KIND"))
-    }
-
     @Test fun `3개까지 고르고 넷째는 더해지지 않는다`() {
         var s = emptyList<String>()
         s = LessonStyles.toggle(s, "KIND")
@@ -51,12 +37,8 @@ class LessonStylesTest {
         assertEquals(listOf("KIND", "CLEAN", "PASSION"), LessonStyles.toggle(s, "PASSION"))
     }
 
-    @Test fun `모르는 코드는 고를 수 없다`() {
-        assertEquals(emptyList<String>(), LessonStyles.toggle(emptyList(), "UNKNOWN"))
-    }
-
-    @Test fun `서버 값 정리 - 모르는 코드·겹침 빼고 최대 3개`() {
-        assertEquals(listOf("KIND", "BASIC", "CLEAN"), LessonStyles.normalize(listOf("KIND", "X", "KIND", "BASIC", "CLEAN", "PASSION")))
+    @Test fun `서버 값 정리 - 빈 값·겹침 빼고 최대 3개, 새 코드도 그대로`() {
+        assertEquals(listOf("KIND", "BALLET_01", "CLEAN"), LessonStyles.normalize(listOf("KIND", " ", "KIND", "BALLET_01", "CLEAN", "PASSION")))
         assertEquals(emptyList<String>(), LessonStyles.normalize(null))
     }
 
@@ -86,8 +68,7 @@ class LessonStylesTest {
     @Test fun `처음 값과 같으면 PATCH 하지 않는다`() {
         assertFalse(LessonStyles.needsProfilePatch(listOf("KIND", "BASIC"), listOf("KIND", "BASIC")))
         assertFalse(LessonStyles.needsProfilePatch(emptyList(), emptyList()))
-        // 서버가 준 모르는 코드는 정리한 뒤 비교한다.
-        assertFalse(LessonStyles.needsProfilePatch(listOf("KIND", "X"), listOf("KIND")))
+        assertTrue(LessonStyles.needsProfilePatch(listOf("KIND", "PILATES_03"), listOf("KIND")))
     }
 
     @Test fun `바꾸면 PATCH 한다 - 더하기·빼기·모두 지우기`() {
@@ -104,7 +85,7 @@ class LessonStylesTest {
     }
 
     @Test fun `프로필 직접 저장 body - 정리해서 최대 3개`() {
-        val body = profileLessonStylesBody(listOf("KIND", "X", "KIND", "BASIC", "CLEAN", "PASSION"))
+        val body = profileLessonStylesBody(listOf("KIND", "KIND", "BASIC", "CLEAN", "PASSION"))
         assertEquals(listOf("KIND", "BASIC", "CLEAN"), body.getJSONArray("lessonStyles").toList())
         assertEquals(1, body.length())
     }
@@ -124,6 +105,14 @@ class LessonStylesTest {
         assertEquals(listOf("KIND", "CLEAN"), PublicProfile.from(JSONObject("""{"id":3,"lessonStyles":["KIND","CLEAN"]}""")).lessonStyles)
         assertEquals(emptyList<String>(), PublicProfile.from(JSONObject("""{"id":3}""")).lessonStyles)
         assertEquals(emptyList<String>(), PublicProfile.from(JSONObject("""{"id":3,"lessonStyles":null}""")).lessonStyles)
+    }
+
+    @Test fun `공개 강사 상세 - 글자와 수업 대상도 읽고 없으면 빈 목록`() {
+        val p = PublicProfile.from(JSONObject("""{"id":3,"lessonStyles":["BALLET_01"],"lessonStyleLabels":["바 워크 꼼꼼하게"],"targets":["ELEM","ADULT"]}"""))
+        assertEquals(listOf("바 워크 꼼꼼하게"), p.lessonStyleLabels)
+        assertEquals(listOf("ELEM", "ADULT"), p.targets)
+        val none = PublicProfile.from(JSONObject("""{"id":3}"""))
+        assertEquals(emptyList<String>(), none.lessonStyleLabels + none.targets)
     }
 
     @Test fun `받은 견적 teacherLessonStyles - 없으면 빈 목록`() {

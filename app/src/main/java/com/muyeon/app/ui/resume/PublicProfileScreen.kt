@@ -199,10 +199,12 @@ fun PublicProfileScreen(
                     }
                     CredentialBadgeRow(p.badges) // ★ 2026-10-12
                     ChipRow(p, onOpenReviews)
-                    // ★ 2026-12-20 내 레슨 스타일 — 고르지 않았으면 줄을 넣지 않는다.
-                    p.lessonStyles.takeIf { it.isNotEmpty() }?.let {
-                        com.muyeon.app.ui.lessonstyle.LessonStyleChips(it, Modifier.padding(top = 10.dp))
-                    }
+                    // ★ 2026-12-24 수업 대상 · 레슨 스타일 두 줄(2안) — 값이 없는 줄은 넣지 않는다.
+                    com.muyeon.app.ui.lessonstyle.TeacherLessonInfo(
+                        p.targets.map(ResumeOptions::targetLabel),
+                        com.muyeon.app.ui.lessonstyle.rememberLessonStyleLabels(p.lessonStyles, p.lessonStyleLabels),
+                        Modifier.padding(top = 12.dp),
+                    )
                     // ★ 2026-11-04 확인 기관 로고(이름·분야 바로 아래) — 비어 있으면 문구·자리 모두 그리지 않는다.
                     p.badges?.logos?.takeIf { it.isNotEmpty() }?.let {
                         VerifiedLogoRow(it, Modifier.padding(top = 10.dp))

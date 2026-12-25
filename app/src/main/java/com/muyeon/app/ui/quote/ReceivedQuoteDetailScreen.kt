@@ -595,9 +595,9 @@ private fun ResponseCard(
             paymentMode = r.paymentMode, depositAmount = r.depositAmount, modifier = Modifier.padding(top = 8.dp),
         )
         // ★ 2026-12-20 강사 내 레슨 스타일 — 이름·금액 아래. 고르지 않은 강사는 줄을 넣지 않는다.
-        r.teacherLessonStyles.takeIf { it.isNotEmpty() }?.let {
-            com.muyeon.app.ui.lessonstyle.LessonStyleChips(it, Modifier.padding(top = 10.dp))
-        }
+        com.muyeon.app.ui.lessonstyle.TeacherLessonInfo(
+            emptyList(), com.muyeon.app.ui.lessonstyle.rememberLessonStyleLabels(r.teacherLessonStyles, r.teacherLessonStyleLabels), Modifier.padding(top = 10.dp),
+        )
 
         // 견적 메시지 — 3줄 미리보기 + 더보기
         if (msg.isNotEmpty()) {
