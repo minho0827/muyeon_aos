@@ -52,6 +52,8 @@ fun AttendanceCard(
     onAttend: () -> Unit,
     onStampShown: () -> Unit,
     modifier: Modifier = Modifier,
+    /** ★ 12-25 비트를 키우는 동안의 제목 · 설명. null 이면 지금 글 그대로. */
+    words: Pair<String, String>? = null,
 ) {
     val filled = BenefitsRules.stampsFilled(attendance)
     val costs = com.muyeon.app.ui.points.rememberPointCosts()
@@ -65,8 +67,8 @@ fun AttendanceCard(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimensions.spacingXXS)) {
-                Text(stringResource(R.string.benefits_attend_title), style = AppTypography.Section16, color = AppColors.TextHead)
-                Text(stringResource(R.string.benefits_attend_sub, costs.streakDays, PointsFormat.number(bonus)), style = AppTypography.Sub13, color = AppColors.TextSub)
+                Text(words?.first ?: stringResource(R.string.benefits_attend_title), style = AppTypography.Section16, color = AppColors.TextHead)
+                Text(words?.second ?: stringResource(R.string.benefits_attend_sub, costs.streakDays, PointsFormat.number(bonus)), style = AppTypography.Sub13, color = AppColors.TextSub)
             }
             if (attendance.streak > 0) {
                 Text(

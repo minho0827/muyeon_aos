@@ -14,6 +14,12 @@ import com.muyeon.domain.model.points.PointCosts
 import com.muyeon.domain.model.points.PointShortage
 import com.muyeon.domain.model.points.QuickMission
 import com.muyeon.domain.model.points.SnsProofResult
+import com.muyeon.domain.model.points.BeetEmotion
+import com.muyeon.domain.model.points.BeetEmotions
+import com.muyeon.domain.model.points.BeetGrowth
+import com.muyeon.domain.model.points.BeetHarvestBlock
+import com.muyeon.domain.model.points.BeetSnack
+import com.muyeon.domain.model.points.BeetSnacks
 import com.squareup.moshi.JsonClass
 
 /** ★ 2026-12-16 포인트 2차 — GET /benefits 에 더해진 missions 한 줄. 모든 칸 `?`(서버가 늦게 붙여도 깨지지 않게). */
@@ -194,26 +200,48 @@ data class BeetDayDto(val day: String? = null, val watered: Boolean? = null, val
 /** ★ 2026-12-25 자라는 비트. 모습이 없거나 단계가 이상하면 null(예전 카드). */
 @JsonClass(generateAdapter = true)
 data class BeetGrowthDto(
-    val generation: Int? = null,
     val form: BeetFormDto? = null,
+    val petName: String? = null,
     val waters: Int? = null,
     val waterNeed: Int? = null,
     val canEvolve: Boolean? = null,
-    val canGraduate: Boolean? = null,
     val choices: List<BeetChoiceDto>? = null,
+    val emotions: BeetEmotionsDto? = null,
     val owner: String? = null,
     val dex: BeetDexCountDto? = null,
+    val snacks: BeetSnacksDto? = null,
+    val harvestBlock: String? = null,
 ) {
-    fun toDomain(): com.muyeon.domain.model.points.BeetGrowth? {
+    fun toDomain(): BeetGrowth? {
         val f = form?.toDomain() ?: return null
         val need = (waterNeed ?: 0).coerceAtLeast(0)
-        return com.muyeon.domain.model.points.BeetGrowth(
-            generation = (generation ?: 1).coerceAtLeast(1), form = f, waters = (waters ?: 0).coerceIn(0, need), waterNeed = need,
-            canEvolve = canEvolve == true, canGraduate = canGraduate == true,
-            choices = choices.orEmpty().mapNotNull { it.toDomain() }, owner = owner?.takeIf { it.isNotBlank() },
-            dexHave = dex?.have ?: 0, dexTotal = dex?.total ?: 0,
+        return BeetGrowth(
+            form = f, petName = petName?.takeIf { it.isNotBlank() }, waters = (waters ?: 0).coerceIn(0, need), waterNeed = need,
+            canEvolve = canEvolve == true, choices = choices.orEmpty().mapNotNull { it.toDomain() }, emotions = emotions?.toDomain(),
+            owner = owner?.takeIf { it.isNotBlank() }, dexHave = dex?.have ?: 0, dexTotal = dex?.total ?: 0, snacks = snacks?.toDomain(),
+            harvestBlock = when (harvestBlock) { null -> null; "month_cap" -> BeetHarvestBlock.MONTH; else -> BeetHarvestBlock.WEEK },
         )
     }
+}
+
+@JsonClass(generateAdapter = true)
+data class BeetEmotionsDto(val have: Int? = null, val total: Int? = null, val learned: List<BeetEmotionDto>? = null, val canLearn: Boolean? = null) {
+    fun toDomain() = BeetEmotions(have ?: 0, total ?: 0, learned.orEmpty().mapNotNull { it.toDomain() }, canLearn == true)
+}
+
+@JsonClass(generateAdapter = true)
+data class BeetEmotionDto(val code: String? = null, val name: String? = null, val hint: String? = null) {
+    fun toDomain() = code?.takeIf { it.isNotBlank() }?.let { BeetEmotion(it, name.orEmpty(), hint.orEmpty()) }
+}
+
+@JsonClass(generateAdapter = true)
+data class BeetSnacksDto(val total: Int? = null, val items: List<BeetSnackDto>? = null) {
+    fun toDomain() = items.orEmpty().mapNotNull { it.toDomain() }.let { BeetSnacks(total ?: it.sumOf { s -> s.count }, it) }
+}
+
+@JsonClass(generateAdapter = true)
+data class BeetSnackDto(val code: String? = null, val name: String? = null, val count: Int? = null) {
+    fun toDomain() = code?.takeIf { it.isNotBlank() && (count ?: 0) > 0 }?.let { BeetSnack(it, name.orEmpty(), count ?: 0) }
 }
 
 @JsonClass(generateAdapter = true)

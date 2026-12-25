@@ -43,9 +43,8 @@ class BenefitsContentActions(
     // ★ 12-17 포인트 계속 모으기 A안 — 비트 키우기 · 떨어진 포인트 줍기.
     val onBeet: (String) -> Unit = {},
     val onBeetAnimDone: (Long) -> Unit = {},
-    /** ★ 12-25 자라는 비트 — 자라기 버튼 · 도감. */
-    val onBeetGrow: () -> Unit = {},
-    val onBeetDex: () -> Unit = {},
+    /** ★ 12-25 비트 키우기 카드 · 비트 스토어. */
+    val beet: com.muyeon.app.ui.earnloop.beet.grow.card.BeetCardActions = com.muyeon.app.ui.earnloop.beet.grow.card.BeetCardActions(),
     val onPickup: () -> Unit = {},
     val onPickupReminder: (Boolean) -> Unit = {},
     /** ★ 12-18 줍기 알림 — 광고 알림 수신 동의 없음 → [알림 모두 켜기](화면 이동 없음). */
@@ -69,6 +68,8 @@ fun BenefitsContent(
     listState: LazyListState = rememberLazyListState(),
 ) {
     val shown = ui.shownBalance ?: info.balance
+    // ★ 12-25 비트를 키우는 동안만 바뀌는 글(스위치가 꺼져 있으면 null → 지금 화면 그대로).
+    val words = info.beet?.growth?.let { beetWords() }
     LazyColumn(modifier.fillMaxSize().testTag("benefits.content"), state = listState) {
         ui.goal?.let { g -> item(key = "goal") { CollectGoalBar(g, shown) } }
         item(key = "me") { BenefitsMyPointsRow(shown, actions.onMyPoints, anchors) }
@@ -84,7 +85,7 @@ fun BenefitsContent(
         }
         info.attendance?.let { a ->
             item(key = "attendance") {
-                AttendanceCard(a, ui.attending, ui.stampPop, anchors, actions.onAttend, actions.onStampShown, Modifier.testTag("benefits.attendanceCard"))
+                AttendanceCard(a, ui.attending, ui.stampPop, anchors, actions.onAttend, actions.onStampShown, Modifier.testTag("benefits.attendanceCard"), words = words?.attendance)
             }
             item(key = "attendance.gap") { Spacer(Modifier.height(Dimensions.spacingM)) }
         }
@@ -96,6 +97,10 @@ fun BenefitsContent(
         info.beet?.let { b ->
             item(key = "beet") { BeetSection(b, ui, anchors, actions) }
             item(key = "beet.gap") { Spacer(Modifier.height(Dimensions.spacingM)) }
+            b.growth?.let {
+                item(key = "beet.store") { com.muyeon.app.ui.earnloop.beet.grow.card.BeetStoreCard(actions.beet.onStore) }
+                item(key = "beet.store.gap") { Spacer(Modifier.height(Dimensions.spacingM)) }
+            }
         }
         items(info.events, key = { "e.${it.code}" }) { e ->
             BenefitEventRow(e, claiming = ui.claiming != null, onConsent = { actions.onConsent(e) }, onClaim = { actions.onClaim(e) }, onGo = actions.onGoStyle)
@@ -106,7 +111,11 @@ fun BenefitsContent(
                 is BenefitsRules.MissionSection.Group -> {
                     item(key = "g.${sec.group.code}") { MissionGroupHeader(stringResource(MissionLabels.group(sec.group))) }
                     items(sec.missions, key = { "m.${it.code}" }) { m ->
-                        MissionRow(m, busy = ui.missionBusy != null, anchors = anchors, onGo = { actions.onMissionGo(m) }, onClaim = { actions.onMissionClaim(m) })
+                        val beet = words?.takeIf { m.code == BeetWords.COMMENT }
+                        MissionRow(
+                            beet?.let { m.copy(title = it.commentTitle, subtitle = it.commentSub) } ?: m, busy = ui.missionBusy != null, anchors = anchors,
+                            onGo = { actions.onMissionGo(m) }, onClaim = { actions.onMissionClaim(m) }, goText = beet?.commentGo,
+                        )
                     }
                 }
                 // ★ 12-17 견적 성과(답장 · 예약 확정) — 한 카드로. 부제(예약 확정 안내)는 서버 글 그대로.
@@ -121,12 +130,21 @@ fun BenefitsContent(
     }
 }
 
-/** 비트 키우기 자리 — 서버가 자라는 비트를 주면 2안 카드, 아니면(스위치 꺼짐 · 본인 인증 전) 예전 카드. */
+/** 비트 키우기 자리 — 서버가 키우는 비트를 주면 새 카드, 아니면(스위치 꺼짐 · 본인 인증 전) 예전 카드. */
 @Composable
 private fun BeetSection(b: com.muyeon.domain.model.points.BenefitBeet, ui: BenefitsScreenUi, anchors: RewardAnchors, actions: BenefitsContentActions) {
-    val growth = b.growth ?: return com.muyeon.app.ui.earnloop.beet.BeetCard(b, ui.beetBusy, ui.beetAnim, anchors, actions.onBeet, actions.onBeetAnimDone)
-    com.muyeon.app.ui.earnloop.beet.grow.BeetGrowthCard(b, growth, ui.beetBusy, ui.beetGrow.busy, ui.beetAnim, anchors, actions.onBeet, actions.onBeetGrow, actions.onBeetDex, actions.onBeetAnimDone)
+    val growth = b.growth ?: return com.muyeon.app.ui.earnloop.beet.BeetCard(b, ui.beetBusy, ui.beetAnim, anchors, { actions.onBeet(it) }, actions.onBeetAnimDone)
+    com.muyeon.app.ui.earnloop.beet.grow.card.BeetGrowthCard(b, growth, ui.beetBusy, ui.beetGrow, ui.beetAnim, anchors, actions.onBeet, actions.beet, actions.onBeetAnimDone)
 }
+
+/** 비트를 키우는 동안 다른 줄에 쓰는 글. */
+private class BeetWords(val attendance: Pair<String, String>, val commentTitle: String, val commentSub: String, val commentGo: String) { companion object { const val COMMENT = "comment" } }
+
+@Composable
+private fun beetWords() = BeetWords(
+    stringResource(com.muyeon.app.R.string.beet_grow_attend_title) to stringResource(com.muyeon.app.R.string.beet_grow_attend_sub),
+    stringResource(com.muyeon.app.R.string.beet_grow_comment_title), stringResource(com.muyeon.app.R.string.beet_grow_comment_sub), stringResource(com.muyeon.app.R.string.beet_grow_comment_go),
+)
 
 /** 묶음 사이 굵은 회색 띠. */
 @Composable

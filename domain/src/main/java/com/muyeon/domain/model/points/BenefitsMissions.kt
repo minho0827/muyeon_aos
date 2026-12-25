@@ -122,25 +122,43 @@ data class BenefitBeet(
     val growth: BeetGrowth? = null,
 )
 
-/** 모습 하나. [stage] 1 알 · 2 방울 · 3 비트 · 4 정령 · 5 수호신, [path] 는 3단계부터(PEACH|SKY|LAVENDER|MINT). */
+/** 모습 하나. [stage] 1 알 · 2 방울 · 3 비트 · 4 메이트 · 5 마스터, [path] 는 3단계부터(PEACH|SKY|LAVENDER|MINT). [name] 은 서버가 정한 이름 그대로. */
 data class BeetForm(val code: String, val stage: Int, val path: String?, val name: String)
 
-/** 다음에 될 수 있는 모습 — 2단계에서는 길마다 하나, 그 밖에는 하나뿐. [forms] 는 그 길의 모습들. */
+/** 다음에 될 수 있는 모습 — 2단계에서는 길마다 하나, 그 밖에는 하나뿐. */
 data class BeetChoice(val to: String, val name: String, val description: String?, val form: BeetForm)
 
-/** ★ 2026-12-25 지금 키우는 비트. [waters]/[waterNeed] = 이 단계에서 준 물. [owner] = 비트가 부를 이름(없으면 null). */
+/** 배운 감정. [hint] = 언제 나오나. */
+data class BeetEmotion(val code: String, val name: String, val hint: String)
+
+/** 마스터의 감정 — 못 배운 감정은 개수만 안다. */
+data class BeetEmotions(val have: Int, val total: Int, val learned: List<BeetEmotion>, val canLearn: Boolean)
+
+/** 가진 간식. */
+data class BeetSnack(val code: String, val name: String, val count: Int)
+data class BeetSnacks(val total: Int, val items: List<BeetSnack>)
+
+/** 하트가 다 찼는데 지금 포인트로 못 바꾸는 이유 — 이때도 물은 줄 수 있다. */
+enum class BeetHarvestBlock { WEEK, MONTH }
+
+/** ★ 2026-12-25 지금 키우는 비트. [waters]/[waterNeed] = 이 단계(마스터는 다음 감정)에서 준 물 — 더 할 것이 없으면 0. */
 data class BeetGrowth(
-    val generation: Int,
     val form: BeetForm,
+    /** 회원이 지은 이름(없으면 null). */
+    val petName: String?,
     val waters: Int,
     val waterNeed: Int,
     val canEvolve: Boolean,
-    val canGraduate: Boolean,
     val choices: List<BeetChoice>,
-    val owner: String?,
-    /** 도감에서 만난 모습 수 / 전체(0 이면 숫자를 안 보인다). */
+    /** 마스터만. */
+    val emotions: BeetEmotions? = null,
+    /** 비트가 부를 이름(없으면 null → 회원님). */
+    val owner: String? = null,
     val dexHave: Int = 0,
     val dexTotal: Int = 0,
+    /** null = 서버에 간식 표가 없음(그날 미션 뒤 한 번). */
+    val snacks: BeetSnacks? = null,
+    val harvestBlock: BeetHarvestBlock? = null,
 )
 
 /** 이번 주 하루(월~일) — 'yyyy-MM-dd'. */

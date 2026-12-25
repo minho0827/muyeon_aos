@@ -204,7 +204,7 @@ object PointsStub {
             val code = path.removePrefix("/benefits/sns/").removeSuffix("/proof")
             if (proofFailLeft > 0) { proofFailLeft--; 500 to """{"statusCode":500,"message":"서버 오류"}""" }
             else {
-                states[code] = "waiting"; rejected.remove(code)
+                states[code] = "waiting"; rejected.remove(code); com.muyeon.app.ui.earnloop.debug.GrowStub.proof(code)
                 200 to """{"state":"waiting","waitingUntil":"2026-12-17T06:00:00.000Z"}"""
             }
         }

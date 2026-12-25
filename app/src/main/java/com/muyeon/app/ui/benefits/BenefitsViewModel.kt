@@ -3,12 +3,17 @@ package com.muyeon.app.ui.benefits
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.muyeon.app.ui.earnloop.beet.grow.BeetDexUi
-import com.muyeon.app.ui.earnloop.beet.grow.BeetGrowRules
+import com.muyeon.app.ui.earnloop.beet.grow.BeetCare
+import com.muyeon.app.ui.earnloop.beet.grow.BeetGrowHandler
 import com.muyeon.app.ui.earnloop.beet.grow.BeetGrowUi
-import com.muyeon.app.ui.earnloop.beet.grow.BeetScene
+import com.muyeon.app.ui.earnloop.beet.grow.BeetMemory
+import com.muyeon.app.ui.earnloop.beet.grow.motion.BeetAct
+import com.muyeon.app.ui.earnloop.beet.grow.motion.BeetMood
 import com.muyeon.app.ui.points.PointsUiState
 import com.muyeon.domain.common.ApiResult
+import com.muyeon.app.ui.earnloop.BeetActResult
+import com.muyeon.domain.model.points.BeetSnacks
+import com.muyeon.domain.model.points.BenefitBeet
 import com.muyeon.domain.model.points.BenefitConsentResult
 import com.muyeon.domain.model.points.BenefitEvent
 import com.muyeon.domain.model.points.BenefitMission
@@ -50,6 +55,8 @@ class BenefitsViewModel(
      *  유형이 바뀌면 다시 받는다(사용자 결정). 시험에서는 직접 흐름을 넘긴다.
      */
     activeType: kotlinx.coroutines.flow.Flow<String> = com.muyeon.app.webview.ActiveRole.type,
+    /** ★ 12-25 비트를 마지막으로 만난 날. */
+    memory: BeetMemory = BeetMemory.Brief(),
 ) : ViewModel() {
     private val _state = MutableStateFlow(BenefitsScreenUi(goal = goalOf(saved)))
     val state: StateFlow<BenefitsScreenUi> = _state.asStateFlow()
@@ -64,6 +71,20 @@ class BenefitsViewModel(
     private var lastGoAt = Long.MIN_VALUE / 2
     /** 연타 막기 시계(시험에서 바꾼다). */
     internal var clock: () -> Long = { android.os.SystemClock.elapsedRealtime() }
+
+    /** ★ 12-25 비트 키우기(자라기 · 이름 · 감정 · 도감 · 간식). */
+    val beetGrow = BeetGrowHandler(viewModelScope, earn, memory, object : BeetGrowHandler.Host {
+        override val info get() = _state.value.content.dataOrNullInfo()
+        override val ui get() = _state.value.beetGrow
+        override val caring get() = _state.value.beetBusy != null
+        override fun update(f: (BeetGrowUi) -> BeetGrowUi) = _state.update { it.copy(beetGrow = f(it.beetGrow)) }
+        override fun say(res: Int) = toast(BenefitsToast.Res(res))
+        override fun say(text: String) = toast(BenefitsToast.Say(text))
+        override fun react(act: BeetAct) = _state.update { it.copy(beetAnim = BeetAnim(++rewardSeq, BEET_MOOD, act = act)) }
+        override fun feed(snack: String?) = beet(BEET_NUTRIENT, snack)
+        override fun openStore() { leftForSns(); _events.tryEmit(BenefitsEvent.OpenBeetStore) }
+        override suspend fun reload() = fetch(pull = true)
+    })
 
     init {
         load()
@@ -183,6 +204,7 @@ class BenefitsViewModel(
                         })
                     }
                     earned(d.amount, d.balance, RewardAnchor.ATTENDANCE)
+                    beetGrow.attended(d.streak)
                     fetch(pull = true)
                 }
                 is ApiResult.Error -> toast(BenefitsToast.Failed(r.message))
@@ -310,110 +332,60 @@ class BenefitsViewModel(
 
     // ── ★ 12-17 포인트 계속 모으기 A안: 비트 키우기 · 떨어진 포인트 줍기 ──
 
-    /** 비트 [물 주기] · [영양제] · [수확] — 하나 보내는 동안 다른 버튼도 막는다. 성공하면 그 자리에서 바로 바꾸고 다시 받는다. */
-    fun beet(action: String) {
+    /**
+     * 비트 [물 주기] · [영양제] · [수확] — 하나 보내는 동안 다른 버튼도 막는다. 성공하면 그 자리에서 바로 바꾸고 다시 받는다.
+     *  ★ 12-25 키우는 비트가 있으면 하트가 꽉 차도 물을 주고, 간식은 [snack] 하나를 골라 준다.
+     */
+    fun beet(action: String, snack: String? = null) {
         val s = _state.value
         val b = s.content.dataOrNullInfo()?.beet ?: return
-        if (s.beetBusy != null || b.note != null) return
-        val allowed = when (action) {
-            BEET_WATER -> !b.wateredToday && !b.canHarvest
-            BEET_NUTRIENT -> b.nutrientAvailable && !b.nutrientToday && !b.canHarvest
-            BEET_HARVEST -> b.canHarvest
-            else -> false
-        }
-        if (!allowed) return
+        if (s.beetBusy != null || s.beetGrow.busy || b.note != null || !beetAllowed(b, action, snack)) return
         _state.update { it.copy(beetBusy = action) }
         viewModelScope.launch {
-            earn.beetAct(action).onSuccess { r ->
+            earn.beetAct(action, snack).onSuccess { r ->
                 if (r.ok) {
-                    _state.update { st ->
-                        st.copy(
-                            beetAnim = BeetAnim(++rewardSeq, action, if (action == BEET_HARVEST) r.amount else 0),
-                            content = st.content.mapContent { info ->
-                                info.copy(beet = info.beet?.let { x ->
-                                    when (action) {
-                                        BEET_HARVEST -> x.copy(cells = 0, stage = r.stage ?: (x.stage + 1), canHarvest = false, harvestCount = x.harvestCount + 1, weekHarvests = x.weekHarvests + 1)
-                                        else -> x.copy(
-                                            cells = r.cells ?: (x.cells + 1).coerceAtMost(x.goal), canHarvest = r.canHarvest,
-                                            growth = if (action == BEET_WATER) x.growth?.let { g -> g.copy(waters = (g.waters + 1).coerceAtMost(g.waterNeed)) } else x.growth,
-                                            wateredToday = x.wateredToday || action == BEET_WATER, nutrientToday = x.nutrientToday || action == BEET_NUTRIENT,
-                                        )
-                                    }
-                                })
-                            },
-                        )
-                    }
-                    if (action == BEET_HARVEST && r.amount > 0) earned(r.amount, r.balance, RewardAnchor.BEET)
-                } else toast(BenefitsToast.Res(beetStatusText(r.status)))
+                    val after = beetAfter(b, action, snack, r)
+                    _state.update { st -> st.copy(beetAnim = beetAnim(b, after, action, snack, r.amount), content = st.content.mapContent { info -> info.copy(beet = after) }) }
+                    if (action == BEET_HARVEST && r.amount > 0) beetPaid(b, r)
+                } else toast(BenefitsToast.Res(if (b.growth == null) beetStatusText(r.status) else growStatusText(r.status)))
                 fetch(pull = true)
             }.onFailure { toast(BenefitsToast.Failed(it.message.orEmpty())) }
             _state.update { it.copy(beetBusy = null) }
         }
     }
 
+    private fun beetAllowed(b: BenefitBeet, action: String, snack: String?): Boolean {
+        val g = b.growth
+        return when (action) {
+            BEET_WATER -> !b.wateredToday && (g != null || !b.canHarvest)
+            BEET_NUTRIENT -> !b.nutrientToday && if (g?.snacks == null) b.nutrientAvailable && !b.canHarvest else snack != null && !BeetCare.full(b)
+            BEET_HARVEST -> if (g == null) b.canHarvest else BeetCare.canHarvest(b, g)
+            else -> false
+        }
+    }
+
+    private fun beetAfter(b: BenefitBeet, action: String, snack: String?, r: BeetActResult): BenefitBeet = if (action == BEET_HARVEST) {
+        b.copy(cells = 0, stage = r.stage ?: (b.stage + 1), canHarvest = false, harvestCount = b.harvestCount + 1, weekHarvests = b.weekHarvests + 1)
+    } else {
+        val water = action == BEET_WATER
+        b.copy(
+            cells = r.cells ?: (b.cells + 1).coerceAtMost(b.goal), canHarvest = r.canHarvest, wateredToday = b.wateredToday || water, nutrientToday = b.nutrientToday || !water,
+            growth = b.growth?.let { g -> if (water) g.copy(waters = (g.waters + 1).coerceAtMost(g.waterNeed)) else g.copy(snacks = g.snacks?.minus(snack)) },
+        )
+    }
+
+    private fun beetAnim(before: BenefitBeet, after: BenefitBeet, action: String, snack: String?, amount: Long): BeetAnim {
+        val act = before.growth?.let { g ->
+            BeetMood.pick(CUES.getValue(action), BeetCare.learned(g), oneLeft = after.cells != before.cells && after.goal - after.cells == 1)
+        }
+        return BeetAnim(++rewardSeq, action, if (action == BEET_HARVEST) amount else 0, act, snack)
+    }
+
+    private fun beetPaid(b: BenefitBeet, r: BeetActResult) = if (b.growth == null) earned(r.amount, r.balance, RewardAnchor.BEET)
+    else earned(r.amount, r.balance, RewardAnchor.HEARTS, BenefitsToast.Res(com.muyeon.app.R.string.beet_grow_harvested, com.muyeon.app.ui.points.PointsFormat.number(r.amount)))
+
     /** 비트 움직임이 끝났다. */
     fun beetAnimShown(id: Long) { if (_state.value.beetAnim?.id == id) _state.update { it.copy(beetAnim = null) } }
-
-    // ── ★ 12-25 자라는 비트(2안) ──
-
-    private fun grow(f: (BeetGrowUi) -> BeetGrowUi) = _state.update { it.copy(beetGrow = f(it.beetGrow)) }
-
-    /** 자라기 버튼 — 고를 길이 여럿이면 고르는 시트, 하나면 바로, 다 자랐으면 새 알. */
-    fun beetGrowTap() {
-        val g = _state.value.content.dataOrNullInfo()?.beet?.growth ?: return
-        val choices = BeetGrowRules.usable(g.choices)
-        when {
-            g.canGraduate -> beetGraduate()
-            !g.canEvolve || choices.isEmpty() -> Unit
-            choices.size == 1 -> beetEvolve(choices.first().to)
-            else -> grow { it.copy(picking = it.picking ?: choices.first().to) }
-        }
-    }
-    fun beetPick(to: String) = grow { if (it.picking == null || it.busy) it else it.copy(picking = to) }
-    fun beetPickClose() = grow { if (it.busy) it else it.copy(picking = null) }
-
-    /** 서버가 자랐다고 한 뒤에만 자라는 장면을 연다. 다시 받은 내용은 장면 뒤에 깔린다. */
-    fun beetEvolve(to: String) {
-        val g = _state.value.content.dataOrNullInfo()?.beet?.growth ?: return
-        if (_state.value.beetGrow.busy || _state.value.beetGrow.scene != null) return
-        grow { it.copy(busy = true) }
-        viewModelScope.launch {
-            earn.beetEvolve(to).onSuccess { r ->
-                val next = r.to
-                if (r.ok && next != null) {
-                    grow { it.copy(picking = null, scene = BeetScene(g.form, next, g.owner)) }
-                    // 장면이 화면을 다 덮은 뒤에 카드를 바꾼다 — 자란 모습이 먼저 비치지 않게.
-                    kotlinx.coroutines.delay(SCENE_COVER_MS)
-                } else { grow { it.copy(picking = null) }; toast(BenefitsToast.Res(com.muyeon.app.R.string.beet_grow_retry)) }
-                fetch(pull = true)
-            }.onFailure { toast(BenefitsToast.Failed(it.message.orEmpty())) }
-            grow { it.copy(busy = false) }
-        }
-    }
-    fun beetSceneDone() = grow { it.copy(scene = null) }
-
-    private fun beetGraduate() {
-        if (_state.value.beetGrow.busy) return
-        grow { it.copy(busy = true) }
-        viewModelScope.launch {
-            earn.beetGraduate().onSuccess { r ->
-                toast(BenefitsToast.Res(if (r.ok) com.muyeon.app.R.string.beet_grow_new_egg else com.muyeon.app.R.string.beet_grow_retry))
-                fetch(pull = true)
-            }.onFailure { toast(BenefitsToast.Failed(it.message.orEmpty())) }
-            grow { it.copy(busy = false) }
-        }
-    }
-
-    fun beetDexOpen() {
-        if (_state.value.beetGrow.dex != null) return
-        grow { it.copy(dex = BeetDexUi.Loading) }
-        viewModelScope.launch {
-            val r = earn.beetDex()
-            grow { if (it.dex == null) it else it.copy(dex = r.fold({ d -> BeetDexUi.Content(d) }, { BeetDexUi.Error })) }
-        }
-    }
-    fun beetDexClose() = grow { it.copy(dex = null) }
-    fun beetDexRetry() { beetDexClose(); beetDexOpen() }
 
     /** 떨어진 포인트 [줍기] — 결과 시트를 연다(동전은 [확인]에서). */
     fun pickup() {
@@ -499,6 +471,15 @@ class BenefitsViewModel(
         else -> com.muyeon.app.R.string.earn_beet_identity
     }
 
+    /** ★ 12-25 키우는 비트의 말 — 하트 이름으로. */
+    private fun growStatusText(status: String): Int = when (status) {
+        "no_snack" -> com.muyeon.app.R.string.beet_grow_no_snack
+        "full" -> com.muyeon.app.R.string.beet_grow_heart_full
+        "week_cap" -> com.muyeon.app.R.string.beet_grow_heart_week
+        "month_cap" -> com.muyeon.app.R.string.beet_grow_heart_month
+        else -> beetStatusText(status)
+    }
+
     /** 동전이 다 도착했다 — 화면 숫자를 새 잔액으로. 목표를 채웠으면 이어 가기 팝업. */
     fun rewardShown(id: Long) {
         val fly = _state.value.reward ?: return
@@ -510,7 +491,7 @@ class BenefitsViewModel(
     /** 이어 가기 팝업 [나중에] — 다시 띄우지 않는다(혜택 화면에 머문다). */
     fun dismissContinue() { _state.update { it.copy(continuePrompt = false) } }
 
-    private fun earned(amount: Long, balance: Long?, from: String) {
+    private fun earned(amount: Long, balance: Long?, from: String, say: BenefitsToast = BenefitsToast.Claimed(amount)) {
         val now = currentBalance()
         val target = balance ?: (now + amount)
         balance?.let { access.putBalance(it) }
@@ -521,7 +502,7 @@ class BenefitsViewModel(
                 shownBalance = st.shownBalance ?: now,
             )
         }
-        toast(BenefitsToast.Claimed(amount))
+        toast(say)
     }
 
     private fun putBalance(b: Long) {
@@ -561,6 +542,7 @@ class BenefitsViewModel(
                     )
                 }
                 checkGoal()
+                beetGrow.entered()
             }
             is ApiResult.Error -> _state.update {
                 // 당겨서·돌아와서 실패면 보던 내용을 그대로 둔다.
@@ -577,7 +559,6 @@ class BenefitsViewModel(
         if (this is PointsUiState.Content) PointsUiState.Content(f(data)) else this
 
     companion object {
-        private const val SCENE_COVER_MS = 400L
         private const val GO_LOCK_MS = 1_000L
         /** 모으기 목표(포인트 부족 시트 → 혜택) — 화면 인자. */
         const val ARG_REQUIRED = "required"
@@ -586,6 +567,9 @@ class BenefitsViewModel(
         const val BEET_WATER = "water"
         const val BEET_NUTRIENT = "nutrient"
         const val BEET_HARVEST = "harvest"
+        /** ★ 12-25 감정만 보여 준다. */
+        const val BEET_MOOD = "mood"
+        private val CUES = mapOf(BEET_WATER to BeetMood.Cue.WATER, BEET_NUTRIENT to BeetMood.Cue.SNACK, BEET_HARVEST to BeetMood.Cue.HARVEST)
 
         fun goalOf(saved: SavedStateHandle): CollectGoal? {
             val req = saved.get<Any>(ARG_REQUIRED)?.toString()?.toLongOrNull() ?: return null
@@ -606,4 +590,10 @@ internal fun agreedDate(iso: String?): String {
     val day = iso?.let { runCatching { java.time.OffsetDateTime.parse(it).atZoneSameInstant(kst).toLocalDate() }.getOrNull()
         ?: runCatching { java.time.Instant.parse(it).atZone(kst).toLocalDate() }.getOrNull() } ?: java.time.LocalDate.now(kst)
     return day.format(java.time.format.DateTimeFormatter.ofPattern("yyyy.MM.dd"))
+}
+
+/** 간식 하나를 쓴 뒤. */
+internal operator fun BeetSnacks.minus(code: String?): BeetSnacks {
+    val left = items.map { if (it.code == code) it.copy(count = it.count - 1) else it }.filter { it.count > 0 }
+    return BeetSnacks(left.sumOf { it.count }, left)
 }

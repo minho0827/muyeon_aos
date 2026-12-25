@@ -70,11 +70,14 @@ fun BenefitsScreen(
     onOpenPath: (String) -> Unit = {},
     onOpenExternal: (String) -> Unit = {},
     onContinue: () -> Unit = {},
+    /** ★ 12-25 비트 스토어 화면으로. */
+    onBeetStore: () -> Unit = {},
     viewModel: BenefitsViewModel = koinViewModel(),
 ) {
     val s by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val goStyle by rememberUpdatedState(onStyle)
+    val goStore by rememberUpdatedState(onBeetStore)
     var toast by remember { mutableStateOf<MuyeonToastData?>(null) }
     var seq by remember { mutableLongStateOf(0L) }
     val anchors = rememberRewardAnchors()
@@ -91,6 +94,7 @@ fun BenefitsScreen(
         viewModel.events.collect { e ->
             when (e) {
                 BenefitsEvent.OpenStyle -> goStyle()
+                BenefitsEvent.OpenBeetStore -> goStore()
                 is BenefitsEvent.Toast -> {
                     val text = when (val t = e.toast) {
                         is BenefitsToast.Claimed -> context.getString(R.string.benefits_claimed, PointsFormat.number(t.amount))
@@ -99,6 +103,7 @@ fun BenefitsScreen(
                         BenefitsToast.Closed -> context.getString(R.string.benefits_event_closed)
                         BenefitsToast.ProofSent -> context.getString(R.string.benefits_sns_sent)
                         is BenefitsToast.Failed -> t.message
+                        is BenefitsToast.Say -> t.text
                         is BenefitsToast.Res -> if (t.arg != null) context.getString(t.res, t.arg) else context.getString(t.res)
                     }
                     toast = MuyeonToastData(++seq, text)
@@ -145,16 +150,19 @@ fun BenefitsScreen(
             },
             onMissionClaim = viewModel::claimMission,
             onBuy = if (canBuy) ({ buy.launch(Unit) }) else null,
-            onBeet = viewModel::beet,
+            onBeet = { viewModel.beet(it) },
             onBeetAnimDone = viewModel::beetAnimShown,
-            onBeetGrow = viewModel::beetGrowTap,
-            onBeetDex = viewModel::beetDexOpen,
+            beet = com.muyeon.app.ui.earnloop.beet.grow.card.BeetCardActions(
+                onGrow = viewModel.beetGrow::grow, onDex = viewModel.beetGrow::openDex, onSnack = viewModel.beetGrow::snack, onFeel = viewModel.beetGrow::feel,
+                onStore = { viewModel.leftForSns(); goStore() },
+            ),
             onPickup = viewModel::pickup,
             onPickupReminder = viewModel::pickupReminder,
             onPickupAllOn = { allOnLatest() },
         )
     }
 
+    val growth = (s.content as? PointsUiState.Content)?.data?.beet?.growth
     Box(Modifier.fillMaxSize().background(AppColors.Surface).navigationBarsPadding()) {
         Column(Modifier.fillMaxSize()) {
             MainTopBar(title = stringResource(R.string.benefits_title), primary = false, onBack = onBack)
@@ -167,17 +175,15 @@ fun BenefitsScreen(
                 }
             }
         }
-        CoinFlyLayer(s.reward?.id, s.reward?.from, anchors, viewModel::rewardShown)
+        val hearts = s.reward?.from == RewardAnchor.HEARTS
+        CoinFlyLayer(s.reward?.id.takeIf { !hearts }, s.reward?.from, anchors, viewModel::rewardShown)
+        com.muyeon.app.ui.earnloop.beet.grow.card.BeetHeartFlyLayer(s.reward?.id.takeIf { hearts }, growth?.form, anchors, viewModel::rewardShown)
         MuyeonToastHost(toast, Modifier.align(Alignment.BottomCenter))
     }
     s.consent?.let { e -> BenefitConsentSheet(e, busy = s.consenting, onAgree = viewModel::agree, onDismiss = viewModel::dismissConsent) }
     s.drawSheet?.let { d -> DrawResultSheet(d, viewModel::closeDraw) }
     s.pickupSheet?.let { p -> com.muyeon.app.ui.earnloop.pickup.PickupResultSheet(p, viewModel::closePickup) }
-    com.muyeon.app.ui.earnloop.beet.grow.BeetGrowOverlays(
-        s.beetGrow, choices = (s.content as? PointsUiState.Content)?.data?.beet?.growth?.choices.orEmpty(),
-        onPick = viewModel::beetPick, onConfirm = viewModel::beetEvolve, onPickClose = viewModel::beetPickClose,
-        onDexClose = viewModel::beetDexClose, onDexRetry = viewModel::beetDexRetry, onSceneDone = viewModel::beetSceneDone,
-    )
+    com.muyeon.app.ui.earnloop.beet.grow.BeetGrowOverlays(s.beetGrow, growth, viewModel.beetGrow)
     s.sns?.let { m ->
         val account = MissionTargets.pathOf(m.go)
         // 시트를 연 뒤 생긴 알림만 시트 안에 다시 띄운다(열 때 남아 있던 알림은 빼고).

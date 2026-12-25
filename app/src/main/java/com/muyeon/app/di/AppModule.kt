@@ -129,7 +129,10 @@ val viewModelModule = module {
     single { com.muyeon.app.ui.invite.FriendInviteAccess(get()) }
     // ★ 2026-12-16 2차 — SavedStateHandle(모으기 목표 인자) + SNS 인증 사진 올리기.
     single<com.muyeon.app.ui.benefits.ProofImageUploader> { com.muyeon.app.ui.benefits.ProofImageUploaderImpl(androidContext()) }
-    viewModel { com.muyeon.app.ui.benefits.BenefitsViewModel(get(), get(), get(), get(), get()) }
+    single<com.muyeon.app.ui.earnloop.beet.grow.BeetMemory> { com.muyeon.app.ui.earnloop.beet.grow.BeetMemoryPrefs(androidContext()) }
+    viewModel { com.muyeon.app.ui.benefits.BenefitsViewModel(get(), get(), get(), get(), get(), memory = get()) }
+    // ★ 2026-12-25 비트 스토어.
+    viewModel { com.muyeon.app.ui.earnloop.beet.grow.store.BeetStoreViewModel(get(), get(), get()) }
     // ★ 2026-12-17 포인트 3차 — 공고 끌어올리기 · 구인 알림 다시 보내기(요청마다 하나: parametersOf(quoteId)).
     single<com.muyeon.app.ui.jobposting.bump.PostingBumpRepository> { com.muyeon.app.ui.jobposting.bump.PostingBumpApi(com.muyeon.app.ui.common.NativeHttp(androidContext())) }
     viewModel { com.muyeon.app.ui.jobposting.bump.PostingBumpViewModel(get(), get(), get()) }

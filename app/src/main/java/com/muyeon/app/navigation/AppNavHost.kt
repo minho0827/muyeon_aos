@@ -397,6 +397,17 @@ fun AppNavHost(
                 onOpenExternal = { url -> if (top()) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) } },
                 returned = pointsReturned,
                 onReturnHandled = { entry.savedStateHandle[com.muyeon.app.ui.points.PointsResult.KEY_REFRESH] = false },
+                onBeetStore = { if (top()) navController.navigate(Screen.BeetStore.route) },
+            )
+        }
+        // ★ 2026-12-25 비트 스토어 — 돌아가면 혜택이 다시 받는다(간식 개수).
+        composable(Screen.BeetStore.route) { entry ->
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val top = { navController.currentBackStackEntry == entry }
+            com.muyeon.app.ui.earnloop.beet.grow.store.BeetStoreScreen(
+                onBack = { if (top()) navController.popBackStack() },
+                onOpenPath = { p -> if (top()) onOpenPath(p) },
+                onOpenExternal = { url -> if (top()) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) } },
             )
         }
         // ★ 2026-12-17 포인트 계속 모으기 A안 — 무용 질문 묶음(안쪽 이동은 DanceQnaHost) · 내 레슨 홍보. 돌아가면 혜택이 다시 받는다.

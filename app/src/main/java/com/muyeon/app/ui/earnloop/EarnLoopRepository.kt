@@ -8,12 +8,16 @@ import org.json.JSONObject
  *   기기 시험은 디버그 가짜 서버(EarnLoopStub). 스위치가 꺼진 기능은 서버가 404 · enabled:false.
  */
 interface EarnLoopRepository {
-    suspend fun beetAct(action: String): Result<BeetActResult>
+    /** [snack] = 가진 간식 가운데 줄 것(간식 주기에서만). */
+    suspend fun beetAct(action: String, snack: String? = null): Result<BeetActResult>
     /** ★ 12-25 자라기 — [to] 는 growth.choices 의 to. */
     suspend fun beetEvolve(to: String): Result<BeetGrowResult>
-    /** 다 자란 비트를 도감에 두고 새 알 받기. */
-    suspend fun beetGraduate(): Result<BeetGrowResult>
+    /** 이름 짓기 — 빈 글이면 모습 이름으로 부른다. */
+    suspend fun beetName(name: String): Result<BeetNameResult>
+    /** 새 감정 배우기 — [have] 는 화면에 보인 배운 개수(두 번 눌러도 하나만). */
+    suspend fun beetLearn(have: Int): Result<BeetLearnResult>
     suspend fun beetDex(): Result<BeetDex>
+    suspend fun beetStore(): Result<BeetStore>
     suspend fun pickup(): Result<PickupResult>
     /** [agreeAll] = 알림 모두 켜기(푸시 · 광고 알림 · 모든 알림 종류를 서버가 켠다). */
     suspend fun pickupReminder(on: Boolean, agreeAll: Boolean = false): Result<ReminderResult>
@@ -36,9 +40,12 @@ interface DanceQnaRepository {
 }
 
 class EarnLoopApi(private val http: NativeHttp) : EarnLoopRepository {
-    override suspend fun beetAct(action: String) = http.call("/benefits/beet/$action", "POST").mapCatching(BeetActResult::parse)
+    override suspend fun beetAct(action: String, snack: String?) =
+        http.call("/benefits/beet/$action", "POST", snack?.let { JSONObject().put("snack", it) }).mapCatching(BeetActResult::parse)
     override suspend fun beetEvolve(to: String) = http.call("/benefits/beet/evolve", "POST", JSONObject().put("to", to)).mapCatching(BeetGrowResult::parse)
-    override suspend fun beetGraduate() = http.call("/benefits/beet/graduate", "POST").mapCatching(BeetGrowResult::parse)
+    override suspend fun beetName(name: String) = http.call("/benefits/beet/name", "POST", JSONObject().put("name", name)).mapCatching(BeetNameResult::parse)
+    override suspend fun beetLearn(have: Int) = http.call("/benefits/beet/learn", "POST", JSONObject().put("have", have)).mapCatching(BeetLearnResult::parse)
+    override suspend fun beetStore() = http.get("/benefits/beet/store").mapCatching(BeetStore::parse)
     override suspend fun beetDex() = http.get("/benefits/beet/dex").mapCatching(BeetDex::parse)
     override suspend fun pickup() = http.call("/benefits/pickup", "POST").mapCatching(PickupResult::parse)
     /** 동의 없음 = 응답 consentRequired/needsConsent true · 또는 오류 코드에 CONSENT(→ 실패 대신 consentRequired 로 돌려준다). */
@@ -92,9 +99,11 @@ class DanceQnaApi(private val http: NativeHttp) : DanceQnaRepository {
 /** 아무것도 안 하는 저장소 — 혜택 ViewModel 단위 시험 · 기능 꺼짐 기본값. */
 object NoEarnLoop : EarnLoopRepository {
     private fun <T> off(): Result<T> = Result.failure(IllegalStateException("off"))
-    override suspend fun beetAct(action: String): Result<BeetActResult> = off()
+    override suspend fun beetAct(action: String, snack: String?): Result<BeetActResult> = off()
     override suspend fun beetEvolve(to: String): Result<BeetGrowResult> = off()
-    override suspend fun beetGraduate(): Result<BeetGrowResult> = off()
+    override suspend fun beetName(name: String): Result<BeetNameResult> = off()
+    override suspend fun beetLearn(have: Int): Result<BeetLearnResult> = off()
+    override suspend fun beetStore(): Result<BeetStore> = off()
     override suspend fun beetDex(): Result<BeetDex> = off()
     override suspend fun pickup(): Result<PickupResult> = off()
     override suspend fun pickupReminder(on: Boolean, agreeAll: Boolean): Result<ReminderResult> = off()

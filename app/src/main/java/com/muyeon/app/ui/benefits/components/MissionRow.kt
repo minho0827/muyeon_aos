@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -65,6 +66,8 @@ fun MissionRow(
     onGo: () -> Unit,
     onClaim: () -> Unit,
     modifier: Modifier = Modifier,
+    /** ★ 12-25 [참여] 대신 쓸 버튼 글. */
+    goText: String? = null,
 ) {
     Row(
         modifier.fillMaxWidth().padding(horizontal = Dimensions.gutter, vertical = Dimensions.spacingM).testTag("benefits.mission.${mission.code}"),
@@ -91,16 +94,16 @@ fun MissionRow(
             sub?.let { Text(it, style = AppTypography.Caption12, color = if (mission.isRejected) MuyeonTone.OR800 else AppColors.TextHint, maxLines = 2, overflow = TextOverflow.Ellipsis) }
         }
         Box(Modifier.rewardAnchor(anchors, RewardAnchor.mission(mission.code))) {
-            MissionAction(mission, busy, onGo, onClaim)
+            MissionAction(mission, busy, goText, onGo, onClaim)
         }
     }
 }
 
 @Composable
-private fun MissionAction(mission: BenefitMission, busy: Boolean, onGo: () -> Unit, onClaim: () -> Unit) {
+private fun MissionAction(mission: BenefitMission, busy: Boolean, goText: String?, onGo: () -> Unit, onClaim: () -> Unit) {
     val t = PointsFormat.kst(mission.waitingUntilIso)
     when (MissionRowRules.action(mission, t != null)) {
-        MissionRowRules.Action.GO -> GoButton(stringResource(R.string.benefits_mission_go), !busy, "benefits.go.${mission.code}", onGo)
+        MissionRowRules.Action.GO -> GoButton(goText ?: stringResource(R.string.benefits_mission_go), !busy, "benefits.go.${mission.code}", onGo)
         // ★ 12-18 SNS 반려 — 주황 테두리 [다시 올리기] · 같은 인증 시트를 연다.
         MissionRowRules.Action.RETRY -> RetryButton(stringResource(R.string.benefits_sns_retry), !busy, "benefits.retry.${mission.code}", onGo)
         MissionRowRules.Action.CLAIM -> PointCapsule(
@@ -145,17 +148,17 @@ private fun FixedChip(text: String, tag: String) {
     )
 }
 
-/** [참여] — 높이 30 · 너비 56 고정 · OR500 바탕 흰 글자(막힘 = 회색). */
+/** [참여] — 높이 30 · 너비 56(글이 길면 늘어남) · OR500 바탕 흰 글자(막힘 = 회색). */
 @Composable
 private fun GoButton(text: String, enabled: Boolean, tag: String, onClick: () -> Unit) {
     val shape = RoundedCornerShape(8.dp)
     Text(
         text, style = AppTypography.Caption12.copy(fontWeight = FontWeight.Bold), maxLines = 1, textAlign = TextAlign.Center,
         color = if (enabled) AppColors.TextOnPrimary else AppColors.TextDisabled,
-        modifier = Modifier.testTag(tag).width(GO_W).height(GO_H).clip(shape)
+        modifier = Modifier.testTag(tag).widthIn(min = GO_W).height(GO_H).clip(shape)
             .background(if (enabled) MuyeonTone.OR500 else AppColors.SurfaceMuted)
             .semantics { role = Role.Button }
-            .clickable(enabled = enabled, onClick = onClick).wrapContentHeight(),
+            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = Dimensions.spacingS).wrapContentHeight(),
     )
 }
 

@@ -1,6 +1,9 @@
 package com.muyeon.app.ui.earnloop
 
+import com.muyeon.domain.model.points.BeetEmotion
 import com.muyeon.domain.model.points.BeetForm
+import com.muyeon.domain.model.points.BeetSnack
+import com.muyeon.domain.model.points.BeetSnacks
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -26,7 +29,7 @@ data class BeetActResult(val status: String, val cells: Int?, val goal: Int?, va
     }
 }
 
-/** ★ 12-25 POST /benefits/beet/evolve · graduate. [to] 는 evolve 가 ok 일 때만. */
+/** ★ 12-25 POST /benefits/beet/evolve. [to] 는 ok 일 때만. */
 data class BeetGrowResult(val status: String, val to: BeetForm?) {
     val ok: Boolean get() = status == "ok"
     companion object {
@@ -34,20 +37,64 @@ data class BeetGrowResult(val status: String, val to: BeetForm?) {
     }
 }
 
-/** ★ 12-25 GET /benefits/beet/dex — 도감. [paths] = 길 코드와 이름(보이는 순서). */
-data class BeetDex(val paths: List<Pair<String, String>>, val items: List<BeetDexItem>, val have: Int, val total: Int) {
+/** ★ 12-25 POST /benefits/beet/name. status: ok | too_long | bad_word | not_ready | ineligible. */
+data class BeetNameResult(val status: String, val petName: String?, val form: BeetForm?) {
     companion object {
-        fun parse(text: String): BeetDex = JSONObject(text).let { o ->
-            BeetDex(
-                o.optJSONArray("paths").objects().mapNotNull { p -> p.str("code")?.let { it to (p.str("name") ?: "") } },
-                o.optJSONArray("items").objects().mapNotNull { i -> i.beetForm()?.let { BeetDexItem(it, i.str("metAt") != null) } },
-                o.optInt("have"), o.optInt("total"),
-            )
+        fun parse(text: String): BeetNameResult = JSONObject(text).let { BeetNameResult(it.optString("status", "error"), it.str("petName"), it.optJSONObject("form")?.beetForm()) }
+    }
+}
+
+/** ★ 12-25 POST /benefits/beet/learn. [line] = 비트가 하는 말(서버가 이름까지 채운 글). */
+data class BeetLearnResult(val status: String, val emotion: BeetEmotion?, val line: String) {
+    companion object {
+        fun parse(text: String): BeetLearnResult = JSONObject(text).let { o ->
+            val e = o.optJSONObject("emotion")
+            BeetLearnResult(o.optString("status", "error"), e?.str("code")?.let { BeetEmotion(it, e.str("name") ?: "", e.str("hint") ?: "") }, e?.str("line") ?: "")
         }
     }
 }
 
-data class BeetDexItem(val form: BeetForm, val met: Boolean)
+/** ★ 12-25 GET /benefits/beet/dex — 내 비트의 다섯 단계. 못 만난 칸은 [BeetDexItem.form] 이 null. */
+data class BeetDex(val items: List<BeetDexItem>, val have: Int, val total: Int) {
+    companion object {
+        fun parse(text: String): BeetDex = JSONObject(text).let { o ->
+            BeetDex(o.optJSONArray("items").objects().map { BeetDexItem(it.optInt("stage"), it.beetForm()) }, o.optInt("have"), o.optInt("total"))
+        }
+    }
+}
+data class BeetDexItem(val stage: Int, val form: BeetForm?)
+
+/** ★ 12-25 GET /benefits/beet/store — 비트 스토어. */
+data class BeetStore(val snacks: BeetSnacks, val goods: List<BeetGood>) {
+    companion object {
+        fun parse(text: String): BeetStore = JSONObject(text).let { o ->
+            val s = o.optJSONObject("snacks")
+            val items = s?.optJSONArray("items").objects().mapNotNull { i -> i.str("code")?.let { BeetSnack(it, i.str("name") ?: "", i.optInt("count")) } }.filter { it.count > 0 }
+            BeetStore(BeetSnacks(s?.optInt("total") ?: 0, items), o.optJSONArray("goods").objects().mapNotNull(BeetGood::parse))
+        }
+    }
+}
+
+/** 참여하고 받는 간식 한 줄. */
+data class BeetGood(
+    val code: String, val name: String, val amount: Int, val event: String, val appName: String?, val action: String, val often: String,
+    val how: How, val missionCode: String?, val state: State,
+) {
+    /** PROOF = 캡처를 올리면 하나 먼저, 확인 뒤 나머지 · EACH = 친구가 가입할 때마다. */
+    enum class How { PROOF, EACH }
+    enum class State { OPEN, WAITING, DONE, REJECTED }
+
+    companion object {
+        /** 모르는 방법이면 null — 앱이 도와줄 수 없는 줄은 보이지 않는다. */
+        internal fun parse(o: JSONObject): BeetGood? {
+            val how = How.entries.firstOrNull { it.name == o.str("how") } ?: return null
+            return BeetGood(
+                o.str("code") ?: return null, o.str("name") ?: "", o.optInt("amount"), o.str("event") ?: "", o.str("appName"), o.str("action") ?: "", o.str("often") ?: "",
+                how, o.str("missionCode"), State.entries.firstOrNull { it.name == o.str("state")?.uppercase() } ?: State.OPEN,
+            )
+        }
+    }
+}
 
 private fun JSONObject.beetForm(): BeetForm? {
     val stage = optInt("stage")

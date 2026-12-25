@@ -73,7 +73,10 @@ fun SnsProofSheet(
             verticalArrangement = Arrangement.spacedBy(Dimensions.spacingXL),
         ) {
             if (picked != null) {
-                Preview(mission, picked, uploading, onPick, onConfirm, onDismiss)
+                SnsProofPreview(
+                    stringResource(R.string.benefits_sns_preview_title, mission.title), stringResource(if (mission.code.endsWith("_repost")) R.string.benefits_sns_preview_hint_repost else R.string.benefits_sns_preview_hint),
+                    picked, uploading, onPick, onConfirm, onDismiss,
+                )
             } else {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimensions.spacingXXS)) {
@@ -104,13 +107,13 @@ fun SnsProofSheet(
     }
 }
 
-/** ★ 12-18 1안 미리 보기 — [다시 고르기](테두리) · [확인](주황) 같은 줄 같은 크기. */
+/** ★ 12-18 1안 미리 보기 — [다시 고르기](테두리) · [확인](주황) 같은 줄 같은 크기. 비트 스토어의 캡처 올리기도 같이 쓴다. */
 @Composable
-private fun Preview(mission: BenefitMission, picked: String, uploading: Boolean, onRepick: () -> Unit, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+internal fun SnsProofPreview(title: String, hint: String, picked: String, uploading: Boolean, onRepick: () -> Unit, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimensions.spacingXXS)) {
-            Text(stringResource(R.string.benefits_sns_preview_title, mission.title), style = AppTypography.Title18, color = AppColors.TextHead)
-            Text(stringResource(if (mission.code.endsWith("_repost")) R.string.benefits_sns_preview_hint_repost else R.string.benefits_sns_preview_hint), style = AppTypography.Caption12, color = AppColors.TextHint)
+            Text(title, style = AppTypography.Title18, color = AppColors.TextHead)
+            Text(hint, style = AppTypography.Caption12, color = AppColors.TextHint)
         }
         CloseIcon(!uploading, onDismiss)
     }

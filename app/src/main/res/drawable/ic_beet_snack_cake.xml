@@ -1,0 +1,11 @@
+<!-- 비트 간식(기획안 store.js) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="64dp" android:height="64dp" android:viewportWidth="64" android:viewportHeight="64">
+    <path android:pathData="M32 54C16 42 8 34 8 24a12 12 0 0 1 24-4 12 12 0 0 1 24 4c0 10-8 18-24 30Z" android:strokeColor="#EE7FA2" android:strokeWidth="1.5">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="26.2" android:centerY="30.2" android:gradientRadius="37.4">
+                <item android:offset="0" android:color="#FFFFFF"/><item android:offset="0.38" android:color="#FFD9E4"/><item android:offset="1" android:color="#EE7FA2"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <group android:pivotX="25" android:pivotY="24" android:rotation="-35"><path android:fillColor="#E6FFFFFF" android:pathData="M20 24a5 3 0 1 0 10 0a5 3 0 1 0-10 0Z"/></group>
+</vector>

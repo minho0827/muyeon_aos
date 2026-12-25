@@ -49,7 +49,7 @@ data class BenefitsScreenUi(
     val beetBusy: String? = null,
     /** 비트 자라는 움직임 하나 — [BeetAnim.id] 가 바뀌면 새로 돈다. */
     val beetAnim: BeetAnim? = null,
-    /** ★ 12-25 자라는 비트 — 길 고르기 · 도감 · 자라는 장면. */
+    /** ★ 12-25 비트 키우기 — 고르기 · 도감 · 장면. */
     val beetGrow: com.muyeon.app.ui.earnloop.beet.grow.BeetGrowUi = com.muyeon.app.ui.earnloop.beet.grow.BeetGrowUi(),
     /** ★ 12-17 줍기 보내는 중. */
     val pickupBusy: Boolean = false,
@@ -61,8 +61,11 @@ data class BenefitsScreenUi(
     val reminderBusy: Boolean = false,
 )
 
-/** ★ 12-17 비트 움직임 — kind = water|nutrient|harvest, [amount] = 수확 포인트. */
-data class BeetAnim(val id: Long, val kind: String, val amount: Long = 0)
+/** ★ 12-17 비트 움직임 — kind = water|nutrient|harvest|mood, [amount] = 수확 포인트. ★ 12-25 [act] 비트의 몸짓, [snack] 먹는 간식. */
+data class BeetAnim(
+    val id: Long, val kind: String, val amount: Long = 0,
+    val act: com.muyeon.app.ui.earnloop.beet.grow.motion.BeetAct? = null, val snack: String? = null,
+)
 
 /** ★ 12-17 줍기 결과 — 금액 · 보너스 · 내일 · 최대. */
 data class PickupSheetUi(val amount: Long, val base: Long, val bonus: Long, val tomorrow: Long, val max: Long, val balance: Long?)
@@ -79,6 +82,8 @@ object RewardAnchor {
     const val DRAW = "draw"
     const val BEET = "beet"
     const val PICKUP = "pickup"
+    /** ★ 12-25 하트 줄 — 하트가 동전 대신 날아간다. */
+    const val HEARTS = "beet.hearts"
     fun mission(code: String) = "mission.$code"
     fun event(code: String) = "event.$code"
 }
@@ -91,6 +96,8 @@ sealed interface BenefitsEvent {
     data class Toast(val toast: BenefitsToast) : BenefitsEvent
     /** 동의 뒤 스타일 탭으로. */
     data object OpenStyle : BenefitsEvent
+    /** ★ 12-25 비트 스토어로. */
+    data object OpenBeetStore : BenefitsEvent
 }
 
 /** 아래 알림 문구 — 화면이 문구 자원으로 바꾼다. */
@@ -104,4 +111,6 @@ sealed interface BenefitsToast {
     data object ProofSent : BenefitsToast
     /** ★ 12-17 문구 자원 하나(인자 하나까지). */
     data class Res(val res: Int, val arg: String? = null) : BenefitsToast
+    /** ★ 12-25 서버가 준 글 그대로. */
+    data class Say(val text: String) : BenefitsToast
 }

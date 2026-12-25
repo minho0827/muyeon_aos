@@ -1,0 +1,19 @@
+<!-- 비트 간식(기획안 store.js) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="64dp" android:height="64dp" android:viewportWidth="64" android:viewportHeight="64">
+    <path android:pathData="M12 32L4 22v20ZM52 32l8-10v20Z" android:strokeColor="#A98BE0" android:strokeWidth="1.5">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="25.3" android:centerY="28.0" android:gradientRadius="43.7">
+                <item android:offset="0" android:color="#FFFFFF"/><item android:offset="0.38" android:color="#E9DBFA"/><item android:offset="1" android:color="#A98BE0"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M32 14a18 18 0 1 0 0 36a18 18 0 1 0 0-36Z" android:strokeColor="#A98BE0" android:strokeWidth="1.5">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="32.0" android:centerY="24.8" android:gradientRadius="28.1">
+                <item android:offset="0" android:color="#FFFFFF"/><item android:offset="0.38" android:color="#E9DBFA"/><item android:offset="1" android:color="#A98BE0"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M20 38q12-22 25-8M25 45q6-14 20-8" android:strokeColor="#FF9CC4" android:strokeWidth="4" android:strokeLineCap="round"/>
+    <group android:pivotX="25" android:pivotY="24" android:rotation="-35"><path android:fillColor="#E6FFFFFF" android:pathData="M20 24a5 3 0 1 0 10 0a5 3 0 1 0-10 0Z"/></group>
+</vector>

@@ -107,9 +107,7 @@ class PointsDebugActivity : ResultActivity() {
                     on = intent.getBooleanExtra("earn", true), qna = intent.getStringExtra("qna") ?: "ok", qnaFail = intent.getIntExtra("qnaFail", 1),
                     identity = intent.getBooleanExtra("identity", false), mission = intent.getBooleanExtra("mission", true), promoLessons = intent.getIntExtra("promoLessons", 2),
                     consent = intent.getBooleanExtra("consent", true), consentView = intent.getBooleanExtra("consentView", true), askerVerified = intent.getBooleanExtra("askerVerified", true), answerRole = intent.getBooleanExtra("answerRole", false),
-                    // ★ 12-25 자라는 비트 — --es grow EGG|DROP|PEACH_SPIRIT… --ei growWaters 3 --es growOwner 이름(빈 글 = 모름) --ei growFail 1
-                    grow = intent.getStringExtra("grow"), growWaters = intent.getIntExtra("growWaters", 0), growFail = intent.getIntExtra("growFail", 0),
-                    growOwner = (intent.getStringExtra("growOwner") ?: "봄이").ifBlank { null },
+                    grow = growOf(intent),
                 ),
             )
             if (!intent.getBooleanExtra("keepDraft", false)) getSharedPreferences("qna_draft", MODE_PRIVATE).edit().clear().commit()
@@ -249,7 +247,12 @@ class PointsDebugActivity : ResultActivity() {
                     onReturnHandled = { entry.savedStateHandle[PointsResult.KEY_REFRESH] = false },
                     onOpenPath = { p -> if (top() && !openReal(p)) nav.navigate("target?path=" + android.net.Uri.encode(p)) },
                     onOpenExternal = { url -> if (top()) nav.navigate("target?path=" + android.net.Uri.encode(url)) },
+                    onBeetStore = { if (top()) nav.navigate("beetStore") },
                 )
+            }
+            composable("beetStore") { entry ->
+                val open = { p: String -> if (nav.currentBackStackEntry == entry) nav.navigate("target?path=" + android.net.Uri.encode(p)) }
+                com.muyeon.app.ui.earnloop.beet.grow.store.BeetStoreScreen(onBack = { if (nav.currentBackStackEntry == entry) nav.popBackStack() }, onOpenPath = open, onOpenExternal = open)
             }
             composable("target?path={path}") { entry ->
                 val path = entry.arguments?.getString("path").orEmpty()
@@ -417,6 +420,16 @@ class PointsDebugActivity : ResultActivity() {
 
     private fun recruitActions() = com.muyeon.app.ui.recruit.RecruitActions(
         openPath = { p -> Toast.makeText(this, p, Toast.LENGTH_SHORT).show() }, native = { _, _ -> }, login = { },
+    )
+
+    /**
+     * ★ 12-25 비트 키우기 — --es grow EGG|DROP|PEACH_BEAT|SKY_MATE|MINT_MASTER --ei growWaters 3 --es growOwner 이름(빈 글 = 모름) --es growName 몽글이 --ei growFeels 3
+     *   --es growSnacks "jelly=3,cake=2"(빈 글 = 0개 · none = 표 없음) --ei growCells 5 --ez growWatered --ez growFed --es growBlock week_cap|month_cap --ei growFail 1 --es growStore open|waiting|done|rejected
+     */
+    private fun growOf(i: Intent) = com.muyeon.app.ui.earnloop.debug.GrowStub.Setup(
+        form = i.getStringExtra("grow"), waters = i.getIntExtra("growWaters", 0), owner = (i.getStringExtra("growOwner") ?: "봄이").ifBlank { null }, name = i.getStringExtra("growName"),
+        feels = i.getIntExtra("growFeels", 0), snacks = (i.getStringExtra("growSnacks") ?: "jelly=3").takeIf { it != "none" }, cells = i.getIntExtra("growCells", 5),
+        watered = i.getBooleanExtra("growWatered", false), fed = i.getBooleanExtra("growFed", false), block = i.getStringExtra("growBlock"), fail = i.getIntExtra("growFail", 0), store = i.getStringExtra("growStore") ?: "open",
     )
 
     private fun configOf(i: Intent) = PointsStub.Config(

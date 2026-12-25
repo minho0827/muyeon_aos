@@ -32,14 +32,8 @@ object EarnLoopStub {
         val askerVerified: Boolean = true,
         /** true = 내가 강사·무용수가 아님 → 답변 reason "role". */
         val answerRole: Boolean = false,
-        /** ★ 12-25 자라는 비트 시작 모습 코드(EGG · DROP · PEACH_SPIRIT …). null = 성장 스위치 꺼짐. */
-        val grow: String? = null,
-        /** 시작할 때 이 단계에서 준 물. */
-        val growWaters: Int = 0,
-        /** 비트가 부를 이름. */
-        val growOwner: String? = "봄이",
-        /** 자라기 실패 횟수(500). */
-        val growFail: Int = 0,
+        /** ★ 12-25 비트 키우기. */
+        val grow: GrowStub.Setup = GrowStub.Setup(),
     )
 
     @Volatile var config = Config()
@@ -61,10 +55,10 @@ object EarnLoopStub {
 
     @Synchronized fun reset(c: Config) {
         config = c
-        cells = 5; stage = 2; harvests = 0; watered = false; nutrient = false; weekHarvests = 0
+        cells = c.grow.cells; stage = 2; harvests = 0; watered = c.grow.watered; nutrient = c.grow.fed; weekHarvests = if (c.grow.block == "week_cap") 2 else 0
         picked = false; reminder = false; agreed = false
         qnaFails = 0; nextId = 150
-        GrowStub.reset(c.grow, c.growWaters, c.growFail)
+        GrowStub.reset(c.grow)
         questions.clear()
         questions += Q(101, "발레 입시 6개월 전 준비 순서?", "예중 입시 6개월 남음. 기본기 · 작품 · 체력 중 무엇부터 해야 하는지 궁금합니다.", "BALLET", "OPEN", true, "나", 2,
             mutableListOf(
@@ -83,7 +77,7 @@ object EarnLoopStub {
         return when {
             path == "/benefits/beet" -> if (!on) 200 to """{"enabled":false}""" else 200 to beet().toString()
             path in GrowStub.PATHS -> if (!on) NOT_FOUND else GrowStub.route(path, sent) ?: NOT_FOUND
-            path.startsWith("/benefits/beet/") && method == "POST" -> if (!on) NOT_FOUND else beetAct(path.substringAfterLast('/'))
+            path.startsWith("/benefits/beet/") && method == "POST" -> if (!on) NOT_FOUND else beetAct(path.substringAfterLast('/'), JSONObject(sent.ifBlank { "{}" }).optString("snack").ifBlank { null })
             path == "/benefits/pickup" && method == "POST" -> if (!on) NOT_FOUND else pickup()
             path == "/benefits/pickup/reminder" && method == "POST" -> when {
                 !on -> NOT_FOUND
@@ -141,16 +135,21 @@ object EarnLoopStub {
             .put("wateredToday", watered).put("nutrientToday", nutrient).put("nutrientAvailable", config.mission && !nutrient && cells < goal)
             .put("canHarvest", cells >= goal && weekHarvests < 2).put("harvestAmount", 300).put("weekHarvests", weekHarvests).put("weekMax", 2)
             .put("week", week).put("note", if (config.identity) "identity" else JSONObject.NULL)
-            .apply { if (!config.identity) GrowStub.view(config.growOwner)?.let { put("growth", it) } }
+            .apply { if (!config.identity) growth()?.let { put("growth", it) } }
     }
 
-    private fun beetAct(action: String): Pair<Int, String> {
+    private fun growth() = GrowStub.view()?.put("harvestBlock", GrowStub.block?.takeIf { cells >= 7 } ?: JSONObject.NULL)
+
+    private fun beetAct(action: String, snack: String?): Pair<Int, String> {
         if (config.identity) return 200 to """{"status":"ineligible","reason":"identity"}"""
         val goal = 7
         val status = when (action) {
-            "water" -> when { watered -> "already"; cells >= goal -> "full"; else -> { watered = true; cells++; GrowStub.water(); "ok" } }
-            "nutrient" -> when { nutrient -> "already"; !config.mission -> "no_mission"; cells >= goal -> "full"; else -> { nutrient = true; cells++; "ok" } }
-            "harvest" -> when { cells < goal -> "not_ready"; weekHarvests >= 2 -> "week_cap"; else -> { cells = 0; stage++; harvests++; weekHarvests++; "ok" } }
+            "water" -> when { watered -> "already"; cells >= goal && !GrowStub.on -> "full"; else -> { watered = true; cells = minOf(goal, cells + 1); GrowStub.water(); "ok" } }
+            "nutrient" -> when {
+                nutrient -> "already"; cells >= goal -> "full"
+                else -> when (GrowStub.use(snack)) { false -> "no_snack"; null -> if (config.mission) feed() else "no_mission"; true -> feed() }
+            }
+            "harvest" -> when { cells < goal -> "not_ready"; weekHarvests >= 2 -> "week_cap"; GrowStub.block == "month_cap" -> "month_cap"; else -> { cells = 0; stage++; harvests++; weekHarvests++; "ok" } }
             else -> return NOT_FOUND
         }
         val amount = if (action == "harvest" && status == "ok") 300 else 0
@@ -158,6 +157,8 @@ object EarnLoopStub {
         return 200 to JSONObject().put("status", status).put("cells", cells).put("goal", goal).put("stage", stage).put("canHarvest", cells >= goal)
             .put("nutrientAvailable", config.mission && !nutrient && cells < goal).put("amount", amount).put("balance", com.muyeon.app.ui.benefits.debug.PointsStub.currentBalance()).toString()
     }
+
+    private fun feed(): String { nutrient = true; cells++; return "ok" }
 
     private fun pickupView(): JSONObject = JSONObject().put("pickedToday", picked).put("todayAmount", 6).put("bonus", 2).put("bonusReady", config.mission)
         .put("tomorrowAmount", 7).put("maxAmount", 10).put("streak", if (picked) 3 else 2).put("reminder", reminder)
