@@ -218,28 +218,31 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
             // ★ 2026-11-10 '설문이 바뀌었어요'(QUESTION_SET_INVALID 등) 뒤 처음부터 다시 — 키가 바뀌면 설문을 새로 받는다.
             var restartKey by remember { mutableStateOf(0) }
             val repo = remember { QuestionnaireRepository(this@QuoteWizardActivity, TokenManager.getAccessToken(this@QuoteWizardActivity)) }
+            val bitRepo = org.koin.compose.koinInject<com.muyeon.app.ui.bit.BitRefineRepository>()
             val vm = remember(category.id, restartKey) {
                 // ★ 2026-12-19 초안은 처음 연 문진에만(설문이 바뀌어 처음부터 다시 하면 쓰지 않는다).
                 QuoteWizardViewModel(
                     category, seedAnswers, isDirect = targetTeacherId.isNotEmpty(), repo = repo,
                     targetTeacherId = targetTeacherId.ifEmpty { null }, draft = draft.takeIf { restartKey == 0 && it?.categoryId.let { c -> c == null || c == category.id } },
+                    hintRepo = bitRepo,
                 )
             }
             var showExit by remember { mutableStateOf(false) }
             // ★ 2026-12-19 쓰던 내용 서버 저장 — 단계가 바뀔 때 0.8초 묶어서, 나갈 때 · 앱이 뒤로 갈 때는 바로(로그인 회원만).
             val draftSaver = org.koin.compose.koinInject<com.muyeon.app.ui.quote.draft.QuoteDraftSaver>()
             val canSaveDraft = !TokenManager.getAccessToken(this@QuoteWizardActivity).isNullOrEmpty()
-            fun saveDraftNow() { if (canSaveDraft) vm.draftSnapshot(targetTeacherId)?.let(draftSaver::flush) }
-
-            // ★ 2026-12-15 비트 — 추가 작성 칸 힌트 칩(풀은 네트워크 한 번, 새로고침은 기기 안에서) · 비트 다듬기 화면.
-            val bitRepo = org.koin.compose.koinInject<com.muyeon.app.ui.bit.BitRefineRepository>()
+            // ★ 2026-12-15 비트 — 추가 작성 칸 힌트 칩(풀은 답이 바뀔 때만 받고, 새로고침은 기기 안에서) · 비트 다듬기 화면.
             val hintPicker = remember { com.muyeon.app.ui.bit.BitHintPicker() }
-            var hintPool by remember(category.id) { mutableStateOf(com.muyeon.app.ui.bit.BitHintPool.EMPTY) }
+            val hintState by vm.requestHints.state.collectAsState()
+            val hintPool = hintState.pool
             var hintDeck by androidx.compose.runtime.saveable.rememberSaveable(category.id, restartKey, stateSaver = com.muyeon.app.ui.bit.BitHintDeck.SAVER) {
-                mutableStateOf(com.muyeon.app.ui.bit.BitHintDeck())
+                mutableStateOf(draft?.takeIf { restartKey == 0 }?.let { com.muyeon.app.ui.bit.BitHintDeck.restored(it.hints) } ?: com.muyeon.app.ui.bit.BitHintDeck())
             }
+            fun saveDraftNow() { if (canSaveDraft) vm.draftSnapshot(targetTeacherId, hintDeck)?.let(draftSaver::flush) }
             var bitLaunching by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-            LaunchedEffect(category.id) { hintPool = bitRepo.hints(category.id) }
+            // ★ 2026-12-25 앞에서 고른 수업 · 나이 · 성별에 맞는 칩 — 답을 바꾸면 다시 받는다. 문의 질문은 칩이 오면 칩 화면으로 연다.
+            LaunchedEffect(vm, vm.hintProfile) { vm.hintProfile?.let { vm.requestHints.load(it) } }
+            LaunchedEffect(vm, vm.inquiryPending) { vm.openInquiry() }
             LaunchedEffect(vm) { vm.onBitHome(bitRepo.homeEnabledOrFalse()) }
             val bitLauncher = androidx.activity.compose.rememberLauncherForActivityResult(com.muyeon.app.ui.bit.BitRefineContract()) { outcome ->
                 bitLaunching = false
@@ -251,7 +254,7 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
                 deck = hintDeck,
                 loggedIn = !TokenManager.getAccessToken(this@QuoteWizardActivity).isNullOrEmpty(),
                 launching = bitLaunching,
-                onShowChips = { hintDeck = hintDeck.filled(hintPool, hintPicker) },
+                onShowChips = { hintDeck = hintDeck.filled(hintPool, hintPicker).syncWithText(vm.detailText, hintPool) },
                 onToggleHint = { h ->
                     val (deck, text) = hintDeck.toggle(h, vm.detailText)
                     hintDeck = deck
@@ -281,7 +284,7 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
             /** ★ 2026-12-25 방금 보낸 요청 — 완료 화면의 비트 상담 입구가 쓴다. */
             var sentQuoteId by remember { mutableStateOf(0) }
             LaunchedEffect(vm, vm.currentIndex, vm.loading) {
-                if (canSaveDraft && phase == "wizard" && !vm.loading) vm.draftSnapshot(targetTeacherId)?.let(draftSaver::schedule)
+                if (canSaveDraft && phase == "wizard" && !vm.loading) vm.draftSnapshot(targetTeacherId, hintDeck)?.let(draftSaver::schedule)
             }
             val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
             val phaseNow by rememberUpdatedState(phase)
@@ -342,7 +345,7 @@ class QuoteWizardActivity : com.muyeon.app.result.ResultActivity() {
                 val cross = if (TokenManager.getAccessToken(this@QuoteWizardActivity).isNullOrEmpty()) emptyList() else vm.checkedCrossPostKinds
                 // ★ 2026-12-15 비트 — 추가 작성 칸 대상(GENERAL)일 때만 refineId·hintIds·shownHintIds.
                 val bitTarget = com.muyeon.app.ui.bit.BitDetailRules.isTarget(com.muyeon.app.ui.bit.BitDetailRules.DETAIL_QID, vm.requesterType)
-                val bitParams = if (bitTarget) BitSubmitParams(vm.bitLink?.refineId, hintDeck.hintIds, hintDeck.shownHintIds) else BitSubmitParams()
+                val bitParams = if (bitTarget) vm.hintIds(hintDeck).let { BitSubmitParams(vm.bitLink?.refineId, it.picked, it.shown) } else BitSubmitParams()
                 submit(answers, category.id, targetTeacherId, recruitAnswer ?: "ASK", vm.requesterType, vm.questionSetId, cross, bitParams) { r -> submitResult = r }
             }
 

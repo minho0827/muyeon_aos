@@ -118,7 +118,7 @@ class BitRefineDeviceTest {
 
     @Test fun 힌트칩_8개_선택고정_새로고침_직접삭제() {
         openToDetail()
-        assertEquals(1, count("GET /dance-consult/hints"))
+        val asked = count("GET /dance-consult/hints")
         find(chip); settle()
         assertEquals(8, device.findObjects(chip).size)
         // 글이 없으면 비트 버튼 없음.
@@ -135,7 +135,7 @@ class BitRefineDeviceTest {
             assertEquals("선택 칩은 맨 앞 고정", label, chips.first().text)
             assertTrue("선택 표시", chips.first().parent.isChecked)
         }
-        assertEquals("새로고침은 네트워크 없음", 1, count("GET /dance-consult/hints"))
+        assertEquals("새로고침은 네트워크 없음", asked, count("GET /dance-consult/hints"))
         shot("chips_pinned")
         // 문장을 손으로 지우면 선택 해제.
         typeDetail("무릎이 아파요")

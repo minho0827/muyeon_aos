@@ -9,10 +9,29 @@ import org.json.JSONObject
  */
 
 /** 힌트 칩 — 탭하면 [text] 를 칸 끝에 붙인다. [group] 은 한 화면에 같은 무리가 몰리지 않게, [weight](0.2~5.0, 기본 1.0)는 인기 가중 뽑기에. */
-data class BitHint(val id: String, val label: String, val text: String, val group: String? = null, val weight: Double = 1.0)
+data class BitHint(
+    val id: String,
+    val label: String,
+    val text: String,
+    val group: String? = null,
+    val weight: Double = 1.0,
+    /** ★ 2026-12-25 이 회원의 답에 맞춘 칩 — 첫 묶음 앞 두 칸에. */
+    val front: Boolean = false,
+    /** ★ 2026-12-25 이 칩을 고른 뒤 새로고침하면 최대 두 칸 먼저 보일 칩 id. */
+    val related: List<String> = emptyList(),
+)
+
+/** ★ 2026-12-25 문의 칩 — 서버가 정한 순서 그대로 [pageSize] 개씩. 예전 서버면 비어 있다. */
+data class InquiryPool(val hints: List<BitHint> = emptyList(), val pageSize: Int = 8)
 
 /** GET /dance-consult/hints — 풀 전체(약 200개). 화면은 [pageSize] 개씩(새로고침은 네트워크 없이). */
-data class BitHintPool(val hints: List<BitHint>, val pageSize: Int = 8) {
+data class BitHintPool(
+    val hints: List<BitHint>,
+    val pageSize: Int = 8,
+    val inquiry: InquiryPool = InquiryPool(),
+    /** 어떤 답으로 받은 풀인지 — 바뀌면 덱이 새로 뽑고, 같으면(회전) 보이던 칩 그대로. */
+    val key: String = "",
+) {
     companion object { val EMPTY = BitHintPool(emptyList()) }
 }
 
@@ -132,14 +151,30 @@ object BitRefineJson {
 
     fun hints(raw: String): BitHintPool = runCatching {
         val root = JSONObject(raw)
-        val a = root.optJSONArray("hints") ?: return@runCatching BitHintPool.EMPTY
-        val list = (0 until a.length()).mapNotNull { i ->
-            val o = a.optJSONObject(i) ?: return@mapNotNull null
-            val text = o.str("text") ?: return@mapNotNull null
-            BitHint(o.str("id") ?: text, o.str("label") ?: text, text, o.str("group"), o.optDouble("weight", 1.0).takeIf { !it.isNaN() && it > 0 } ?: 1.0)
-        }.distinctBy { it.id }
-        BitHintPool(list, root.optInt("pageSize", 8).takeIf { it > 0 } ?: 8)
+        val inquiry = root.optJSONObject("inquiry")
+        BitHintPool(
+            hints = hintList(root.optJSONArray("hints")),
+            pageSize = pageSize(root),
+            inquiry = InquiryPool(hintList(inquiry?.optJSONArray("hints")), pageSize(inquiry)),
+        )
     }.getOrDefault(BitHintPool.EMPTY)
+
+    private fun pageSize(o: JSONObject?): Int = o?.optInt("pageSize", 8)?.takeIf { it > 0 } ?: 8
+
+    private fun hintList(a: JSONArray?): List<BitHint> = (0 until (a?.length() ?: 0)).mapNotNull { i ->
+        val o = a?.optJSONObject(i) ?: return@mapNotNull null
+        val text = o.str("text") ?: return@mapNotNull null
+        val related = o.optJSONArray("related")
+        BitHint(
+            id = o.str("id") ?: text,
+            label = o.str("label") ?: text,
+            text = text,
+            group = o.str("group"),
+            weight = o.optDouble("weight", 1.0).takeIf { !it.isNaN() && it > 0 } ?: 1.0,
+            front = o.optBoolean("front", false),
+            related = (0 until (related?.length() ?: 0)).mapNotNull { r -> related?.optString(r)?.takeIf(String::isNotBlank) },
+        )
+    }.distinctBy { it.id }
 
     /** GET /dance-consult/home → enabled === true 일 때만. */
     fun homeEnabled(raw: String): Boolean = runCatching { JSONObject(raw).optBoolean("enabled", false) }.getOrDefault(false)

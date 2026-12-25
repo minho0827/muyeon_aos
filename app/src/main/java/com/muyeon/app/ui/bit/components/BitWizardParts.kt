@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -48,43 +49,52 @@ fun BitHintChips(
     hints: List<BitHint>,
     selectedIds: Set<String>,
     onToggle: (BitHint) -> Unit,
-    onRefresh: () -> Unit,
+    onRefresh: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    /** 넣으면 글자 수를 넘는 칩 — 누를 수 없고 흐리게. */
+    disabledIds: Set<String> = emptySet(),
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(BitDimens.hintChipGap),
             verticalArrangement = Arrangement.spacedBy(BitDimens.hintChipGap),
         ) {
-            hints.forEach { h -> HintChip(h, h.id in selectedIds) { onToggle(h) } }
+            hints.forEach { h -> HintChip(h, h.id in selectedIds, enabled = h.id !in disabledIds) { onToggle(h) } }
         }
-        Text(
-            stringResource(R.string.bit_hint_refresh),
-            fontFamily = customFontFamily,
-            fontWeight = FontWeight.Medium,
-            fontSize = 13.sp,
-            color = MuyeonColors.textSub,
-            modifier = Modifier
-                .align(Alignment.End)
-                .clip(RoundedCornerShape(6.dp))
-                .clickable(role = Role.Button, onClick = onRefresh)
-                .testTag(BitTags.HINT_REFRESH)
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-        )
+        onRefresh?.let { RefreshText(it, Modifier.align(Alignment.End)) }
     }
 }
 
 @Composable
-private fun HintChip(hint: BitHint, selected: Boolean, onClick: () -> Unit) {
+private fun RefreshText(onClick: () -> Unit, modifier: Modifier) {
+    Text(
+        stringResource(R.string.bit_hint_refresh),
+        fontFamily = customFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 13.sp,
+        color = MuyeonColors.textSub,
+        modifier = modifier
+            .clip(RoundedCornerShape(6.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .testTag(BitTags.HINT_REFRESH)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+    )
+}
+
+private const val DISABLED_ALPHA = 0.4f
+
+@Composable
+private fun HintChip(hint: BitHint, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(18.dp)
     Box(
         Modifier
+            .alpha(if (enabled) 1f else DISABLED_ALPHA)
             .heightIn(min = BitDimens.hintChipMinHeight)
             .clip(shape)
             .background(if (selected) MuyeonColors.bitMain else MuyeonColors.bitSoft)
             .border(1.dp, MuyeonColors.bitMain, shape)
             // 켜고 끄는 칩 — 접근성·UI 테스트에 '선택됨(checked)'으로 보인다.
-            .toggleable(value = selected, role = Role.Checkbox, onValueChange = { onClick() })
+            .toggleable(value = selected, enabled = enabled, role = Role.Checkbox, onValueChange = { onClick() })
             .testTag(BitTags.HINT_CHIP)
             .padding(horizontal = BitDimens.hintChipPadH, vertical = 7.dp),
         contentAlignment = Alignment.Center,

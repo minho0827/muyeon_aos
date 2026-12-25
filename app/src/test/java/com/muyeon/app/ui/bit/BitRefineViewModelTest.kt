@@ -42,7 +42,7 @@ class BitRefineViewModelTest {
         val discards = mutableListOf<Int>()
         /** 답 요청을 잡아 둔다(보내는 중 상태 확인용). */
         var answerGate: CompletableDeferred<Unit>? = null
-        override suspend fun hints(categoryId: String) = BitHintPool.EMPTY
+        override suspend fun hints(categoryId: String, profile: HintProfile) = BitHintPool.EMPTY
         override suspend fun homeEnabled() = true
         override suspend fun start(req: RefineStartRequest): BitResult<RefineState> { starts += req; return startResult }
         override suspend fun answer(refineId: Int, questionKey: String, optionIds: List<String>, otherText: String?): BitResult<RefineState> {

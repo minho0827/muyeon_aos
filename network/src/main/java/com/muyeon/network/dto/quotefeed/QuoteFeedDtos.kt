@@ -63,7 +63,7 @@ data class QuoteFeedItemDto(
             academyName = null, employmentLabel = s(employmentLabel), payLabel = s(payLabel),
             // 이미 보냄 — 새 칸 mySent, 없으면 canRespond=false(강사 · 학원)로 본다(웹 HomeQuoteRequests 와 같다).
             mySent = mySent == true, hiddenBy = null, expiresAt = s(expiresAt), createdAt = s(createdAt),
-            guestRequest = guestRequest == true, memo = answers.orEmpty().firstOrNull { it.questionId == "detail" }?.text?.let(::s),
+            guestRequest = guestRequest == true, memo = com.muyeon.network.dto.reqlist.ReqMemo.of(answers.orEmpty().map { it.questionId to it.text }),
             targetTeacherId = targetTeacherId, placeOwner = s(placeOwner), requesterType = s(requesterType), region = s(region),
         )
     }

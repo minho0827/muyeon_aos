@@ -9,7 +9,7 @@ import org.junit.Test
 /** ★ 2026-12-15 서버 GPT 키 없음·만료 — home 이 false·실패·시간 초과면 비트 버튼 없음. */
 class BitHomeGateTest {
     private class Repo(val home: suspend () -> Boolean) : BitRefineRepository {
-        override suspend fun hints(categoryId: String) = BitHintPool.EMPTY
+        override suspend fun hints(categoryId: String, profile: HintProfile) = BitHintPool.EMPTY
         override suspend fun homeEnabled() = home()
         override suspend fun start(req: RefineStartRequest): BitResult<RefineState> = BitResult.Fail(503, BitErrorCodes.DISABLED, null)
         override suspend fun answer(refineId: Int, questionKey: String, optionIds: List<String>, otherText: String?): BitResult<RefineState> = BitResult.Fail(503, null, null)

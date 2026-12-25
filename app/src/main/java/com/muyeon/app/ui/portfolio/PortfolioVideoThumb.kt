@@ -142,7 +142,7 @@ private fun VideoTile(video: PortfolioVideo, poster: String, playSize: Int, modi
 }
 
 /**
- * 공개 프로필 "영상" 칸(소개글 위) — 1개: 150 폭 옆에 제목·길이, 2개: 2열, 3개: 3열.
+ * 공개 프로필 "영상" 칸(소개글 위) — 1개: 150 폭 옆에 제목(있을 때만), 2개: 2열, 3개: 3열.
  *  [posters] 미리보기에서 아직 올리지 않은 표지(영상 id → 주소).
  */
 @Composable
@@ -162,18 +162,12 @@ fun PortfolioVideoTiles(videos: List<PortfolioVideo>, posters: Map<String, Strin
                 horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
                 VideoTile(v, poster(v), 22, Modifier.width(150.dp), onOpen?.let { { it(0) } })
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        v.title.ifEmpty { "영상" },
-                        fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 21.sp,
-                        color = MuyeonColors.textHead, maxLines = 3, overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        videoTime(v.playSeconds),
-                        fontFamily = customFontFamily, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 19.sp,
-                        color = MuyeonColors.textSub,
-                    )
-                }
+                // 길이는 썸네일 위에 이미 있다 — 옆에는 직접 쓴 제목만 둔다.
+                if (v.title.isNotEmpty()) Text(
+                    v.title, modifier = Modifier.weight(1f),
+                    fontFamily = customFontFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 21.sp,
+                    color = MuyeonColors.textHead, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                )
             }
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

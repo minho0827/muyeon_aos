@@ -38,7 +38,7 @@ data class ReqListItem(
     val createdAt: String?,
     /** 비회원 요청 — 회원 숨기기 불가(서버 400 GUEST_REQUESTER). */
     val guestRequest: Boolean,
-    /** 남긴 말(문진 detail 칸 글). 없으면 null. */
+    /** 남긴 말(문의 글 + 추가 요청 글, 둘 다면 줄바꿈). 없으면 null. */
     val memo: String?,
     /** 나를 지정한 요청(1:1) — 작성 화면의 정중히 거절. */
     val targetTeacherId: Long?,

@@ -13,6 +13,10 @@ import com.muyeon.app.utils.TokenManager
  *     --el delay 0            답·compose 응답 지연(ms)
  *     --ez home true          home.enabled
  *     --ez long false         정리 글 12줄·500자
+ *     --ez inquiry false      ★ 12-25 나이 · 성별 · 문의 질문까지(문의 칩)
+ *     --el hintDelay 0        칩 응답 지연(ms)
+ *     --ez oldHints false     예전 서버 응답(문의 칩 없음)
+ *     --ez keepDraft false    앞에서 저장한 쓰던 내용을 남긴 채 다시 열기
  *     --es teacher ""         지정 요청 강사 id(주면 인트로 없이 바로)
  *     --ez fakeLogin false    로그인 토큰이 없을 때만 가짜 토큰을 넣는다(시험 뒤 --ez logout true 로 지움)
  *
@@ -22,14 +26,18 @@ class BitRefineDebugActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         BitStub.install()
-        BitStub.reset()
+        BitStub.reset(keepDraft = intent.getBooleanExtra("keepDraft", false))
         BitStub.config = BitStub.Config(
             refine = intent.getStringExtra("refine") ?: "ok",
             delayMs = intent.getLongExtra("delay", 0),
             homeEnabled = intent.getBooleanExtra("home", true),
             longResult = intent.getBooleanExtra("long", false),
+            inquiry = intent.getBooleanExtra("inquiry", false),
+            hintDelayMs = intent.getLongExtra("hintDelay", 0),
+            oldHints = intent.getBooleanExtra("oldHints", false),
         )
         if (intent.getBooleanExtra("logout", false)) {
+            getSharedPreferences("muyeon.quoteQuestionnaire", MODE_PRIVATE).edit().clear().commit()
             if (TokenManager.getAccessToken(this) == FAKE) TokenManager.clearTokens(this)
             finish(); return
         }

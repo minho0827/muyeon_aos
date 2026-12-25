@@ -11,6 +11,10 @@
     <string name="bit_daily_limit">오늘 비트 사용 끝</string>
     <string name="bit_other_placeholder">직접 입력</string>
     <string name="bit_hint_refresh">추천 키워드 새로고침</string>
+    <!-- ★ 2026-12-25 문의 칩(1안) — 웹 inquiryRules.js 와 같은 문구 -->
+    <string name="inquiry_title">강사에게 궁금한 점을 골라 주세요.</string>
+    <string name="inquiry_skip">강사와 상담할 때 물어볼게요</string>
+    <string name="inquiry_free_placeholder">다른 궁금한 점은 직접 써 주세요.</string>
     <!-- 접근성 이름(화면에 글자로 나오지 않음) -->
     <string name="bit_a11y_back">뒤로</string>
     <string name="bit_a11y_typing">비트 생각 중</string>

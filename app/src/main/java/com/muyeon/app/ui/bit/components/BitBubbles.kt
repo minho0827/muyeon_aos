@@ -215,4 +215,5 @@ object BitTags {
     const val HINT_CHIP = "bit_hint_chip"
     const val POSE = "bit.pose."
     const val HINT_REFRESH = "bit_hint_refresh"
+    const val INQUIRY_FREE = "inquiry_free"
 }

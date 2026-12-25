@@ -50,6 +50,8 @@ data class QuoteAnswer(
     val dateText: String? = null, // yyyy.MM.dd(E) 표시용 — 서버는 date 문자열
     /** ★ 2026-11-10 서버로 보낼 날짜(yyyy-MM-dd). 없으면 dateText 를 보낸다(예전 동작). */
     val dateValue: String? = null,
+    /** ★ 2026-12-25 문의 질문의 칩 상태 — 있으면 칩 화면. 서버로 보내지 않고 임시 저장에만 남긴다. */
+    val inquiry: com.muyeon.app.ui.bit.InquiryChoice? = null,
 ) {
     val isEmpty: Boolean
         get() = selectedOptionIds.isEmpty() && text.isNullOrEmpty() &&
