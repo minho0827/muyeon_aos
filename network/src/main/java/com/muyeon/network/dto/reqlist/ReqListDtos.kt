@@ -4,7 +4,7 @@ import com.muyeon.domain.model.reqlist.ReqListItem
 import com.muyeon.domain.model.reqlist.ReqListPage
 import com.squareup.moshi.JsonClass
 
-/** 문진 답 한 개 — 남긴 말(detail 글)만 읽는다. */
+/** 문진 답 한 개 — 남긴 말(문의 · 추가 요청 글)만 읽는다. */
 @JsonClass(generateAdapter = true)
 data class ReqAnswerDto(val questionId: String? = null, val text: String? = null)
 
@@ -74,8 +74,8 @@ data class ReqListItemDto(
             expiresAt = s(expiresAt),
             createdAt = s(createdAt),
             guestRequest = guestRequest == true,
-            // ★ 12-18 iOS ReqText.memo 와 같은 규칙 — 글로 쓴 답 중 첫 번째(학원 이름 · 지역 칸은 빼고).
-            memo = answers.orEmpty().firstOrNull { it.questionId !in MEMO_SKIP && !it.text.isNullOrBlank() }?.text?.let(::s),
+            // ★ 12-25 문의 글 + 추가 요청 글 둘 다. 둘 다 없으면 예전처럼 글로 쓴 답 중 첫 번째(학원 이름 · 지역 칸은 빼고).
+            memo = ReqMemo.of(answers.orEmpty().map { it.questionId to it.text }) ?: answers.orEmpty().firstOrNull { it.questionId !in MEMO_SKIP && !it.text.isNullOrBlank() }?.text?.let(::s),
             targetTeacherId = targetTeacherId,
             placeOwner = s(placeOwner),
             requesterType = s(requesterType),

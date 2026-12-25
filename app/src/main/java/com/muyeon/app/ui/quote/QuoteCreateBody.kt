@@ -6,7 +6,7 @@ import org.json.JSONObject
 /**
  * POST /api/quotes 본문 — iOS QuoteService.createQuote 와 동일 페이로드(QuoteWizardActivity.submit 에서 꺼냄, 2026-12-15).
  *  답 글(text)은 자르거나 바꾸지 않고 그대로 싣는다(10줄 이상·긴 단어·500자 그대로 — 단위 시험).
- *  ★ 2026-12-15 비트: refineId(다듬기와 이어진 경우) · hintIds(고른 힌트 칩) · shownHintIds(보여 준 칩, 최대 300).
+ *  ★ 2026-12-15 비트: refineId(다듬기와 이어진 경우) · hintIds(고른 칩, 문의 칩 포함 최대 50) · shownHintIds(보여 준 칩, 최대 300).
  */
 object QuoteCreateBody {
 

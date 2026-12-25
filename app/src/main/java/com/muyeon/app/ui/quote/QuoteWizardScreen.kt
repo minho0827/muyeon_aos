@@ -29,8 +29,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import com.muyeon.app.R
 import com.muyeon.app.theme.customFontFamily
+import com.muyeon.app.ui.bit.InquiryRules
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * 견적 문진(채팅형 위저드) — iOS `QuoteWizardView.swift` 1:1 이식.
@@ -54,19 +58,21 @@ fun QuoteWizardScreen(
     /** ★ 2026-12-15 비트 — 추가 작성 칸(detail) 힌트 칩·비트 버튼. null 이면 없음. */
     bit: com.muyeon.app.ui.bit.BitWizardBinding? = null,
 ) {
-    var showTyping by remember { mutableStateOf(true) }
+    var showTyping by remember(vm.currentIndex) { mutableStateOf(true) }
     var showRegionPicker by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
 
     // 질문이 바뀔 때마다 '입력 중…' 0.9초 후 질문 노출 (iOS runTyping).
-    LaunchedEffect(vm.currentIndex, vm.loading) {
-        if (vm.loading) { showTyping = true; return@LaunchedEffect }
+    //  문의 칩을 기다리는 동안도 같다 — 화면이 정해진 뒤에 끝까지 내린다.
+    LaunchedEffect(vm.currentIndex, vm.loading, vm.inquiryPending) {
+        if (vm.loading || vm.inquiryPending) { showTyping = true; return@LaunchedEffect }
         showTyping = true
-        scroll.animateScrollTo(scroll.maxValue)
+        // 스크롤은 따로 돌린다 — 내려가는 중에 화면을 만지면 스크롤만 멈추고, 질문은 제때 나온다(예전엔 '입력 중…'에서 멈췄다).
+        launch { scroll.animateScrollTo(scroll.maxValue) }
         delay(900)
         showTyping = false
         delay(60)
-        scroll.animateScrollTo(scroll.maxValue)
+        launch { scroll.animateScrollTo(scroll.maxValue) }
     }
 
     Column(
@@ -94,9 +100,9 @@ fun QuoteWizardScreen(
             // 채팅 로그(이미 답변한 질문들)
             vm.answeredQuestions.forEach { q ->
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    QuoteChatBubble(text = q.title, isQuestion = true)
+                    QuoteChatBubble(text = questionTitle(vm, q), isQuestion = true)
                     QuoteChatBubble(
-                        text = vm.answer(q).displayText(q),
+                        text = answerText(vm, q),
                         isQuestion = false,
                         onEdit = { vm.editStep(q.id) },
                     )
@@ -104,7 +110,7 @@ fun QuoteWizardScreen(
             }
 
             // 현재 질문 — ★ 2026-11-10 설문을 받는 중이면 '입력 중…' 말풍선만.
-            if (vm.loading || vm.currentQuestionOrNull == null) {
+            if (vm.loading || vm.inquiryPending || vm.currentQuestionOrNull == null) {
                 QuoteTypingBubble()
             } else {
                 CurrentQuestion(
@@ -139,8 +145,9 @@ fun QuoteWizardScreen(
             )
         }
         BottomBar(
-            text = if (vm.isLastQuestion) "무료견적 받기" else "다음",
-            enabled = vm.canProceed,
+            text = bottomText(vm),
+            // 비워 둬도 넘어가는 질문은 다 보인 뒤에만 — 앞 질문의 [다음] 연타로 건너뛰지 않게.
+            enabled = vm.canProceed && !(showTyping && (vm.inquirySkipped || vm.currentQuestionOrNull?.required == false)),
             onClick = { vm.goNextOrComplete { onComplete(vm.submitAnswers()) } },
         )
     }
@@ -229,7 +236,7 @@ private fun CurrentQuestion(
         }
         AnimatedVisibility(visible = !showTyping, enter = fadeIn(), exit = fadeOut()) {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                QuoteChatBubble(text = q.title, isQuestion = true)
+                QuoteChatBubble(text = questionTitle(vm, q), isQuestion = true)
                 // ★ 2026-11-10 서버 설문 부제(0단계 '알맞은 질문으로 안내해 드릴게요.' 등).
                 q.subtitle?.let {
                     Text(
@@ -239,17 +246,7 @@ private fun CurrentQuestion(
                 }
                 when (q.type) {
                     QuoteAnswerType.SINGLE, QuoteAnswerType.MULTI ->
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { // iOS VStack spacing 10
-                            q.options.forEach { option ->
-                                QuoteOptionRow(
-                                    label = option.label,
-                                    description = option.description,
-                                    isSelected = vm.isSelected(option),
-                                    isMulti = q.type == QuoteAnswerType.MULTI,
-                                    onTap = { vm.toggleOption(option) },
-                                )
-                            }
-                        }
+                        if (vm.isInquiryChips(q)) InquiryQuestion(vm) else OptionList(vm, q)
                     QuoteAnswerType.REGION -> RegionSelector(vm = vm, q = q, onOpenPicker = onOpenRegionPicker)
                     QuoteAnswerType.DATE -> DateSelector(vm = vm, q = q)
                     QuoteAnswerType.TEXT -> {
@@ -271,6 +268,51 @@ private fun CurrentQuestion(
             }
         }
     }
+}
+
+@Composable
+private fun OptionList(vm: QuoteWizardViewModel, q: QuoteQuestion) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { // iOS VStack spacing 10
+        q.options.forEach { option ->
+            QuoteOptionRow(
+                label = option.label,
+                description = option.description,
+                isSelected = vm.isSelected(option),
+                isMulti = q.type == QuoteAnswerType.MULTI,
+                onTap = { vm.toggleOption(option) },
+            )
+        }
+    }
+}
+
+/** ★ 2026-12-25 문의 칩(1안). */
+@Composable
+private fun InquiryQuestion(vm: QuoteWizardViewModel) {
+    val hints by vm.requestHints.state.collectAsState()
+    com.muyeon.app.ui.bit.components.InquiryChips(
+        pool = hints.pool.inquiry,
+        choice = vm.inquiryChoice,
+        onToggle = vm::toggleInquiry,
+        onFree = { vm.setInquiry(vm.inquiryChoice.copy(free = it)) },
+        onShown = vm::onInquiryShown,
+    )
+}
+
+@Composable
+private fun questionTitle(vm: QuoteWizardViewModel, q: QuoteQuestion): String =
+    if (vm.isInquiryChips(q)) stringResource(R.string.inquiry_title) else q.title
+
+/** 답 말풍선 — 문의 칩이면 고른 문장(없으면 '강사와 상담할 때 물어볼게요'). */
+@Composable
+private fun answerText(vm: QuoteWizardViewModel, q: QuoteQuestion): String =
+    if (vm.isInquiryChips(q)) InquiryRules.compose(vm.inquiryChoice).ifEmpty { stringResource(R.string.inquiry_skip) }
+    else vm.answer(q).displayText(q)
+
+@Composable
+private fun bottomText(vm: QuoteWizardViewModel): String = when {
+    vm.isLastQuestion -> "무료견적 받기"
+    vm.inquirySkipped -> stringResource(R.string.inquiry_skip)
+    else -> "다음"
 }
 
 /**

@@ -52,6 +52,16 @@ class ReqListDtoTest {
         assertEquals(1, adapter.fromJson(json)!!.toDomain(1).page)
     }
 
+    @Test fun `남긴 말 — 문의 글과 추가 요청 글을 둘 다, 줄을 바꿔서`() {
+        val detail = "detail" to "무릎이 아파요"
+        assertEquals("레슨비가 얼마예요?\n무릎이 아파요", ReqMemo.of(listOf(detail, "inquiry" to " 레슨비가 얼마예요? ")))
+        assertEquals("무릎이 아파요", ReqMemo.of(listOf("inquiry" to null, detail)))
+        assertEquals("같은 글", ReqMemo.of(listOf("inquiry" to "같은 글", "detail" to "같은 글")))
+        assertNull(ReqMemo.of(listOf("academyName" to "라온")))
+        val json = """{"items":[{"id":7,"answers":[{"questionId":"inquiry","text":"문의"},{"questionId":"detail","text":"요청"}]}]}"""
+        assertEquals("문의\n요청", adapter.fromJson(json)!!.toDomain(0).items.single().memo)
+    }
+
     @Test fun `iOS 와 같은 규칙 — 신규 번호 · 남긴 말은 학원 이름 · 지역 뺀 첫 글`() {
         val json = """{"newIds":[7],"items":[{"id":7,"answers":[{"questionId":"academyName","text":"라온"},{"questionId":"region","text":"서울"},
             {"questionId":"memo","text":"주말 가능"}]}]}"""
