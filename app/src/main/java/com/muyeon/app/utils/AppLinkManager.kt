@@ -42,6 +42,8 @@ object AppLinkManager {
         // ★ 2026-12-08 친구 초대 링크 /i/<코드> — 코드 모양이 맞으면 기기에 보관(가입 때 서버로). 화면은 아래 일반 링크처럼 웹 창(/i/<코드>).
         //  이미 로그인한 회원이어도 웹 창은 연다(웹이 '이미 가입한 회원' 안내).
         saveInviteCode(path)
+        // ★ 2026-12-26 간식 친구 초대 링크 /snack/<코드> — 위 초대와 따로 보관하고, 화면은 똑같이 웹 창으로.
+        saveSnackInviteCode(path)
         // ★ 2026-12-16 이미 로그인한 회원이 공유 링크로 들어옴 → 공유한 사람 링크 공유 미션(서버가 판정).
         com.muyeon.domain.model.invite.InviteCodeRules.codeFromPath(path)?.let { code ->
             runCatching {
@@ -70,6 +72,14 @@ object AppLinkManager {
         runCatching {
             org.koin.java.KoinJavaComponent.get<com.muyeon.domain.model.invite.InviteCodeStore>(com.muyeon.domain.model.invite.InviteCodeStore::class.java)
                 .save(code, com.muyeon.domain.model.invite.InviteSource.APP_LINK)
+        }
+    }
+
+    private fun saveSnackInviteCode(path: String) {
+        val code = com.muyeon.domain.model.invite.SnackInviteCodeRules.codeFromPath(path) ?: return
+        runCatching {
+            org.koin.java.KoinJavaComponent.get<com.muyeon.domain.model.invite.SnackInviteCodeStore>(com.muyeon.domain.model.invite.SnackInviteCodeStore::class.java)
+                .save(code, com.muyeon.domain.model.invite.SnackInviteSource.APP_LINK)
         }
     }
 

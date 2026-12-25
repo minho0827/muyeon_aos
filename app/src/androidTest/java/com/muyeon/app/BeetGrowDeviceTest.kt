@@ -126,7 +126,7 @@ class BeetGrowDeviceTest {
     }
 
     @Test fun 카드_02자랄_수_있을_때() {
-        for ((form, w, label) in listOf(Triple("EGG", 3, "알 깨우기"), Triple("DROP", 5, "어떤 비트로"), Triple("SKY_BEAT", 7, "메이트"), Triple("SKY_MATE", 7, "마스터"), Triple("SKY_MASTER", 5, "감정"))) {
+        for ((form, w, label) in listOf(Triple("EGG", 4, "알 깨우기"), Triple("DROP", 10, "어떤 비트로"), Triple("SKY_BEAT", 20, "메이트"), Triple("SKY_MATE", 30, "마스터"), Triple("SKY_MASTER", 10, "감정"))) {
             openGrow(form, w, "growFeels" to 3); find(res("beet.grow")); find(has(label)); shot("02_ready_$form")
         }
     }
@@ -136,21 +136,41 @@ class BeetGrowDeviceTest {
         doubleTap(res("beet.harvest")); Thread.sleep(1_500); assertEquals(1, PointsStub.count("POST /benefits/beet/harvest")); waitText("beet.hearts.note", "7칸 남음")
         for ((block, note) in listOf("week_cap" to "다음 주", "month_cap" to "다음 달")) {
             openGrow("PEACH_BEAT", 2, "growCells" to 7, "growBlock" to block); waitText("beet.hearts.note", note); assertNull(maybe(res("beet.harvest"), 600)); shot("03_hearts_$block")
-            act("beet.water"); assertEquals("다 차도 물은 준다", 1, PointsStub.count("POST /benefits/beet/water"))
+            act("beet.snack"); assertEquals("다 차도 간식은 준다", 1, PointsStub.count("POST /benefits/beet/nutrient"))
         }
-        openGrow("PEACH_BEAT", 2, "growSnacks" to ""); scrollTo(res("beet.snack")); shot("03_snack_none"); tap(res("beet.snack")); find(res("beet.store")); back()
-        openGrow("PEACH_BEAT", 2, "growWatered" to true, "growFed" to true); shot("03_done")
+        openGrow("PEACH_BEAT", 2, "growSnacks" to ""); scrollTo(res("beet.snack.buy")); assertNull(device.findObject(res("beet.snack"))); shot("03_snack_none"); tap(res("beet.snack.buy")); find(res("beet.store")); back()
     }
 
-    @Test fun 물주고_간식주기() {
-        openGrow("LAVENDER_BEAT", 2, "growSnacks" to "jelly=3,pudding=1,cake=2")
-        val w = find(res("beet.water")).visibleCenter
-        device.click(w.x, w.y); device.click(w.x, w.y); frames("04_rain", 250, 700, 1_400); settle()
-        assertEquals(1, PointsStub.count("POST /benefits/beet/water")); shot("04_watered")
-        Thread.sleep(1_500); tap(res("beet.snack")); find(res("beet.feed.sheet")); Thread.sleep(500); shot("05_feed"); back(); gone(res("beet.feed.sheet")); assertEquals(0, PointsStub.count("POST /benefits/beet/nutrient"))
-        tap(res("beet.snack")); find(res("beet.feed.cake")).click(); frames("05_bite", 500, 900, 1_600); settle()
-        assertEquals(1, PointsStub.count("POST /benefits/beet/nutrient"))
+    @Test fun 간식주기_여러_번과_하트_케이크() {
+        openGrow("LAVENDER_BEAT", 2, "growSnacks" to "jelly=3,pudding=1,cake=2", "growCells" to 0)
+        assertNull("물 주기는 없다", device.findObject(res("beet.water"))); tap(res("beet.snack")); find(res("beet.feed.sheet")); Thread.sleep(500); waitText("beet.feed.cake.power", "하트 7칸"); shot("05_feed")
+        back(); gone(res("beet.feed.sheet")); assertEquals(0, PointsStub.count("POST /benefits/beet/nutrient"))
+        repeat(2) { n -> tap(res("beet.snack")); tap(res("beet.feed.jelly")); Thread.sleep(2_500); waitText("beet.hearts.note", "${6 - n}칸 남음") }
+        tap(res("beet.snack")); find(res("beet.feed.cake")).click(); frames("05_cake", 500, 900, 1_300, 1_900); settle(); waitText("beet.hearts.note", "다 모았어요"); find(res("beet.harvest")); shot("05_cake_full")
+        assertEquals(3, PointsStub.count("POST /benefits/beet/nutrient"))
     }
+
+    @Test fun 간식주기_답이_끊기면_같은_번호로() {
+        openGrow("PEACH_BEAT", 2, "growSnacks" to "jelly=1", "growCells" to 2, "growLost" to true); tap(res("beet.snack")); Thread.sleep(1_500); shot("05_lost"); tap(res("beet.snack")); Thread.sleep(2_000)
+        val sent = PointsStub.calls.filter { it.startsWith("POST /benefits/beet/nutrient") }; assertEquals(2, sent.size); assertEquals(sent[0], sent[1]); waitText("beet.hearts.note", "4칸 남음"); find(res("beet.snack.buy")); shot("05_lost_after")
+    }
+
+    @Test fun 간식사기() {
+        openGrow("PEACH_BEAT", 2, "balance" to 1_000L, "growBuy" to "lost"); tap(res("beet.snack.buy")); find(res("beet.packs")); Thread.sleep(500); shot("14_store"); doubleTap(res("beet.pack.2.buy")); find(res("beet.buy.sheet")); Thread.sleep(500); waitText("beet.buy.mine", "1,000P"); shot("14_buy")
+        tap(res("beet.buy.go")); Thread.sleep(800); find(res("beet.buy.sheet")); shot("14_buy_lost"); doubleTap(res("beet.buy.go")); gone(res("beet.buy.sheet")); shot("14_bought"); waitText("beet.bag.total", "8개")
+        val sent = PointsStub.calls.filter { it.startsWith("POST /benefits/beet/snacks/buy") }; assertEquals(2, sent.size); assertEquals("같은 주문", sent[0], sent[1]); assertEquals(550L, PointsStub.currentBalance()); back(); waitText("beet.snack", "8개"); shot("14_card_after")
+        openGrow("PEACH_BEAT", 2, "balance" to 1_000L, "growBuy" to "changed"); tap(res("beet.snack.buy")); tap(res("beet.pack.2.buy")); tap(res("beet.buy.go")); gone(res("beet.buy.sheet")); shot("14_changed"); find(has("451P"))
+        openGrow("PEACH_BEAT", 2, "balance" to 50L); tap(res("beet.snack.buy")); tap(res("beet.pack.3.buy")); tap(res("beet.buy.go")); find(res("points.shortSheet")); Thread.sleep(500); shot("14_short"); back()
+        openGrow("PEACH_BEAT", 2, "growBuy" to "none"); tap(res("beet.snack.buy")); find(res("beet.goods")); assertNull(device.findObject(res("beet.packs"))); shot("14_no_packs")
+    }
+
+    @Test fun 간식_친구_초대() {
+        openGrow("PEACH_BEAT", 2); tap(res("beet.snack.buy")); find(res("beet.store.content")); doubleTap(scrollButton("초대하기")); find(res("snackInvite.content")); waitText("snackInvite.next", "1/2명"); waitText("snackInvite.cakes", "1개"); waitText("snackInvite.month", "3/10명"); shot("15_invite"); swipeUp(); shot("15_invite_down")
+        doubleTap(res("snackInvite.share")); Thread.sleep(1_500); shot("15_share"); device.pressBack(); find(res("snackInvite.content")); Thread.sleep(500); tap(res("snackInvite.copy")); shot("15_copied"); back(); find(res("beet.store.content"))
+        for (kind in listOf("empty", "off", "error")) { openGrow("PEACH_BEAT", 2, "growInvite" to kind); tap(res("beet.snack.buy")); tap(scrollButton("초대하기")); find(res("snackInvite")); Thread.sleep(900); shot("15_invite_$kind"); if (kind != "empty") assertNull(device.findObject(res("snackInvite.share"))) }
+        tap(By.text("다시 시도")); find(res("snackInvite.content"))
+    }
+    private fun scrollButton(text: String): BySelector = By.text(text).also { scrollTo(it) }
 
     private fun evolve(form: String, waters: Int, name: String, vararg more: Pair<String, Any>) {
         openGrow(form, waters, *more); val b = find(res("beet.grow")).visibleCenter
@@ -158,12 +178,12 @@ class BeetGrowDeviceTest {
         ended("beet.evolve"); Thread.sleep(600); shot("06_${name}_end"); assertEquals(1, PointsStub.count("POST /benefits/beet/evolve"))
     }
 
-    @Test fun 진화_1알() { evolve("EGG", 3, "egg"); tap(res("beet.scene.ok")); gone(res("beet.evolve")); show("beet.title"); waitText("beet.name", "방울 비트"); shot("06_egg_after") }
-    @Test fun 진화_3메이트() { evolve("SKY_BEAT", 7, "mate", "growName" to "몽글이"); back(); gone(res("beet.evolve")) }
-    @Test fun 진화_4마스터() { evolve("MINT_MATE", 7, "master"); tap(res("beet.scene.ok")); gone(res("beet.evolve")) }
+    @Test fun 진화_1알() { evolve("EGG", 4, "egg"); tap(res("beet.scene.ok")); gone(res("beet.evolve")); show("beet.title"); waitText("beet.name", "방울 비트"); shot("06_egg_after") }
+    @Test fun 진화_3메이트() { evolve("SKY_BEAT", 20, "mate", "growName" to "몽글이"); back(); gone(res("beet.evolve")) }
+    @Test fun 진화_4마스터() { evolve("MINT_MATE", 30, "master"); tap(res("beet.scene.ok")); gone(res("beet.evolve")) }
 
     @Test fun 진화_2길고르고_이름() {
-        openGrow("DROP", 5); tap(res("beet.grow")); find(res("beet.path.sheet")); Thread.sleep(800); shot("07_paths")
+        openGrow("DROP", 10); tap(res("beet.grow")); find(res("beet.path.sheet")); Thread.sleep(800); shot("07_paths")
         tap(res("beet.path.later")); gone(res("beet.path.sheet")); assertEquals(0, PointsStub.count("POST /benefits/beet/evolve"))
         for (p in listOf("PEACH", "SKY", "MINT", "LAVENDER")) { if (!device.hasObject(res("beet.path.sheet"))) tap(res("beet.grow")); tap(res("beet.path.$p")); shot("07_path_$p") }
         doubleTap(res("beet.path.confirm")); frames("07_drop", 200, 900, 1_500, 2_100)
@@ -176,17 +196,17 @@ class BeetGrowDeviceTest {
     }
 
     @Test fun 이름_실패해도_쓴_이름은_남는다() {
-        openGrow("DROP", 5); tap(res("beet.grow")); tap(res("beet.path.PEACH")); tap(res("beet.path.confirm")); ended("beet.evolve"); type("beet.name.input", "솜이")
+        openGrow("DROP", 10); tap(res("beet.grow")); tap(res("beet.path.PEACH")); tap(res("beet.path.confirm")); ended("beet.evolve"); type("beet.name.input", "솜이")
         com.muyeon.app.ui.earnloop.debug.GrowStub.failNext(1)
         act("beet.scene.ok"); find(res("beet.name.problem")); assertEquals("솜이", textOf("beet.name.input")); shot("08_name_failed"); tap(res("beet.scene.ok")); gone(res("beet.evolve"))
     }
 
     @Test fun 자라기_실패하면_장면없이_다시() {
-        openGrow("PEACH_BEAT", 7, "growFail" to 1); tap(res("beet.grow")); assertNull(maybe(res("beet.evolve"), 1_500)); find(res("beet.name")); tap(res("beet.grow")); ended("beet.evolve")
+        openGrow("PEACH_BEAT", 20, "growFail" to 1); tap(res("beet.grow")); assertNull(maybe(res("beet.evolve"), 1_500)); find(res("beet.name")); tap(res("beet.grow")); ended("beet.evolve")
     }
 
     @Test fun 감정_여덟_가지_배우기() {
-        for ((n, need) in listOf(3, 3, 4, 5, 6, 7, 8, 10).withIndex()) {
+        for ((n, need) in List(8) { 10 }.withIndex()) {
             openGrow("PEACH_MASTER", need, "growFeels" to n); tap(res("beet.grow")); Thread.sleep(700); shot("09_learn_${n}_a"); ended("beet.learn"); shot("09_learn_${n}_b")
             assertEquals(1, PointsStub.count("POST /benefits/beet/learn")); tap(res("beet.scene.ok")); gone(res("beet.learn"))
         }
@@ -220,7 +240,6 @@ class BeetGrowDeviceTest {
             tap(res("benefits.snsConfirm")); find(res("benefits.snsPreview")); doubleTap(res("benefits.snsConfirm")); gone(res("beet.join.sheet")); shot("12_got")
             assertEquals(2, PointsStub.count("POST /benefits/sns/sns_kakao/proof")); find(res("beet.bag.pudding")); find(res("beet.good.pudding.state"))
         } finally { instr.removeMonitor(photo) }
-        tap(By.text("초대하기")); find(res("beet.join.sheet")); Thread.sleep(500); shot("12_invite"); tap(res("beet.join.invite")); waitText("debug.target.path", "/events/friend-invite"); back(); find(res("beet.store.content"))
         back(); find(res("benefits.content"))
         openGrow("PEACH_BEAT", 1, "growSnacks" to "", "growStore" to "rejected"); act("beet.store.open"); find(res("beet.store.content")); Thread.sleep(500); shot("12_store_empty_rejected")
         openGrow("PEACH_BEAT", 1, "growStore" to "done", "growFail" to 1); act("beet.store.open"); Thread.sleep(1_000); shot("12_store_error"); tap(By.text("다시 시도")); find(res("beet.store.content")); shot("12_store_done")
@@ -228,7 +247,7 @@ class BeetGrowDeviceTest {
 
     /** 진화 장면의 프레임 — 시작하기 바로 전에 기록을 비우고 끝나면 읽는다. */
     @Test fun 프레임_진화() {
-        for ((form, waters) in listOf("EGG" to 3, "SKY_BEAT" to 7, "SKY_MATE" to 7)) {
+        for ((form, waters) in listOf("EGG" to 4, "SKY_BEAT" to 20, "SKY_MATE" to 30)) {
             openGrow(form, waters); val b = find(res("beet.grow")).visibleCenter; device.executeShellCommand("dumpsys gfxinfo com.muyeon.app reset"); device.click(b.x, b.y); Thread.sleep(5_000)
             val out = device.executeShellCommand("dumpsys gfxinfo com.muyeon.app").lines().filter { l -> listOf("Total frames", "Janky", "percentile", "Number", "HISTOGRAM").any { it in l } && "gpu" !in l }.joinToString(" | ") { it.trim() }
             android.util.Log.i("BeetFrames", "$form $out"); ended("beet.evolve")

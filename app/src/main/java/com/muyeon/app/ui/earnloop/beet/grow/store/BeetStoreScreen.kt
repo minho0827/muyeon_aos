@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,27 +36,39 @@ import com.muyeon.app.ui.points.PointsUiState
 import com.muyeon.app.ui.points.components.PointsEmpty
 import com.muyeon.app.ui.points.components.PointsError
 import com.muyeon.app.ui.points.components.PointsLoading
+import com.muyeon.app.ui.points.shortage.PointShortageHost
+import com.muyeon.app.ui.points.shortage.rememberPointShortage
 import com.muyeon.app.ui.theme.AppColors
 import org.koin.androidx.compose.koinViewModel
 
-/** ★ 2026-12-25 비트 스토어 — 내 간식과 참여하고 받는 간식. 포인트로는 살 수 없다. */
+/** ★ 2026-12-25 비트 스토어 — 내 간식 · 포인트로 사는 간식(★ 12-26) · 참여하고 받는 간식. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BeetStoreScreen(onBack: () -> Unit, onOpenPath: (String) -> Unit, onOpenExternal: (String) -> Unit, viewModel: BeetStoreViewModel = koinViewModel()) {
+fun BeetStoreScreen(onBack: () -> Unit, onOpenPath: (String) -> Unit, onOpenExternal: (String) -> Unit, onInvite: () -> Unit, viewModel: BeetStoreViewModel = koinViewModel()) {
     val s by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var toast by remember { mutableStateOf<MuyeonToastData?>(null) }
     var seq by remember { mutableLongStateOf(0L) }
+    val shortage = rememberPointShortage(onEnough = viewModel::continueBuying)
+    val goInvite by rememberUpdatedState(onInvite)
     BackHandler(onBack = onBack)
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResumed() }
-    LaunchedEffect(viewModel) { viewModel.events.collect { e -> if (e is BeetStoreEvent.Say) toast = MuyeonToastData(++seq, context.getString(e.res, *e.args)) } }
+    LaunchedEffect(viewModel) { 
+        viewModel.events.collect { e ->
+            when (e) {
+                is BeetStoreEvent.Say -> toast = MuyeonToastData(++seq, context.getString(e.res, *e.args))
+                is BeetStoreEvent.Short -> shortage.show(e.shortage)
+                BeetStoreEvent.Invite -> goInvite()
+            }
+        }
+    }
     Box(Modifier.fillMaxSize().background(AppColors.SurfaceMuted).navigationBarsPadding().testTag("beet.store")) {
         Column(Modifier.fillMaxSize()) {
             MainTopBar(title = stringResource(R.string.beet_store_title), primary = false, onBack = onBack)
             PullToRefreshBox(s.refreshing, viewModel::refresh, Modifier.fillMaxSize()) {
                 when (val c = s.content) {
                     PointsUiState.Loading -> PointsLoading(header = false, rows = 4)
-                    is PointsUiState.Content -> BeetStoreContent(c.data, viewModel::join)
+                    is PointsUiState.Content -> BeetStoreContent(c.data, viewModel::buy, viewModel::join)
                     PointsUiState.Empty -> PointsEmpty(stringResource(R.string.beet_store_empty))
                     is PointsUiState.Error -> PointsError(stringResource(R.string.beet_store_error), c.message, viewModel::load)
                 }
@@ -71,11 +84,13 @@ fun BeetStoreScreen(onBack: () -> Unit, onOpenPath: (String) -> Unit, onOpenExte
             good, s.picked, s.uploading, toast?.takeIf { it.seq != before },
             BeetJoinActions(
                 onOpenApp = s.link?.let { link -> { open(link) } }, onPick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, onUpload = viewModel::upload,
-                onInvite = { viewModel.closeJoin(); open(INVITE) }, onClose = { viewModel.closeJoin() },
+                onClose = { viewModel.closeJoin() },
             ),
         )
     }
+    s.buying?.let { pack ->
+        val before = remember(pack.id) { toast?.seq }
+        BeetBuySheet(pack, s.balance, s.paying, toast?.takeIf { it.seq != before }, onPay = viewModel::pay, onClose = { viewModel.closeBuy() })
+    }
+    PointShortageHost(shortage, stringResource(R.string.points_feature_beet_snack))
 }
-
-/** 친구 초대 화면 — 거기서 링크를 보낸다. */
-private const val INVITE = "/events/friend-invite"

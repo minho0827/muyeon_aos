@@ -10,8 +10,6 @@ import com.muyeon.domain.model.points.BenefitBeet
 internal object BeetCare {
     fun full(b: BenefitBeet) = b.goal > 0 && b.cells >= b.goal
     fun canHarvest(b: BenefitBeet, g: BeetGrowth) = b.canHarvest && g.harvestBlock == null
-    /** 하트가 꽉 찬 날에도 물은 줄 수 있다(성장만 는다). */
-    fun canWater(b: BenefitBeet) = !b.wateredToday
     /** 새 감정을 배울 때까지 갔나. */
     fun canLearn(g: BeetGrowth) = g.emotions?.canLearn == true
     fun canGrow(g: BeetGrowth) = canLearn(g) || (g.canEvolve && BeetLook.usable(g.choices).isNotEmpty())
@@ -48,24 +46,19 @@ internal object BeetCare {
 /** 문구 자원과 숫자 하나. */
 internal data class BeetText(@StringRes val res: Int, val n: Int? = null)
 
-/** 간식 버튼 — 지금 사정에 맞는 글과 누를 수 있는지. 누르면 하는 일은 [BeetGrowHandler.snack]. */
-internal sealed class BeetSnackSlot(val text: BeetText, val enabled: Boolean) {
-    data object Done : BeetSnackSlot(BeetText(R.string.beet_grow_snack_done), false)
-    /** 가진 것이 없음 → 비트 스토어. */
-    data object Shop : BeetSnackSlot(BeetText(R.string.beet_grow_snack_get), true)
-    /** 하트가 꽉 차면 줄 수 없다. */
-    class Give(count: Int, full: Boolean) : BeetSnackSlot(BeetText(R.string.beet_grow_snack_count, count), !full)
-    /** 서버에 간식 표가 없을 때 — 그날 미션을 하면 한 번. */
-    class Plain(ready: Boolean) : BeetSnackSlot(BeetText(R.string.beet_grow_snack), ready)
+/** 간식 버튼 — 줄 것이 있으면 [간식 주기]와 [간식 사기], 없으면 [간식 사기] 하나. */
+internal sealed interface BeetSnackSlot {
+    data object Shop : BeetSnackSlot
+    data class Give(val text: BeetText) : BeetSnackSlot
 
     companion object {
         fun of(b: BenefitBeet, g: BeetGrowth): BeetSnackSlot {
             val bag = g.snacks
             return when {
-                b.nutrientToday -> Done
-                bag == null -> Plain(b.nutrientAvailable)
+                // 서버에 간식 표가 없을 때 — 그날 미션을 하면 한 번.
+                bag == null -> if (b.nutrientAvailable && !b.nutrientToday) Give(BeetText(R.string.beet_grow_snack)) else Shop
                 bag.total <= 0 -> Shop
-                else -> Give(bag.total, BeetCare.full(b))
+                else -> Give(BeetText(R.string.beet_grow_snack_count, bag.total))
             }
         }
     }

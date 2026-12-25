@@ -74,6 +74,8 @@ class RegisterUseCase(
     private val repo: AuthRepository,
     /** ★ 2026-12-08 받은 친구 초대 코드 — 있으면 가입 요청에 싣고, 가입되면 지운다. */
     private val invites: com.muyeon.domain.model.invite.InviteCodeStore,
+    /** ★ 2026-12-26 받은 간식 친구 초대 코드 — 위와 따로. */
+    private val snackInvites: com.muyeon.domain.model.invite.SnackInviteCodeStore,
 ) {
     enum class Invalid { MISSING_FIELDS, EMAIL_UNVERIFIED, IDENTITY_MISSING, PASSWORD_SHORT, PASSWORD_MISMATCH, TERMS_MISSING }
     enum class CodeInvalid { EMAIL, CODE }
@@ -102,6 +104,7 @@ class RegisterUseCase(
         email: String, password: String, name: String, phone: String, identity: NiceIdentity?, agreements: Map<String, Boolean>,
     ): ApiResult<LoginSession> {
         val invite = invites.pending()
+        val snack = snackInvites.pending()
         return repo.register(
             email, password, name,
             phone = if (identity != null) null else phone.ifEmpty { null },
@@ -109,7 +112,12 @@ class RegisterUseCase(
             agreements = SignupAgreements.toBody(agreements),
             inviteCode = invite?.code,
             inviteSource = invite?.source?.name,
-        ).also { if (it is ApiResult.Success && invite != null) invites.clear() }
+            snackInviteCode = snack?.code,
+            snackInviteSource = snack?.source?.name,
+        ).also {
+            if (it is ApiResult.Success && invite != null) invites.clear()
+            if (it is ApiResult.Success && snack != null) snackInvites.clear()
+        }
     }
 
     companion object {
@@ -124,6 +132,8 @@ class SocialSignupUseCase(
     private val repo: AuthRepository,
     /** ★ 2026-12-08 받은 친구 초대 코드 — 소셜 신규 가입은 추가정보 저장(social-complete) 때 붙는다. */
     private val invites: com.muyeon.domain.model.invite.InviteCodeStore,
+    /** ★ 2026-12-26 받은 간식 친구 초대 코드 — 위와 따로. */
+    private val snackInvites: com.muyeon.domain.model.invite.SnackInviteCodeStore,
 ) {
     enum class Invalid { NAME, IDENTITY_MISSING }
 
@@ -138,8 +148,11 @@ class SocialSignupUseCase(
 
     suspend operator fun invoke(name: String, identity: NiceIdentity?): ApiResult<String> {
         val invite = invites.pending()
-        return repo.completeSocial(name, identity?.token, invite?.code, invite?.source?.name)
-            .also { if (it is ApiResult.Success && invite != null) invites.clear() }
+        val snack = snackInvites.pending()
+        return repo.completeSocial(name, identity?.token, invite?.code, invite?.source?.name, snack?.code, snack?.source?.name).also {
+            if (it is ApiResult.Success && invite != null) invites.clear()
+            if (it is ApiResult.Success && snack != null) snackInvites.clear()
+        }
     }
 
     private companion object { val DEFAULT_NAMES = setOf("애플회원", "카카오회원") }

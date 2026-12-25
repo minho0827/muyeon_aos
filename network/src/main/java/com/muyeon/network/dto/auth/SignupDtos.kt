@@ -23,6 +23,9 @@ data class RegisterBody(
     /** ★ 2026-12-08 친구 초대 코드(6자리)·받은 경로(APP_LINK·AOS_REFERRER) — 없으면 null(Moshi 기본: null 칸은 보내지 않음). */
     val inviteCode: String? = null,
     val inviteSource: String? = null,
+    /** ★ 2026-12-26 간식 친구 초대 코드·받은 경로 — 위와 따로, 없으면 빠진다. */
+    val snackInviteCode: String? = null,
+    val snackInviteSource: String? = null,
 )
 
 /** PATCH /auth/me/social-complete — ★ 12-08 [inviteCode]·[inviteSource] 는 RegisterBody 와 같다(없으면 빠짐). */
@@ -32,6 +35,9 @@ data class SocialCompleteBody(
     val identityToken: String? = null,
     val inviteCode: String? = null,
     val inviteSource: String? = null,
+    /** ★ 2026-12-26 간식 친구 초대 코드·받은 경로 — 위와 따로, 없으면 빠진다. */
+    val snackInviteCode: String? = null,
+    val snackInviteSource: String? = null,
 )
 
 /** GET /identity/nice/config */

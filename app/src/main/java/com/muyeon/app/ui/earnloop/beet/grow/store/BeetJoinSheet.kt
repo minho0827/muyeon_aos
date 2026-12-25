@@ -38,9 +38,9 @@ import com.muyeon.app.ui.theme.AppTypography
 import com.muyeon.app.ui.theme.Dimensions
 
 /** 참여 시트에서 누르는 것. [onOpenApp] 이 null 이면 열 주소를 아직 모른다(버튼을 숨긴다). */
-internal class BeetJoinActions(val onOpenApp: (() -> Unit)?, val onPick: () -> Unit, val onUpload: () -> Unit, val onInvite: () -> Unit, val onClose: () -> Unit)
+internal class BeetJoinActions(val onOpenApp: (() -> Unit)?, val onPick: () -> Unit, val onUpload: () -> Unit, val onClose: () -> Unit)
 
-/** 참여하고 간식 받기 — 방법([BeetGood.How])마다 안내와 버튼이 다르고, 캡처를 고르면 미리 보기로 바뀐다. */
+/** 참여하고 간식 받기 — 캡처를 고르면 미리 보기로 바뀐다. 친구 초대는 시트 없이 초대 화면으로 간다. */
 @Composable
 internal fun BeetJoinSheet(good: BeetGood, picked: String?, uploading: Boolean, toast: MuyeonToastData?, on: BeetJoinActions) = BeetSheetFrame("beet.join.sheet", on.onClose, locked = uploading) {
     Box(Modifier.weight(1f, fill = false)) {
@@ -63,7 +63,7 @@ private fun BeetJoinGuide(good: BeetGood, on: BeetJoinActions) {
         Text(stringResource(R.string.beet_store_good, good.name, good.amount), style = AppTypography.Title20, color = AppColors.TextHead, modifier = Modifier.padding(top = 6.dp).testTag("beet.join.title"))
         Text(good.event, style = AppTypography.Body14, color = AppColors.TextSub, textAlign = TextAlign.Center)
     }
-    when (good.how) { BeetGood.How.PROOF -> BeetProofGuide(good, on); BeetGood.How.EACH -> BeetInviteGuide(on) }
+    BeetProofGuide(good, on)
     BeetTextButton(stringResource(R.string.beet_store_later), on.onClose, "beet.join.later")
 }
 
@@ -73,13 +73,6 @@ private fun BeetProofGuide(good: BeetGood, on: BeetJoinActions) = Column(vertica
     BeetJoinLead(if (good.amount > 1) stringResource(R.string.beet_store_proof_lead, good.amount - 1) else stringResource(R.string.beet_store_proof_lead_one))
     on.onOpenApp?.let { BeetButton(stringResource(R.string.beet_store_open_app, good.appName.orEmpty()), it, look = BeetButtonLook.LINE, tag = "beet.join.open") }
     BeetButton(stringResource(R.string.beet_store_upload), on.onPick, tag = "beet.join.upload")
-}
-
-@Composable
-private fun BeetInviteGuide(on: BeetJoinActions) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-    BeetJoinSteps(R.array.beet_store_invite_steps)
-    BeetJoinLead(stringResource(R.string.beet_store_invite_lead))
-    BeetButton(stringResource(R.string.beet_store_invite), on.onInvite, tag = "beet.join.invite")
 }
 
 @Composable

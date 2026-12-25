@@ -35,7 +35,7 @@ class PointsReasonTextTest {
     @Test fun `12개 기능 모두 이름이 있다`() {
         listOf(
             "QUOTE_SEND", "LESSON_REQUEST", "LESSON_REQUEST_BROADCAST", "POSTING", "RESUME_VIEW", "SUB_DISPATCH",
-            "AI_TEXT", "AI_IMAGE", "AUTO_QUOTE", "POSTING_BUMP", "REMIND", "POSTING_POWER",
+            "AI_TEXT", "AI_IMAGE", "AUTO_QUOTE", "BEET_SNACK", "POSTING_BUMP", "REMIND", "POSTING_POWER",
         ).forEach { assert(PointShortageState.featureLabel(it) != null) { it } }
     }
 }

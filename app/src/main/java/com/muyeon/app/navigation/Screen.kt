@@ -123,6 +123,8 @@ sealed class Screen(val route: String) {
     data object LessonPromo : Screen("benefits/promo")
     /** ★ 2026-12-25 비트 스토어(혜택 화면의 비트 키우기에서). */
     data object BeetStore : Screen("benefits/beet-store")
+    /** ★ 2026-12-26 간식 친구 초대(비트 스토어의 하트 케이크에서). */
+    data object SnackInvite : Screen("benefits/snack-invite")
 
     /** ★ 2026-12-14 강사 MY › 예약금 정산 · 정산 계좌(앱 화면 — 웹 경로 /my/depositSettlements · /my/payoutAccount). */
     data object DepositSettlements : Screen("my/depositSettlements")

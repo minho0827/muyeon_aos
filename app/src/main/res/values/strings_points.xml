@@ -198,6 +198,7 @@
     <string name="points_feature_ai_text">AI 글 만들기</string>
     <string name="points_feature_ai_image">AI 이미지 만들기</string>
     <string name="points_feature_auto_quote">자동 견적</string>
+    <string name="points_feature_beet_snack">비트 간식</string>
     <string name="points_reward_title">+%1$sP 적립</string>
     <string name="points_reward_teacher">강사 프로필 등록</string>
     <string name="points_reward_dancer">무용수 프로필 등록</string>

@@ -79,10 +79,12 @@ val domainModule = module {
     factory { com.muyeon.domain.usecase.auth.AgreeTermsUseCase(get()) }
     // ★ 2026-11-08 [b1] 가입·소셜 추가정보·본인확인·가입 직후 회원유형
     factory { com.muyeon.domain.usecase.auth.SignupIdentityUseCase(get()) }
-    factory { com.muyeon.domain.usecase.auth.RegisterUseCase(get(), get()) }
-    factory { com.muyeon.domain.usecase.auth.SocialSignupUseCase(get(), get()) }
+    factory { com.muyeon.domain.usecase.auth.RegisterUseCase(get(), get(), get()) }
+    factory { com.muyeon.domain.usecase.auth.SocialSignupUseCase(get(), get(), get()) }
     // ★ 2026-12-08 친구 초대 — 받은 초대 코드 보관소(앱 링크·설치 referrer 가 넣고 가입 유스케이스가 꺼낸다).
     single { com.muyeon.domain.model.invite.InviteCodeStore(get()) }
+    // ★ 2026-12-26 간식 친구 초대 — 위와 따로 보관한다.
+    single { com.muyeon.domain.model.invite.SnackInviteCodeStore(get()) }
     factory { com.muyeon.domain.usecase.auth.CompleteRoleOnboardingUseCase(get()) }
     // 경력·자격 확인
     factory { com.muyeon.domain.usecase.credential.CredentialsUseCase(get()) }

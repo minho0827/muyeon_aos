@@ -408,7 +408,11 @@ fun AppNavHost(
                 onBack = { if (top()) navController.popBackStack() },
                 onOpenPath = { p -> if (top()) onOpenPath(p) },
                 onOpenExternal = { url -> if (top()) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) } },
+                onInvite = { if (top()) navController.navigate(Screen.SnackInvite.route) },
             )
+        }
+        composable(Screen.SnackInvite.route) { entry ->
+            com.muyeon.app.ui.earnloop.beet.invite.SnackInviteScreen(onBack = { if (navController.currentBackStackEntry == entry) navController.popBackStack() })
         }
         // ★ 2026-12-17 포인트 계속 모으기 A안 — 무용 질문 묶음(안쪽 이동은 DanceQnaHost) · 내 레슨 홍보. 돌아가면 혜택이 다시 받는다.
         composable(Screen.DanceQna.route) { entry ->

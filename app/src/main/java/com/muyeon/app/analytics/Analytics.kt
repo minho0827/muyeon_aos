@@ -237,6 +237,8 @@ object Analytics {
                 q["aid"]?.let { props.put("webAid", it) }
                 // ★ 2026-12-08 친구 초대 — 웹이 스토어 링크 referrer 에 붙인 inv=<코드>. 이미 보관한 코드(앱 링크)가 있으면 덮지 않는다.
                 saveInviteFromReferrer(referrer)
+                // ★ 2026-12-26 간식 친구 초대 — sinv=<코드>.
+                saveSnackInviteFromReferrer(referrer)
                 // 로그가 없던 옛 버전에서 업데이트한 첫 실행 — 서버가 새 설치로 세지 않는다.
                 if (isUpgrade()) props.put("upgrade", true)
                 referrer?.let { props.put("referrer", it.take(200)) }
@@ -263,6 +265,14 @@ object Analytics {
         runCatching {
             org.koin.java.KoinJavaComponent.get<com.muyeon.domain.model.invite.InviteCodeStore>(com.muyeon.domain.model.invite.InviteCodeStore::class.java)
                 .save(code, com.muyeon.domain.model.invite.InviteSource.AOS_REFERRER, overwrite = false)
+        }
+    }
+
+    private fun saveSnackInviteFromReferrer(referrer: String?) {
+        val code = com.muyeon.domain.model.invite.SnackInviteCodeRules.codeFromReferrer(referrer) ?: return
+        runCatching {
+            org.koin.java.KoinJavaComponent.get<com.muyeon.domain.model.invite.SnackInviteCodeStore>(com.muyeon.domain.model.invite.SnackInviteCodeStore::class.java)
+                .save(code, com.muyeon.domain.model.invite.SnackInviteSource.AOS_REFERRER, overwrite = false)
         }
     }
 

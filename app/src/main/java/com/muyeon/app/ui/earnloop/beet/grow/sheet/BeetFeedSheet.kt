@@ -27,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.muyeon.app.R
+import com.muyeon.app.ui.common.MuyeonTone
 import com.muyeon.app.ui.earnloop.beet.grow.card.BeetTextButton
 import com.muyeon.app.ui.earnloop.beet.grow.card.beetPress
 import com.muyeon.app.ui.earnloop.beet.grow.store.BeetSnackArt
@@ -60,6 +61,7 @@ private fun BeetFeedTile(s: BeetSnack, modifier: Modifier, onClick: () -> Unit) 
     ) {
         Image(painterResource(BeetSnackArt.of(s.code)), null, Modifier.size(54.dp))
         Text(s.name, style = AppTypography.Chip14Selected, color = AppColors.TextHead, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
+        Text(stringResource(R.string.beet_grow_feed_power, s.power), style = AppTypography.Sub13SemiBold, color = MuyeonTone.OR700, maxLines = 1, modifier = Modifier.testTag("beet.feed.${s.code}.power"))
         Text(stringResource(R.string.beet_grow_snack_n, s.count), style = AppTypography.Sub13, color = AppColors.TextSub)
     }
 }

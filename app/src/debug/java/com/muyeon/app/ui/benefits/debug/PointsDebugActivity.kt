@@ -252,8 +252,9 @@ class PointsDebugActivity : ResultActivity() {
             }
             composable("beetStore") { entry ->
                 val open = { p: String -> if (nav.currentBackStackEntry == entry) nav.navigate("target?path=" + android.net.Uri.encode(p)) }
-                com.muyeon.app.ui.earnloop.beet.grow.store.BeetStoreScreen(onBack = { if (nav.currentBackStackEntry == entry) nav.popBackStack() }, onOpenPath = open, onOpenExternal = open)
+                com.muyeon.app.ui.earnloop.beet.grow.store.BeetStoreScreen(onBack = { if (nav.currentBackStackEntry == entry) nav.popBackStack() }, onOpenPath = open, onOpenExternal = open, onInvite = { if (nav.currentBackStackEntry == entry) nav.navigate("snackInvite") })
             }
+            composable("snackInvite") { entry -> com.muyeon.app.ui.earnloop.beet.invite.SnackInviteScreen(onBack = { if (nav.currentBackStackEntry == entry) nav.popBackStack() }) }
             composable("target?path={path}") { entry ->
                 val path = entry.arguments?.getString("path").orEmpty()
                 val back = { if (nav.currentBackStackEntry == entry) nav.popBackStack() }
@@ -430,6 +431,7 @@ class PointsDebugActivity : ResultActivity() {
         form = i.getStringExtra("grow"), waters = i.getIntExtra("growWaters", 0), owner = (i.getStringExtra("growOwner") ?: "봄이").ifBlank { null }, name = i.getStringExtra("growName"),
         feels = i.getIntExtra("growFeels", 0), snacks = (i.getStringExtra("growSnacks") ?: "jelly=3").takeIf { it != "none" }, cells = i.getIntExtra("growCells", 5),
         watered = i.getBooleanExtra("growWatered", false), fed = i.getBooleanExtra("growFed", false), block = i.getStringExtra("growBlock"), fail = i.getIntExtra("growFail", 0), store = i.getStringExtra("growStore") ?: "open",
+        buy = i.getStringExtra("growBuy") ?: "ok", lost = i.getBooleanExtra("growLost", false), invite = i.getStringExtra("growInvite") ?: "ok",
     )
 
     private fun configOf(i: Intent) = PointsStub.Config(

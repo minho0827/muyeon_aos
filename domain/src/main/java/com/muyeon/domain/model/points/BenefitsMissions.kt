@@ -134,14 +134,14 @@ data class BeetEmotion(val code: String, val name: String, val hint: String)
 /** 마스터의 감정 — 못 배운 감정은 개수만 안다. */
 data class BeetEmotions(val have: Int, val total: Int, val learned: List<BeetEmotion>, val canLearn: Boolean)
 
-/** 가진 간식. */
-data class BeetSnack(val code: String, val name: String, val count: Int)
+/** 가진 간식. [power] = 하나로 차는 하트(성장도 같은 수). */
+data class BeetSnack(val code: String, val name: String, val count: Int, val power: Int = 1)
 data class BeetSnacks(val total: Int, val items: List<BeetSnack>)
 
-/** 하트가 다 찼는데 지금 포인트로 못 바꾸는 이유 — 이때도 물은 줄 수 있다. */
+/** 하트가 다 찼는데 지금 포인트로 못 바꾸는 이유 — 이때도 간식은 줄 수 있다(성장만 는다). */
 enum class BeetHarvestBlock { WEEK, MONTH }
 
-/** ★ 2026-12-25 지금 키우는 비트. [waters]/[waterNeed] = 이 단계(마스터는 다음 감정)에서 준 물 — 더 할 것이 없으면 0. */
+/** ★ 2026-12-25 지금 키우는 비트. [waters]/[waterNeed] = 이 단계(마스터는 다음 감정)에서 준 간식 / 줘야 할 간식 — 더 할 것이 없으면 0. */
 data class BeetGrowth(
     val form: BeetForm,
     /** 회원이 지은 이름(없으면 null). */

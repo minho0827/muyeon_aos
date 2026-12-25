@@ -13,7 +13,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import com.muyeon.app.ui.bit.character.rememberReduceMotion
 import kotlinx.coroutines.delay
 
-/** 숫자([count])가 늘면 톡 튀어나온다(.3 → 1.45 → 1, 0.42초). [waitMs] 는 물방울이나 간식이 닿을 때까지. */
+/** 숫자([count])가 늘면 톡 튀어나온다(.3 → 1.45 → 1, 0.42초). [waitMs] 는 간식이 닿을 때까지. */
 internal fun Modifier.beetPop(count: Int, waitMs: Int = 0): Modifier = composed {
     val still = rememberReduceMotion()
     val scale = remember { Animatable(1f) }

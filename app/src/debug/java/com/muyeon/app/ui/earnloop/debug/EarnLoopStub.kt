@@ -77,7 +77,7 @@ object EarnLoopStub {
         return when {
             path == "/benefits/beet" -> if (!on) 200 to """{"enabled":false}""" else 200 to beet().toString()
             path in GrowStub.PATHS -> if (!on) NOT_FOUND else GrowStub.route(path, sent) ?: NOT_FOUND
-            path.startsWith("/benefits/beet/") && method == "POST" -> if (!on) NOT_FOUND else beetAct(path.substringAfterLast('/'), JSONObject(sent.ifBlank { "{}" }).optString("snack").ifBlank { null })
+            path.startsWith("/benefits/beet/") && method == "POST" -> if (!on) NOT_FOUND else JSONObject(sent.ifBlank { "{}" }).let { beetAct(path.substringAfterLast('/'), it.optString("snack").ifBlank { null }, it.optString("order").ifBlank { null }) }
             path == "/benefits/pickup" && method == "POST" -> if (!on) NOT_FOUND else pickup()
             path == "/benefits/pickup/reminder" && method == "POST" -> when {
                 !on -> NOT_FOUND
@@ -140,18 +140,16 @@ object EarnLoopStub {
 
     private fun growth() = GrowStub.view()?.put("harvestBlock", GrowStub.block?.takeIf { cells >= 7 } ?: JSONObject.NULL)
 
-    private fun beetAct(action: String, snack: String?): Pair<Int, String> {
+    private fun beetAct(action: String, snack: String?, order: String?): Pair<Int, String> {
         if (config.identity) return 200 to """{"status":"ineligible","reason":"identity"}"""
         val goal = 7
         val status = when (action) {
-            "water" -> when { watered -> "already"; cells >= goal && !GrowStub.on -> "full"; else -> { watered = true; cells = minOf(goal, cells + 1); GrowStub.water(); "ok" } }
-            "nutrient" -> when {
-                nutrient -> "already"; cells >= goal -> "full"
-                else -> when (GrowStub.use(snack)) { false -> "no_snack"; null -> if (config.mission) feed() else "no_mission"; true -> feed() }
-            }
+            "water" -> when { watered -> "already"; cells >= goal -> "full"; else -> { watered = true; cells++; "ok" } }
+            "nutrient" -> GrowStub.give(snack, order)?.let { (s, power) -> cells = minOf(goal, cells + power); s } ?: when { nutrient -> "already"; cells >= goal -> "full"; config.mission -> feed(); else -> "no_mission" }
             "harvest" -> when { cells < goal -> "not_ready"; weekHarvests >= 2 -> "week_cap"; GrowStub.block == "month_cap" -> "month_cap"; else -> { cells = 0; stage++; harvests++; weekHarvests++; "ok" } }
             else -> return NOT_FOUND
         }
+        if (action == "nutrient" && status == "ok" && GrowStub.drop()) return -1 to ""
         val amount = if (action == "harvest" && status == "ok") 300 else 0
         if (amount > 0) com.muyeon.app.ui.benefits.debug.PointsStub.addBalance(amount.toLong())
         return 200 to JSONObject().put("status", status).put("cells", cells).put("goal", goal).put("stage", stage).put("canHarvest", cells >= goal)

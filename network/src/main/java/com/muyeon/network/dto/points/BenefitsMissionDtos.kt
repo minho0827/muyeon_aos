@@ -240,8 +240,8 @@ data class BeetSnacksDto(val total: Int? = null, val items: List<BeetSnackDto>? 
 }
 
 @JsonClass(generateAdapter = true)
-data class BeetSnackDto(val code: String? = null, val name: String? = null, val count: Int? = null) {
-    fun toDomain() = code?.takeIf { it.isNotBlank() && (count ?: 0) > 0 }?.let { BeetSnack(it, name.orEmpty(), count ?: 0) }
+data class BeetSnackDto(val code: String? = null, val name: String? = null, val count: Int? = null, val power: Int? = null) {
+    fun toDomain() = code?.takeIf { it.isNotBlank() && (count ?: 0) > 0 }?.let { BeetSnack(it, name.orEmpty(), count ?: 0, (power ?: 1).coerceAtLeast(1)) }
 }
 
 @JsonClass(generateAdapter = true)

@@ -66,6 +66,7 @@ class BenefitsViewModel(
 
     private var gen = 0
     private var rewardSeq = 0L
+    private val feeds = com.muyeon.app.ui.earnloop.beet.BeetOrders()
     /** 미션 [참여]로 다른 화면에 갔다 — 돌아오면(다시 보이면) 조용히 다시 받는다. */
     private var wentOut = false
     private var lastGoAt = Long.MIN_VALUE / 2
@@ -334,7 +335,7 @@ class BenefitsViewModel(
 
     /**
      * 비트 [물 주기] · [영양제] · [수확] — 하나 보내는 동안 다른 버튼도 막는다. 성공하면 그 자리에서 바로 바꾸고 다시 받는다.
-     *  ★ 12-25 키우는 비트가 있으면 하트가 꽉 차도 물을 주고, 간식은 [snack] 하나를 골라 준다.
+     *  ★ 12-26 키우는 비트가 있으면 물 주기는 없고, [snack] 하나를 골라 하루에 몇 개든 준다(누를 때마다 다른 번호 — [BeetOrders]).
      */
     fun beet(action: String, snack: String? = null) {
         val s = _state.value
@@ -342,14 +343,18 @@ class BenefitsViewModel(
         if (s.beetBusy != null || s.beetGrow.busy || b.note != null || !beetAllowed(b, action, snack)) return
         _state.update { it.copy(beetBusy = action) }
         viewModelScope.launch {
-            earn.beetAct(action, snack).onSuccess { r ->
-                if (r.ok) {
-                    val after = beetAfter(b, action, snack, r)
+            val ticket = snack?.let(feeds::of)
+            earn.beetAct(action, snack, ticket?.order).onSuccess { r ->
+                snack?.let(feeds::heard)
+                // 답을 못 들은 간식이 사실은 들어갔다 — 준 것으로 보이고, 숫자는 다시 받는다.
+                val before = ticket?.again == true && r.status in GIVEN_BEFORE
+                if (r.ok || before) {
+                    val after = if (before) b else beetAfter(b, action, snack, r)
                     _state.update { st -> st.copy(beetAnim = beetAnim(b, after, action, snack, r.amount), content = st.content.mapContent { info -> info.copy(beet = after) }) }
                     if (action == BEET_HARVEST && r.amount > 0) beetPaid(b, r)
                 } else toast(BenefitsToast.Res(if (b.growth == null) beetStatusText(r.status) else growStatusText(r.status)))
                 fetch(pull = true)
-            }.onFailure { toast(BenefitsToast.Failed(it.message.orEmpty())) }
+            }.onFailure { e -> if (snack != null && ticket != null) feeds.failed(snack, ticket.order, e); toast(BenefitsToast.Failed(e.message.orEmpty())) }
             _state.update { it.copy(beetBusy = null) }
         }
     }
@@ -357,8 +362,8 @@ class BenefitsViewModel(
     private fun beetAllowed(b: BenefitBeet, action: String, snack: String?): Boolean {
         val g = b.growth
         return when (action) {
-            BEET_WATER -> !b.wateredToday && (g != null || !b.canHarvest)
-            BEET_NUTRIENT -> !b.nutrientToday && if (g?.snacks == null) b.nutrientAvailable && !b.canHarvest else snack != null && !BeetCare.full(b)
+            BEET_WATER -> g == null && !b.wateredToday && !b.canHarvest
+            BEET_NUTRIENT -> if (g?.snacks == null) !b.nutrientToday && b.nutrientAvailable && !b.canHarvest else snack != null && !BeetCare.canHarvest(b, g)
             BEET_HARVEST -> if (g == null) b.canHarvest else BeetCare.canHarvest(b, g)
             else -> false
         }
@@ -367,17 +372,16 @@ class BenefitsViewModel(
     private fun beetAfter(b: BenefitBeet, action: String, snack: String?, r: BeetActResult): BenefitBeet = if (action == BEET_HARVEST) {
         b.copy(cells = 0, stage = r.stage ?: (b.stage + 1), canHarvest = false, harvestCount = b.harvestCount + 1, weekHarvests = b.weekHarvests + 1)
     } else {
-        val water = action == BEET_WATER
+        val water = action == BEET_WATER; val power = b.growth?.snacks?.items?.firstOrNull { it.code == snack }?.power ?: 1
         b.copy(
-            cells = r.cells ?: (b.cells + 1).coerceAtMost(b.goal), canHarvest = r.canHarvest, wateredToday = b.wateredToday || water, nutrientToday = b.nutrientToday || !water,
-            growth = b.growth?.let { g -> if (water) g.copy(waters = (g.waters + 1).coerceAtMost(g.waterNeed)) else g.copy(snacks = g.snacks?.minus(snack)) },
+            cells = r.cells ?: (b.cells + power).coerceAtMost(b.goal), canHarvest = r.canHarvest, wateredToday = b.wateredToday || water, nutrientToday = b.nutrientToday || !water,
+            growth = b.growth?.let { g -> g.copy(waters = (g.waters + power).coerceAtMost(g.waterNeed), snacks = g.snacks?.minus(snack)) },
         )
     }
 
     private fun beetAnim(before: BenefitBeet, after: BenefitBeet, action: String, snack: String?, amount: Long): BeetAnim {
-        val act = before.growth?.let { g ->
-            BeetMood.pick(CUES.getValue(action), BeetCare.learned(g), oneLeft = after.cells != before.cells && after.goal - after.cells == 1)
-        }
+        val cue = if (action == BEET_HARVEST) BeetMood.Cue.HARVEST else BeetMood.Cue.SNACK
+        val act = before.growth?.let { g -> BeetMood.pick(cue, BeetCare.learned(g), oneLeft = after.cells != before.cells && after.goal - after.cells == 1) }
         return BeetAnim(++rewardSeq, action, if (action == BEET_HARVEST) amount else 0, act, snack)
     }
 
@@ -534,6 +538,8 @@ class BenefitsViewModel(
         when (r) {
             is ApiResult.Success -> {
                 access.put(r.data)
+                // 새 숫자를 봤으니 다음에 누르는 간식은 새로 주는 것이다.
+                if (_state.value.beetBusy == null) feeds.clear()
                 _state.update {
                     it.copy(
                         content = PointsUiState.Content(r.data),
@@ -569,7 +575,8 @@ class BenefitsViewModel(
         const val BEET_HARVEST = "harvest"
         /** ★ 12-25 감정만 보여 준다. */
         const val BEET_MOOD = "mood"
-        private val CUES = mapOf(BEET_WATER to BeetMood.Cue.WATER, BEET_NUTRIENT to BeetMood.Cue.SNACK, BEET_HARVEST to BeetMood.Cue.HARVEST)
+        /** 다시 보낸 간식이 이미 들어가 있을 때의 답 — 마지막 하나였으면 no_snack. */
+        private val GIVEN_BEFORE = setOf("already", "no_snack")
 
         fun goalOf(saved: SavedStateHandle): CollectGoal? {
             val req = saved.get<Any>(ARG_REQUIRED)?.toString()?.toLongOrNull() ?: return null

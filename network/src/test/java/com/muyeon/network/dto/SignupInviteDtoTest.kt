@@ -19,6 +19,13 @@ class SignupInviteDtoTest {
         assertFalse(social.contains("invite"))
     }
 
+    @Test fun `간식 초대 코드는 따로 싣고 없으면 빠진다`() {
+        val reg = moshi.adapter(RegisterBody::class.java).toJson(RegisterBody("a@b.co", "pw", "n", agreements = mapOf("terms" to true), snackInviteCode = "AB3DEF", snackInviteSource = "APP_LINK"))
+        assertTrue(reg.contains("\"snackInviteCode\":\"AB3DEF\"")); assertTrue(reg.contains("\"snackInviteSource\":\"APP_LINK\"")); assertFalse(reg.contains("\"inviteCode\""))
+        val social = moshi.adapter(SocialCompleteBody::class.java).toJson(SocialCompleteBody("n", snackInviteCode = "XYZ234", snackInviteSource = "AOS_REFERRER"))
+        assertTrue(social.contains("\"snackInviteCode\":\"XYZ234\"")); assertTrue(social.contains("\"snackInviteSource\":\"AOS_REFERRER\""))
+    }
+
     @Test fun `초대 코드 있으면 싣는다`() {
         val reg = moshi.adapter(RegisterBody::class.java)
             .toJson(RegisterBody("a@b.co", "pw", "n", agreements = mapOf("terms" to true), inviteCode = "AB3DEF", inviteSource = "APP_LINK"))

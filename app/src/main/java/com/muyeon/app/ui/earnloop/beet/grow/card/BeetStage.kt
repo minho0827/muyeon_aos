@@ -5,13 +5,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,12 +22,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -52,7 +46,7 @@ import kotlin.math.abs
 import kotlin.math.sign
 import kotlinx.coroutines.delay
 
-/** 비트가 사는 판 — 톡 누르기 · 쓰다듬기 · 물 · 간식 반응. [active] 가 아니면 멈춘다. */
+/** 비트가 사는 판 — 톡 누르기 · 쓰다듬기 · 간식 반응. [active] 가 아니면 멈춘다. */
 @Composable
 internal fun BeetStage(growth: BeetGrowth, look: BeetLook, anim: BeetAnim?, active: Boolean, popMs: Int, onAnimDone: (Long) -> Unit) {
     val soft by animateColorAsState(look.soft, tween(500), label = "beet.soft")
@@ -72,7 +66,7 @@ internal fun BeetStage(growth: BeetGrowth, look: BeetLook, anim: BeetAnim?, acti
             BeetPet(look, pet, Modifier.width(PET_W))
             Text(growth.form.name, style = AppTypography.Title18, color = AppColors.TextHead, textAlign = TextAlign.Center, modifier = Modifier.padding(top = Dimensions.spacingS).testTag("beet.name"))
             Text(BeetCare.sub(growth).text(), style = AppTypography.Body14, color = AppColors.TextSub, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 2.dp).testTag("beet.sub"))
-            BeetWaters(growth.waters, growth.waterNeed, look.strong, popMs)
+            BeetFed(growth.waters, growth.waterNeed, look.strong, popMs)
         }
         effect?.let { a -> key(a.id) { BeetEffect(a) } }
     }
@@ -87,21 +81,8 @@ private fun BeetReaction(anim: BeetAnim?, onDone: (Long) -> Unit, play: suspend 
 
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.BeetEffect(a: BeetAnim) = when (a.kind) {
-    BenefitsViewModel.BEET_WATER -> BeetRain()
     BenefitsViewModel.BEET_NUTRIENT -> BeetBite(a.snack)
     else -> Unit
-}
-
-/** 성장 칸 — 더 할 것이 없으면 자리만 둔다. */
-@Composable
-private fun BeetWaters(have: Int, need: Int, strong: Color, popMs: Int) {
-    val say = stringResource(R.string.beet_grow_waters, need, have)
-    Row(
-        Modifier.padding(top = 10.dp).heightIn(min = 8.dp).then(if (need > 0) Modifier.testTag("beet.waters").semantics { contentDescription = say } else Modifier),
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        repeat(need) { i -> Box(Modifier.beetPop(if (i < have) 1 else 0, popMs).width(24.dp).height(8.dp).background(if (i < have) strong else AppColors.Surface, RoundedCornerShape(4.dp))) }
-    }
 }
 
 /** 옆으로 24dp 넘게 끌면 쓰다듬기 한 번, 그냥 떼면 톡. 위아래로 끌면 화면이 움직인다. */

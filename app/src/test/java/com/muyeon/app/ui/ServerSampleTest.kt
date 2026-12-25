@@ -35,6 +35,8 @@ class ServerSampleTest {
         val store = BeetStore.parse(sample("store"))
         assertEquals(3, store.snacks.total)
         assertEquals(listOf("pudding", "cake"), store.goods.map { it.code })
+        assertEquals(listOf(100L, 450L, 800L), store.packs.map { it.price })
+        assertEquals(7, store.goods.last().power)
         val grown = BeetGrowResult.parse(sample("evolve"))
         assertTrue(grown.ok)
         assertEquals("PEACH", grown.to?.path)

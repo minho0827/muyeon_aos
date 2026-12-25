@@ -64,13 +64,55 @@ data class BeetDex(val items: List<BeetDexItem>, val have: Int, val total: Int) 
 }
 data class BeetDexItem(val stage: Int, val form: BeetForm?)
 
-/** ★ 12-25 GET /benefits/beet/store — 비트 스토어. */
-data class BeetStore(val snacks: BeetSnacks, val goods: List<BeetGood>) {
+/** ★ 12-25 GET /benefits/beet/store — 비트 스토어. ★ 12-26 [packs] = 포인트로 사는 묶음(없으면 빈 목록). */
+data class BeetStore(val snacks: BeetSnacks, val goods: List<BeetGood>, val packs: List<BeetPack> = emptyList()) {
     companion object {
         fun parse(text: String): BeetStore = JSONObject(text).let { o ->
-            val s = o.optJSONObject("snacks")
-            val items = s?.optJSONArray("items").objects().mapNotNull { i -> i.str("code")?.let { BeetSnack(it, i.str("name") ?: "", i.optInt("count")) } }.filter { it.count > 0 }
-            BeetStore(BeetSnacks(s?.optInt("total") ?: 0, items), o.optJSONArray("goods").objects().mapNotNull(BeetGood::parse))
+            BeetStore(o.optJSONObject("snacks").beetSnacks(), o.optJSONArray("goods").objects().mapNotNull(BeetGood::parse), o.optJSONArray("packs").objects().mapNotNull(BeetPack::parse))
+        }
+    }
+}
+
+private fun JSONObject?.beetSnacks(): BeetSnacks {
+    val items = this?.optJSONArray("items").objects().mapNotNull { i -> i.str("code")?.let { BeetSnack(it, i.str("name") ?: "", i.optInt("count"), i.power()) } }.filter { it.count > 0 }
+    return BeetSnacks(this?.optInt("total") ?: 0, items)
+}
+private fun JSONObject.power(): Int = optInt("power", 1).coerceAtLeast(1)
+
+/** ★ 12-26 포인트로 사는 묶음. */
+data class BeetPack(val id: Int, val snack: String, val name: String, val count: Int, val price: Long) {
+    companion object {
+        internal fun parse(o: JSONObject): BeetPack? {
+            val count = o.optInt("count"); val price = o.optLong("price")
+            return if (count <= 0 || price <= 0) null else BeetPack(o.optInt("id"), o.str("snack") ?: return null, o.str("name") ?: "", count, price)
+        }
+    }
+}
+
+/** ★ 12-26 POST /benefits/beet/snacks/buy. status: ok | changed(값이 바뀜) | closed(팔지 않음) | ineligible. */
+data class BeetBuyResult(val status: String, val snacks: BeetSnacks?, val balance: Long?) {
+    companion object {
+        fun parse(text: String): BeetBuyResult = JSONObject(text).let { o -> BeetBuyResult(o.optString("status", "error"), o.optJSONObject("snacks")?.beetSnacks(), o.lng("balance")) }
+    }
+}
+
+/** ★ 12-26 GET /snack-invites/me — 간식 친구 초대. [every] 명마다 [snack] 하나, [towardNext] = 다음 간식까지 센 친구. */
+data class SnackInvites(
+    val active: Boolean, val link: String, val snack: Prize, val every: Int, val cakes: Int, val towardNext: Int, val monthCount: Int, val monthMax: Int, val friends: List<Friend>,
+) {
+    data class Prize(val code: String, val name: String, val power: Int)
+    data class Friend(val name: String, val joinedAt: String?, val state: State)
+    enum class State { DONE, WAITING, EXCLUDED }
+
+    companion object {
+        /** 링크나 간식이 없으면 초대할 수 없다 → null. */
+        fun parse(text: String): SnackInvites? = JSONObject(text).let { o ->
+            val s = o.optJSONObject("snack") ?: return null
+            SnackInvites(
+                o.optBoolean("active"), o.str("link") ?: return null, Prize(s.str("code") ?: return null, s.str("name") ?: "", s.power()), o.optInt("every", 2).coerceAtLeast(1),
+                o.optInt("cakes"), o.optInt("towardNext"), o.optInt("monthCount"), o.optInt("monthMax"),
+                o.optJSONArray("friends").objects().map { f -> Friend(f.str("name") ?: "", f.str("joinedAt"), State.entries.firstOrNull { it.name == f.str("state")?.uppercase() } ?: State.EXCLUDED) },
+            )
         }
     }
 }
@@ -78,10 +120,10 @@ data class BeetStore(val snacks: BeetSnacks, val goods: List<BeetGood>) {
 /** 참여하고 받는 간식 한 줄. */
 data class BeetGood(
     val code: String, val name: String, val amount: Int, val event: String, val appName: String?, val action: String, val often: String,
-    val how: How, val missionCode: String?, val state: State,
+    val how: How, val missionCode: String?, val state: State, val power: Int = 1,
 ) {
-    /** PROOF = 캡처를 올리면 하나 먼저, 확인 뒤 나머지 · EACH = 친구가 가입할 때마다. */
-    enum class How { PROOF, EACH }
+    /** PROOF = 캡처를 올리면 하나 먼저, 확인 뒤 나머지 · FRIENDS = 간식 친구 초대 화면에서. */
+    enum class How { PROOF, FRIENDS }
     enum class State { OPEN, WAITING, DONE, REJECTED }
 
     companion object {
@@ -90,7 +132,7 @@ data class BeetGood(
             val how = How.entries.firstOrNull { it.name == o.str("how") } ?: return null
             return BeetGood(
                 o.str("code") ?: return null, o.str("name") ?: "", o.optInt("amount"), o.str("event") ?: "", o.str("appName"), o.str("action") ?: "", o.str("often") ?: "",
-                how, o.str("missionCode"), State.entries.firstOrNull { it.name == o.str("state")?.uppercase() } ?: State.OPEN,
+                how, o.str("missionCode"), State.entries.firstOrNull { it.name == o.str("state")?.uppercase() } ?: State.OPEN, o.power(),
             )
         }
     }

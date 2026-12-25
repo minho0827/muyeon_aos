@@ -22,7 +22,7 @@ class BeetGrowHandler internal constructor(private val scope: CoroutineScope, pr
     internal interface Host {
         val info: BenefitsInfo?
         val ui: BeetGrowUi
-        /** 물 · 간식 · 하트를 보내는 중. */
+        /** 간식 · 하트를 보내는 중. */
         val caring: Boolean
         fun update(f: (BeetGrowUi) -> BeetGrowUi)
         fun say(@StringRes res: Int)
@@ -116,7 +116,7 @@ class BeetGrowHandler internal constructor(private val scope: CoroutineScope, pr
     /** 간식 버튼 — 없으면 스토어, 한 가지면 바로, 여러 가지면 고르기. */
     fun snack() {
         val b = host.info?.beet ?: return; val g = b.growth ?: return
-        if (!BeetSnackSlot.of(b, g).enabled) return
+        if (BeetSnackSlot.of(b, g) is BeetSnackSlot.Shop) return host.openStore()
         val bag = g.snacks ?: return host.feed(null)
         when (bag.items.size) { 0 -> host.openStore(); 1 -> host.feed(bag.items.first().code); else -> host.update { it.copy(feeding = true) } }
     }

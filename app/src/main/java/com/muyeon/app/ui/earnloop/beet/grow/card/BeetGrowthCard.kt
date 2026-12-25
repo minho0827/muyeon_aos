@@ -38,7 +38,7 @@ import com.muyeon.app.ui.theme.Dimensions
 import com.muyeon.domain.model.points.BeetGrowth
 import com.muyeon.domain.model.points.BenefitBeet
 
-/** 카드에서 누르는 것(물 · 하트는 혜택 화면이 보낸다). */
+/** 카드에서 누르는 것(하트로 받기는 혜택 화면이 보낸다). */
 class BeetCardActions(val onGrow: () -> Unit = {}, val onDex: () -> Unit = {}, val onSnack: () -> Unit = {}, val onFeel: (String) -> Unit = {}, val onStore: () -> Unit = {})
 
 /** ★ 2026-12-25 비트 키우기 카드(기획안 grow/evo) — 비트 판 · 단계 또는 감정 · 하트 · 버튼. 서버가 growth 를 줄 때만. */
@@ -48,7 +48,7 @@ internal fun BeetGrowthCard(
     onAct: (String) -> Unit, on: BeetCardActions, onAnimDone: (Long) -> Unit, modifier: Modifier = Modifier,
 ) {
     val look = remember(growth.form, growth.waters, growth.waterNeed) { BeetLook.of(growth) }
-    val popMs = when (anim?.kind) { BenefitsViewModel.BEET_WATER -> WET_MS; BenefitsViewModel.BEET_NUTRIENT -> BITE_MS; else -> 0 }
+    val popMs = if (anim?.kind == BenefitsViewModel.BEET_NUTRIENT) BITE_MS else 0
     BeetPanel(modifier.testTag("benefits.beet")) {
         BeetCardHead(growth, on.onDex)
         BeetStage(growth, look, anim, active = !ui.covered, popMs, onAnimDone)
@@ -78,7 +78,7 @@ private fun BeetCardHead(g: BeetGrowth, onDex: () -> Unit) = Row(verticalAlignme
     }
 }
 
-/** 자라기(있을 때) · 하트로 받기 또는 물 주기와 간식. */
+/** 자라기(있을 때) · 하트로 받기 또는 간식. */
 @Composable
 private fun BeetButtons(b: BenefitBeet, g: BeetGrowth, caring: String?, growing: Boolean, onAct: (String) -> Unit, on: BeetCardActions) {
     val free = caring == null && !growing
@@ -88,19 +88,17 @@ private fun BeetButtons(b: BenefitBeet, g: BeetGrowth, caring: String?, growing:
         if (BeetCare.canHarvest(b, g)) BeetButton(
             stringResource(R.string.beet_grow_harvest, PointsFormat.number(b.harvestAmount)), { if (free) onAct(BenefitsViewModel.BEET_HARVEST) }, look = if (grow) BeetButtonLook.LINE else BeetButtonLook.MAIN,
             loading = caring == BenefitsViewModel.BEET_HARVEST, tag = "beet.harvest",
-        ) else BeetCareButtons(b, g, caring, free, onAct, on.onSnack)
+        ) else BeetSnackButtons(remember(b, g) { BeetSnackSlot.of(b, g) }, if (grow) BeetButtonLook.LINE else BeetButtonLook.MAIN, giving = caring == BenefitsViewModel.BEET_NUTRIENT, onGive = { if (free) on.onSnack() }, onBuy = { if (free) on.onStore() })
     }
 }
 
+/** 줄 간식이 있으면 두 개, 없으면 사기 하나를 넓게. */
 @Composable
-private fun BeetCareButtons(b: BenefitBeet, g: BeetGrowth, caring: String?, free: Boolean, onAct: (String) -> Unit, onSnack: () -> Unit) {
-    val slot = remember(b, g) { BeetSnackSlot.of(b, g) }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        BeetButton(
-            stringResource(if (b.wateredToday) R.string.earn_beet_water_done else R.string.earn_beet_water), { if (free) onAct(BenefitsViewModel.BEET_WATER) }, Modifier.weight(1f),
-            enabled = BeetCare.canWater(b), loading = caring == BenefitsViewModel.BEET_WATER, tag = "beet.water",
-        )
-        BeetButton(slot.text.text(), { if (free) onSnack() }, Modifier.weight(1f), BeetButtonLook.LINE, enabled = slot.enabled, loading = caring == BenefitsViewModel.BEET_NUTRIENT, tag = "beet.snack")
+private fun BeetSnackButtons(slot: BeetSnackSlot, look: BeetButtonLook, giving: Boolean, onGive: () -> Unit, onBuy: () -> Unit) = when (slot) {
+    BeetSnackSlot.Shop -> BeetButton(stringResource(R.string.beet_grow_snack_buy), onBuy, look = look, tag = "beet.snack.buy")
+    is BeetSnackSlot.Give -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        BeetButton(slot.text.text(), onGive, Modifier.weight(1f), look, loading = giving, tag = "beet.snack")
+        BeetButton(stringResource(R.string.beet_grow_snack_buy), onBuy, Modifier.weight(1f), BeetButtonLook.LINE, tag = "beet.snack.buy")
     }
 }
 

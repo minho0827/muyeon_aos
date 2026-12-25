@@ -88,6 +88,8 @@ object SessionKeys {
         "tabUpdates.performance.lastSeen",
         // ★ 2026-12-08 받은 친구 초대 코드(InviteCodeStore) — 기기에 온 링크라 로그아웃해도 남긴다(가입 성공 때 지움).
         "invite.pending",
+        // ★ 2026-12-26 받은 간식 친구 초대 코드(SnackInviteCodeStore) — 위와 따로.
+        "snackInvite.pending",
     )
 
     fun clearPerUser(store: KeyValueStore) = PER_USER.forEach { store.putString(it, null) }
