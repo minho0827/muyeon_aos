@@ -124,7 +124,7 @@ fun ReqDetailSheet(
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = 24.dp)) {
                     Hero(pal)
-                    Body(item, now, pal, teacher = viewer == ReqViewer.TEACHER)
+                    Body(item, now, pal)
                 }
                 // 손잡이 — iOS 시트처럼 색 칸 위에 겹친다(따로 띠를 두지 않는다). 누르면 크게 · 작게.
                 Box(
@@ -167,7 +167,7 @@ private fun Hero(pal: ReqPalette) {
 }
 
 @Composable
-private fun Body(item: ReqListItem, now: Long, pal: ReqPalette, teacher: Boolean = false) {
+private fun Body(item: ReqListItem, now: Long, pal: ReqPalette) {
     Column(
         Modifier.fillMaxWidth().offset(y = (-28).dp)
             .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(Color.White)
@@ -190,8 +190,6 @@ private fun Body(item: ReqListItem, now: Long, pal: ReqPalette, teacher: Boolean
             Stat(ReqLabels.deadlineDate(item) ?: "-", stringResource(R.string.reqlist_d_deadline))
             Stat(ReqLabels.ago(item, now) ?: "", stringResource(R.string.reqlist_d_posted))
         }
-        // ★ 2026-12-20 이 회원의 견적 확인 — 강사에게만, 요청 내용(남긴 말 · 세 줄) 위.
-        if (teacher) com.muyeon.app.ui.quote.respond.components.RequesterConfirmLoader(item.id.toInt(), Modifier.padding(top = 14.dp))
         // 남긴 말 — 없으면 학원은 급여 · 고용 형태, 그 밖은 '남긴 말 없음'.
         val memo = item.memo
             ?: if (item.isAcademy) listOfNotNull(item.payLabel, item.employmentLabel).joinToString(" · ").ifBlank { null } else null

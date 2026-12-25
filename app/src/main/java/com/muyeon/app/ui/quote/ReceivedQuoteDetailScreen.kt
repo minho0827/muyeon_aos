@@ -111,7 +111,7 @@ fun ReceivedQuoteDetailScreen(
     val scope = rememberCoroutineScope()
     // ★ 2026-12-20 회원 견적 확인 기록 — 견적 하나를 열면(견적 보기 · 채팅 · 채택 · 알림으로 온 강조 견적) 서버에 한 번 알린다.
     //  받은 견적은 이 앱 화면(QuoteHubActivity)이라 웹이 따로 부르지 않는다. 실패는 무시(화면 막지 않음).
-    val openRepo = org.koin.compose.koinInject<com.muyeon.app.ui.quote.confirm.RequesterConfirmRepository>()
+    val openRepo = org.koin.compose.koinInject<com.muyeon.app.ui.quote.confirm.QuoteOpenRepository>()
     val openTracker = remember(openRepo) { com.muyeon.app.ui.quote.confirm.QuoteResponseOpenTracker(openRepo, scope) }
     // ★ 2026-12-17 포인트 3차 — 알림 받은/본 강사님 수 · [재알림 100P] · [조건 넓혀 다시 보내기 500P].
     var stats by remember { mutableStateOf<com.muyeon.app.ui.quote.boost.QuoteStats?>(null) }

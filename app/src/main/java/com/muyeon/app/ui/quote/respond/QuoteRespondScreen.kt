@@ -111,7 +111,6 @@ fun QuoteRespondScreen(state: QuoteRespondState, actions: QuoteRespondActions) {
                             )
                         }
                     }
-                    ConfirmCard(phase.detail)
                     QuoteRequestDetailSection(phase.detail.quote, Modifier.padding(horizontal = Dimensions.gutter), onOpenPhoto = actions.onOpenPhoto)
                     QuoteRespondButtons(
                         listOfNotNull(
@@ -136,7 +135,6 @@ fun QuoteRespondScreen(state: QuoteRespondState, actions: QuoteRespondActions) {
                 ) {
                     Summary(phase.detail.quote)
                     phase.withdrawn?.let { WithdrawnSection(it) }
-                    ConfirmCard(phase.detail)
                     QuoteRequestDetailSection(phase.detail.quote, Modifier.padding(horizontal = Dimensions.gutter), onOpenPhoto = actions.onOpenPhoto)
                 }
             }
@@ -188,16 +186,6 @@ private fun WithdrawnSection(withdrawn: MyQuoteResponse) = Section {
     Text(stringResource(R.string.quote_owner_resend_title), style = AppTypography.Section16, color = AppColors.TextHead)
     QuoteSentResponseCard(withdrawn)
     Text(stringResource(R.string.quote_owner_resend_note), style = AppTypography.Sub13, color = AppColors.TextSub)
-}
-
-/** ★ 2026-12-20 이 회원의 견적 확인 — 요청 내용 위. 서버가 주지 않으면(null) 넣지 않는다. */
-@Composable
-private fun ConfirmCard(detail: QuoteRespondDetail) {
-    detail.requesterConfirm?.let {
-        com.muyeon.app.ui.quote.respond.components.RequesterConfirmSection(
-            com.muyeon.app.ui.points.PointsUiState.Content(it), Modifier.padding(horizontal = Dimensions.gutter),
-        )
-    }
 }
 
 /** 고치기 시트를 보낸 값으로 채운다. */
