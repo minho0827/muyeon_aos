@@ -188,7 +188,9 @@ fun QuoteFeedScreen(
                     }
                     ReqGeneralAction.SWITCH_TEACHER -> gate.require(com.muyeon.domain.model.member.TypeFeature.LESSON_PROVIDE) {
                         // 전환 뒤 강사 목록 + 이 요청 상세 시트로([견적 보내기]).
+                        // 새 목록 첫 쪽에 없는 요청이어도 바로 열리게 카드를 넘긴다(iOS ReqListHandoff 와 같다).
                         sheetId = null
+                        com.muyeon.app.ui.reqlist.ReqListOpen.put(card)
                         onOpenPath("/quoteFeed?open=${q.id}")
                     }
                     ReqGeneralAction.CLOSE_REQUEST -> confirmClose = true
@@ -197,6 +199,8 @@ fun QuoteFeedScreen(
             },
         )
     }
+    // ★ 2026-12-25 이 창이 빠져 있어 [강사로 전환하기]를 눌러도 아무 일이 없었다(TypeGateHostTest 가 지킨다).
+    com.muyeon.app.ui.common.TypeGateHost(gate)
     if (confirmClose) {
         val q = shown
         com.muyeon.app.ui.common.MuyeonDialog(
