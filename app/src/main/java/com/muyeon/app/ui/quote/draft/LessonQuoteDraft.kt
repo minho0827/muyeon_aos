@@ -1,5 +1,8 @@
 package com.muyeon.app.ui.quote.draft
 
+import com.muyeon.app.ui.bit.InquiryChoice
+import com.muyeon.app.ui.bit.InquiryPick
+import com.muyeon.app.ui.bit.RequestHintIds
 import com.muyeon.app.ui.quote.QuoteAnswer
 import com.muyeon.app.ui.quote.QuoteAnswerType
 import com.muyeon.app.ui.quote.QuoteQuestion
@@ -26,10 +29,12 @@ data class LessonQuoteDraft(
     val direct: Boolean,
     val target: String?,
     val updatedAt: String? = null,
+    /** ★ 2026-12-25 추가 요청 칩(고른 것 · 보여 준 것) + 보여 준 문의 칩. */
+    val hints: RequestHintIds = RequestHintIds(),
 ) {
     /** PUT 본문 — {answers:{qid:{...}}, step(숫자), categoryId, requesterType, direct, target:{teacherId}|null}. */
     fun toJson(): JSONObject = JSONObject()
-        .put("answers", JSONObject().apply { answers.forEach { (k, a) -> put(k, answerJson(a)) } })
+        .put("answers", JSONObject().apply { answers.forEach { (k, a) -> put(k, answerJson(a)) }; hintsJson(hints)?.let { put(HINTS_KEY, it) } })
         .put("step", stepIndex ?: 0)
         .put("categoryId", categoryId ?: JSONObject.NULL)
         .put("requesterType", requesterType ?: JSONObject.NULL)
@@ -37,6 +42,9 @@ data class LessonQuoteDraft(
         .put("target", target?.let { t -> JSONObject().put("teacherId", t.toIntOrNull() ?: t) } ?: JSONObject.NULL)
 
     companion object {
+        /** answers 안의 칩 기록 칸 — 서버는 answers 를 그대로 돌려주고, 이 칸을 모르는 앱은 없는 질문이라 버린다. */
+        private const val HINTS_KEY = "_hints"
+
         /** GET 응답 {draft: {...}|null} 또는 draft 객체 그 자체. 답이 하나도 없으면 null. */
         fun parse(text: String): LessonQuoteDraft? {
             val root = runCatching { JSONObject(text.ifBlank { "{}" }) }.getOrNull() ?: return null
@@ -47,7 +55,7 @@ data class LessonQuoteDraft(
         fun from(o: JSONObject): LessonQuoteDraft? {
             val answers = linkedMapOf<String, QuoteAnswer>()
             when (val raw = o.opt("answers")) {
-                is JSONObject -> raw.keys().forEach { k -> raw.optJSONObject(k)?.let { answers[k] = answerOf(k, it) } }
+                is JSONObject -> raw.keys().asSequence().filter { it != HINTS_KEY }.forEach { k -> raw.optJSONObject(k)?.let { answers[k] = answerOf(k, it) } }
                 is JSONArray -> (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }.forEach { a ->
                     val qid = a.str("questionId") ?: return@forEach
                     answers[qid] = answerOf(qid, a)
@@ -65,6 +73,8 @@ data class LessonQuoteDraft(
                 target = o.optJSONObject("target")?.let { t -> t.str("teacherId") ?: t.int("teacherId")?.toString() }
                     ?: o.str("target") ?: o.int("target")?.toString(),
                 updatedAt = o.str("updatedAt"),
+                hints = o.optJSONObject("answers")?.optJSONObject(HINTS_KEY)
+                    ?.let { RequestHintIds(it.optJSONArray("picked").strings(), it.optJSONArray("shown").strings()) } ?: RequestHintIds(),
             )
         }
 
@@ -76,7 +86,23 @@ data class LessonQuoteDraft(
                 a.regionCode?.let { put("regionCode", it) }
                 a.dateText?.let { put("dateText", it) }
                 a.dateValue?.let { put("dateValue", it) }
+                a.inquiry?.let { c ->
+                    put("chips", JSONArray(c.chips.map { JSONObject().put("id", it.id).put("text", it.text) }))
+                    put("free", c.free)
+                }
             }
+
+        private fun hintsJson(h: RequestHintIds): JSONObject? =
+            if (h.picked.isEmpty() && h.shown.isEmpty()) null
+            else JSONObject().put("picked", JSONArray(h.picked)).put("shown", JSONArray(h.shown))
+
+        private fun inquiryOf(o: JSONObject): InquiryChoice? = o.optJSONArray("chips")?.let { arr ->
+            val chips = (0 until arr.length()).mapNotNull { i ->
+                val c = arr.optJSONObject(i) ?: return@mapNotNull null
+                InquiryPick(c.str("id") ?: return@mapNotNull null, c.str("text") ?: return@mapNotNull null)
+            }
+            InquiryChoice(chips, if (o.isNull("free")) "" else o.optString("free"))
+        }
 
         private fun answerOf(qid: String, o: JSONObject): QuoteAnswer = QuoteAnswer(
             questionId = qid,
@@ -88,6 +114,7 @@ data class LessonQuoteDraft(
             regionCode = o.str("regionCode"),
             dateText = o.str("dateText"),
             dateValue = o.str("dateValue"),
+            inquiry = inquiryOf(o),
         )
     }
 }
@@ -114,7 +141,7 @@ object QuoteDraftRules {
                 QuoteAnswerType.SINGLE, QuoteAnswerType.MULTI -> {
                     val ids = q.options.map { it.id }.toSet()
                     val kept = a.selectedOptionIds.filter { it in ids }.distinct()
-                    QuoteAnswer(qid, selectedOptionIds = if (q.type == QuoteAnswerType.SINGLE) kept.take(1) else kept)
+                    QuoteAnswer(qid, selectedOptionIds = if (q.type == QuoteAnswerType.SINGLE) kept.take(1) else kept, inquiry = a.inquiry.takeIf { kept.isNotEmpty() })
                 }
                 QuoteAnswerType.TEXT -> QuoteAnswer(qid, text = a.text)
                 QuoteAnswerType.REGION -> QuoteAnswer(qid, region = a.region, regionCode = a.regionCode)
@@ -182,6 +209,9 @@ sealed interface QuoteDraftGate {
         }
     }
 }
+
+private fun JSONArray?.strings(): List<String> =
+    (0 until (this?.length() ?: 0)).mapNotNull { this?.optString(it)?.takeIf(String::isNotBlank) }
 
 private fun JSONObject.str(key: String): String? =
     if (has(key) && !isNull(key)) optString(key).trim().takeIf { it.isNotEmpty() && it != "null" } else null

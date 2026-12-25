@@ -163,14 +163,20 @@ data class CreatedQuote(val id: Int, val crossPosts: List<CrossPostResult>) {
     }
 }
 
+/** 문진이 보는 설문 자리 — 시험은 가짜로. */
+interface QuestionnaireSource {
+    suspend fun entry(targetTeacherId: String? = null): QuestionnaireEntry?
+    suspend fun set(requesterType: String, categoryId: String, direct: Boolean): QuestionnaireSet?
+}
+
 /**
  * 설문 저장소 — 받아 오고, 마지막으로 성공한 응답을 기기에 남긴다(같은 조건이 다음에 실패하면 그걸로).
  *  둘 다 없으면 null → 호출부가 하드코딩 설문으로 돈다.
  */
-class QuestionnaireRepository(context: Context, private val token: String?) {
+class QuestionnaireRepository(context: Context, private val token: String?) : QuestionnaireSource {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    suspend fun entry(targetTeacherId: String? = null): QuestionnaireEntry? {
+    override suspend fun entry(targetTeacherId: String?): QuestionnaireEntry? {
         // 대상마다 0단계가 다를 수 있어 캐시 키를 나눈다.
         val key = targetTeacherId?.let { "entry:t$it" } ?: "entry"
         val raw = QuoteApi(token).questionnaireEntry(targetTeacherId).getOrNull()?.also { prefs.edit().putString(key, it).apply() }
@@ -178,7 +184,7 @@ class QuestionnaireRepository(context: Context, private val token: String?) {
         return raw?.let { runCatching { QuestionnaireEntry.from(JSONObject(it)) }.getOrNull() }
     }
 
-    suspend fun set(requesterType: String, categoryId: String, direct: Boolean): QuestionnaireSet? {
+    override suspend fun set(requesterType: String, categoryId: String, direct: Boolean): QuestionnaireSet? {
         val key = "set:$requesterType:$categoryId:${if (direct) 1 else 0}"
         val raw = QuoteApi(token).questionnaireSet(requesterType, categoryId, direct).getOrNull()
             ?.also { prefs.edit().putString(key, it).apply() }

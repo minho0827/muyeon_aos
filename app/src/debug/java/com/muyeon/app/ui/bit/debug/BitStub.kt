@@ -27,6 +27,12 @@ object BitStub {
         val homeEnabled: Boolean = true,
         /** 정리 글을 길게(12줄·긴 단어, 서버 한도 500자). */
         val longResult: Boolean = false,
+        /** ★ 2026-12-25 설문에 나이 · 성별 · 문의까지(class · age · gender · inquiry · inquiryText · detail). */
+        val inquiry: Boolean = false,
+        /** 칩 응답 지연(ms) — 2.5초 넘으면 예전 문의 화면. */
+        val hintDelayMs: Long = 0,
+        /** 예전 서버 — 문의 칩 · front · related 없음. */
+        val oldHints: Boolean = false,
     )
 
     @Volatile var config = Config()
@@ -35,6 +41,8 @@ object BitStub {
     private var installed = false
     private var answered = 0
     private val turns = JSONArray()
+    /** 쓰던 내용(서버 초안) — [reset] 에서 keepDraft 가 아니면 비운다. */
+    @Volatile var draft: String? = null
 
     @Synchronized fun install() {
         if (installed) return
@@ -45,7 +53,8 @@ object BitStub {
         installed = true
     }
 
-    @Synchronized fun reset() {
+    @Synchronized fun reset(keepDraft: Boolean = false) {
+        if (!keepDraft) draft = null
         calls.clear(); answered = 0
         while (turns.length() > 0) turns.remove(0)
     }
@@ -57,8 +66,10 @@ object BitStub {
         val req = chain.request()
         val path = req.url.encodedPath.removePrefix("/api")
         val sent = req.body?.let { b -> Buffer().also(b::writeTo).readUtf8() }.orEmpty()
-        calls += "${req.method} $path $sent".trim()
-        Log.i(TAG, "${req.method} $path ${sent.take(300)}")
+        val query = req.url.query?.takeIf { path == "/dance-consult/hints" }?.let { " ?$it" }.orEmpty()
+        calls += "${req.method} $path$query $sent".trim()
+        Log.i(TAG, "${req.method} $path$query ${sent.take(300)}")
+        if (path == "/dance-consult/hints" && config.hintDelayMs > 0) Thread.sleep(config.hintDelayMs)
         val (code, text) = synchronized(this) { route(req.method, path, sent) }
         return Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(code).message("stub")
             .body(text.toResponseBody("application/json".toMediaType())).build()
@@ -91,6 +102,18 @@ object BitStub {
         val c = config
         return when {
             path == "/quote-questionnaire/entry" -> 200 to """{"skip":true}"""
+            path == "/quote-questionnaire" && c.inquiry -> 200 to """{"setId":12,"version":1,"requesterType":"GENERAL","questions":[
+                {"id":"class","type":"multi","title":"어떤 수업을 원하시나요?","options":[{"id":"adult","label":"성인 발레"},{"id":"kid","label":"유아 발레"}]},
+                {"id":"age","type":"single","title":"레슨생의 연령대는 어떻게 되나요?","options":[{"id":"20s","label":"20대"},{"id":"40s+","label":"40대 이상"}]},
+                {"id":"gender","type":"single","title":"레슨생의 성별은 무엇인가요?","options":[{"id":"male","label":"남자"},{"id":"female","label":"여자"}]},
+                {"id":"inquiry","type":"single","title":"수업 관련 문의사항을 알려주세요!","options":[{"id":"later","label":"강사와 상담 시 논의할게요"},{"id":"now","label":"지금 작성할게요"}]},
+                {"id":"inquiryText","type":"text","title":"문의 내용을 알려 주세요.","visibleWhen":{"questionId":"inquiry","anyOf":["now"]}},
+                {"id":"detail","type":"text","title":"추가 요청사항이 있으면 알려주세요.","required":false}]}"""
+            path == "/quote-drafts/lesson" -> {
+                if (method == "PUT") draft = sent
+                if (method == "DELETE") draft = null
+                200 to """{"draft":${draft ?: "null"}}"""
+            }
             path == "/quote-questionnaire" -> 200 to """{"setId":12,"version":1,"requesterType":"GENERAL","questions":[
                 {"id":"class","type":"multi","title":"어떤 수업을 원하시나요?","options":[{"id":"adult","label":"성인 발레"},{"id":"kid","label":"유아 발레"}]},
                 {"id":"detail","type":"text","title":"추가 요청사항이 있으면 알려주세요.","required":false}]}"""
@@ -122,13 +145,23 @@ object BitStub {
         }
     }
 
+    private val ASKS = listOf(
+        "레슨비가 얼마예요?", "언제부터 시작할 수 있나요?", "처음인데 따라갈 수 있을까요?", "준비물이 있나요?", "주차할 수 있나요?", "한 번에 몇 분인가요?",
+        "개인 레슨도 되나요?", "체험 수업이 있나요?", "보강이 되나요?", "요일을 바꿀 수 있나요?", "연습복은 무엇을 입나요?", "토슈즈도 배울 수 있나요?",
+    )
+
     private fun hints(): String {
         val groups = listOf("pain", "goal", "level", "time", "body", "style", "place", "etc")
         val arr = JSONArray()
         for (i in 0 until 40) {
-            arr.put(JSONObject().put("id", "ballet.h$i").put("group", groups[i % groups.size]).put("label", "힌트 $i")
+            val more = if (config.oldHints) JSONObject() else JSONObject().put("front", i >= 38).put("related", JSONArray(listOf("ballet.h${(i + 1) % 40}", "ballet.h${(i + 2) % 40}")))
+            arr.put(more.put("id", "ballet.h$i").put("group", groups[i % groups.size]).put("label", "힌트 $i")
                 .put("text", "힌트 문장 $i.").put("weight", if (i < 4) 4.0 else 1.0))
         }
-        return JSONObject().put("version", "2026-12-15").put("pageSize", 8).put("hints", arr).toString()
+        val root = JSONObject().put("version", "2026-12-15").put("pageSize", 8).put("hints", arr)
+        if (!config.oldHints) {
+            root.put("inquiry", JSONObject().put("pageSize", 8).put("hints", JSONArray(ASKS.mapIndexed { i, t -> JSONObject().put("id", "ask.$i").put("group", "g$i").put("label", t).put("text", t) })))
+        }
+        return root.toString()
     }
 }

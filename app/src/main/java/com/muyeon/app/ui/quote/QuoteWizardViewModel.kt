@@ -8,8 +8,16 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.muyeon.app.ui.bit.BitDetailRules
+import com.muyeon.app.ui.bit.BitHint
+import com.muyeon.app.ui.bit.BitHintDeck
 import com.muyeon.app.ui.bit.BitOutcomeReducer
 import com.muyeon.app.ui.bit.BitRefineOutcome
+import com.muyeon.app.ui.bit.BitRefineRepository
+import com.muyeon.app.ui.bit.HintProfile
+import com.muyeon.app.ui.bit.InquiryChoice
+import com.muyeon.app.ui.bit.InquiryRules
+import com.muyeon.app.ui.bit.RequestHintIds
+import com.muyeon.app.ui.bit.RequestHintsLoader
 import kotlinx.coroutines.launch
 
 /**
@@ -28,11 +36,13 @@ class QuoteWizardViewModel(
     // ★ 2026-11-07 지정(1:1) 요청 — 질문 목록에서 teacherGender 를 뺀다(진행률·단계도 이 목록 기준이라 같이 맞는다).
     private val isDirect: Boolean = false,
     /** 서버 설문. null 이면 처음부터 하드코딩 설문(미리보기·테스트용). */
-    private val repo: QuestionnaireRepository? = null,
+    private val repo: QuestionnaireSource? = null,
     /** ★ 2026-11-16 지정 요청 대상 — 0단계를 그 회원 기준으로 받는다(무용수 ← 학원 요청 없음). */
     private val targetTeacherId: String? = null,
     /** ★ 2026-12-19 서버에 둔 쓰던 내용 — 있으면 설문을 받은 뒤 맞는 답만 채우고 저장된 단계로 간다. */
     draft: com.muyeon.app.ui.quote.draft.LessonQuoteDraft? = null,
+    /** ★ 2026-12-25 문의 칩 · 추가 요청 칩을 받는 곳. null 이면 칩 없음(예전 화면). */
+    hintRepo: BitRefineRepository? = null,
 ) : ViewModel() {
 
     /** 아직 채우지 않은 초안 — 설문(세트)을 받은 뒤 한 번 쓰고 비운다. */
@@ -171,7 +181,7 @@ class QuoteWizardViewModel(
      * ★ 2026-12-19 서버에 둘 쓰던 내용 — 답(0단계 제외) · 지금 질문 · 신청자 유형.
      *  아직 아무것도 고르지 않았으면 null(저장할 것이 없음).
      */
-    fun draftSnapshot(targetTeacherId: String?): com.muyeon.app.ui.quote.draft.LessonQuoteDraft? {
+    fun draftSnapshot(targetTeacherId: String?, deck: BitHintDeck = BitHintDeck()): com.muyeon.app.ui.quote.draft.LessonQuoteDraft? {
         val saved = answers.filterKeys { it != REQUESTER_TYPE_QID }.filterValues { !it.isEmpty }
         if (saved.isEmpty() && currentIndex == 0) return null
         return com.muyeon.app.ui.quote.draft.LessonQuoteDraft(
@@ -182,15 +192,17 @@ class QuoteWizardViewModel(
             requesterType = answer(REQUESTER_TYPE_QID).selectedOptionIds.firstOrNull() ?: questionSet?.requesterType,
             direct = isDirect,
             target = targetTeacherId?.ifEmpty { null },
+            // 고른 문의 칩은 답 안에 있다 — 여기에는 추가 요청 칩과, 보여 준 칩 전부.
+            hints = RequestHintIds(deck.hintIds, RequestHintIds.merge(emptyList(), inquiryShown, deck).shown),
         )
     }
 
     // MARK: - 질문 목록
 
-    /** 지금 묻는 질문들 — 0단계 + 세트(visibleWhen 통과한 것만). */
+    /** 지금 묻는 질문들 — 0단계 + 세트(visibleWhen 통과한 것만). 문의 칩 화면이면 글 질문은 따로 묻지 않는다(답은 그대로 보낸다). */
     val questions: List<QuoteQuestion>
         get() {
-            val visible = setQuestions.filter { it.isVisible(answers) }
+            val visible = setQuestions.filter { it.isVisible(answers) && !(inquiryOn && it.id == InquiryRules.TEXT_QID) }
             return stepZero?.let { listOf(it) + visible } ?: visible
         }
 
@@ -219,7 +231,7 @@ class QuoteWizardViewModel(
 
     val canProceed: Boolean
         get() {
-            if (loading) return false
+            if (loading || inquiryPending) return false
             val q = currentQuestionOrNull ?: return false
             if (!q.required) return true
             return !answer(q).isEmpty
@@ -258,6 +270,61 @@ class QuoteWizardViewModel(
         answers[q.id] = answer(q).copy(text = v)
         if (q.id == BitDetailRules.DETAIL_QID) bitLink = BitDetailRules.afterEdit(bitLink, v)
     }
+
+    // MARK: - ★ 2026-12-25 문의 칩(1안) · 답에 맞춘 칩
+
+    val requestHints = RequestHintsLoader(hintRepo, category.id)
+
+    /** 수강생 요청에만 — 학원 요청은 예전 화면 그대로. */
+    private val chipsKind: Boolean get() = (requesterType ?: REQUESTER_TYPE_GENERAL) == REQUESTER_TYPE_GENERAL
+
+    /** 칩을 받을 때 보낼 답 — null 이면 받지 않는다(설문을 받는 중 · 학원 요청). */
+    val hintProfile: HintProfile? get() = if (loading || !chipsKind) null else HintProfile.of(answers)
+
+    /** 칩이 늦거나 못 받아 예전 화면으로 정했다 — 뒤늦게 와도 바꾸지 않는다. */
+    private var inquiryPlain by mutableStateOf(false)
+    private var inquiryShown: List<String> = draft?.hints?.shown.orEmpty()
+
+    private val inquiryUsable: Boolean get() = chipsKind && InquiryRules.canUse(setQuestions)
+
+    /** 문의 칩 화면인가. */
+    val inquiryOn: Boolean get() = inquiryUsable && answers[InquiryRules.QID]?.inquiry != null
+    val inquiryChoice: InquiryChoice get() = answers[InquiryRules.QID]?.inquiry ?: InquiryChoice()
+
+    /** 이 질문을 칩 화면으로 그리는가. */
+    fun isInquiryChips(q: QuoteQuestion?): Boolean = q?.id == InquiryRules.QID && inquiryOn
+
+    /** 문의 질문에 처음 와서 칩을 기다리는 중 — 입력 중 말풍선, [다음] 막음. [openInquiry] 가 끝낸다. */
+    val inquiryPending: Boolean
+        get() = !loading && !inquiryPlain && inquiryUsable && currentQuestionOrNull?.id == InquiryRules.QID &&
+            !inquiryOn && answer(InquiryRules.QID).isEmpty
+
+    /** 칩이 있으면 칩 화면, 2.5초 넘게 늦거나 못 받으면 예전 화면(나중에 / 지금 작성). */
+    suspend fun openInquiry() {
+        if (!inquiryPending) return
+        val pool = requestHints.await()
+        if (!inquiryPending) return
+        if (pool.inquiry.hints.isEmpty()) inquiryPlain = true else setInquiry(InquiryChoice())
+    }
+
+    fun setInquiry(choice: InquiryChoice) {
+        val free = choice.free.take(InquiryRules.freeRoom(choice.chips))
+        answers.putAll(InquiryRules.answers(choice.copy(free = free)))
+    }
+
+    fun toggleInquiry(hint: BitHint) = setInquiry(InquiryRules.toggle(inquiryChoice, hint))
+
+    fun onInquiryShown(ids: List<String>) {
+        inquiryShown = (inquiryShown + ids).distinct().take(RequestHintIds.MAX_SHOWN)
+    }
+
+    /** 고른 문의가 없다 — 단추가 [강사와 상담할 때 물어볼게요]. */
+    val inquirySkipped: Boolean
+        get() = isInquiryChips(currentQuestionOrNull) && answer(InquiryRules.TEXT_QID).text.isNullOrEmpty()
+
+    /** 보낼 칩 id — 문의 칩 + 추가 요청 칩. */
+    fun hintIds(deck: BitHintDeck): RequestHintIds =
+        RequestHintIds.merge(if (inquiryOn) inquiryChoice.chips.map { it.id } else emptyList(), inquiryShown, deck)
 
     // MARK: - ★ 2026-12-15 비트(추가 작성 칸 다듬기)
 
@@ -304,7 +371,7 @@ class QuoteWizardViewModel(
 
     /** 다음으로. 마지막이면 onComplete — iOS next(onComplete:) 동일. */
     fun goNextOrComplete(onComplete: () -> Unit) {
-        if (loading) return
+        if (loading || inquiryPending) return
         // ★ 2026-11-10 0단계 — 고른 유형의 세트를 (다시) 받는다. 받은 뒤 0단계 다음으로.
         if (isOnStepZero && (stepZeroDirty || questionSet == null) && repo != null &&
             answer(REQUESTER_TYPE_QID).selectedOptionIds.isNotEmpty()
@@ -362,7 +429,7 @@ class QuoteWizardViewModel(
 
     /** 보낼 답 — 지금 보이는 질문의 답만(0단계·숨은 질문 답은 뺀다). */
     fun submitAnswers(): Map<String, QuoteAnswer> {
-        val ids = questions.filter { it.id != REQUESTER_TYPE_QID }.map { it.id }.toSet()
+        val ids = setQuestions.filter { it.isVisible(answers) }.map { it.id }.toSet()
         return answers.filterKeys { it in ids }
     }
 }
