@@ -380,8 +380,11 @@ class BenefitsViewModel(
         viewModelScope.launch {
             earn.beetEvolve(to).onSuccess { r ->
                 val next = r.to
-                if (r.ok && next != null) grow { it.copy(picking = null, scene = BeetScene(g.form, next, g.owner)) }
-                else { grow { it.copy(picking = null) }; toast(BenefitsToast.Res(com.muyeon.app.R.string.beet_grow_retry)) }
+                if (r.ok && next != null) {
+                    grow { it.copy(picking = null, scene = BeetScene(g.form, next, g.owner)) }
+                    // 장면이 화면을 다 덮은 뒤에 카드를 바꾼다 — 자란 모습이 먼저 비치지 않게.
+                    kotlinx.coroutines.delay(SCENE_COVER_MS)
+                } else { grow { it.copy(picking = null) }; toast(BenefitsToast.Res(com.muyeon.app.R.string.beet_grow_retry)) }
                 fetch(pull = true)
             }.onFailure { toast(BenefitsToast.Failed(it.message.orEmpty())) }
             grow { it.copy(busy = false) }
@@ -574,6 +577,7 @@ class BenefitsViewModel(
         if (this is PointsUiState.Content) PointsUiState.Content(f(data)) else this
 
     companion object {
+        private const val SCENE_COVER_MS = 400L
         private const val GO_LOCK_MS = 1_000L
         /** 모으기 목표(포인트 부족 시트 → 혜택) — 화면 인자. */
         const val ARG_REQUIRED = "required"

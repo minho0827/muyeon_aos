@@ -401,7 +401,7 @@ class EarnLoopDeviceTest {
         open("screen" to "qna")
         tap(res("qna.row.104"))
         waitText("qna.qBody", "12 번째 줄")
-        find(res("qna.noAnswers"))
+        scrollTo(res("qna.noAnswers"))
         // 마감 질문 — 답변 쓰기 없음.
         assertNull(maybe(res("qna.answerWrite"), 500))
         shot("19_qna_long_closed")
