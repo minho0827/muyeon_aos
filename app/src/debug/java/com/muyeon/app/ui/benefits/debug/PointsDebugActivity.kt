@@ -107,6 +107,9 @@ class PointsDebugActivity : ResultActivity() {
                     on = intent.getBooleanExtra("earn", true), qna = intent.getStringExtra("qna") ?: "ok", qnaFail = intent.getIntExtra("qnaFail", 1),
                     identity = intent.getBooleanExtra("identity", false), mission = intent.getBooleanExtra("mission", true), promoLessons = intent.getIntExtra("promoLessons", 2),
                     consent = intent.getBooleanExtra("consent", true), consentView = intent.getBooleanExtra("consentView", true), askerVerified = intent.getBooleanExtra("askerVerified", true), answerRole = intent.getBooleanExtra("answerRole", false),
+                    // ★ 12-25 자라는 비트 — --es grow EGG|DROP|PEACH_SPIRIT… --ei growWaters 3 --es growOwner 이름(빈 글 = 모름) --ei growFail 1
+                    grow = intent.getStringExtra("grow"), growWaters = intent.getIntExtra("growWaters", 0), growFail = intent.getIntExtra("growFail", 0),
+                    growOwner = (intent.getStringExtra("growOwner") ?: "봄이").ifBlank { null },
                 ),
             )
             if (!intent.getBooleanExtra("keepDraft", false)) getSharedPreferences("qna_draft", MODE_PRIVATE).edit().clear().commit()

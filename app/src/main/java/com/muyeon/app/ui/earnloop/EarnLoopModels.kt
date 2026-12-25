@@ -1,5 +1,6 @@
 package com.muyeon.app.ui.earnloop
 
+import com.muyeon.domain.model.points.BeetForm
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -23,6 +24,34 @@ data class BeetActResult(val status: String, val cells: Int?, val goal: Int?, va
             )
         }
     }
+}
+
+/** ★ 12-25 POST /benefits/beet/evolve · graduate. [to] 는 evolve 가 ok 일 때만. */
+data class BeetGrowResult(val status: String, val to: BeetForm?) {
+    val ok: Boolean get() = status == "ok"
+    companion object {
+        fun parse(text: String): BeetGrowResult = JSONObject(text).let { BeetGrowResult(it.optString("status", "error"), it.optJSONObject("to")?.beetForm()) }
+    }
+}
+
+/** ★ 12-25 GET /benefits/beet/dex — 도감. [paths] = 길 코드와 이름(보이는 순서). */
+data class BeetDex(val paths: List<Pair<String, String>>, val items: List<BeetDexItem>, val have: Int, val total: Int) {
+    companion object {
+        fun parse(text: String): BeetDex = JSONObject(text).let { o ->
+            BeetDex(
+                o.optJSONArray("paths").objects().mapNotNull { p -> p.str("code")?.let { it to (p.str("name") ?: "") } },
+                o.optJSONArray("items").objects().mapNotNull { i -> i.beetForm()?.let { BeetDexItem(it, i.str("metAt") != null) } },
+                o.optInt("have"), o.optInt("total"),
+            )
+        }
+    }
+}
+
+data class BeetDexItem(val form: BeetForm, val met: Boolean)
+
+private fun JSONObject.beetForm(): BeetForm? {
+    val stage = optInt("stage")
+    return str("code")?.takeIf { stage in 1..5 }?.let { BeetForm(it, stage, str("path"), str("name") ?: "") }
 }
 
 /** POST /benefits/pickup. */

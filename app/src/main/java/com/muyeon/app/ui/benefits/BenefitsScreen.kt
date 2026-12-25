@@ -147,6 +147,8 @@ fun BenefitsScreen(
             onBuy = if (canBuy) ({ buy.launch(Unit) }) else null,
             onBeet = viewModel::beet,
             onBeetAnimDone = viewModel::beetAnimShown,
+            onBeetGrow = viewModel::beetGrowTap,
+            onBeetDex = viewModel::beetDexOpen,
             onPickup = viewModel::pickup,
             onPickupReminder = viewModel::pickupReminder,
             onPickupAllOn = { allOnLatest() },
@@ -171,6 +173,11 @@ fun BenefitsScreen(
     s.consent?.let { e -> BenefitConsentSheet(e, busy = s.consenting, onAgree = viewModel::agree, onDismiss = viewModel::dismissConsent) }
     s.drawSheet?.let { d -> DrawResultSheet(d, viewModel::closeDraw) }
     s.pickupSheet?.let { p -> com.muyeon.app.ui.earnloop.pickup.PickupResultSheet(p, viewModel::closePickup) }
+    com.muyeon.app.ui.earnloop.beet.grow.BeetGrowOverlays(
+        s.beetGrow, choices = (s.content as? PointsUiState.Content)?.data?.beet?.growth?.choices.orEmpty(),
+        onPick = viewModel::beetPick, onConfirm = viewModel::beetEvolve, onPickClose = viewModel::beetPickClose,
+        onDexClose = viewModel::beetDexClose, onDexRetry = viewModel::beetDexRetry, onSceneDone = viewModel::beetSceneDone,
+    )
     s.sns?.let { m ->
         val account = MissionTargets.pathOf(m.go)
         // 시트를 연 뒤 생긴 알림만 시트 안에 다시 띄운다(열 때 남아 있던 알림은 빼고).

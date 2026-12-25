@@ -9,6 +9,11 @@ import org.json.JSONObject
  */
 interface EarnLoopRepository {
     suspend fun beetAct(action: String): Result<BeetActResult>
+    /** ★ 12-25 자라기 — [to] 는 growth.choices 의 to. */
+    suspend fun beetEvolve(to: String): Result<BeetGrowResult>
+    /** 다 자란 비트를 도감에 두고 새 알 받기. */
+    suspend fun beetGraduate(): Result<BeetGrowResult>
+    suspend fun beetDex(): Result<BeetDex>
     suspend fun pickup(): Result<PickupResult>
     /** [agreeAll] = 알림 모두 켜기(푸시 · 광고 알림 · 모든 알림 종류를 서버가 켠다). */
     suspend fun pickupReminder(on: Boolean, agreeAll: Boolean = false): Result<ReminderResult>
@@ -32,6 +37,9 @@ interface DanceQnaRepository {
 
 class EarnLoopApi(private val http: NativeHttp) : EarnLoopRepository {
     override suspend fun beetAct(action: String) = http.call("/benefits/beet/$action", "POST").mapCatching(BeetActResult::parse)
+    override suspend fun beetEvolve(to: String) = http.call("/benefits/beet/evolve", "POST", JSONObject().put("to", to)).mapCatching(BeetGrowResult::parse)
+    override suspend fun beetGraduate() = http.call("/benefits/beet/graduate", "POST").mapCatching(BeetGrowResult::parse)
+    override suspend fun beetDex() = http.get("/benefits/beet/dex").mapCatching(BeetDex::parse)
     override suspend fun pickup() = http.call("/benefits/pickup", "POST").mapCatching(PickupResult::parse)
     /** 동의 없음 = 응답 consentRequired/needsConsent true · 또는 오류 코드에 CONSENT(→ 실패 대신 consentRequired 로 돌려준다). */
     override suspend fun pickupReminder(on: Boolean, agreeAll: Boolean): Result<ReminderResult> =
@@ -85,6 +93,9 @@ class DanceQnaApi(private val http: NativeHttp) : DanceQnaRepository {
 object NoEarnLoop : EarnLoopRepository {
     private fun <T> off(): Result<T> = Result.failure(IllegalStateException("off"))
     override suspend fun beetAct(action: String): Result<BeetActResult> = off()
+    override suspend fun beetEvolve(to: String): Result<BeetGrowResult> = off()
+    override suspend fun beetGraduate(): Result<BeetGrowResult> = off()
+    override suspend fun beetDex(): Result<BeetDex> = off()
     override suspend fun pickup(): Result<PickupResult> = off()
     override suspend fun pickupReminder(on: Boolean, agreeAll: Boolean): Result<ReminderResult> = off()
     override suspend fun quoteOutcomes(responseIds: List<Int>): Result<Map<Int, QuoteOutcome>> = Result.success(emptyMap())

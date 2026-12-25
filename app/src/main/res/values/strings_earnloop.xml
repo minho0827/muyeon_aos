@@ -140,4 +140,47 @@
     <string name="points_reason_qna_adopted">답변 채택</string>
     <string name="points_reason_promo_visit">레슨 홍보 방문</string>
     <string name="points_reason_promo_request">홍보로 온 레슨 요청</string>
+
+    <!-- ★ 2026-12-25 자라는 비트(2안) -->
+    <string name="beet_grow_dex">도감 %1$d/%2$d</string>
+    <string name="beet_grow_dex_open">도감</string>
+    <string name="beet_grow_dex_title">비트 도감 %1$d/%2$d</string>
+    <string name="beet_grow_dex_unknown">아직 못 만났어요</string>
+    <string name="beet_grow_dex_error">도감을 불러오지 못했어요</string>
+    <string name="beet_grow_retry_button">다시 시도</string>
+    <string name="beet_grow_close">닫기</string>
+    <string name="beet_grow_pet">비트 쓰다듬기</string>
+    <string-array name="beet_grow_steps"><item>알</item><item>방울</item><item>비트</item><item>정령</item><item>수호신</item></string-array>
+    <string name="beet_grow_sub_egg">물 %d번 더 주면 깨어나요</string>
+    <string name="beet_grow_sub_drop">물 %d번 더 주면 길을 골라요</string>
+    <string name="beet_grow_sub_grow">물 %d번 더 주면 자라요</string>
+    <string name="beet_grow_ready_egg">알이 깨어나려고 해요</string>
+    <string name="beet_grow_ready_drop">어떤 비트로 자랄지 고를 수 있어요</string>
+    <string name="beet_grow_ready">이제 자랄 수 있어요</string>
+    <string name="beet_grow_full">다 자랐어요</string>
+    <string name="beet_grow_btn_egg">알 깨우기</string>
+    <string name="beet_grow_btn_drop">어떤 비트로 키울까요?</string>
+    <string name="beet_grow_btn_spirit">정령으로 키우기</string>
+    <string name="beet_grow_btn_guardian">수호신으로 키우기</string>
+    <string name="beet_grow_btn_new">새 알 받기</string>
+    <string name="beet_grow_fruit">열매</string>
+    <string name="beet_grow_fruit_left">%d칸 남음</string>
+    <string name="beet_grow_fruit_ready">수확할 수 있어요</string>
+    <string name="beet_grow_snack">간식 주기</string>
+    <string name="beet_grow_snack_done">간식 주기 완료</string>
+    <string name="beet_grow_snack_wait">미션 1개 뒤 간식</string>
+    <string name="beet_grow_harvest">수확하고 %sP 받기</string>
+    <string name="beet_grow_pick_lead">고른 길대로 끝까지 자라요. 중간에는 바꿀 수 없어요.</string>
+    <string name="beet_grow_pick_confirm">%s 비트로 키우기</string>
+    <string name="beet_grow_pick_later">나중에 고르기</string>
+    <string name="beet_grow_pick_name">%s 비트</string>
+    <string name="beet_grow_retry">지금은 자랄 수 없어요. 잠시 뒤 다시 눌러 주세요</string>
+    <string name="beet_grow_new_egg">새 알이 왔어요</string>
+    <string name="beet_grow_ok">확인</string>
+    <string name="beet_grow_owner">%s님</string>
+    <string name="beet_grow_owner_none">회원님</string>
+    <string name="beet_grow_hello_drop">앞으로 %1$s을 돌봐 줄 비트예요</string>
+    <string name="beet_grow_hello_beat">%1$s이 골라 준 %2$s예요.\n잘 부탁해요</string>
+    <string name="beet_grow_hello_spirit">%1$s 덕분에 정령이 됐어요.\n늘 곁에 있을게요</string>
+    <string name="beet_grow_hello_guardian">이제 %1$s을 지켜 줄 수호신이에요</string>
 </resources>

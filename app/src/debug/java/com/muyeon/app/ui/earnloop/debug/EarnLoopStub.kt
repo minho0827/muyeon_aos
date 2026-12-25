@@ -32,6 +32,14 @@ object EarnLoopStub {
         val askerVerified: Boolean = true,
         /** true = 내가 강사·무용수가 아님 → 답변 reason "role". */
         val answerRole: Boolean = false,
+        /** ★ 12-25 자라는 비트 시작 모습 코드(EGG · DROP · PEACH_SPIRIT …). null = 성장 스위치 꺼짐. */
+        val grow: String? = null,
+        /** 시작할 때 이 단계에서 준 물. */
+        val growWaters: Int = 0,
+        /** 비트가 부를 이름. */
+        val growOwner: String? = "봄이",
+        /** 자라기 실패 횟수(500). */
+        val growFail: Int = 0,
     )
 
     @Volatile var config = Config()
@@ -56,6 +64,7 @@ object EarnLoopStub {
         cells = 5; stage = 2; harvests = 0; watered = false; nutrient = false; weekHarvests = 0
         picked = false; reminder = false; agreed = false
         qnaFails = 0; nextId = 150
+        GrowStub.reset(c.grow, c.growWaters, c.growFail)
         questions.clear()
         questions += Q(101, "발레 입시 6개월 전 준비 순서?", "예중 입시 6개월 남음. 기본기 · 작품 · 체력 중 무엇부터 해야 하는지 궁금합니다.", "BALLET", "OPEN", true, "나", 2,
             mutableListOf(
@@ -73,6 +82,7 @@ object EarnLoopStub {
         val on = config.on
         return when {
             path == "/benefits/beet" -> if (!on) 200 to """{"enabled":false}""" else 200 to beet().toString()
+            path in GrowStub.PATHS -> if (!on) NOT_FOUND else GrowStub.route(path, sent) ?: NOT_FOUND
             path.startsWith("/benefits/beet/") && method == "POST" -> if (!on) NOT_FOUND else beetAct(path.substringAfterLast('/'))
             path == "/benefits/pickup" && method == "POST" -> if (!on) NOT_FOUND else pickup()
             path == "/benefits/pickup/reminder" && method == "POST" -> when {
@@ -131,13 +141,14 @@ object EarnLoopStub {
             .put("wateredToday", watered).put("nutrientToday", nutrient).put("nutrientAvailable", config.mission && !nutrient && cells < goal)
             .put("canHarvest", cells >= goal && weekHarvests < 2).put("harvestAmount", 300).put("weekHarvests", weekHarvests).put("weekMax", 2)
             .put("week", week).put("note", if (config.identity) "identity" else JSONObject.NULL)
+            .apply { if (!config.identity) GrowStub.view(config.growOwner)?.let { put("growth", it) } }
     }
 
     private fun beetAct(action: String): Pair<Int, String> {
         if (config.identity) return 200 to """{"status":"ineligible","reason":"identity"}"""
         val goal = 7
         val status = when (action) {
-            "water" -> when { watered -> "already"; cells >= goal -> "full"; else -> { watered = true; cells++; "ok" } }
+            "water" -> when { watered -> "already"; cells >= goal -> "full"; else -> { watered = true; cells++; GrowStub.water(); "ok" } }
             "nutrient" -> when { nutrient -> "already"; !config.mission -> "no_mission"; cells >= goal -> "full"; else -> { nutrient = true; cells++; "ok" } }
             "harvest" -> when { cells < goal -> "not_ready"; weekHarvests >= 2 -> "week_cap"; else -> { cells = 0; stage++; harvests++; weekHarvests++; "ok" } }
             else -> return NOT_FOUND

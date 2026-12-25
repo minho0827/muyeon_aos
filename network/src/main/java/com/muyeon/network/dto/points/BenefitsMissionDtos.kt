@@ -170,6 +170,7 @@ data class BenefitBeetDto(
     val weekMax: Int? = null,
     val week: List<BeetDayDto>? = null,
     val note: String? = null,
+    val growth: BeetGrowthDto? = null,
 ) {
     fun toDomain(): com.muyeon.domain.model.points.BenefitBeet? {
         if (enabled == false) return null
@@ -180,6 +181,7 @@ data class BenefitBeetDto(
             canHarvest = canHarvest == true, harvestAmount = (harvestAmount ?: 0).coerceAtLeast(0),
             weekHarvests = (weekHarvests ?: 0).coerceAtLeast(0), weekMax = (weekMax ?: 0).coerceAtLeast(0),
             week = week.orEmpty().mapNotNull { it.toDomain() }, note = note?.takeIf { it.isNotBlank() },
+            growth = growth?.toDomain(),
         )
     }
 }
@@ -187,6 +189,52 @@ data class BenefitBeetDto(
 @JsonClass(generateAdapter = true)
 data class BeetDayDto(val day: String? = null, val watered: Boolean? = null, val nutrient: Boolean? = null, val harvested: Boolean? = null) {
     fun toDomain() = day?.takeIf { it.isNotBlank() }?.let { com.muyeon.domain.model.points.BeetDay(it, watered == true, nutrient == true, harvested == true) }
+}
+
+/** ★ 2026-12-25 자라는 비트. 모습이 없거나 단계가 이상하면 null(예전 카드). */
+@JsonClass(generateAdapter = true)
+data class BeetGrowthDto(
+    val generation: Int? = null,
+    val form: BeetFormDto? = null,
+    val waters: Int? = null,
+    val waterNeed: Int? = null,
+    val canEvolve: Boolean? = null,
+    val canGraduate: Boolean? = null,
+    val choices: List<BeetChoiceDto>? = null,
+    val owner: String? = null,
+    val dex: BeetDexCountDto? = null,
+) {
+    fun toDomain(): com.muyeon.domain.model.points.BeetGrowth? {
+        val f = form?.toDomain() ?: return null
+        val need = (waterNeed ?: 0).coerceAtLeast(0)
+        return com.muyeon.domain.model.points.BeetGrowth(
+            generation = (generation ?: 1).coerceAtLeast(1), form = f, waters = (waters ?: 0).coerceIn(0, need), waterNeed = need,
+            canEvolve = canEvolve == true, canGraduate = canGraduate == true,
+            choices = choices.orEmpty().mapNotNull { it.toDomain() }, owner = owner?.takeIf { it.isNotBlank() },
+            dexHave = dex?.have ?: 0, dexTotal = dex?.total ?: 0,
+        )
+    }
+}
+
+@JsonClass(generateAdapter = true)
+data class BeetDexCountDto(val have: Int? = null, val total: Int? = null)
+
+@JsonClass(generateAdapter = true)
+data class BeetFormDto(val code: String? = null, val stage: Int? = null, val path: String? = null, val name: String? = null) {
+    fun toDomain(): com.muyeon.domain.model.points.BeetForm? {
+        val c = code?.takeIf { it.isNotBlank() } ?: return null
+        val s = stage?.takeIf { it in 1..5 } ?: return null
+        return com.muyeon.domain.model.points.BeetForm(c, s, path?.takeIf { it.isNotBlank() }, name.orEmpty())
+    }
+}
+
+@JsonClass(generateAdapter = true)
+data class BeetChoiceDto(val to: String? = null, val name: String? = null, val description: String? = null, val form: BeetFormDto? = null) {
+    fun toDomain(): com.muyeon.domain.model.points.BeetChoice? {
+        val target = to?.takeIf { it.isNotBlank() } ?: return null
+        val look = form?.toDomain() ?: return null
+        return com.muyeon.domain.model.points.BeetChoice(target, name.orEmpty(), description?.takeIf { it.isNotBlank() }, look)
+    }
 }
 
 /** ★ 2026-12-17 떨어진 포인트 줍기. */

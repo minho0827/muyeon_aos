@@ -3,6 +3,10 @@ package com.muyeon.app.ui.benefits
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.muyeon.app.ui.earnloop.beet.grow.BeetDexUi
+import com.muyeon.app.ui.earnloop.beet.grow.BeetGrowRules
+import com.muyeon.app.ui.earnloop.beet.grow.BeetGrowUi
+import com.muyeon.app.ui.earnloop.beet.grow.BeetScene
 import com.muyeon.app.ui.points.PointsUiState
 import com.muyeon.domain.common.ApiResult
 import com.muyeon.domain.model.points.BenefitConsentResult
@@ -331,6 +335,7 @@ class BenefitsViewModel(
                                         BEET_HARVEST -> x.copy(cells = 0, stage = r.stage ?: (x.stage + 1), canHarvest = false, harvestCount = x.harvestCount + 1, weekHarvests = x.weekHarvests + 1)
                                         else -> x.copy(
                                             cells = r.cells ?: (x.cells + 1).coerceAtMost(x.goal), canHarvest = r.canHarvest,
+                                            growth = if (action == BEET_WATER) x.growth?.let { g -> g.copy(waters = (g.waters + 1).coerceAtMost(g.waterNeed)) } else x.growth,
                                             wateredToday = x.wateredToday || action == BEET_WATER, nutrientToday = x.nutrientToday || action == BEET_NUTRIENT,
                                         )
                                     }
@@ -348,6 +353,64 @@ class BenefitsViewModel(
 
     /** 비트 움직임이 끝났다. */
     fun beetAnimShown(id: Long) { if (_state.value.beetAnim?.id == id) _state.update { it.copy(beetAnim = null) } }
+
+    // ── ★ 12-25 자라는 비트(2안) ──
+
+    private fun grow(f: (BeetGrowUi) -> BeetGrowUi) = _state.update { it.copy(beetGrow = f(it.beetGrow)) }
+
+    /** 자라기 버튼 — 고를 길이 여럿이면 고르는 시트, 하나면 바로, 다 자랐으면 새 알. */
+    fun beetGrowTap() {
+        val g = _state.value.content.dataOrNullInfo()?.beet?.growth ?: return
+        val choices = BeetGrowRules.usable(g.choices)
+        when {
+            g.canGraduate -> beetGraduate()
+            !g.canEvolve || choices.isEmpty() -> Unit
+            choices.size == 1 -> beetEvolve(choices.first().to)
+            else -> grow { it.copy(picking = it.picking ?: choices.first().to) }
+        }
+    }
+    fun beetPick(to: String) = grow { if (it.picking == null || it.busy) it else it.copy(picking = to) }
+    fun beetPickClose() = grow { if (it.busy) it else it.copy(picking = null) }
+
+    /** 서버가 자랐다고 한 뒤에만 자라는 장면을 연다. 다시 받은 내용은 장면 뒤에 깔린다. */
+    fun beetEvolve(to: String) {
+        val g = _state.value.content.dataOrNullInfo()?.beet?.growth ?: return
+        if (_state.value.beetGrow.busy || _state.value.beetGrow.scene != null) return
+        grow { it.copy(busy = true) }
+        viewModelScope.launch {
+            earn.beetEvolve(to).onSuccess { r ->
+                val next = r.to
+                if (r.ok && next != null) grow { it.copy(picking = null, scene = BeetScene(g.form, next, g.owner)) }
+                else { grow { it.copy(picking = null) }; toast(BenefitsToast.Res(com.muyeon.app.R.string.beet_grow_retry)) }
+                fetch(pull = true)
+            }.onFailure { toast(BenefitsToast.Failed(it.message.orEmpty())) }
+            grow { it.copy(busy = false) }
+        }
+    }
+    fun beetSceneDone() = grow { it.copy(scene = null) }
+
+    private fun beetGraduate() {
+        if (_state.value.beetGrow.busy) return
+        grow { it.copy(busy = true) }
+        viewModelScope.launch {
+            earn.beetGraduate().onSuccess { r ->
+                toast(BenefitsToast.Res(if (r.ok) com.muyeon.app.R.string.beet_grow_new_egg else com.muyeon.app.R.string.beet_grow_retry))
+                fetch(pull = true)
+            }.onFailure { toast(BenefitsToast.Failed(it.message.orEmpty())) }
+            grow { it.copy(busy = false) }
+        }
+    }
+
+    fun beetDexOpen() {
+        if (_state.value.beetGrow.dex != null) return
+        grow { it.copy(dex = BeetDexUi.Loading) }
+        viewModelScope.launch {
+            val r = earn.beetDex()
+            grow { if (it.dex == null) it else it.copy(dex = r.fold({ d -> BeetDexUi.Content(d) }, { BeetDexUi.Error })) }
+        }
+    }
+    fun beetDexClose() = grow { it.copy(dex = null) }
+    fun beetDexRetry() { beetDexClose(); beetDexOpen() }
 
     /** 떨어진 포인트 [줍기] — 결과 시트를 연다(동전은 [확인]에서). */
     fun pickup() {

@@ -49,6 +49,8 @@ data class BenefitsScreenUi(
     val beetBusy: String? = null,
     /** 비트 자라는 움직임 하나 — [BeetAnim.id] 가 바뀌면 새로 돈다. */
     val beetAnim: BeetAnim? = null,
+    /** ★ 12-25 자라는 비트 — 길 고르기 · 도감 · 자라는 장면. */
+    val beetGrow: com.muyeon.app.ui.earnloop.beet.grow.BeetGrowUi = com.muyeon.app.ui.earnloop.beet.grow.BeetGrowUi(),
     /** ★ 12-17 줍기 보내는 중. */
     val pickupBusy: Boolean = false,
     /** 줍기 결과 시트 — null 이면 닫힘. */

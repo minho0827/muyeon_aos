@@ -118,6 +118,29 @@ data class BenefitBeet(
     val weekMax: Int,
     val week: List<BeetDay>,
     val note: String?,
+    /** ★ 2026-12-25 자라는 비트(2안) — 스위치 꺼짐 · 옛 서버면 null 이고 예전 카드 그대로. */
+    val growth: BeetGrowth? = null,
+)
+
+/** 모습 하나. [stage] 1 알 · 2 방울 · 3 비트 · 4 정령 · 5 수호신, [path] 는 3단계부터(PEACH|SKY|LAVENDER|MINT). */
+data class BeetForm(val code: String, val stage: Int, val path: String?, val name: String)
+
+/** 다음에 될 수 있는 모습 — 2단계에서는 길마다 하나, 그 밖에는 하나뿐. [forms] 는 그 길의 모습들. */
+data class BeetChoice(val to: String, val name: String, val description: String?, val form: BeetForm)
+
+/** ★ 2026-12-25 지금 키우는 비트. [waters]/[waterNeed] = 이 단계에서 준 물. [owner] = 비트가 부를 이름(없으면 null). */
+data class BeetGrowth(
+    val generation: Int,
+    val form: BeetForm,
+    val waters: Int,
+    val waterNeed: Int,
+    val canEvolve: Boolean,
+    val canGraduate: Boolean,
+    val choices: List<BeetChoice>,
+    val owner: String?,
+    /** 도감에서 만난 모습 수 / 전체(0 이면 숫자를 안 보인다). */
+    val dexHave: Int = 0,
+    val dexTotal: Int = 0,
 )
 
 /** 이번 주 하루(월~일) — 'yyyy-MM-dd'. */

@@ -43,6 +43,9 @@ class BenefitsContentActions(
     // ★ 12-17 포인트 계속 모으기 A안 — 비트 키우기 · 떨어진 포인트 줍기.
     val onBeet: (String) -> Unit = {},
     val onBeetAnimDone: (Long) -> Unit = {},
+    /** ★ 12-25 자라는 비트 — 자라기 버튼 · 도감. */
+    val onBeetGrow: () -> Unit = {},
+    val onBeetDex: () -> Unit = {},
     val onPickup: () -> Unit = {},
     val onPickupReminder: (Boolean) -> Unit = {},
     /** ★ 12-18 줍기 알림 — 광고 알림 수신 동의 없음 → [알림 모두 켜기](화면 이동 없음). */
@@ -91,7 +94,7 @@ fun BenefitsContent(
         }
         // ★ 12-17 출석·뽑기 바로 아래 — 비트 키우기(스위치 꺼짐 = 칸 없음).
         info.beet?.let { b ->
-            item(key = "beet") { com.muyeon.app.ui.earnloop.beet.BeetCard(b, ui.beetBusy, ui.beetAnim, anchors, actions.onBeet, actions.onBeetAnimDone) }
+            item(key = "beet") { BeetSection(b, ui, anchors, actions) }
             item(key = "beet.gap") { Spacer(Modifier.height(Dimensions.spacingM)) }
         }
         items(info.events, key = { "e.${it.code}" }) { e ->
@@ -116,6 +119,13 @@ fun BenefitsContent(
         // ★★ 2026-12-19 '포인트 쓰는 곳' 줄은 모든 유형에서 숨김(사용자 결정) — 서버 showSpend 도 늘 false. 다시 넣지 말 것.
         item(key = "bottom") { Spacer(Modifier.height(Dimensions.spacing3XL)) }
     }
+}
+
+/** 비트 키우기 자리 — 서버가 자라는 비트를 주면 2안 카드, 아니면(스위치 꺼짐 · 본인 인증 전) 예전 카드. */
+@Composable
+private fun BeetSection(b: com.muyeon.domain.model.points.BenefitBeet, ui: BenefitsScreenUi, anchors: RewardAnchors, actions: BenefitsContentActions) {
+    val growth = b.growth ?: return com.muyeon.app.ui.earnloop.beet.BeetCard(b, ui.beetBusy, ui.beetAnim, anchors, actions.onBeet, actions.onBeetAnimDone)
+    com.muyeon.app.ui.earnloop.beet.grow.BeetGrowthCard(b, growth, ui.beetBusy, ui.beetGrow.busy, ui.beetAnim, anchors, actions.onBeet, actions.onBeetGrow, actions.onBeetDex, actions.onBeetAnimDone)
 }
 
 /** 묶음 사이 굵은 회색 띠. */
