@@ -10,6 +10,7 @@ import com.muyeon.app.ui.earnloop.beet.grow.motion.BeetEyes
 import com.muyeon.app.ui.earnloop.beet.grow.motion.BeetTurn
 import com.muyeon.domain.model.points.BeetChoice
 import com.muyeon.domain.model.points.BeetForm
+import com.muyeon.domain.model.points.BeetGrowth
 
 /** 모습 하나를 그리는 데 필요한 것 한 벌. [half] 반옆 그림(있으면 고개를 돌려 옆을 볼 수 있다). */
 internal class BeetLook(
@@ -21,11 +22,20 @@ internal class BeetLook(
     companion object {
         private val CommonSoft = Color(0xFFF6F0F6)
         private val CommonStrong = Color(0xFFC79BC2)
+        /** 금이 간 알 — 깨우기 장면도 이 그림에서 갈라진다. */
         val EGG = BeetLook(BeetAnatomy.EGG, R.drawable.bit_grow_a1_body)
+        /** 처음 알 — 금이 없다. */
+        val EGG_WHOLE = BeetLook(BeetAnatomy.EGG, R.drawable.bit_grow_a1_whole)
         val DROP = BeetLook(BeetAnatomy.DROP, R.drawable.bit_grow_a2_body, R.drawable.bit_grow_a2_q, BeetEyes.DROP, BeetTurn.DROP)
 
         /** 모습 → 그림. 이 앱이 모르는 길이면 방울 그림(빈 자리가 되지 않게). */
         fun of(f: BeetForm): BeetLook = if (f.stage == 1) EGG else BeetLine.of(f.path)?.looks?.getOrNull(f.stage - 3) ?: DROP
+
+        /** 키우는 카드 — 알은 절반을 채우기 전까지 금이 없다. */
+        fun of(g: BeetGrowth): BeetLook = if (g.form.stage == 1 && g.waters * 2 < g.waterNeed) EGG_WHOLE else of(g.form)
+
+        /** 도감 — 알은 처음 만난 모습. */
+        fun first(f: BeetForm): BeetLook = if (f.stage == 1) EGG_WHOLE else of(f)
 
         /** 이 앱에 그림이 있는 길만 고를 수 있다(나중에 느는 길은 앱을 새로 받아야 보인다). */
         fun usable(choices: List<BeetChoice>): List<BeetChoice> = choices.filter { it.form.stage < 3 || BeetLine.of(it.form.path) != null }

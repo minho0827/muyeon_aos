@@ -49,6 +49,12 @@ class BeetGrowTest {
     private fun beet(g: BeetGrowth?, cells: Int = 3, watered: Boolean = false, fed: Boolean = false, harvest: Boolean = cells >= 7) =
         BenefitBeet(cells, 7, 0, 0, watered, fed, true, harvest, 300, 0, 2, emptyList(), null, g)
 
+    @Test fun `알은 절반을 채우면 금이 간다`() {
+        for ((w, need, whole) in listOf(Triple(0, 3, true), Triple(1, 3, true), Triple(2, 3, false), Triple(3, 3, false), Triple(1, 4, true), Triple(2, 4, false), Triple(0, 0, false)))
+            assertEquals("$w/$need", if (whole) BeetLook.EGG_WHOLE else BeetLook.EGG, BeetLook.of(grow(1, w, need)))
+        assertEquals(BeetLook.DROP, BeetLook.of(grow(2, 0, 5))); assertEquals("깨우기 장면", BeetLook.EGG, BeetLook.of(form(1))); assertEquals("도감", BeetLook.EGG_WHOLE, BeetLook.first(form(1)))
+    }
+
     private class Earn : EarnLoopRepository by NoEarnLoop {
         val sent = mutableListOf<String>()
         var act = Result.success(BeetActResult("ok", 4, 7, 0, false, 0, null))

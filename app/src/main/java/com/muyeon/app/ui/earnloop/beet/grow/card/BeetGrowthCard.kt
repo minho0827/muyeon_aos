@@ -47,7 +47,7 @@ internal fun BeetGrowthCard(
     beet: BenefitBeet, growth: BeetGrowth, caring: String?, ui: BeetGrowUi, anim: BeetAnim?, anchors: RewardAnchors,
     onAct: (String) -> Unit, on: BeetCardActions, onAnimDone: (Long) -> Unit, modifier: Modifier = Modifier,
 ) {
-    val look = remember(growth.form) { BeetLook.of(growth.form) }
+    val look = remember(growth.form, growth.waters, growth.waterNeed) { BeetLook.of(growth) }
     val popMs = when (anim?.kind) { BenefitsViewModel.BEET_WATER -> WET_MS; BenefitsViewModel.BEET_NUTRIENT -> BITE_MS; else -> 0 }
     BeetPanel(modifier.testTag("benefits.beet")) {
         BeetCardHead(growth, on.onDex)

@@ -80,7 +80,7 @@ private fun BeetDexRow(items: List<BeetDexItem>) = Row(Modifier.fillMaxWidth().h
 private fun RowScope.BeetDexMet(form: BeetForm) = Column(
     Modifier.weight(1f).fillMaxHeight().background(AppColors.SurfaceMuted, TILE).padding(vertical = Dimensions.spacingS, horizontal = 4.dp).testTag("beet.dex.${form.stage}"), horizontalAlignment = Alignment.CenterHorizontally,
 ) {
-    BeetStill(remember(form) { BeetLook.of(form) }, Modifier.height(84.dp))
+    BeetStill(remember(form) { BeetLook.first(form) }, Modifier.height(84.dp))
     Text(form.name, style = AppTypography.Caption12, color = AppColors.TextHead, textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.padding(top = 4.dp))
 }
 

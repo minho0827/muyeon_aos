@@ -147,6 +147,8 @@ internal fun rememberBeetSheet(look: BeetLook): BeetSheet? {
     val context = LocalContext.current.applicationContext
     val first = remember(look) { BeetSheets.cached(look) }
     val sheet by produceState(first, look) { value = first ?: withContext(Dispatchers.Default) { BeetSheets.load(context, look) } }
+    // 금이 간 알을 미리 읽어 둔다 — 간식을 줘서 바뀌는 순간 빈 자리가 보이지 않게.
+    LaunchedEffect(look) { if (look === BeetLook.EGG_WHOLE) withContext(Dispatchers.Default) { BeetSheets.load(context, BeetLook.EGG) } }
     return sheet?.takeIf { it.look === look } ?: first
 }
 
