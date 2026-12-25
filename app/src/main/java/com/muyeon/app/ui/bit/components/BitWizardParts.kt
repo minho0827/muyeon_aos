@@ -112,6 +112,7 @@ private fun HintChip(hint: BitHint, selected: Boolean, enabled: Boolean, onClick
 }
 
 /**
+ * ★★ 2026-12-25 사용자 결정: [비트의 도움받아 자세한 진단하기]는 껐고 앞으로 다시 켜지 않는다. 서버 스위치 DANCE_CONSULT 를 켜지 말 것.
  * [비트의 도움받아 자세한 진단하기] — 보라 #7A3FB0 · 흰 글씨. 비트 얼굴(정지)이 왼쪽 위로 버튼 위에 다 보이게 올라온다.
  *  [enabled]=false 면 눌림 막기(띄우는 중 연타 방지).
  */
