@@ -11,7 +11,6 @@ import com.muyeon.app.ui.bitconsult.FakeConsultRepository.Companion.user
 import com.muyeon.app.ui.bitconsult.model.ConsultChip
 import com.muyeon.app.ui.bitconsult.model.ConsultItem
 import com.muyeon.app.ui.bitconsult.model.ConsultPerson
-import com.muyeon.app.ui.bitconsult.model.ConsultQuota
 import com.muyeon.app.ui.bitconsult.model.ConsultReply
 import com.muyeon.app.ui.bitconsult.model.ItemMeta
 import com.muyeon.app.ui.bitconsult.model.PeopleKind
@@ -58,7 +57,7 @@ class BitConsultRoomViewModelTest {
     private val chip = ConsultChip("knee", "무릎이 아파요")
     private val after = listOf(ConsultChip("next", "다음"))
     private fun reply(vararg items: ConsultItem, action: ReplyAction? = null, said: ConsultItem.User? = user("u1", "무릎이 아파요"), updated: List<ConsultItem> = emptyList()) =
-        BitResult.Ok(ConsultReply(said, items.toList(), after, ConsultQuota(30, 3), action, updated))
+        BitResult.Ok(ConsultReply(said, items.toList(), after, action, updated))
     private var first = false
     private val visits = object : ConsultVisits { override fun firstVisit(roomId: Int) = first.also { first = false } }
     private fun vm(handle: SavedStateHandle = saved) = BitConsultRoomViewModel(handle, repo, visits)
@@ -73,7 +72,7 @@ class BitConsultRoomViewModelTest {
         advanceTimeBy(899); runCurrent(); assertEquals(listOf("u1"), vm.keys())
         advanceTimeBy(1); runCurrent(); assertEquals(listOf("u1", "a"), vm.keys()); assertTrue(vm.c.chips.isEmpty())
         advanceTimeBy(600); runCurrent(); assertEquals(listOf("u1", "a", "b"), vm.keys())
-        assertEquals(after, vm.c.chips); assertNull(vm.c.typing); assertFalse(vm.c.busy); assertEquals(27, vm.c.quota.remaining)
+        assertEquals(after, vm.c.chips); assertNull(vm.c.typing); assertFalse(vm.c.busy)
         assertEquals(vm.c.rows.first().key, vm.c.readKey)
     }
 
@@ -207,7 +206,7 @@ class BitConsultRoomViewModelTest {
         val row = vm.c.rows.single() as ConsultRow.Local
         assertEquals(LocalState.CLOSED, row.state); assertEquals("마감된 요청이에요", row.notice); assertEquals(1, repo.roomLoads)
         vm.resend(row.key); advanceUntilIdle(); assertEquals(1, repo.sent.size); assertNull(saved.get<String>(BitConsultRoomViewModel.K_OUTBOX))
-        assertFalse(vm.c.canType); vm.tapChip(chip); advanceUntilIdle(); assertEquals("마감 뒤에는 칩도 보내지 않는다", 1, repo.sent.size)
+        assertFalse(vm.c.canSend); vm.tapChip(chip); advanceUntilIdle(); assertEquals("마감 뒤에는 칩도 보내지 않는다", 1, repo.sent.size)
     }
 
     @Test fun `앱이 정리됐다 돌아오면 쓰던 글과 보내던 말을 잇는다`() = runTest(dispatcher) {

@@ -3,7 +3,6 @@
 <resources>
     <string name="bitc_thinking">생각 중</string>
     <string name="bitc_ready">대화 가능</string>
-    <string name="bitc_quota">남은 질문</string>
     <string name="bitc_sending">보내는 중</string>
     <string name="bitc_read">방금 읽음</string>
     <string name="bitc_send_failed">전송 실패</string>

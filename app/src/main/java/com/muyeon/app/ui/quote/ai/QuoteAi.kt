@@ -30,6 +30,9 @@ data class QuoteAiRequest(val genre: String, val region: String, val lines: List
 /** 열린 묶음 — 만들기 한 번(200P)으로 연 자리. [left] = 남은 다시 만들기 번 수. */
 data class QuoteAiBundle(val bundleId: Int, val left: Int, val tone: QuoteAiTone, val runId: Int?, val text: String?)
 
+/** 말투 하나로 만든 글. */
+data class QuoteAiDraft(val text: String, val runId: Int?)
+
 /** GET 시트 정보. [enabled] false 면 버튼을 보이지 않게(자리는 그대로). */
 data class QuoteAiInfo(
     val enabled: Boolean,

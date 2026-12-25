@@ -44,6 +44,7 @@ data class ReqListItemDto(
     val employmentLabel: String? = null,
     val payLabel: String? = null,
     val hiddenBy: String? = null,
+    val sentState: String? = null,
 ) {
     fun toDomain(): ReqListItem? {
         val id = id ?: return null
@@ -80,6 +81,7 @@ data class ReqListItemDto(
             placeOwner = s(placeOwner),
             requesterType = s(requesterType),
             region = s(region),
+            sentState = com.muyeon.domain.model.reqlist.ReqSentState.of(sentState),
         )
     }
 }

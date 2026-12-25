@@ -25,7 +25,9 @@
     <string name="reqlist_send">견적 보내기</string>
     <string name="reqlist_sent_short">보낸 견적</string>
     <string name="reqlist_sent_view">보낸 견적 보기</string>
-    <string name="reqlist_sent_tag">보냄</string>
+    <string name="reqlist_sent_tag">견적 보냄</string>
+    <string name="reqlist_sent_seen">회원 확인함</string>
+    <string name="reqlist_sent_unseen">회원 확인 전</string>
     <string name="reqlist_hide_cd">이 요청 숨기기</string>
     <string name="reqlist_unhide">다시 보이기</string>
     <string name="reqlist_new">NEW</string>

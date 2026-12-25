@@ -46,8 +46,19 @@ data class ReqListItem(
     val placeOwner: String?,
     val requesterType: String?,
     val region: String?,
+    /** ★ 12-25 보낸 견적을 회원이 열어 봤는지. 방금 보냈거나 모르면 null. */
+    val sentState: ReqSentState? = null,
 ) {
     val isAcademy: Boolean get() = requesterKind == ReqRequesterType.ACADEMY.code
+}
+
+/** 보낸 견적을 회원이 확인했는지 — 서버 sentState. */
+enum class ReqSentState {
+    SEEN, UNSEEN;
+
+    companion object {
+        fun of(v: String?): ReqSentState? = entries.firstOrNull { it.name == v }
+    }
 }
 
 /** 위 탭. */

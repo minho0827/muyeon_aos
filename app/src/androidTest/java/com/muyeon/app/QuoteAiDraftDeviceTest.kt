@@ -148,6 +148,25 @@ class QuoteAiDraftDeviceTest {
         assertTrue("두 번째는 같은 묶음", calls("POST /quotes/101/ai-message")[1].contains("\"bundleId\":31"))
     }
 
+    @Test fun 말투_탭마다_그_글이_보이고_그_글이_들어간다() {
+        openCompose()
+        makeDraft()
+        val polite = find(By.res("quoteAi.result")).text
+        tap(By.text("친근하게")); find(By.res("quoteAi.toneEmpty")); settle(); shot("12_tone_empty")
+        tap(By.text("다시 만들기 · 남은 1번")); find(By.text("다시 만들기 · 남은 0번")); settle()
+        val friendly = find(By.res("quoteAi.result")).text; shot("13_tone_friendly")
+        assertTrue("서로 다른 글", polite != friendly)
+        tap(By.text("정중하게")); settle(); shot("14_tone_polite")
+        assertEquals(polite, find(By.res("quoteAi.result")).text)
+        tap(By.text("짧게")); find(By.res("quoteAi.toneEmpty")); settle(); shot("15_tone_empty_zero")
+        tap(By.text("정중하게")); settle()
+        tap(put)
+        device.wait(Until.findObject(By.text("바꾸기")), 1_500)?.click()
+        find(By.text("메시지에 넣음 · 고쳐서 보내기")); settle()
+        assertEquals("고른 탭의 글", polite, messageField().text)
+        assertTrue(calls("POST /quotes/101/ai-message/inserted").single().contains("\"runId\":901"))
+    }
+
     @Test fun AI_실패_알림() {
         openCompose(ai = "fail")
         openSheet()

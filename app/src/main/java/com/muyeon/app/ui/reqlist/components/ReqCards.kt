@@ -48,6 +48,7 @@ import com.muyeon.app.ui.theme.AppTypography
 import com.muyeon.app.ui.theme.Dimensions
 import com.muyeon.domain.model.reqlist.ReqCardRules
 import com.muyeon.domain.model.reqlist.ReqListItem
+import com.muyeon.domain.model.reqlist.ReqSentState
 
 /** 카드에서 누를 수 있는 것. [onUnhide] 는 숨긴 목록에서만. */
 class ReqCardActions(
@@ -67,10 +68,22 @@ private fun Modifier.reqCover(pal: ReqPalette): Modifier = drawBehind {
 private val ButtonH = 36.dp
 private val CardShape = RoundedCornerShape(Dimensions.cardRadius)
 
-/** 카드 태그 — 채용 카드 규칙: 상태 1개(보냄) + 전공 · 형태(학원은 급여) · 시작. */
+/** 내가 견적을 보낸 카드의 상태 글 — 회원 확인함 · 회원 확인 전 · 견적 보냄(방금 보냄 · 비회원). 안 보냈으면 null. */
+@Composable
+private fun sentLabel(item: ReqListItem): String? = item.takeIf { it.mySent }?.let {
+    stringResource(
+        when (it.sentState) {
+            ReqSentState.SEEN -> R.string.reqlist_sent_seen
+            ReqSentState.UNSEEN -> R.string.reqlist_sent_unseen
+            null -> R.string.reqlist_sent_tag
+        },
+    )
+}
+
+/** 카드 태그 — 채용 카드 규칙: 상태 1개(보낸 견적 상태) + 전공 · 형태(학원은 급여) · 시작. */
 @Composable
 private fun tagsOf(item: ReqListItem): List<String> = listOfNotNull(
-    if (item.mySent) stringResource(R.string.reqlist_sent_tag) else null,
+    sentLabel(item),
     ReqLabels.category(item),
     if (item.isAcademy) item.payLabel ?: stringResource(R.string.reqlist_pay_nego) else item.formatLabels.firstOrNull(),
     item.whenLabel?.takeIf { !ReqCardRules.startsSoon(item) } ?: ReqLabels.start(item),
@@ -180,7 +193,7 @@ fun ReqCompactCard(
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimensions.spacingXXS)) {
             Text(ReqLabels.title(item), style = AppTypography.Body14SemiBold, color = AppColors.TextHead, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            SlotText(ReqLabels.whoLine(item), AppTypography.Sub13, AppColors.TextSub)
+            SlotText(listOfNotNull(sentLabel(item), ReqLabels.whoLine(item)).joinToString(" · "), AppTypography.Sub13, AppColors.TextSub)
             SlotText("${ReqLabels.region(item)} · ${ReqLabels.dayTime(item)}", AppTypography.Sub13, AppColors.TextSub)
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Dimensions.spacingXXS)) {

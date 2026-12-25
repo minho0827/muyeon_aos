@@ -157,6 +157,38 @@ class QuoteAiStateTest {
         assertTrue(effects.none { it is QuoteAiEffect.Shortage })
     }
 
+    @Test fun `말투마다 글이 따로 — 탭을 옮기면 그 글, 넣기도 그 글`() = runTest(UnconfinedTestDispatcher()) {
+        val (st, fake, effects) = setup()
+        st.open(1000); st.make(); advanceUntilIdle()
+        st.setTone(QuoteAiTone.FRIENDLY)
+        assertNull("아직 안 만든 말투", st.state.value.draft)
+        st.put(""); assertTrue("빈 탭은 넣을 글이 없다", effects.none { it is QuoteAiEffect.Fill })
+        st.remake(); advanceUntilIdle()
+        assertEquals("글 2", st.state.value.draft!!.text)
+        st.setTone(QuoteAiTone.POLITE); assertEquals("글 1", st.state.value.draft!!.text)
+        st.setTone(QuoteAiTone.SHORT); assertNull(st.state.value.draft)
+        st.setTone(QuoteAiTone.POLITE)
+        // 닫았다 열어도 두 글 모두 그대로
+        st.close(); st.open(0)
+        assertEquals("글 1", st.state.value.draft!!.text)
+        st.put("내 글"); assertTrue(st.state.value.replaceAsk); st.fill()
+        assertEquals(QuoteAiEffect.Fill("글 1", 901), effects.filterIsInstance<QuoteAiEffect.Fill>().single())
+        assertEquals(listOf(901), fake.inserted)
+        assertTrue("다 쓰고 넣으면 비운다", st.state.value.drafts.isEmpty())
+    }
+
+    @Test fun `같은 말투로 다시 만들면 새 글 · 실패하면 만든 글은 그대로`() = runTest(UnconfinedTestDispatcher()) {
+        val (st, fake, _) = setup()
+        st.open(1000); st.make(); advanceUntilIdle()
+        fake.fail = ApiMessageError("실패", 503, "AI_FAILED")
+        st.setTone(QuoteAiTone.SHORT); st.remake(); advanceUntilIdle()
+        assertNull(st.state.value.draft)
+        st.setTone(QuoteAiTone.POLITE); assertEquals("글 1", st.state.value.draft!!.text)
+        fake.fail = null; st.remake(); advanceUntilIdle()
+        assertEquals("글 3", st.state.value.draft!!.text)
+        assertEquals(1, st.state.value.drafts.size)
+    }
+
     @Test fun `AI 실패 — 처음이면 닫고 알림 · 다시 만들기면 결과 그대로 · 남은 번 그대로`() = runTest(UnconfinedTestDispatcher()) {
         val (st, fake, effects) = setup()
         fake.fail = ApiMessageError("AI 생성 실패 · 포인트 미차감", 503, "AI_FAILED")

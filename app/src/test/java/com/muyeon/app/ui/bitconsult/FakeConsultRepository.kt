@@ -4,7 +4,6 @@ import com.muyeon.app.ui.bit.BitResult
 import com.muyeon.app.ui.bitconsult.model.ConsultEntry
 import com.muyeon.app.ui.bitconsult.model.ConsultItem
 import com.muyeon.app.ui.bitconsult.model.ConsultMemory
-import com.muyeon.app.ui.bitconsult.model.ConsultQuota
 import com.muyeon.app.ui.bitconsult.model.ConsultReply
 import com.muyeon.app.ui.bitconsult.model.ConsultRoom
 import com.muyeon.app.ui.bitconsult.model.ItemMeta
@@ -50,7 +49,7 @@ class FakeConsultRepository : BitConsultRepository {
 
     companion object {
         val FAIL = BitResult.Fail(0, null, null)
-        fun room(items: List<ConsultItem> = emptyList()) = ConsultRoom(12, 345, "비트", null, items, emptyList(), ConsultQuota(30, 2), "", true)
+        fun room(items: List<ConsultItem> = emptyList()) = ConsultRoom(12, 345, "비트", null, items, emptyList(), "", true)
         fun user(id: String, text: String) = ConsultItem.User(ItemMeta(id), text, false)
         fun text(id: String, delayMs: Long = 0, steps: List<String> = emptyList(), mood: com.muyeon.app.ui.bit.character.BitMood? = null) =
             ConsultItem.Text(ItemMeta(id, delayMs = delayMs, status = "정리 중", steps = steps, mood = mood), id, true, null)

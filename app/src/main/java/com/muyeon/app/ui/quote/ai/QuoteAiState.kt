@@ -24,6 +24,8 @@ enum class QuoteAiView { CLOSED, PICK, LOADING, RESULT }
 data class QuoteAiUiState(
     val load: QuoteAiLoad = QuoteAiLoad.Loading,
     val bundle: QuoteAiBundle? = null,
+    /** ★ 12-25 말투마다 따로 — 탭을 옮기면 그 말투의 글이 보이고, 넣기도 그 글로 한다. 같은 말투로 다시 만들면 새 글로 바뀐다. */
+    val drafts: Map<QuoteAiTone, QuoteAiDraft> = emptyMap(),
     val view: QuoteAiView = QuoteAiView.CLOSED,
     val tone: QuoteAiTone = QuoteAiTone.POLITE,
     val exclude: Set<String> = emptySet(),
@@ -35,6 +37,8 @@ data class QuoteAiUiState(
     val info: QuoteAiInfo? get() = (load as? QuoteAiLoad.Ready)?.info
     val enabled: Boolean get() = info?.enabled == true
     val cost: Long get() = info?.cost ?: 0
+    /** 고른 말투의 글. 아직 안 만들었으면 null */
+    val draft: QuoteAiDraft? get() = drafts[tone]
 }
 
 /** 화면이 할 일(알림 · 메시지 채우기 · 팝업). */
@@ -67,7 +71,7 @@ class QuoteAiState(private val quoteId: Int, private val source: QuoteAiSource, 
             val info = source.info(quoteId).getOrNull()
             _state.update { s ->
                 if (info == null || !info.enabled) s.copy(load = QuoteAiLoad.Off, bundle = null)
-                else s.copy(load = QuoteAiLoad.Ready(info), bundle = info.bundle, tone = info.bundle?.tone ?: s.tone)
+                else s.copy(load = QuoteAiLoad.Ready(info), bundle = info.bundle, drafts = draftsOf(info.bundle), tone = info.bundle?.tone ?: s.tone)
             }
         }
     }
@@ -88,6 +92,8 @@ class QuoteAiState(private val quoteId: Int, private val source: QuoteAiSource, 
     }
 
     fun setTone(t: QuoteAiTone) = _state.update { it.copy(tone = t) }
+
+    private fun draftsOf(b: QuoteAiBundle?): Map<QuoteAiTone, QuoteAiDraft> = b?.text?.let { mapOf(b.tone to QuoteAiDraft(it, b.runId)) }.orEmpty()
 
     fun toggleProfile(key: String) = _state.update { s -> s.copy(exclude = if (key in s.exclude) s.exclude - key else s.exclude + key) }
 
@@ -114,7 +120,7 @@ class QuoteAiState(private val quoteId: Int, private val source: QuoteAiSource, 
                             _state.update { it.copy(view = if (again) QuoteAiView.RESULT else QuoteAiView.CLOSED) }
                             _effects.tryEmit(QuoteAiEffect.Failed(null, again))
                         } else {
-                            _state.update { it.copy(bundle = b, view = QuoteAiView.RESULT) }
+                            _state.update { it.copy(bundle = b, drafts = (if (again) it.drafts else emptyMap()) + draftsOf(b), tone = tone, view = QuoteAiView.RESULT) }
                             r?.balance?.let { _effects.tryEmit(QuoteAiEffect.Balance(it)) }
                         }
                     },
@@ -134,7 +140,7 @@ class QuoteAiState(private val quoteId: Int, private val source: QuoteAiSource, 
                 _effects.tryEmit(QuoteAiEffect.Failed(x.message, again))
             }
             is QuoteAiError.NoLeft -> {
-                _state.update { it.copy(bundle = null, view = QuoteAiView.CLOSED) }
+                _state.update { it.copy(bundle = null, drafts = emptyMap(), view = QuoteAiView.CLOSED) }
                 x.message?.let { _effects.tryEmit(QuoteAiEffect.Toast(it)) }
             }
             is QuoteAiError.Shortage -> {
@@ -155,7 +161,7 @@ class QuoteAiState(private val quoteId: Int, private val source: QuoteAiSource, 
 
     /** [메시지에 넣기] — 지금 쓴 다른 글이 있으면 바꾸기 확인부터. */
     fun put(currentMessage: String) {
-        val text = _state.value.bundle?.text ?: return
+        val text = _state.value.draft?.text ?: return
         if (QuoteAi.needsReplaceConfirm(currentMessage, text)) { _state.update { it.copy(replaceAsk = true) }; return }
         fill()
     }
@@ -165,9 +171,10 @@ class QuoteAiState(private val quoteId: Int, private val source: QuoteAiSource, 
     /** 바꾸기 확인 [바꾸기] · 빈 메시지에 넣기. */
     fun fill() {
         val b = _state.value.bundle ?: return
-        val text = b.text ?: return
-        _state.update { it.copy(replaceAsk = false, view = QuoteAiView.CLOSED, bundle = QuoteAi.bundleAfterPut(b)) }
-        _effects.tryEmit(QuoteAiEffect.Fill(text, b.runId))
-        b.runId?.let { id -> scope.launch { source.inserted(quoteId, id) } }
+        val draft = _state.value.draft ?: return
+        val open = QuoteAi.bundleAfterPut(b)
+        _state.update { it.copy(replaceAsk = false, view = QuoteAiView.CLOSED, bundle = open, drafts = if (open == null) emptyMap() else it.drafts) }
+        _effects.tryEmit(QuoteAiEffect.Fill(draft.text, draft.runId))
+        draft.runId?.let { id -> scope.launch { source.inserted(quoteId, id) } }
     }
 }

@@ -4,7 +4,6 @@ import com.muyeon.app.ui.bitconsult.model.ConsultChip
 import com.muyeon.app.ui.bitconsult.model.ConsultItem
 import com.muyeon.app.ui.bitconsult.model.ConsultMemory
 import com.muyeon.app.ui.bitconsult.model.ConsultPerson
-import com.muyeon.app.ui.bitconsult.model.ConsultQuota
 import com.muyeon.app.ui.bitconsult.model.ConsultWelcome
 import com.muyeon.app.ui.bitconsult.room.head.HeadState
 
@@ -20,7 +19,6 @@ sealed interface RoomUiState {
         val welcome: ConsultWelcome?,
         val placeholder: String,
         val canSend: Boolean,
-        val quota: ConsultQuota,
         val rows: List<ConsultRow>,
         val chips: List<ConsultChip>,
         /** 첫 화면 [더보기]를 펼쳤나. */
@@ -47,7 +45,6 @@ sealed interface RoomUiState {
         private val drawing: Boolean get() = waiting.isNotEmpty() && !paused
         val busy: Boolean get() = sending || drawing || working
         val canStop: Boolean get() = !paused && (sending || waiting.isNotEmpty())
-        val canType: Boolean get() = canSend && quota.remaining > 0
         val showWelcome: Boolean get() = rows.isEmpty() && welcome != null && !busy && !paused
     }
 

@@ -33,7 +33,6 @@ object BitConsultStub {
         /** 보내면 409 마감. */
         val closed: Boolean = false,
         /** 남은 질문 0. */
-        val quotaOut: Boolean = false,
     )
 
     const val TAG = "BitConsultStub"
@@ -43,7 +42,6 @@ object BitConsultStub {
     private var installed = false
     private var started = false
     private var popupSeen = false
-    private var used = 2
     private var sends = 0
     private var seq = 0
     private var step = 0
@@ -63,7 +61,7 @@ object BitConsultStub {
 
     @Synchronized fun reset(c: Config, withNote: Boolean, withRoom: Boolean) {
         config = c
-        started = withRoom; popupSeen = false; used = if (c.quotaOut) 30 else 2; sends = 0; step = 0
+        started = withRoom; popupSeen = false; sends = 0; step = 0
         items.clear(); chips = JSONArray(); saved.clear()
         note = if (withNote) noteJson() else null
     }
@@ -133,7 +131,7 @@ object BitConsultStub {
                 .put("chips", chips("scoliosis" to "척추측만증이 있어요", "posture" to "자세를 바로잡고 싶어요", "stiff" to "몸이 너무 뻣뻣해요", "knee" to "무릎이 아파요", "first" to "춤은 처음이에요"))
                 .put("more", chips("late" to "늦게 시작해도 될까요", "restart" to "쉬었다 다시 해요", "cost" to "레슨비가 걱정돼요", "prep" to "준비물이 궁금해요")),
         )
-        .put("items", JSONArray(items.map { it })).put("chips", chips).put("quota", quota())
+        .put("items", JSONArray(items.map { it })).put("chips", chips)
         .put("placeholder", "마음에 걸리는 점, 편하게 적어 주세요").put("canSend", true)
 
     // MARK: - 대화
@@ -146,7 +144,6 @@ object BitConsultStub {
         if (sends == config.failSend) return err(502, "CONSULT_FAILED", "지금은 답을 드리기 어려워요. 잠시 후 다시 보내 주세요.")
         lock()
         val kind = b.optString("kind")
-        if (kind == "TEXT") used++
         val said = when (kind) {
             "TEXT" -> b.optString("text")
             "ASK" -> "윤가온 강사님이 저와 잘 맞을까요?"
@@ -242,7 +239,7 @@ object BitConsultStub {
         items += turn.items
         chips = turn.chips
         val text = JSONObject().put("userItem", user ?: JSONObject.NULL).put("updated", JSONArray(updated)).put("items", JSONArray(turn.items)).put("chips", turn.chips)
-            .put("quota", quota()).put("action", turn.action ?: JSONObject.NULL).toString()
+            .put("action", turn.action ?: JSONObject.NULL).toString()
         clientMsgId?.let { saved[it] = text }
         return 200 to text
     }
@@ -251,7 +248,6 @@ object BitConsultStub {
 
     private fun obj(vararg p: Pair<String, Any?>) = JSONObject().also { o -> p.forEach { (k, v) -> o.put(k, v) } }
     private fun chips(vararg p: Pair<String, String>) = JSONArray(p.map { obj("id" to it.first, "label" to it.second) })
-    private fun quota() = JSONObject().put("limit", 30).put("used", used)
     private fun err(code: Int, c: String, m: String) = code to obj("statusCode" to code, "code" to c, "message" to m).toString()
 
     private fun item(type: String, delay: Int, status: String?, mood: String? = null) = JSONObject().put("id", "a${++seq}-0").put("type", type)

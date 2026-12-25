@@ -84,7 +84,7 @@ class BitConsultRoomViewModel(
         val before = content
         _state.value = RoomUiState.Content(
             roomId = room.id, quoteId = room.quoteId, name = room.name, welcome = room.welcome,
-            placeholder = room.placeholder, canSend = room.canSend, quota = room.quota,
+            placeholder = room.placeholder, canSend = room.canSend,
             rows = ConsultTimeline.of(room.items), chips = room.chips,
             draft = before?.draft ?: saved.get<String>(K_DRAFT).orEmpty(), draftSeq = before?.draftSeq ?: 0,
         )
@@ -123,7 +123,7 @@ class BitConsultRoomViewModel(
     fun sendText() {
         val c = content ?: return
         val text = c.draft.trim()
-        if (c.busy || !c.canType || text.isEmpty()) return
+        if (c.busy || !c.canSend || text.isEmpty()) return
         saved[K_DRAFT] = ""
         edit { it.copy(draft = "", draftSeq = it.draftSeq + 1) }
         submit(SendRequest.Text(newId(), text))
@@ -209,7 +209,7 @@ class BitConsultRoomViewModel(
         edit {
             val rows = ConsultTimeline.replace(it.rows, reply.updated)
             it.copy(
-                rows = rows, waiting = ConsultTimeline.unseen(rows, reply.items), quota = reply.quota ?: it.quota,
+                rows = rows, waiting = ConsultTimeline.unseen(rows, reply.items),
                 chips = emptyList(), sending = false, working = false, typing = null,
             )
         }

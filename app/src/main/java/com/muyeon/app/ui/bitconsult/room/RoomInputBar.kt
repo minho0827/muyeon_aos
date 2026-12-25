@@ -53,7 +53,7 @@ fun RoomInputBar(state: RoomUiState.Content, onDraft: (String) -> Unit, onSend: 
     // 앱이 비웠을 때(draftSeq)만 다시 읽는다 — 상태를 왕복시키면 한글 조합이 끊긴다.
     var text by remember(state.draftSeq) { mutableStateOf(state.draft) }
     val style = consultText(16f, 20f)
-    val canSend = !state.busy && state.canType && text.isNotBlank()
+    val canSend = !state.busy && state.canSend && text.isNotBlank()
     BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
         val oneLinePx = with(LocalDensity.current) { (maxWidth - TEXT_START - BUTTONS).toPx() }
         val measurer = rememberTextMeasurer()
@@ -63,7 +63,7 @@ fun RoomInputBar(state: RoomUiState.Content, onDraft: (String) -> Unit, onSend: 
                 BasicTextField(
                     value = text,
                     onValueChange = { v -> text = v.take(BitConsultRoomViewModel.MAX_TEXT); onDraft(text) },
-                    enabled = state.canType,
+                    enabled = state.canSend,
                     textStyle = style,
                     cursorBrush = SolidColor(ConsultColors.orange),
                     maxLines = MAX_LINES,

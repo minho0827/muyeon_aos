@@ -42,6 +42,7 @@ data class QuoteFeedItemDto(
     val payLabel: String? = null,
     val employmentLabel: String? = null,
     val mySent: Boolean? = null,
+    val sentState: String? = null,
     val expiresAt: String? = null,
     val targetTeacherId: Long? = null,
     val placeOwner: String? = null,
@@ -65,6 +66,7 @@ data class QuoteFeedItemDto(
             mySent = mySent == true, hiddenBy = null, expiresAt = s(expiresAt), createdAt = s(createdAt),
             guestRequest = guestRequest == true, memo = com.muyeon.network.dto.reqlist.ReqMemo.of(answers.orEmpty().map { it.questionId to it.text }),
             targetTeacherId = targetTeacherId, placeOwner = s(placeOwner), requesterType = s(requesterType), region = s(region),
+            sentState = com.muyeon.domain.model.reqlist.ReqSentState.of(sentState),
         )
     }
 

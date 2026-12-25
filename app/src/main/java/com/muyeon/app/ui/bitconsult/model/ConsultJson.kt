@@ -40,7 +40,6 @@ object ConsultJson {
             },
             items = o.items("items"),
             chips = o.chips("chips"),
-            quota = quota(o.optJSONObject("quota")) ?: ConsultQuota(0, 0),
             placeholder = o.text("placeholder"),
             canSend = o.jBool("canSend", true),
         )
@@ -51,7 +50,6 @@ object ConsultJson {
             userItem = o.optJSONObject("userItem")?.let(::item) as? ConsultItem.User,
             items = o.items("items"),
             chips = o.chips("chips"),
-            quota = quota(o.optJSONObject("quota")),
             action = ReplyAction.entries.firstOrNull { it.name == o.jStr("action") },
             updated = o.items("updated"),
         )
@@ -111,8 +109,6 @@ object ConsultJson {
         askLabel = o.text("askLabel"),
         profilePath = o.jStr("profilePath"),
     ) }
-
-    private fun quota(o: JSONObject?) = o?.let { ConsultQuota(it.jInt("limit") ?: 0, it.jInt("used") ?: 0) }
 
     private inline fun <T> parse(raw: String, block: (JSONObject) -> T?): T? = try {
         block(JSONObject(raw))

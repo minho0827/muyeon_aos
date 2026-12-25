@@ -239,33 +239,52 @@ private fun ResultBody(ui: QuoteAiUiState, actions: QuoteAiSheetActions) {
     val left = b?.left ?: 0
     QaiTitle(stringResource(R.string.quote_ai_result_title))
     QaiToneTabs(ui.tone, actions.onTone)
-    Text(
-        b?.text.orEmpty(),
-        style = reqStyle(14f, 500, QaiColor.Ink, 1.65f),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 90.dp).clip(RoundedCornerShape(12.dp)).background(MuyeonTone.OR50)
-            .border(1.5.dp, MuyeonTone.OR200, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 12.dp)
-            .testTag("quoteAi.result"),
-    )
-    QaiButton(stringResource(R.string.quote_ai_put), filled = true, enabled = b?.text != null, onClick = actions.onPut, tag = "quoteAi.put")
+    ui.draft?.let { ToneDraft(it.text) } ?: ToneEmpty(ui.tone, left)
+    QaiButton(stringResource(R.string.quote_ai_put), filled = true, enabled = ui.draft != null, onClick = actions.onPut, tag = "quoteAi.put")
     // 0번이면 흐리게 · 눌리지 않게(자리는 그대로).
     QaiButton(stringResource(R.string.quote_ai_again, left), filled = false, enabled = left > 0, onClick = actions.onRemake, tag = "quoteAi.again")
 }
 
+/** 고른 말투로 만든 글. */
+@Composable
+private fun ToneDraft(text: String) = Text(
+    text,
+    style = reqStyle(14f, 500, QaiColor.Ink, 1.65f),
+    modifier = Modifier.fillMaxWidth().heightIn(min = 90.dp).clip(RoundedCornerShape(12.dp)).background(MuyeonTone.OR50)
+        .border(1.5.dp, MuyeonTone.OR200, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 12.dp)
+        .testTag("quoteAi.result"),
+)
+
+/** 이 말투로는 아직 만들지 않았을 때. */
+@Composable
+private fun ToneEmpty(tone: QuoteAiTone, left: Int) = Box(
+    Modifier.fillMaxWidth().heightIn(min = 90.dp).clip(RoundedCornerShape(12.dp)).background(QaiColor.Grey0).padding(14.dp).testTag("quoteAi.toneEmpty"),
+    contentAlignment = Alignment.Center,
+) {
+    Text(
+        stringResource(if (left > 0) R.string.quote_ai_tone_empty else R.string.quote_ai_tone_empty_zero, stringResource(tone.label)),
+        style = reqStyle(14f, 500, QaiColor.Grey6, 1.5f), textAlign = TextAlign.Center,
+    )
+}
+
+private val QuoteAiTone.label: Int
+    get() = when (this) {
+        QuoteAiTone.POLITE -> R.string.quote_ai_tone_polite
+        QuoteAiTone.FRIENDLY -> R.string.quote_ai_tone_friendly
+        QuoteAiTone.SHORT -> R.string.quote_ai_tone_short
+    }
+
 @Composable
 internal fun QaiToneTabs(value: QuoteAiTone, onChange: (QuoteAiTone) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        listOf(
-            QuoteAiTone.POLITE to R.string.quote_ai_tone_polite,
-            QuoteAiTone.FRIENDLY to R.string.quote_ai_tone_friendly,
-            QuoteAiTone.SHORT to R.string.quote_ai_tone_short,
-        ).forEach { (t, res) ->
+        QuoteAiTone.entries.forEach { t ->
             val on = t == value
             Box(
                 Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(10.dp))
                     .background(if (on) MuyeonTone.OR500 else QaiColor.Grey0)
                     .clickable { onChange(t) }.testTag("quoteAi.tone.${t.code}"),
                 contentAlignment = Alignment.Center,
-            ) { Text(stringResource(res), style = reqStyle(13.5f, 700, if (on) Color.White else QaiColor.Grey6, 1f), maxLines = 1) }
+            ) { Text(stringResource(t.label), style = reqStyle(13.5f, 700, if (on) Color.White else QaiColor.Grey6, 1f), maxLines = 1) }
         }
     }
 }

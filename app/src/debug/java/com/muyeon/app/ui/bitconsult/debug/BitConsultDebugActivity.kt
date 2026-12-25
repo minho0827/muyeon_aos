@@ -47,7 +47,7 @@ import com.muyeon.app.webview.ActiveRole
  *     --ei failSend 0       이 번째 보내기만 502
  *     --el delay 700        보내기 응답 지연(ms)
  *     --ez long false       긴 글 · 긴 단어
- *     --ez failRoom false   방 읽기 실패      --ez closed false  보내면 409 마감      --ez quotaOut false  남은 질문 0
+ *     --ez failRoom false   방 읽기 실패      --ez closed false  보내면 409 마감
  *     --ez note false       견적서에 정리가 이미 있음
  *     --ez hat false        표정표에 산타 모자
  *     --ez visited false    이미 와 본 방(비트 등장 없음)
@@ -68,7 +68,6 @@ class BitConsultDebugActivity : ResultActivity() {
                     long = intent.getBooleanExtra("long", false),
                     failRoom = intent.getBooleanExtra("failRoom", false),
                     closed = intent.getBooleanExtra("closed", false),
-                    quotaOut = intent.getBooleanExtra("quotaOut", false),
                 ),
                 withNote = intent.getBooleanExtra("note", false), withRoom = open == "room",
             )

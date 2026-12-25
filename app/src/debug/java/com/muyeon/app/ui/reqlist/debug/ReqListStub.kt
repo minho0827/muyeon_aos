@@ -35,6 +35,8 @@ object ReqListStub {
     private val hiddenQuotes = mutableSetOf<Int>()
     private val hiddenRequesters = mutableSetOf<Int>()
     private val sent = mutableSetOf<Int>()
+    /** 회원 확인함 · 회원 확인 전 · (103) 상태 없음 = 견적 보냄. */
+    private val SENT_STATES = mapOf(104 to "SEEN", 105 to "UNSEEN")
     private var balance = 1624L
     private val stub = Interceptor(::answer)
 
@@ -50,7 +52,7 @@ object ReqListStub {
         calls.clear()
         hiddenQuotes.clear(); hiddenRequesters.clear(); sent.clear()
         if (!c.ios) {
-            sent += 104
+            sent += listOf(103, 104, 105)
             hiddenQuotes += 109
         }
         balance = c.balance
@@ -126,7 +128,7 @@ object ReqListStub {
         val sido = JSONObject()
         samples().filter { it.kind == tab && hiddenBy(it) == null }.groupBy { it.sido }.forEach { (k, v) -> sido.put(k, v.size) }
         val items = JSONArray()
-        sorted.forEach { s -> items.put(s.raw().put("mySent", s.id in sent).put("hiddenBy", if (hiddenOnly) hiddenBy(s) else JSONObject.NULL)) }
+        sorted.forEach { s -> items.put(s.raw().put("mySent", s.id in sent).put("sentState", SENT_STATES[s.id].takeIf { _ -> s.id in sent } ?: JSONObject.NULL).put("hiddenBy", if (hiddenOnly) hiddenBy(s) else JSONObject.NULL)) }
         return JSONObject().put("needsGenre", false).put("items", items).put("total", sorted.size).put("page", 0).put("hasMore", false)
             .put("myCategoryIds", JSONArray(if (config.ios) listOf("ballet", "modern") else listOf("ballet")))
             .put("newIds", JSONArray(if (config.ios) listOf(901, 911) else emptyList()))

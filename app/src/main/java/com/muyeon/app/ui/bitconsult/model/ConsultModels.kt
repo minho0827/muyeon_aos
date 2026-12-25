@@ -41,11 +41,6 @@ enum class PopupAction { SHOWN, LATER, YES }
 data class ConsultWelcome(val title: String, val body: String?, val label: String?, val chips: List<ConsultChip>, val moreLabel: String?, val more: List<ConsultChip>)
 
 @Immutable
-data class ConsultQuota(val limit: Int, val used: Int) {
-    val remaining: Int get() = (limit - used).coerceAtLeast(0)
-}
-
-@Immutable
 data class ConsultRoom(
     val id: Int,
     val quoteId: Int,
@@ -53,7 +48,6 @@ data class ConsultRoom(
     val welcome: ConsultWelcome?,
     val items: List<ConsultItem>,
     val chips: List<ConsultChip>,
-    val quota: ConsultQuota,
     val placeholder: String,
     val canSend: Boolean,
 )
@@ -110,7 +104,6 @@ data class ConsultReply(
     val userItem: ConsultItem.User?,
     val items: List<ConsultItem>,
     val chips: List<ConsultChip>,
-    val quota: ConsultQuota?,
     val action: ReplyAction?,
     val updated: List<ConsultItem>,
 )

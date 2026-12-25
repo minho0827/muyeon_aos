@@ -11,6 +11,8 @@
     <string name="quote_ai_tone_polite">정중하게</string>
     <string name="quote_ai_tone_friendly">친근하게</string>
     <string name="quote_ai_tone_short">짧게</string>
+    <string name="quote_ai_tone_empty">‘%1$s’ 글은 아직 없어요\n[다시 만들기]를 누르면 이 말투로 만들어요</string>
+    <string name="quote_ai_tone_empty_zero">‘%1$s’ 글은 만들지 않았어요\n글이 있는 말투를 골라 넣어 주세요</string>
     <string name="quote_ai_profile">내 프로필 · 눌러서 빼기</string>
     <string name="quote_ai_make_cost">만들기 · %1$sP</string>
     <string name="quote_ai_make">만들기</string>

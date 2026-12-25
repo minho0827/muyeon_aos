@@ -49,7 +49,7 @@ class ConsultJsonTest {
         assertEquals(BitMood.IDLE, r.items[1].meta.mood)
         assertTrue((r.items[2] as ConsultItem.Choice).open); assertNull(r.items[2].meta.mood)
         assertEquals(SummaryState.ADDED, (r.updated.single() as ConsultItem.Summary).state)
-        assertEquals(27, r.quota?.remaining); assertEquals(ReplyAction.OPEN_QUOTE, r.action)
+        assertEquals(ReplyAction.OPEN_QUOTE, r.action)
     }
 
     @Test fun `강사 카드 — 빈 칸은 null`() {
